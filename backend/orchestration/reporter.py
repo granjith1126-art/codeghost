@@ -38,7 +38,7 @@ class OrchestrationReporter:
         console.print()
 
         # Phase table
-        phase_table = Table(title="Milestone 8 Phase Progression", show_header=True, header_style="bold magenta")
+        phase_table = Table(title=f"{state.milestone} Phase Progression", show_header=True, header_style="bold magenta")
         phase_table.add_column("Phase", style="cyan")
         phase_table.add_column("Title", style="bold")
         phase_table.add_column("Status", style="bold")
