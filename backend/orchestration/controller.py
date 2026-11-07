@@ -116,7 +116,7 @@ def main(argv=None) -> int:
         state_store.save()
 
     reporter.print_status()
-    print("\n[SUCCESS] Milestone 8 Autonomous Validation Completed!")
+    print(f"\n[SUCCESS] Milestone {args.milestone} Autonomous Validation Completed!")
     return 0
 
 

@@ -153,16 +153,6 @@ print(f"Scanned {summary.commits_scanned} commits, extracted {summary.bug_fix_pa
 
 ---
 
-## Running Tests
-
-Execute the complete pytest test suite (23 tests across all modules):
-
-```bash
-pytest tests/ -v
-```
-
----
-
 ## Schema Reference
 
 ### `CodeUnit` (Milestone 1)
@@ -216,6 +206,21 @@ Structured representation of an extracted historical bug fix (`BUGGY FUNCTION ->
 ```
 
 ---
+
+## Milestone 3: Vector Embeddings & Vector Database Indexing (FastEmbed, Qdrant & BM25)
+
+Index extracted historical bug-fix pairs into a dense vector database using FastEmbed (`BAAI/bge-base-en-v1.5`) and Qdrant:
+
+```powershell
+# 1. Index bug-fix pairs into Qdrant vector database
+python -m backend.main --mode index --representation code_and_metadata
+
+# 2. Query vector database for similar historical bug patterns
+python -m backend.main --mode retrieve --function Flask.run --top-k 3
+
+# 3. Run retrieval benchmark comparing Dense BGE embeddings against BM25 lexical baseline
+python -m backend.main --mode evaluate
+```
 
 ---
 
@@ -301,12 +306,43 @@ python -m backend.main --mode scan --function Flask.run
 
 ---
 
+## Milestone 8: Autonomous AI Orchestration & Validation (Phases 1–10)
+
+CodeGhost features a fully autonomous, local evidence-driven orchestrator (`LocalEvidenceReviewer`, `PhaseRunner`, `StateStore`, `LocalDirectExecutor`) that plans, executes, verifies, audits, and generates reproducible reports across all 10 validation phases with zero external API billable dependencies:
+
+```powershell
+# 1. Inspect orchestration state
+python -m backend.orchestration.controller --milestone 8 --status
+
+# 2. Run reproducible benchmark suite and generate run manifest
+python -m backend.validation.run_all --output reports/validation/run_latest
+```
+
+---
+
+## Milestone 9: AST Semantic Diff Filtering & Risk Threshold Calibration
+
+Removes non-semantic label noise (comments, docstrings, formatting, and type-annotation-only edits) using multi-language Tree-sitter AST parsing and performs dynamic risk decision threshold calibration:
+
+```powershell
+# 1. Extract history with non-semantic AST diff filtering enabled
+python -m backend.main --mode history --filter-non-semantic
+
+# 2. Train baseline model with validation threshold calibration
+python -m backend.main --mode risk --model baseline --calibrate
+
+# 3. Check Milestone 9 orchestration and validation status
+python -m backend.orchestration.controller --milestone 9 --status
+```
+
+---
+
 ## Running Tests
 
-Execute the complete pytest test suite (67 tests across all 7 milestones):
+Execute the complete pytest test suite (100 tests across all 9 milestones):
 
 ```bash
-pytest tests/ -q
+pytest tests/ -v
 ```
 
 ---
