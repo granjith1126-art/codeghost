@@ -1,362 +1,112 @@
-# CodeGhost
+# 👻 CodeGhost
 
-**CodeGhost** is an AI system that reads a codebase, predicts which functions are likely to cause bugs based on historical bug patterns, explains the risk, and generates tested fixes.
+**Find the bugs before they find you.** CodeGhost learns from a repository's own Git history which functions are likely to need a bug fix soon, explains why, and repairs failing tests with a code model that runs on your machine (no API keys).
 
-This repository contains **Milestone 1: Repository Ingestion Layer**, which provides an AST-aware parser capable of ingesting arbitrary public GitHub repositories (or local repositories), parsing functions and classes with Tree-sitter, and persisting structured code units to JSONL.
+![Repository overview](docs/screenshots/overview.png)
 
----
+- **Risk forecasting**: every function gets a calibrated probability of needing a bug-fix commit in the next 6 months, plus the exact factors behind it.
+- **PR review bot**: a GitHub Action comments on pull requests with the riskiest changed functions.
+- **Self-healing**: runs your tests, localizes failures, patches them with rules and a built-in local model, and keeps a patch only if the failing test passes and **nothing else breaks**.
+- **Web app**: scan any public GitHub repo, then drill into the risk map, the code, and its fix history.
 
-## Features (Milestone 1)
+## Results
 
-- **Arbitrary Repository Ingestion**: Clones any public GitHub repository URL or accepts local git repository paths.
-- **Git & Commit Validation**: Automatically checks repository integrity, verifies commits, and records the HEAD commit SHA.
-- **Language Detection & Statistics**: Scans repository files, filters out non-source/binary files, and computes language distributions.
-- **Multi-Language Tree-sitter AST Parsing**:
-  - Python (`.py`, `.pyi`, `.pyw`)
-  - JavaScript (`.js`, `.mjs`, `.cjs`, `.jsx`)
-  - TypeScript (`.ts`, `.mts`, `.cts`, `.tsx`)
-  - Go (`.go`)
-  - Java (`.java`)
-  - Rust (`.rs`)
-  - C / C++ (`.c`, `.cpp`, `.cc`, `.cxx`, `.h`, `.hpp`)
-- **Structured Code Unit Extraction**: Extracts functions, async functions, methods (with parent class context), and classes along with exact line numbers, parameters, docstrings, and raw source code.
-- **JSONL Persistence**: Streams structured `CodeUnit` records directly to JSONL format.
-- **Rich CLI & Summary Reporting**: Displays metrics, language breakdowns, error tables, and preview syntax highlighting.
+Risk model v2, benchmarked on **10 Python projects** (flask, click, werkzeug, jinja, requests, httpx, rich, black, attrs, marshmallow): **216,137 function snapshots**. Each label says whether the function got a bug-fix commit in the following 180 days. Features use only data from before each snapshot. Full report: [`reports/risk_v2/`](reports/risk_v2/README.md).
 
----
+**Chronological backtest** (train on older snapshots, test on the newest 25%, with a 6-month gap):
 
-## Directory Structure
+| Ranking | ROC-AUC | Bugs caught reviewing 20% of code |
+|---|---|---|
+| Random order | 0.50 | 20.3% |
+| Largest functions first | 0.77 | 18.7% |
+| Most changed last year | 0.72 | 25.3% |
+| **CodeGhost (logistic regression)** | **0.78** | **32.2%** |
 
-```text
-CodeGhost/
-├── backend/
-│   ├── ingestion/
-│   │   ├── __init__.py
-│   │   ├── repo.py          # Git cloning, caching, and commit validation
-│   │   ├── language.py      # Language detection, ignore filtering & stats
-│   │   ├── ast_parser.py    # Tree-sitter AST extraction
-│   │   └── extractor.py     # Repository walker, JSONL writer & metrics
-│   ├── models/
-│   │   ├── __init__.py
-│   │   └── schemas.py       # Pydantic data models (CodeUnit, IngestionResult)
-│   ├── data/
-│   │   └── raw/             # Cloned repositories & JSONL outputs
-│   ├── __init__.py
-│   └── main.py              # CLI entrypoint and rich reporter
-├── tests/
-│   ├── test_repo.py
-│   ├── test_language.py
-│   ├── test_ast_parser.py
-│   ├── test_extractor.py
-│   └── test_pipeline.py
-├── requirements.txt
-├── .env.example
-├── .gitignore
-└── README.md
-```
+**Unseen projects** (leave-one-repository-out): mean ROC-AUC **0.74**, and **38.5%** of future bug fixes caught in the riskiest 20% of code, against 32.0% for the best simple baseline. Per project it beats every baseline on 5 of 10 repos and loses on jinja, werkzeug, black, rich and attrs, so it is a useful prior, not an oracle.
 
----
+Ablation: process and history features together beat code-complexity features alone (28.6% vs 22.9%), and combining all of them is best (32.2%). Probabilities are well calibrated (slightly high on the newest data, see `calibration.png`).
 
-## Installation
+**Limitations, stated plainly**
+- Bug-fix commits are detected from commit messages (keyword rules, with typo/lint/docs/test "fixes" excluded), so labels are noisy.
+- Functions are identified by file + qualified name; a renamed function starts a new history.
+- Python only; tests, docs and examples are excluded from scoring.
+- The self-healing loop is tested end to end with a scripted model. The fine-tuned model's numbers come from the Colab notebook and are not in this README yet.
 
-### Prerequisites
-- Python 3.10+
-- Git CLI
-
-### Setup
+## Quick start
 
 ```bash
-# Clone or navigate to the repository
-cd CodeGhost
-
-# Create and activate virtual environment
-python -m venv .venv
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-
-# Install dependencies
 pip install -r requirements.txt
+
+# Web app (http://127.0.0.1:8000)
+cd frontend && npm install && npm run build && cd ..
+python -m backend.api
+
+# CLI on a local clone (full history needed: git clone without --depth)
+python -m backend.main --mode score  path/to/repo                       # riskiest functions today
+python -m backend.main --mode review path/to/repo --base origin/main    # functions changed by your branch
+python -m backend.main --mode heal   path/to/project                    # show verified fixes
+python -m backend.main --mode heal   path/to/project --in-place         # apply them
 ```
 
----
+### PR review bot
 
-## Usage
+```yaml
+# .github/workflows/codeghost.yml
+on: pull_request
+permissions: { contents: read, pull-requests: write }
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: granjith1126-art/codeghost@main
+```
 
-### Run via CLI
+It needs only `requirements-core.txt` (pandas, scikit-learn) and keeps one comment per PR updated.
 
-To ingest any public GitHub repository:
+### The built-in repair model (no API)
 
 ```bash
-python backend/main.py https://github.com/pallets/flask
+pip install -r requirements-model.txt
+python scripts/download_model.py            # Qwen2.5-Coder-1.5B GGUF, ~1.1 GB, runs on CPU
+python scripts/download_model.py --size 7b  # better fixes, ~8 GB RAM
 ```
 
-#### Optional Flags:
-- `--output-dir <dir>`: Custom directory for storing raw repos and outputs (default: `backend/data/raw`).
-- `--output-jsonl <file>`: Custom path for the output `.jsonl` file.
-- `--branch <branch_or_tag>`: Specific branch or tag to checkout.
-- `--depth <int>`: Shallow clone depth (e.g. `1` for faster downloads).
-- `--clean`: Force re-cloning if the repository was previously cached.
-- `--preview <int>`: Number of extracted units to display in terminal preview (default: `5`).
-- `--verbose`: Enable debug logging.
+**Make it yours**: [`training/repair/finetune_repair_colab.ipynb`](training/repair/finetune_repair_colab.ipynb) fine-tunes the model (QLoRA, free Colab T4) on **3,888 real buggy→fixed function pairs** mined from the 10 projects (3,494 train / 394 held out by date). It then exports one `.gguf` file for CodeGhost. Compare base and fine-tuned offline with `training/repair/eval_repair.py`.
 
-### Example Output
+## How it works
 
-```text
-────────────────────── CodeGhost Repository Ingestion Report ───────────────────────
-
-                                Ingestion Summary                                 
-┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ Metric                      ┃ Value                                              ┃
-┡━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
-│ Repository                  │ https://github.com/pallets/flask                   │
-│ Commit SHA                  │ f8d2b...                                           │
-│ Files Discovered            │ 120                                                │
-│ Files Successfully Parsed   │ 42                                                 │
-│ Functions Extracted         │ 380                                                │
-│ Classes Extracted           │ 35                                                 │
-│ Parsing Errors              │ 0                                                  │
-│ JSONL Output File           │ backend/data/raw/pallets_flask_units.jsonl         │
-└─────────────────────────────┴────────────────────────────────────────────────────┘
+```
+git history ──► history_miner ──► function change & bug-fix events
+                                         │
+          snapshots every 90 days ◄──────┘
+          features from the past · label from the next 180 days
+                                         │
+                         risk model v2 (logistic regression, exact per-factor explanations)
+                     ┌───────────────────┼──────────────────────┐
+                 score (CLI/web)    review (PR bot)      heal: tests ─► localize (stack + risk prior)
+                                                              ─► rules ─► local model patch
+                                                              ─► full re-run: accept only if fixed & no regressions
 ```
 
-### Python API Usage
+| Path | What |
+|---|---|
+| `backend/risk/history_miner.py` | One-pass `git log -p` mining of function-level changes and bug fixes |
+| `backend/risk/snapshot_dataset.py` | Leakage-free snapshot dataset (process, history and code features) |
+| `backend/risk/v2_model.py` | Models, effort-aware metrics, chronological and cross-project protocols |
+| `backend/risk/scoring.py`, `pr_review.py` | Scoring today's code and pull requests |
+| `backend/healing/` | Test runner, localization, rules, local model, repair loop |
+| `backend/api/`, `frontend/` | FastAPI service and React + Tailwind UI |
+| `scripts/run_risk_benchmark.py` | Reproduces every number above |
+| `training/repair/` | Repair dataset builder, Colab fine-tuning, offline eval |
 
-```python
-from backend.ingestion.extractor import RepositoryExtractor
+The earlier retrieval pipeline (Tree-sitter ingestion, Qdrant/BM25 search over past fixes, `--mode ingest|history|index|retrieve|explain`) is still available and unchanged.
 
-extractor = RepositoryExtractor()
-result = extractor.ingest("https://github.com/pallets/flask")
-
-print(f"Parsed {result.files_parsed} files, {result.functions_extracted} functions")
-```
-
-
-### Historical Bug Extraction (Milestone 2)
+## Development
 
 ```bash
-# Run historical bug extraction on a repository
-python -m backend.main --repo https://github.com/pallets/flask --max-commits 500 --preview 10
+python -m pytest tests -q          # 110 tests
+python scripts/run_risk_benchmark.py --repos-dir ../clones   # ~5 min with 10 full clones
+cd frontend && npm run dev         # UI with hot reload (proxies /api to :8000)
 ```
-
-### Python API Usage (Milestone 2)
-
-```python
-from backend.history.extractor import HistoryExtractor
-
-extractor = HistoryExtractor()
-summary = extractor.extract_history(
-    repo_url_or_path="https://github.com/pallets/flask",
-    max_commits=500,
-)
-
-print(f"Scanned {summary.commits_scanned} commits, extracted {summary.bug_fix_pairs_extracted} bug-fix pairs")
-```
-
----
-
-## Schema Reference
-
-### `CodeUnit` (Milestone 1)
-Structured representation of an extracted function, method, or class.
-
-```json
-{
-  "repository": "https://github.com/pallets/flask",
-  "commit_hash": "f8d2b785d10d19e080ee1174cb030a84e311f92e",
-  "file_path": "src/flask/app.py",
-  "unit_type": "method",
-  "name": "Flask.route",
-  "start_line": 1280,
-  "end_line": 1315,
-  "source_code": "    def route(self, rule: str, **options: t.Any) -> t.Callable:\n        ...",
-  "language": "python",
-  "parent_name": "Flask",
-  "parameters": ["self", "rule", "options"],
-  "docstring": "Decorate a view function to register it with the given URL rule and options.",
-  "metadata": {"is_async": false}
-}
-```
-
-### `BugFixPair` (Milestone 2)
-Structured representation of an extracted historical bug fix (`BUGGY FUNCTION -> FIXED FUNCTION`).
-
-```json
-{
-  "repository": "https://github.com/pallets/flask",
-  "commit_sha": "05e9c6bd6bc9b39b34383c27ff77f805a5dfb0aa",
-  "parent_sha": "7203feab2ba2b9cb0c6b1a20ee4db82bfdd8e04b",
-  "commit_message": "Fix `.partition(\":\")` usage on potential IPv6 addresses (#6096)",
-  "author": "David Lord",
-  "timestamp": "2024-05-01T15:00:00+00:00",
-  "file_path": "src/flask/app.py",
-  "language": "python",
-  "code_unit_type": "method",
-  "class_name": "Flask",
-  "function_name": "Flask.run",
-  "buggy_code": "    def run(self, ...): ...",
-  "fixed_code": "    def run(self, ...): ...",
-  "diff": "--- a/src/flask/app.py:Flask.run\n+++ b/src/flask/app.py:Flask.run\n...",
-  "additions": 3,
-  "deletions": 1,
-  "detector_score": 0.7,
-  "detector_signals": ["fix_keyword:'Fix'"],
-  "detector_classification": "BUG_FIX_CANDIDATE",
-  "extraction_status": "success",
-  "error_message": null
-}
-```
-
----
-
-## Milestone 3: Vector Embeddings & Vector Database Indexing (FastEmbed, Qdrant & BM25)
-
-Index extracted historical bug-fix pairs into a dense vector database using FastEmbed (`BAAI/bge-base-en-v1.5`) and Qdrant:
-
-```powershell
-# 1. Index bug-fix pairs into Qdrant vector database
-python -m backend.main --mode index --representation code_and_metadata
-
-# 2. Query vector database for similar historical bug patterns
-python -m backend.main --mode retrieve --function Flask.run --top-k 3
-
-# 3. Run retrieval benchmark comparing Dense BGE embeddings against BM25 lexical baseline
-python -m backend.main --mode evaluate
-```
-
----
-
-## Milestone 4: Risk Scoring Model (Classical ML & Fine-Tuned Code LLM)
-
-Run the calibrated risk scoring pipeline to predict bug likelihood (1–10 numerical score and categorical risk tier) using historical change patterns and retrieval evidence:
-
-```powershell
-# 1. Train and evaluate Classical Baseline on the historical backtest test split
-python -m backend.main --mode risk --model baseline --baseline-type random_forest
-
-# 2. Compare Classical Baseline vs Qwen LLM
-python -m backend.main --mode risk --model compare
-
-# 3. Predict risk on a specific function (e.g. Flask.run)
-python -m backend.main --mode risk --function Flask.run
-```
-
----
-
-## Milestone 5: LLM Reasoning & Explainability
-
-Translate risk scores, AST structural complexity drivers, and retrieved historical bug precedents into comprehensive, human-interpretable technical explanations:
-
-```powershell
-# Run explainability on a target function
-python -m backend.main --mode explain --function Flask.run
-```
-
-- **AST Complexity Drivers**: Evaluates Cyclomatic Complexity, Max Nesting Depth, Function Length, and Missing Error Handling.
-- **Historical Analogies**: Correlates target code with past commit SHAs, author messages, and syntax diffs.
-- **Vulnerability Patterns**: Highlights concrete hazards (e.g., host/port colon splitting without bracketed IPv6 checks, unshielded type casting).
-- **Actionable Mitigations**: Proposes exact architectural refactorings.
-
----
-
-## Milestone 6: Automated Fix Generation & Test Sandbox Execution
-
-Synthesize candidate bug fixes and verify them inside an isolated temporary execution sandbox against automated test suites:
-
-```powershell
-# Generate candidate fixes and verify them in sandbox
-python -m backend.main --mode fix --function Flask.run
-```
-
-- **Fix Strategies**:
-  - `historical_analogy`: Directly adapts bug resolutions from repository git history.
-  - `defensive_guard`: Injects input validation, null checks, and safe dict `.get()`.
-  - `exception_shield`: Wraps risky type casts and external calls in `try/except`.
-  - `bounds_check`: Enforces non-empty boundary checks prior to indexing.
-- **Isolated Execution Sandbox**: Executes candidate patches in temporary directories with `pytest` subprocess isolation to ensure zero syntax errors or regressions.
-
----
-
-## Milestone 7: GitHub PR Creation & Human-in-the-Loop Review
-
-Package verified bug fixes into complete GitHub Pull Requests with detailed risk assessments, historical citations, and review checklists:
-
-```powershell
-# 1. Dry-run PR creation (generates local branch, diff, and serializes .patch file)
-python -m backend.main --mode pr --function Flask.run --dry-run
-
-# 2. Live PR submission to GitHub
-python -m backend.main --mode pr --function Flask.run --live --github-token <YOUR_TOKEN>
-```
-
----
-
-## Autonomous End-to-End Workflow (`--mode scan`)
-
-Execute the complete autonomous CodeGhost pipeline from end to end:
-
-```powershell
-python -m backend.main --mode scan --function Flask.run
-```
-
-1. **Retrieval**: Searches Qdrant vector database for nearest historical defect precedents.
-2. **Risk Scoring**: Evaluates calibrated risk probability ($p \in [0.0, 1.0]$) and score (1–10).
-3. **Reasoning**: Synthesizes AST complexity factors and grounded vulnerability explanations.
-4. **Fix Generation**: Formulates syntax-verified candidate patches.
-5. **Sandbox Verification**: Runs pytest in an isolated sandbox.
-6. **PR Packaging**: Assembles ready-to-merge Pull Request draft and serialized patch.
-
----
-
-## Milestone 8: Autonomous AI Orchestration & Validation (Phases 1–10)
-
-CodeGhost features a fully autonomous, local evidence-driven orchestrator (`LocalEvidenceReviewer`, `PhaseRunner`, `StateStore`, `LocalDirectExecutor`) that plans, executes, verifies, audits, and generates reproducible reports across all 10 validation phases with zero external API billable dependencies:
-
-```powershell
-# 1. Inspect orchestration state
-python -m backend.orchestration.controller --milestone 8 --status
-
-# 2. Run reproducible benchmark suite and generate run manifest
-python -m backend.validation.run_all --output reports/validation/run_latest
-```
-
----
-
-## Milestone 9: AST Semantic Diff Filtering & Risk Threshold Calibration
-
-Removes non-semantic label noise (comments, docstrings, formatting, and type-annotation-only edits) using multi-language Tree-sitter AST parsing and performs dynamic risk decision threshold calibration:
-
-```powershell
-# 1. Extract history with non-semantic AST diff filtering enabled
-python -m backend.main --mode history --filter-non-semantic
-
-# 2. Train baseline model with validation threshold calibration
-python -m backend.main --mode risk --model baseline --calibrate
-
-# 3. Check Milestone 9 orchestration and validation status
-python -m backend.orchestration.controller --milestone 9 --status
-```
-
----
-
-## Running Tests
-
-Execute the complete pytest test suite (100 tests across all 9 milestones):
-
-```bash
-pytest tests/ -v
-```
-
----
-
-## Roadmap
-
-- [x] **Milestone 1**: Repository Ingestion & AST Extraction (Tree-sitter, Git, JSONL)
-- [x] **Milestone 2**: Historical Bug Extraction (Buggy/fixed function pairs from git history)
-- [x] **Milestone 3**: Function Embeddings & Vector Database Indexing (FastEmbed, Qdrant, BM25 baseline)
-- [x] **Milestone 4**: Historical Risk Scoring Model (Classical ML Baseline, Qwen2.5-Coder LoRA pipeline)
-- [x] **Milestone 5**: LLM Reasoning & Explainability (Preserving retrieved history & feature evidence)
-- [x] **Milestone 6**: Automated Fix Generation & Test Sandbox Execution
-- [x] **Milestone 7**: GitHub PR Creation & Human-in-the-Loop Review
-- [x] **Milestone 8**: Autonomous AI Orchestration & Validation (Phases 1-10)
-- [x] **Milestone 9**: AST Semantic Diff Filtering & Risk Threshold Calibration
-
-

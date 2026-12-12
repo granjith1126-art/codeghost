@@ -106,7 +106,8 @@ def make_model(kind: str, seed: int = 42):
 
 def precision_at_fraction(y: np.ndarray, score: np.ndarray, frac: float = 0.10) -> float:
     k = max(1, int(round(len(y) * frac)))
-    top = np.argsort(-score, kind="stable")[:k]
+    tiebreak = np.random.default_rng(0).random(len(y))
+    top = np.lexsort((tiebreak, -score))[:k]
     return float(y[top].mean())
 
 
@@ -119,7 +120,11 @@ def recall_at_effort(y: np.ndarray, score: np.ndarray, loc: np.ndarray, effort: 
     """Share of positives found reviewing functions in order of risk per line until ``effort`` of total LOC."""
     if y.sum() == 0:
         return float("nan")
-    order = np.argsort(-risk_density(score, loc), kind="stable")
+    # Ties are broken randomly (fixed seed): with a stable sort they would fall
+    # back to row order, which is chronological and silently leaks structure
+    # (a constant score would then look like a strong ranking).
+    tiebreak = np.random.default_rng(0).random(len(y))
+    order = np.lexsort((tiebreak, -risk_density(score, loc)))
     budget = effort * loc.sum()
     cum = np.cumsum(loc[order])
     chosen = order[cum <= budget]

@@ -158,3 +158,15 @@ def test_pr_review_scores_only_changed_functions(repo):
     assert md.startswith(COMMENT_MARKER)
     assert "[`stable`](https://github.com/o/r/blob/abc123/pkg/net.py#L6-L7)" in md
     assert "No product Python functions" in render_markdown([])
+
+
+def test_constant_scores_rank_like_random():
+    rng = np.random.default_rng(1)
+    y = np.zeros(10_000, dtype=int)
+    y[:500] = 1  # positives first in row order: a stable sort would "find" them all
+    loc = rng.integers(1, 50, 10_000).astype(float)
+    r = recall_at_effort(y, np.ones(10_000), loc, effort=0.20)
+    # Constant risk per function = smallest functions first (~40% of functions fit
+    # in 20% of the lines); without random tie-breaking row order would give ~100%.
+    shuffled = recall_at_effort(rng.permutation(y), np.ones(10_000), loc, effort=0.20)
+    assert r < 0.6 and abs(r - shuffled) < 0.1
