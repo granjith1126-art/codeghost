@@ -1,0 +1,1113 @@
+"""Universal multi-file-type reader, error detector, and polyglot function extractor.
+
+Reads every non-binary file in a Git repository (code, config, CI workflows,
+web templates, SQL, shell scripts, Dockerfiles, documentation, etc.), detects
+syntax/static/config/security errors with concrete line numbers, and extracts
+functions across all Tree-sitter supported languages.
+"""
+
+from __future__ import annotations
+
+import ast
+import configparser
+import json
+import logging
+import os
+import re
+import tomllib
+import xml.etree.ElementTree as ET
+from collections import Counter, defaultdict
+from dataclasses import asdict, dataclass, field
+from html.parser import HTMLParser
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
+
+import yaml
+
+from backend.ingestion.ast_parser import ASTParserManager
+from backend.models.schemas import CodeUnitType
+from backend.risk.features import CodeRiskFeatureExtractor
+
+logger = logging.getLogger(__name__)
+
+# Only VCS internals and generated dependency/build caches are skipped.
+SKIP_SCAN_DIRS: Set[str] = {
+    ".git",
+    ".hg",
+    ".svn",
+    "node_modules",
+    "__pycache__",
+    ".venv",
+    "venv",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".tox",
+    ".nox",
+    "target",
+    "dist",
+    "build",
+    "out",
+    ".next",
+    ".nuxt",
+    "coverage",
+    "htmlcov",
+    ".eggs",
+}
+
+BINARY_EXTENSIONS: Set[str] = {
+    ".png", ".jpg", ".jpeg", ".gif", ".ico", ".webp", ".bmp", ".tiff",
+    ".mp3", ".mp4", ".wav", ".avi", ".mov", ".webm", ".woff", ".woff2", ".ttf", ".eot",
+    ".exe", ".dll", ".so", ".dylib", ".bin", ".pyc", ".pyo", ".pyd", ".class", ".o", ".a", ".lib",
+    ".zip", ".tar", ".gz", ".bz2", ".xz", ".7z", ".rar", ".whl", ".jar", ".war",
+    ".pdf", ".docx", ".xlsx", ".pptx", ".sqlite", ".sqlite3", ".db", ".joblib", ".gguf", ".onnx",
+}
+
+TREE_SITTER_EXTENSIONS: Dict[str, str] = {
+    ".py": "python",
+    ".pyw": "python",
+    ".pyi": "python",
+    ".js": "javascript",
+    ".mjs": "javascript",
+    ".cjs": "javascript",
+    ".jsx": "javascript",
+    ".ts": "typescript",
+    ".mts": "typescript",
+    ".cts": "typescript",
+    ".tsx": "tsx",
+    ".java": "java",
+    ".go": "go",
+    ".rs": "rust",
+    ".c": "cpp",
+    ".cc": "cpp",
+    ".cpp": "cpp",
+    ".cxx": "cpp",
+    ".h": "cpp",
+    ".hh": "cpp",
+    ".hpp": "cpp",
+    ".hxx": "cpp",
+}
+
+STRUCTURED_EXTENSIONS: Dict[str, str] = {
+    ".json": "json",
+    ".jsonc": "json",
+    ".yaml": "yaml",
+    ".yml": "yaml",
+    ".toml": "toml",
+    ".xml": "xml",
+    ".pom": "xml",
+    ".svg": "xml",
+    ".xhtml": "xml",
+    ".html": "html",
+    ".htm": "html",
+    ".css": "css",
+    ".scss": "css",
+    ".less": "css",
+    ".sql": "sql",
+    ".sh": "shell",
+    ".bash": "shell",
+    ".zsh": "shell",
+    ".ps1": "powershell",
+    ".ini": "ini",
+    ".cfg": "ini",
+    ".conf": "ini",
+    ".properties": "ini",
+    ".md": "markdown",
+    ".mdx": "markdown",
+    ".rst": "markdown",
+    ".txt": "text",
+    ".csv": "text",
+    ".tsv": "text",
+}
+
+ALL_SCANNED_EXTENSIONS: Dict[str, str] = {**TREE_SITTER_EXTENSIONS, **STRUCTURED_EXTENSIONS}
+
+TEST_DIR_NAMES: Set[str] = {
+    "test", "tests", "testing", "testsuite", "__tests__", "spec", "specs", "fixtures",
+}
+
+SECRET_PATTERNS: List[Tuple[str, re.Pattern[str], str]] = [
+    ("SECRET_AWS_KEY", re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "Hardcoded AWS Access Key ID detected"),
+    ("SECRET_GITHUB_TOKEN", re.compile(r"\bgh[pousr]_[A-Za-z0-9_]{20,}\b"), "Hardcoded GitHub token detected"),
+    ("SECRET_OPENAI_KEY", re.compile(r"\bsk-(?:proj-|ant-api\d+-)?[A-Za-z0-9_-]{24,}\b"), "Hardcoded API secret key detected"),
+    ("SECRET_PRIVATE_KEY", re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----"), "Private cryptographic key committed in repository"),
+]
+
+HTML_VOID_TAGS: Set[str] = {
+    "area", "base", "br", "col", "embed", "hr", "img", "input",
+    "link", "meta", "param", "source", "track", "wbr",
+}
+
+MAX_FILE_BYTES = 1_500_000
+
+
+@dataclass
+class FileErrorRecord:
+    file_path: str
+    file_type: str
+    line: int
+    column: int
+    severity: str  # error | warning | info
+    category: str  # syntax | runtime | security | config | quality
+    rule_id: str
+    message: str
+    snippet: str = ""
+
+
+@dataclass
+class FileInventoryRecord:
+    file_path: str
+    file_type: str
+    size_bytes: int
+    line_count: Optional[int]
+    status: str  # scanned | binary | too_large | read_error
+    error_count: int = 0
+    warning_count: int = 0
+    functions_count: int = 0
+
+
+@dataclass
+class RepoScanReport:
+    files_scanned: int
+    file_types: Dict[str, int]
+    errors_by_type: Dict[str, int]
+    error_count: int
+    warning_count: int
+    inventory: List[FileInventoryRecord] = field(default_factory=list)
+    errors: List[FileErrorRecord] = field(default_factory=list)
+    polyglot_functions: List[Dict[str, Any]] = field(default_factory=list)
+
+
+def classify_file_type(rel_path: str) -> str:
+    """Classify any repository file into a concrete type label."""
+    p = Path(rel_path)
+    name_low = p.name.lower()
+    suffix = p.suffix.lower()
+
+    if name_low == "dockerfile" or name_low.startswith("dockerfile.") or suffix == ".dockerfile":
+        return "dockerfile"
+    if name_low == "makefile" or suffix == ".mk":
+        return "makefile"
+    if name_low == ".env" or name_low.startswith(".env."):
+        return "env"
+    if suffix in ALL_SCANNED_EXTENSIONS:
+        return ALL_SCANNED_EXTENSIONS[suffix]
+    if suffix in BINARY_EXTENSIONS:
+        return "binary"
+    if suffix:
+        return suffix.lstrip(".")
+    return "text"
+
+
+def _is_test_path(rel_path: str) -> bool:
+    p = Path(rel_path)
+    parts_low = [part.lower() for part in p.parts[:-1]]
+    name = p.name.lower()
+    if any(part in TEST_DIR_NAMES for part in parts_low):
+        return True
+    return (
+        name.startswith("test_")
+        or name.endswith("_test.py")
+        or name.endswith("_test.go")
+        or name.endswith("test.java")
+        or name.endswith("tests.java")
+        or ".test." in name
+        or ".spec." in name
+    )
+
+
+def _line_snippet(lines: Sequence[str], line_no: int) -> str:
+    if 1 <= line_no <= len(lines):
+        return lines[line_no - 1].strip()[:180]
+    return ""
+
+
+def _redact_match(text: str) -> str:
+    if len(text) <= 8:
+        return "[REDACTED]"
+    return f"{text[:4]}...{text[-2:]} [REDACTED]"
+
+
+# ---------------------------------------------------------------------------
+# Language & format specific error checkers
+# ---------------------------------------------------------------------------
+
+def _check_universal_text(rel_path: str, file_type: str, raw: bytes, errors: List[FileErrorRecord]) -> str:
+    """Decode bytes, check encoding/NUL corruption, merge conflict markers, and secrets."""
+    if b"\x00" in raw:
+        errors.append(
+            FileErrorRecord(
+                rel_path, file_type, 1, 1, "error", "syntax", "UNEXPECTED_NUL_BYTE",
+                "Unexpected NUL (0x00) byte inside non-binary text/source file.",
+            )
+        )
+
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        line_no = raw[: exc.start].count(b"\n") + 1
+        errors.append(
+            FileErrorRecord(
+                rel_path, file_type, line_no, 1, "error", "syntax", "UTF8_DECODE_ERROR",
+                f"Invalid UTF-8 byte sequence ({exc.reason}) at byte offset {exc.start}.",
+            )
+        )
+        text = raw.decode("utf-8", errors="replace")
+
+    lines = text.splitlines()
+    for idx, line in enumerate(lines, 1):
+        stripped = line.rstrip()
+        if stripped.startswith("<<<<<<< ") or stripped == "<<<<<<<" or stripped == "=======" or stripped.startswith(">>>>>>> "):
+            errors.append(
+                FileErrorRecord(
+                    rel_path, file_type, idx, 1, "error", "syntax", "GIT_CONFLICT_MARKER",
+                    f"Unresolved Git merge conflict marker ('{stripped[:16]}').",
+                    _line_snippet(lines, idx),
+                )
+            )
+        for rule_id, pat, msg in SECRET_PATTERNS:
+            m = pat.search(line)
+            if m:
+                redacted = line.replace(m.group(0), _redact_match(m.group(0))).strip()[:160]
+                errors.append(
+                    FileErrorRecord(
+                        rel_path, file_type, idx, m.start() + 1, "error", "security", rule_id,
+                        f"{msg}.",
+                        redacted,
+                    )
+                )
+    return text
+
+
+def _check_python(rel_path: str, text: str, lines: List[str], errors: List[FileErrorRecord]) -> None:
+    try:
+        tree = ast.parse(text, filename=rel_path)
+    except (SyntaxError, IndentationError, ValueError) as exc:
+        lineno = getattr(exc, "lineno", None) or 1
+        col = getattr(exc, "offset", None) or 1
+        msg = getattr(exc, "msg", None) or str(exc)
+        errors.append(
+            FileErrorRecord(
+                rel_path, "python", lineno, col, "error", "syntax", "PYTHON_SYNTAX_ERROR",
+                f"Python syntax error: {msg}",
+                _line_snippet(lines, lineno),
+            )
+        )
+        return
+
+    # Collect try/except spans handling ZeroDivisionError or broad ArithmeticError/Exception
+    zero_try_spans: List[Tuple[int, int]] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Try):
+            for h in node.handlers:
+                if h.type is None or _exc_matches_zero(h.type):
+                    zero_try_spans.append((node.lineno, getattr(node, "end_lineno", node.lineno)))
+
+        if isinstance(node, ast.ExceptHandler):
+            if node.type is None:
+                errors.append(
+                    FileErrorRecord(
+                        rel_path, "python", node.lineno, node.col_offset + 1, "warning", "quality", "BARE_EXCEPT",
+                        "Bare 'except:' catches BaseException including KeyboardInterrupt/SystemExit.",
+                        _line_snippet(lines, node.lineno),
+                    )
+                )
+            _check_unreachable_statements(rel_path, lines, node.body, errors)
+
+        if isinstance(node, ast.Try):
+            _check_unreachable_statements(rel_path, lines, node.body, errors)
+            _check_unreachable_statements(rel_path, lines, node.orelse, errors)
+            _check_unreachable_statements(rel_path, lines, node.finalbody, errors)
+
+        if isinstance(node, (ast.For, ast.AsyncFor, ast.While, ast.With, ast.AsyncWith)):
+            _check_unreachable_statements(rel_path, lines, node.body, errors)
+            if hasattr(node, "orelse"):
+                _check_unreachable_statements(rel_path, lines, node.orelse, errors)
+
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            for d in node.args.defaults + [x for x in node.args.kw_defaults if x is not None]:
+                if isinstance(d, (ast.List, ast.Dict, ast.Set)):
+                    errors.append(
+                        FileErrorRecord(
+                            rel_path, "python", d.lineno, d.col_offset + 1, "warning", "runtime", "MUTABLE_DEFAULT_ARG",
+                            f"Mutable default argument in '{node.name}()' shares state across calls.",
+                            _line_snippet(lines, d.lineno),
+                        )
+                    )
+            _check_unreachable_statements(rel_path, lines, node.body, errors)
+
+        if isinstance(node, ast.If):
+            _check_unreachable_statements(rel_path, lines, node.body, errors)
+            _check_unreachable_statements(rel_path, lines, node.orelse, errors)
+
+        if isinstance(node, ast.Dict):
+            seen_keys: Dict[Tuple[str, Any], int] = {}
+            for k in node.keys:
+                if isinstance(k, ast.Constant):
+                    ident = (type(k.value).__name__, k.value)
+                    if ident in seen_keys:
+                        errors.append(
+                            FileErrorRecord(
+                                rel_path, "python", k.lineno, k.col_offset + 1, "warning", "quality", "DUPLICATE_DICT_KEY",
+                                f"Duplicate dictionary key {k.value!r} overwrites entry at line {seen_keys[ident]}.",
+                                _line_snippet(lines, k.lineno),
+                            )
+                        )
+                    else:
+                        seen_keys[ident] = k.lineno
+
+        if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Div, ast.FloorDiv, ast.Mod)):
+            rhs = node.right
+            is_zero_literal = isinstance(rhs, ast.Constant) and isinstance(rhs.value, (int, float)) and rhs.value == 0
+            is_nonzero_const = isinstance(rhs, ast.Constant) and isinstance(rhs.value, (int, float)) and rhs.value != 0
+            in_zero_try = any(s <= node.lineno <= e for s, e in zero_try_spans)
+            if is_zero_literal and not in_zero_try:
+                errors.append(
+                    FileErrorRecord(
+                        rel_path, "python", node.lineno, node.col_offset + 1, "error", "runtime", "LITERAL_ZERO_DIVISION",
+                        "Division/modulo by literal zero will always raise ZeroDivisionError.",
+                        _line_snippet(lines, node.lineno),
+                    )
+                )
+            elif not is_nonzero_const and not in_zero_try and not _is_test_path(rel_path):
+                if not re.search(r"if\s+[^:\n]*(==\s*0|!=\s*0|not\s+[A-Za-z_]|>\s*0|<\s*0)", "\n".join(lines[max(0, node.lineno - 5): node.lineno])):
+                    errors.append(
+                        FileErrorRecord(
+                            rel_path, "python", node.lineno, node.col_offset + 1, "warning", "runtime", "UNGUARDED_DIVISION",
+                            "Division operation has no nearby zero check or ZeroDivisionError handler.",
+                            _line_snippet(lines, node.lineno),
+                        )
+                    )
+
+        if isinstance(node, ast.Call) and not _is_test_path(rel_path):
+            call_name = _call_qualname(node.func)
+            if call_name in ("eval", "exec"):
+                errors.append(
+                    FileErrorRecord(
+                        rel_path, "python", node.lineno, node.col_offset + 1, "error", "security", "DANGEROUS_EVAL_EXEC",
+                        f"Unsafe dynamic code execution via '{call_name}()'.",
+                        _line_snippet(lines, node.lineno),
+                    )
+                )
+            elif call_name in ("pickle.loads", "pickle.load"):
+                errors.append(
+                    FileErrorRecord(
+                        rel_path, "python", node.lineno, node.col_offset + 1, "warning", "security", "UNSAFE_DESERIALIZATION",
+                        f"'{call_name}()' can execute arbitrary code on untrusted input.",
+                        _line_snippet(lines, node.lineno),
+                    )
+                )
+            elif call_name.startswith("subprocess.") and any(
+                kw.arg == "shell" and isinstance(kw.value, ast.Constant) and kw.value.value is True
+                for kw in node.keywords
+            ):
+                errors.append(
+                    FileErrorRecord(
+                        rel_path, "python", node.lineno, node.col_offset + 1, "error", "security", "SUBPROCESS_SHELL_TRUE",
+                        f"'{call_name}(..., shell=True)' enables shell command injection.",
+                        _line_snippet(lines, node.lineno),
+                    )
+                )
+
+
+def _exc_matches_zero(exc_node: ast.AST) -> bool:
+    if isinstance(exc_node, ast.Name):
+        return exc_node.id in ("ZeroDivisionError", "ArithmeticError", "Exception")
+    if isinstance(exc_node, ast.Tuple):
+        return any(_exc_matches_zero(el) for el in exc_node.elts)
+    return False
+
+
+def _call_qualname(node: ast.AST) -> str:
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        prefix = _call_qualname(node.value)
+        return f"{prefix}.{node.attr}" if prefix else node.attr
+    return ""
+
+
+def _check_unreachable_statements(
+    rel_path: str, lines: List[str], stmts: Sequence[ast.stmt], errors: List[FileErrorRecord]
+) -> None:
+    terminated = False
+    for stmt in stmts:
+        if terminated:
+            errors.append(
+                FileErrorRecord(
+                    rel_path, "python", stmt.lineno, stmt.col_offset + 1, "warning", "quality", "UNREACHABLE_CODE",
+                    "Unreachable code detected after control-flow termination statement.",
+                    _line_snippet(lines, stmt.lineno),
+                )
+            )
+            break
+        if isinstance(stmt, (ast.Return, ast.Raise, ast.Break, ast.Continue)):
+            terminated = True
+
+
+def _collect_tree_sitter_syntax_errors(
+    rel_path: str,
+    file_type: str,
+    tree: Any,
+    lines: List[str],
+    errors: List[FileErrorRecord],
+    max_per_file: int = 12,
+) -> None:
+    """Walk a Tree-sitter parse tree to locate all ERROR and MISSING syntax nodes."""
+    reported_lines: Set[int] = set()
+
+    def walk(node: Any) -> None:
+        if len(reported_lines) >= max_per_file:
+            return
+        if node.type == "ERROR" or getattr(node, "is_missing", False):
+            ln = node.start_point[0] + 1
+            col = node.start_point[1] + 1
+            if ln not in reported_lines:
+                reported_lines.add(ln)
+                kind = "Missing expected token" if getattr(node, "is_missing", False) else "Syntax error in expression or statement"
+                errors.append(
+                    FileErrorRecord(
+                        rel_path, file_type, ln, col, "error", "syntax", f"{file_type.upper()}_SYNTAX_ERROR",
+                        f"{file_type.capitalize()} syntax error: {kind}.",
+                        _line_snippet(lines, ln),
+                    )
+                )
+            return  # Don't spam nested ERROR children for the same broken subtree
+        for child in node.children:
+            walk(child)
+
+    if tree.root_node.has_error:
+        walk(tree.root_node)
+
+
+def _check_tree_sitter_code(
+    rel_path: str,
+    file_type: str,
+    text: str,
+    lines: List[str],
+    ast_manager: ASTParserManager,
+    errors: List[FileErrorRecord],
+) -> None:
+    try:
+        tree = ast_manager.parse_source(text, file_type)
+        _collect_tree_sitter_syntax_errors(rel_path, file_type, tree, lines, errors)
+    except Exception as exc:
+        logger.debug("Tree-sitter parse failed for %s (%s): %s", rel_path, file_type, exc)
+
+    is_test = _is_test_path(rel_path)
+
+    if file_type in ("javascript", "typescript", "tsx") and not is_test:
+        for idx, line in enumerate(lines, 1):
+            if re.search(r"\bdebugger\s*;?", line):
+                errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "quality", "DEBUGGER_STATEMENT", "Leftover 'debugger' statement.", _line_snippet(lines, idx)))
+            if re.search(r"\b(?:eval|Function)\s*\(", line):
+                errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JS_DANGEROUS_EVAL", "Unsafe dynamic code evaluation via eval/Function.", _line_snippet(lines, idx)))
+            if "dangerouslySetInnerHTML" in line or re.search(r"\.innerHTML\s*=", line):
+                errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "security", "JS_XSS_INNERHTML", "Direct HTML injection hazard (innerHTML / dangerouslySetInnerHTML).", _line_snippet(lines, idx)))
+            if re.search(r"catch\s*(?:\([^)]*\))?\s*\{\s*\}", line):
+                errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "quality", "EMPTY_CATCH_BLOCK", "Empty catch block silently swallows errors.", _line_snippet(lines, idx)))
+
+    elif file_type == "java" and not is_test:
+        for idx, line in enumerate(lines, 1):
+            if re.search(r'catch\s*\([^)]+\)\s*\{\s*\}', line):
+                errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "quality", "EMPTY_CATCH_BLOCK", "Empty catch block silently discards exception.", _line_snippet(lines, idx)))
+            if re.search(r'==\s*"[^"]*"|"[^"]*"\s*==', line):
+                errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "runtime", "JAVA_STRING_IDENTITY_COMPARE", "String compared with '==' instead of '.equals()'.", _line_snippet(lines, idx)))
+            if "Runtime.getRuntime().exec(" in line:
+                errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_COMMAND_EXEC", "Direct OS command execution via Runtime.exec().", _line_snippet(lines, idx)))
+            if re.search(r"(?:^|[^/])/\s*0(?![.0-9xobA-Za-z_])", line):
+                errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "runtime", "LITERAL_ZERO_DIVISION", "Division by literal zero throws ArithmeticException.", _line_snippet(lines, idx)))
+
+    elif file_type == "go" and not is_test:
+        for idx, line in enumerate(lines, 1):
+            if re.search(r"if\s+err\s*!=\s*nil\s*\{\s*\}", line):
+                errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "quality", "GO_SWALLOWED_ERROR", "Empty 'if err != nil {}' block swallows error.", _line_snippet(lines, idx)))
+            if re.search(r"(?:^|[^/])/\s*0(?![.0-9xobA-Za-z_])", line):
+                errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "runtime", "LITERAL_ZERO_DIVISION", "Division by literal zero triggers panic.", _line_snippet(lines, idx)))
+
+    elif file_type == "rust" and not is_test:
+        for idx, line in enumerate(lines, 1):
+            if re.search(r"\b(?:panic|todo|unimplemented)!\s*\(", line):
+                errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "runtime", "RUST_PANIC_MACRO", "Macro triggers runtime panic/abort if reached.", _line_snippet(lines, idx)))
+            if ".unwrap()" in line:
+                errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "runtime", "RUST_UNCHECKED_UNWRAP", "Unchecked .unwrap() panics on None/Err.", _line_snippet(lines, idx)))
+            if re.search(r"\bunsafe\s*\{", line):
+                errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "info", "security", "RUST_UNSAFE_BLOCK", "Unsafe memory block requires manual soundness audit.", _line_snippet(lines, idx)))
+
+    elif file_type == "cpp" and not is_test:
+        for idx, line in enumerate(lines, 1):
+            m = re.search(r"\b(gets|strcpy|strcat|sprintf|vsprintf|system)\s*\(", line)
+            if m:
+                errors.append(FileErrorRecord(rel_path, file_type, idx, m.start() + 1, "error", "security", "CPP_UNSAFE_FUNCTION", f"Unsafe C/C++ function '{m.group(1)}()' risks buffer overflow or command injection.", _line_snippet(lines, idx)))
+
+
+def _strip_jsonc_comments(text: str) -> str:
+    """Strip // and /* */ comments outside JSON strings for .jsonc/tsconfig support."""
+    out: List[str] = []
+    i = 0
+    n = len(text)
+    in_str = False
+    while i < n:
+        ch = text[i]
+        if in_str:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                out.append(text[i + 1])
+                i += 2
+                continue
+            if ch == '"':
+                in_str = False
+            i += 1
+        elif ch == '"':
+            in_str = True
+            out.append(ch)
+            i += 1
+        elif text.startswith("//", i):
+            while i < n and text[i] != "\n":
+                i += 1
+        elif text.startswith("/*", i):
+            i += 2
+            while i < n and not text.startswith("*/", i):
+                if text[i] == "\n":
+                    out.append("\n")
+                i += 1
+            i += 2
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
+def _check_json(rel_path: str, text: str, lines: List[str], errors: List[FileErrorRecord]) -> None:
+    candidate = _strip_jsonc_comments(text) if (rel_path.endswith(".jsonc") or Path(rel_path).name.startswith("tsconfig")) else text
+    dup_keys: List[str] = []
+
+    def check_pairs(pairs: List[Tuple[str, Any]]) -> Dict[str, Any]:
+        obj: Dict[str, Any] = {}
+        for k, v in pairs:
+            if k in obj and k not in dup_keys:
+                dup_keys.append(k)
+            obj[k] = v
+        return obj
+
+    try:
+        json.loads(candidate, object_pairs_hook=check_pairs)
+    except json.JSONDecodeError as exc:
+        errors.append(
+            FileErrorRecord(
+                rel_path, "json", exc.lineno, exc.colno, "error", "syntax", "JSON_SYNTAX_ERROR",
+                f"Invalid JSON: {exc.msg}",
+                _line_snippet(lines, exc.lineno),
+            )
+        )
+        return
+
+    for key in dup_keys[:5]:
+        errors.append(
+            FileErrorRecord(
+                rel_path, "json", 1, 1, "warning", "config", "JSON_DUPLICATE_KEY",
+                f"Duplicate JSON object key '{key}' silently overwrites earlier value.",
+            )
+        )
+
+
+def _check_yaml(rel_path: str, text: str, lines: List[str], errors: List[FileErrorRecord]) -> None:
+    try:
+        docs = list(yaml.safe_load_all(text))
+    except yaml.YAMLError as exc:
+        mark = getattr(exc, "problem_mark", None)
+        ln = (mark.line + 1) if mark else 1
+        col = (mark.column + 1) if mark else 1
+        msg = getattr(exc, "problem", None) or str(exc)
+        errors.append(
+            FileErrorRecord(
+                rel_path, "yaml", ln, col, "error", "syntax", "YAML_SYNTAX_ERROR",
+                f"Invalid YAML: {msg}",
+                _line_snippet(lines, ln),
+            )
+        )
+        return
+
+    norm = rel_path.replace("\\", "/")
+    if norm.startswith(".github/workflows/"):
+        for doc in docs:
+            if isinstance(doc, dict):
+                if "jobs" not in doc:
+                    errors.append(FileErrorRecord(rel_path, "yaml", 1, 1, "error", "config", "WORKFLOW_MISSING_JOBS", "GitHub Actions workflow is missing required 'jobs' mapping."))
+                if "on" not in doc and True not in doc:
+                    errors.append(FileErrorRecord(rel_path, "yaml", 1, 1, "warning", "config", "WORKFLOW_MISSING_TRIGGER", "GitHub Actions workflow has no 'on:' trigger."))
+        for idx, line in enumerate(lines, 1):
+            if "run:" in line and "${{" in line and "github.event." in line:
+                errors.append(FileErrorRecord(rel_path, "yaml", idx, 1, "error", "security", "WORKFLOW_SCRIPT_INJECTION", "Potential workflow script injection via '${{ github.event.* }}' inside run command.", _line_snippet(lines, idx)))
+
+
+def _check_toml(rel_path: str, text: str, lines: List[str], errors: List[FileErrorRecord]) -> None:
+    try:
+        tomllib.loads(text)
+    except tomllib.TOMLDecodeError as exc:
+        msg = str(exc)
+        m = re.search(r"at line (\d+), column (\d+)", msg)
+        ln = int(m.group(1)) if m else 1
+        col = int(m.group(2)) if m else 1
+        errors.append(
+            FileErrorRecord(
+                rel_path, "toml", ln, col, "error", "syntax", "TOML_SYNTAX_ERROR",
+                f"Invalid TOML: {msg}",
+                _line_snippet(lines, ln),
+            )
+        )
+
+
+def _check_xml(rel_path: str, text: str, lines: List[str], errors: List[FileErrorRecord]) -> None:
+    if "<!ENTITY" in text:
+        errors.append(FileErrorRecord(rel_path, "xml", 1, 1, "warning", "security", "XML_ENTITY_DECLARATION", "XML document contains custom ENTITY declarations (potential XXE hazard)."))
+        return
+    try:
+        ET.fromstring(text)
+    except ET.ParseError as exc:
+        ln, col = getattr(exc, "position", (1, 1))
+        errors.append(
+            FileErrorRecord(
+                rel_path, "xml", ln, col + 1, "error", "syntax", "XML_SYNTAX_ERROR",
+                f"Malformed XML: {exc}",
+                _line_snippet(lines, ln),
+            )
+        )
+
+
+class _StrictHTMLTagChecker(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.stack: List[Tuple[str, int, int]] = []
+        self.issues: List[Tuple[int, int, str]] = []
+
+    def handle_starttag(self, tag: str, attrs: List[Tuple[str, Optional[str]]]) -> None:
+        t = tag.lower()
+        ln, col = self.getpos()
+        for k, v in attrs:
+            if k and v and k.lower() in ("href", "src") and v.strip().lower().startswith("javascript:"):
+                self.issues.append((ln, col + 1, f"Dangerous 'javascript:' URI in <{t} {k}=...>"))
+        if t not in HTML_VOID_TAGS:
+            self.stack.append((t, ln, col + 1))
+
+    def handle_endtag(self, tag: str) -> None:
+        t = tag.lower()
+        ln, col = self.getpos()
+        if t in HTML_VOID_TAGS:
+            return
+        if not self.stack:
+            self.issues.append((ln, col + 1, f"Unexpected closing </{t}> tag with no matching opening tag."))
+            return
+        if self.stack[-1][0] == t:
+            self.stack.pop()
+            return
+        # Check if opening tag exists higher in stack
+        for idx in range(len(self.stack) - 1, -1, -1):
+            if self.stack[idx][0] == t:
+                unclosed = self.stack[idx + 1:]
+                self.stack = self.stack[:idx]
+                for utag, uln, ucol in unclosed:
+                    self.issues.append((uln, ucol, f"Unclosed <{utag}> tag before </{t}> at line {ln}."))
+                return
+        self.issues.append((ln, col + 1, f"Unexpected closing </{t}> tag; expected </{self.stack[-1][0]}>."))
+
+
+def _check_html(rel_path: str, text: str, lines: List[str], errors: List[FileErrorRecord]) -> None:
+    parser = _StrictHTMLTagChecker()
+    try:
+        parser.feed(text)
+        parser.close()
+    except Exception as exc:
+        errors.append(FileErrorRecord(rel_path, "html", 1, 1, "error", "syntax", "HTML_PARSE_ERROR", f"HTML parse failure: {exc}"))
+        return
+
+    for ln, col, msg in parser.issues[:10]:
+        sev = "warning" if "javascript:" in msg else "error"
+        cat = "security" if "javascript:" in msg else "syntax"
+        errors.append(FileErrorRecord(rel_path, "html", ln, col, sev, cat, "HTML_STRUCTURE_ERROR", msg, _line_snippet(lines, ln)))
+    for utag, uln, ucol in parser.stack[:5]:
+        errors.append(FileErrorRecord(rel_path, "html", uln, ucol, "error", "syntax", "HTML_UNCLOSED_TAG", f"Unclosed <{utag}> tag reaches end of file.", _line_snippet(lines, uln)))
+
+
+def _check_ini(rel_path: str, text: str, lines: List[str], errors: List[FileErrorRecord]) -> None:
+    # `.properties` files do not require INI [section] headers
+    candidate = text if not rel_path.endswith(".properties") else f"[DEFAULT]\n{text}"
+    cp = configparser.ConfigParser(interpolation=None)
+    try:
+        cp.read_string(candidate)
+    except configparser.Error as exc:
+        ln = getattr(exc, "lineno", None) or 1
+        errors.append(FileErrorRecord(rel_path, "ini", ln, 1, "error", "syntax", "INI_SYNTAX_ERROR", f"Config syntax error: {exc.message}", _line_snippet(lines, ln)))
+
+
+def _check_css(rel_path: str, text: str, lines: List[str], errors: List[FileErrorRecord]) -> None:
+    brace_depth = 0
+    open_stack: List[int] = []
+    i = 0
+    n = len(text)
+    line = 1
+    in_comment_line: Optional[int] = None
+    in_quote: Optional[str] = None
+
+    while i < n:
+        ch = text[i]
+        if ch == "\n":
+            line += 1
+        if in_comment_line is not None:
+            if text.startswith("*/", i):
+                in_comment_line = None
+                i += 2
+                continue
+            i += 1
+            continue
+        if in_quote is not None:
+            if ch == "\\":
+                i += 2
+                continue
+            if ch == in_quote:
+                in_quote = None
+            i += 1
+            continue
+        if text.startswith("/*", i):
+            in_comment_line = line
+            i += 2
+            continue
+        if ch in ('"', "'"):
+            in_quote = ch
+        elif ch == "{":
+            brace_depth += 1
+            open_stack.append(line)
+        elif ch == "}":
+            if brace_depth == 0:
+                errors.append(FileErrorRecord(rel_path, "css", line, 1, "error", "syntax", "CSS_UNMATCHED_BRACE", "Unexpected closing '}' brace in stylesheet.", _line_snippet(lines, line)))
+            else:
+                brace_depth -= 1
+                open_stack.pop()
+        i += 1
+
+    if in_comment_line is not None:
+        errors.append(FileErrorRecord(rel_path, "css", in_comment_line, 1, "error", "syntax", "CSS_UNCLOSED_COMMENT", "Unclosed '/*' comment block in stylesheet.", _line_snippet(lines, in_comment_line)))
+    if open_stack:
+        errors.append(FileErrorRecord(rel_path, "css", open_stack[-1], 1, "error", "syntax", "CSS_UNCLOSED_BRACE", "Unclosed '{' block in stylesheet.", _line_snippet(lines, open_stack[-1])))
+
+
+def _check_sql(rel_path: str, text: str, lines: List[str], errors: List[FileErrorRecord]) -> None:
+    paren_stack: List[int] = []
+    in_single = False
+    single_start = 1
+    for ln_no, line in enumerate(lines, 1):
+        stripped = line.strip()
+        if stripped.startswith("--"):
+            continue
+        i = 0
+        while i < len(line):
+            ch = line[i]
+            if in_single:
+                if ch == "'":
+                    if i + 1 < len(line) and line[i + 1] == "'":
+                        i += 2
+                        continue
+                    in_single = False
+            else:
+                if line.startswith("--", i):
+                    break
+                if ch == "'":
+                    in_single = True
+                    single_start = ln_no
+                elif ch == "(":
+                    paren_stack.append(ln_no)
+                elif ch == ")":
+                    if not paren_stack:
+                        errors.append(FileErrorRecord(rel_path, "sql", ln_no, i + 1, "error", "syntax", "SQL_UNMATCHED_PAREN", "Unexpected closing ')' in SQL script.", _line_snippet(lines, ln_no)))
+                    else:
+                        paren_stack.pop()
+            i += 1
+
+    if in_single:
+        errors.append(FileErrorRecord(rel_path, "sql", single_start, 1, "error", "syntax", "SQL_UNCLOSED_STRING", "Unterminated SQL string literal.", _line_snippet(lines, single_start)))
+    if paren_stack:
+        errors.append(FileErrorRecord(rel_path, "sql", paren_stack[-1], 1, "error", "syntax", "SQL_UNCLOSED_PAREN", "Unclosed '(' parenthesis in SQL script.", _line_snippet(lines, paren_stack[-1])))
+
+    # Flag DELETE/UPDATE statements missing a WHERE clause
+    for stmt in re.split(r";", text):
+        s_clean = re.sub(r"\s+", " ", stmt).strip()
+        up = s_clean.upper()
+        if (up.startswith("DELETE FROM ") or up.startswith("UPDATE ")) and " WHERE " not in up:
+            errors.append(FileErrorRecord(rel_path, "sql", 1, 1, "warning", "runtime", "SQL_UNBOUNDED_MUTATION", "SQL DELETE/UPDATE statement has no WHERE clause and mutates every row.", s_clean[:120]))
+
+
+def _check_shell(rel_path: str, lines: List[str], errors: List[FileErrorRecord]) -> None:
+    for idx, line in enumerate(lines, 1):
+        s = line.strip()
+        if not s or s.startswith("#"):
+            continue
+        if re.search(r"\b(?:curl|wget)\b[^\n|]*\|\s*(?:sudo\s+)?(?:sh|bash|zsh)\b", s):
+            errors.append(FileErrorRecord(rel_path, "shell", idx, 1, "error", "security", "SHELL_PIPE_TO_SHELL", "Piping remote download directly to shell executes unverified code.", s[:160]))
+        if re.search(r"\brm\s+-[^\n]*r[^\n]*f[^\n]*\s+/\s*(?:$|;)", s):
+            errors.append(FileErrorRecord(rel_path, "shell", idx, 1, "error", "runtime", "SHELL_ROOT_DELETE", "Destructive 'rm -rf /' pattern detected.", s[:160]))
+
+
+def _check_dockerfile(rel_path: str, lines: List[str], errors: List[FileErrorRecord]) -> None:
+    has_from = False
+    for idx, line in enumerate(lines, 1):
+        s = line.strip()
+        if not s or s.startswith("#"):
+            continue
+        if s.upper().startswith("FROM "):
+            has_from = True
+            if ":latest" in s.lower():
+                errors.append(FileErrorRecord(rel_path, "dockerfile", idx, 1, "warning", "config", "DOCKER_UNPINNED_LATEST", "Base image uses mutable ':latest' tag instead of pinned digest/version.", s[:160]))
+        if "chmod 777" in s:
+            errors.append(FileErrorRecord(rel_path, "dockerfile", idx, 1, "warning", "security", "DOCKER_WORLD_WRITABLE", "Avoid 'chmod 777' in container image builds.", s[:160]))
+    if not has_from and any(ln.strip() and not ln.strip().startswith("#") for ln in lines):
+        errors.append(FileErrorRecord(rel_path, "dockerfile", 1, 1, "error", "syntax", "DOCKER_MISSING_FROM", "Dockerfile does not contain a 'FROM' base image instruction."))
+
+
+def detect_file_errors(
+    rel_path: str,
+    raw: bytes,
+    ast_manager: Optional[ASTParserManager] = None,
+) -> Tuple[str, int, List[FileErrorRecord]]:
+    """Read raw file bytes of any file type, return (file_type, line_count, errors)."""
+    file_type = classify_file_type(rel_path)
+    errors: List[FileErrorRecord] = []
+    text = _check_universal_text(rel_path, file_type, raw, errors)
+    lines = text.splitlines()
+
+    if file_type == "python":
+        _check_python(rel_path, text, lines, errors)
+    elif file_type in ("javascript", "typescript", "tsx", "java", "go", "rust", "cpp"):
+        mgr = ast_manager or ASTParserManager()
+        _check_tree_sitter_code(rel_path, file_type, text, lines, mgr, errors)
+    elif file_type == "json":
+        _check_json(rel_path, text, lines, errors)
+    elif file_type == "yaml":
+        _check_yaml(rel_path, text, lines, errors)
+    elif file_type == "toml":
+        _check_toml(rel_path, text, lines, errors)
+    elif file_type == "xml":
+        _check_xml(rel_path, text, lines, errors)
+    elif file_type == "html":
+        _check_html(rel_path, text, lines, errors)
+    elif file_type == "ini":
+        _check_ini(rel_path, text, lines, errors)
+    elif file_type == "css":
+        _check_css(rel_path, text, lines, errors)
+    elif file_type == "sql":
+        _check_sql(rel_path, text, lines, errors)
+    elif file_type == "shell":
+        _check_shell(rel_path, lines, errors)
+    elif file_type == "dockerfile":
+        _check_dockerfile(rel_path, lines, errors)
+
+    return file_type, len(lines), errors
+
+
+def _polyglot_reasons(
+    feats: Dict[str, float],
+    file_error_count: int,
+    file_commits: int,
+) -> List[Dict[str, float]]:
+    reasons: List[Dict[str, float]] = []
+    if feats["cyclomatic_complexity"] >= 6:
+        reasons.append({"feature": "cyclomatic_complexity", "label": "High complexity", "impact": round(min(1.5, feats["cyclomatic_complexity"] * 0.12), 2)})
+    if feats["max_nesting_depth"] >= 3:
+        reasons.append({"feature": "max_nesting_depth", "label": "Deep nesting", "impact": round(min(1.2, feats["max_nesting_depth"] * 0.25), 2)})
+    if feats["lines_of_code"] >= 35:
+        reasons.append({"feature": "lines_of_code", "label": "Long function", "impact": round(min(1.0, feats["lines_of_code"] * 0.015), 2)})
+    if feats["num_branches"] >= 2 and feats["has_exception_handling"] == 0:
+        reasons.append({"feature": "has_exception_handling", "label": "No error handling across branches", "impact": 0.45})
+    if file_error_count > 0:
+        reasons.append({"feature": "file_errors", "label": f"{file_error_count} file error(s) detected", "impact": round(min(1.4, 0.35 * file_error_count), 2)})
+    if file_commits >= 5:
+        reasons.append({"feature": "file_changes", "label": f"Changed in {file_commits} commits", "impact": round(min(0.9, file_commits * 0.06), 2)})
+    reasons.sort(key=lambda r: -r["impact"])
+    return reasons[:3]
+
+
+def _polyglot_probability(feats: Dict[str, float], file_error_count: int, fn_error_count: int, file_commits: int) -> float:
+    """Heuristic static+churn probability in [0.01, 0.92] for languages outside Python risk_v2."""
+    raw = (
+        0.015
+        + 0.008 * max(0.0, feats["cyclomatic_complexity"] - 1.0)
+        + 0.012 * feats["max_nesting_depth"]
+        + 0.0012 * feats["lines_of_code"]
+        + (0.04 if feats["num_branches"] >= 2 and feats["has_exception_handling"] == 0 else 0.0)
+        + 0.08 * min(fn_error_count, 3)
+        + 0.025 * min(file_error_count, 4)
+        + 0.004 * min(file_commits, 15)
+    )
+    return round(min(0.92, max(0.01, raw)), 4)
+
+
+def extract_polyglot_functions(
+    repo: Path,
+    text_files: Sequence[Tuple[str, str, str]],  # (rel_path, file_type, text)
+    errors_by_file: Dict[str, List[FileErrorRecord]],
+    commit_counts_by_file: Optional[Dict[str, int]] = None,
+    ast_manager: Optional[ASTParserManager] = None,
+    skip_languages: Optional[Set[str]] = None,
+) -> List[Dict[str, Any]]:
+    """Extract & score functions across JS, TS, TSX, Java, Go, Rust, C/C++ (and Python fallback)."""
+    mgr = ast_manager or ASTParserManager()
+    extractor = CodeRiskFeatureExtractor()
+    commit_counts_by_file = commit_counts_by_file or {}
+    skip_languages = skip_languages or set()
+    rows: List[Dict[str, Any]] = []
+
+    for rel_path, file_type, text in text_files:
+        if file_type in skip_languages or not mgr.is_language_supported(file_type):
+            continue
+        if _is_test_path(rel_path):
+            continue
+        try:
+            units = mgr.extract_units(text, file_type, rel_path, str(repo), "HEAD")
+        except Exception as exc:
+            logger.debug("Skipping AST unit extraction for %s: %s", rel_path, exc)
+            continue
+
+        file_errs = errors_by_file.get(rel_path, [])
+        file_commits = commit_counts_by_file.get(rel_path, 0)
+
+        for u in units:
+            if u.unit_type not in (CodeUnitType.FUNCTION, CodeUnitType.METHOD, CodeUnitType.ASYNC_FUNCTION, "function", "method", "async_function"):
+                continue
+            feats = extractor._compute_code_features(u.source_code, file_type)
+            fn_errs = [e for e in file_errs if u.start_line <= e.line <= u.end_line]
+            prob = _polyglot_probability(feats, len(file_errs), len(fn_errs), file_commits)
+            rows.append({
+                "file_path": rel_path,
+                "function": u.name,
+                "language": file_type,
+                "start_line": u.start_line,
+                "end_line": u.end_line,
+                "lines_of_code": max(1, int(feats["lines_of_code"])),
+                "probability": prob,
+                "score": 0.0,  # filled once normalized across repo
+                "reasons": _polyglot_reasons(feats, len(fn_errs) or len(file_errs), file_commits),
+                "past_fixes": 0,
+                "scoring_mode": "polyglot_static",
+            })
+
+    if rows:
+        probs = sorted(r["probability"] for r in rows)
+        n = len(probs)
+        for r in rows:
+            # Stable percentile rank in [0.1, 10.0]
+            rank = sum(1 for p in probs if p <= r["probability"])
+            r["score"] = round(10.0 * rank / n, 1)
+
+    return rows
+
+
+def scan_repository_all_files(
+    repo: Path,
+    skip_polyglot_languages: Optional[Set[str]] = None,
+    commit_counts_by_file: Optional[Dict[str, int]] = None,
+) -> RepoScanReport:
+    """Walk every file in ``repo``, classify file types, identify errors, and extract polyglot functions."""
+    repo = Path(repo).resolve()
+    ast_mgr = ASTParserManager()
+    file_types: Counter = Counter()
+    errors_by_type: Counter = Counter()
+    inventory: List[FileInventoryRecord] = []
+    all_errors: List[FileErrorRecord] = []
+    errors_by_file: Dict[str, List[FileErrorRecord]] = defaultdict(list)
+    parsed_text_files: List[Tuple[str, str, str]] = []
+
+    for root, dirs, files in os.walk(repo):
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_SCAN_DIRS)
+        for name in sorted(files):
+            path = Path(root) / name
+            try:
+                rel = path.relative_to(repo).as_posix()
+            except ValueError:
+                continue
+
+            if path.is_symlink():
+                inventory.append(FileInventoryRecord(rel, classify_file_type(rel), 0, None, "read_error"))
+                continue
+
+            try:
+                size = path.stat().st_size
+            except OSError:
+                inventory.append(FileInventoryRecord(rel, classify_file_type(rel), 0, None, "read_error"))
+                continue
+
+            ftype = classify_file_type(rel)
+            if ftype == "binary":
+                file_types["binary"] += 1
+                inventory.append(FileInventoryRecord(rel, "binary", size, None, "binary"))
+                continue
+
+            if size > MAX_FILE_BYTES:
+                file_types[ftype] += 1
+                inventory.append(FileInventoryRecord(rel, ftype, size, None, "too_large"))
+                continue
+
+            try:
+                raw = path.read_bytes()
+            except OSError as exc:
+                file_types[ftype] += 1
+                all_errors.append(FileErrorRecord(rel, ftype, 1, 1, "error", "config", "FILE_READ_ERROR", f"Unable to read file: {exc}"))
+                inventory.append(FileInventoryRecord(rel, ftype, size, None, "read_error", error_count=1))
+                continue
+
+            # Detect binary files with unusual extensions by inspecting leading bytes for NUL
+            sample = raw[:8192]
+            if b"\x00" in sample and ftype not in ALL_SCANNED_EXTENSIONS.values() and ftype not in ("dockerfile", "makefile", "env"):
+                file_types["binary"] += 1
+                inventory.append(FileInventoryRecord(rel, "binary", size, None, "binary"))
+                continue
+
+            detected_type, line_count, file_errs = detect_file_errors(rel, raw, ast_manager=ast_mgr)
+            file_types[detected_type] += 1
+            text = raw.decode("utf-8", errors="replace")
+            if ast_mgr.is_language_supported(detected_type):
+                parsed_text_files.append((rel, detected_type, text))
+
+            for e in file_errs:
+                all_errors.append(e)
+                errors_by_file[rel].append(e)
+                if e.severity == "error":
+                    errors_by_type[detected_type] += 1
+
+            err_c = sum(1 for e in file_errs if e.severity == "error")
+            warn_c = sum(1 for e in file_errs if e.severity == "warning")
+            inventory.append(
+                FileInventoryRecord(
+                    file_path=rel,
+                    file_type=detected_type,
+                    size_bytes=size,
+                    line_count=line_count,
+                    status="scanned",
+                    error_count=err_c,
+                    warning_count=warn_c,
+                )
+            )
+
+    polyglot_fns = extract_polyglot_functions(
+        repo=repo,
+        text_files=parsed_text_files,
+        errors_by_file=errors_by_file,
+        commit_counts_by_file=commit_counts_by_file,
+        ast_manager=ast_mgr,
+        skip_languages=skip_polyglot_languages,
+    )
+
+    fn_counts = Counter(f["file_path"] for f in polyglot_fns)
+    for rec in inventory:
+        rec.functions_count = fn_counts.get(rec.file_path, 0)
+
+    error_count = sum(1 for e in all_errors if e.severity == "error")
+    warning_count = sum(1 for e in all_errors if e.severity == "warning")
+
+    return RepoScanReport(
+        files_scanned=len(inventory),
+        file_types=dict(sorted(file_types.items(), key=lambda kv: (-kv[1], kv[0]))),
+        errors_by_type=dict(sorted(errors_by_type.items(), key=lambda kv: (-kv[1], kv[0]))),
+        error_count=error_count,
+        warning_count=warning_count,
+        inventory=inventory,
+        errors=all_errors,
+        polyglot_functions=polyglot_fns,
+    )

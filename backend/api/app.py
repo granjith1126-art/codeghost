@@ -94,6 +94,60 @@ def function_detail(scan_id: str, fid: int):
         raise HTTPException(404, "function not found")
 
 
+@app.get("/api/scans/{scan_id}/errors")
+def list_scan_errors(
+    scan_id: str,
+    severity: str = "",
+    file_type: str = "",
+    q: str = "",
+    limit: int = 200,
+):
+    try:
+        scan = svc().get(scan_id)
+    except KeyError:
+        raise HTTPException(404, "scan not found")
+    items = scan.file_errors or []
+    if severity:
+        sev_low = severity.lower()
+        items = [e for e in items if str(e.get("severity", "")).lower() == sev_low]
+    if file_type:
+        ft_low = file_type.lower()
+        items = [e for e in items if str(e.get("file_type", "")).lower() == ft_low]
+    if q:
+        ql = q.lower()
+        items = [
+            e for e in items
+            if ql in str(e.get("file_path", "")).lower()
+            or ql in str(e.get("message", "")).lower()
+            or ql in str(e.get("rule_id", "")).lower()
+        ]
+    return {"total": len(items), "items": items[: max(1, min(limit, 1000))]}
+
+
+@app.get("/api/scans/{scan_id}/files")
+def list_scan_files(
+    scan_id: str,
+    file_type: str = "",
+    only_errors: bool = False,
+    q: str = "",
+    limit: int = 500,
+):
+    try:
+        scan = svc().get(scan_id)
+    except KeyError:
+        raise HTTPException(404, "scan not found")
+    items = scan.all_files or []
+    if file_type:
+        ft_low = file_type.lower()
+        items = [f for f in items if str(f.get("file_type", "")).lower() == ft_low]
+    if only_errors:
+        items = [f for f in items if (f.get("error_count", 0) or f.get("warning_count", 0))]
+    if q:
+        ql = q.lower()
+        items = [f for f in items if ql in str(f.get("file_path", "")).lower()]
+    return {"total": len(items), "items": items[: max(1, min(limit, 2000))]}
+
+
 @app.post("/api/scans/{scan_id}/heal", status_code=202)
 def start_heal(scan_id: str):
     try:

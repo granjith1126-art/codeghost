@@ -49,7 +49,7 @@ def product_functions(workdir: Path) -> List[tuple]:
     """(relative path, span) for every product function in the project."""
     out = []
     for path in sorted(Path(workdir).rglob("*.py")):
-        rel = str(path.relative_to(workdir))
+        rel = path.relative_to(workdir).as_posix()
         if is_product_python_file(rel) and "/." not in f"/{rel}":
             for span in extract_function_spans(path.read_text(encoding="utf-8", errors="replace")):
                 out.append((rel, span))
@@ -73,7 +73,10 @@ def localize(
     risk_scores = risk_scores or {}
     seen = set()
     suspects: List[Suspect] = []
-    product_frames = [f for f in failure.frames if not f.file.startswith("/") and is_product_python_file(f.file)]
+    product_frames = [
+        f for f in failure.frames
+        if not Path(f.file).is_absolute() and not f.file.startswith("/") and is_product_python_file(f.file)
+    ]
     for depth, frame in enumerate(reversed(product_frames)):
         span = _span_at(workdir, frame.file, frame.line)
         if span is None or (frame.file, span.qualname) in seen:

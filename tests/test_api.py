@@ -82,3 +82,36 @@ def test_heal_endpoint_runs_loop(client, repo):
             break
         time.sleep(0.3)
     assert heal["status"] == "already_passing"  # fixture project has no failing tests
+
+
+def test_polyglot_non_python_repo_scans_all_file_types_and_errors(client, tmp_path):
+    """Non-Python repos must scan every file type, extract polyglot functions, and report all errors."""
+    import subprocess
+
+    poly = tmp_path / "poly_app"
+    poly.mkdir()
+    (poly / "app.ts").write_text(
+        "export function compute(x: number): number {\n  if (x > 0) { return x * 2; }\n  return 0;\n}\n",
+        encoding="utf-8",
+    )
+    (poly / "broken.json").write_text('{"port": }', encoding="utf-8")
+    (poly / "index.html").write_text("<div><p>oops</div>", encoding="utf-8")
+    subprocess.run(["git", "-C", str(poly), "init", "-q"], check=True)
+    subprocess.run(["git", "-C", str(poly), "config", "user.name", "Test"], check=True)
+    subprocess.run(["git", "-C", str(poly), "config", "user.email", "test@local"], check=True)
+    subprocess.run(["git", "-C", str(poly), "add", "."], check=True)
+    subprocess.run(["git", "-C", str(poly), "commit", "-q", "-m", "init"], check=True)
+
+    scan_id = client.post("/api/scans", json={"repo_url": str(poly)}).json()["id"]
+    scan = wait_done(client, scan_id)
+    assert scan["status"] == "done"
+    assert scan["summary"]["functions"] >= 1
+    assert scan["summary"]["errors_total"] >= 2
+    assert "json" in scan["file_types"] and "typescript" in scan["file_types"] and "html" in scan["file_types"]
+
+    errs = client.get(f"/api/scans/{scan_id}/errors").json()
+    rule_ids = {e["rule_id"] for e in errs["items"]}
+    assert {"JSON_SYNTAX_ERROR", "HTML_STRUCTURE_ERROR"} <= rule_ids
+
+    files_inv = client.get(f"/api/scans/{scan_id}/files").json()
+    assert files_inv["total"] == 3

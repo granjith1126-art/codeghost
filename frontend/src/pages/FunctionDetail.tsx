@@ -86,6 +86,20 @@ export default function FunctionDetail() {
           </Card>
 
           <Card className="flex flex-col gap-3 p-6">
+            <h2 className="m-0 font-display text-xl">Detected issues in function ({fn.file_errors?.length ?? 0})</h2>
+            {(!fn.file_errors || fn.file_errors.length === 0) ? (
+              <p className="m-0 text-dim">No static, syntax, or security errors detected inside lines {fn.start_line}–{fn.end_line}.</p>
+            ) : (
+              fn.file_errors.map((er, i) => (
+                <div key={i} className="flex flex-col gap-1 rounded-[12px] border border-high/30 bg-high/8 p-3 text-sm">
+                  <span className="font-mono text-xs text-high-2">Line {er.line} · {er.rule_id} ({er.severity})</span>
+                  <span className="text-fg">{er.message}</span>
+                </div>
+              ))
+            )}
+          </Card>
+
+          <Card className="flex flex-col gap-3 p-6">
             <h2 className="m-0 font-display text-xl">Change history</h2>
             {fn.history.length === 0 && <p className="m-0 text-dim">No recorded changes to this function.</p>}
             {fn.history.slice(0, 6).map((h) => {

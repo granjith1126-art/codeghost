@@ -67,7 +67,7 @@ def parse_java_frames(traceback_text: str) -> List[PolyglotFrame]:
 
 def _find_file_by_name(workdir: Path, simple_name: str) -> List[Path]:
     """All files under workdir whose name matches ``simple_name`` (a trace only gives e.g. 'Bar.java')."""
-    return sorted(p for p in workdir.rglob(simple_name) if "/." not in f"/{p.relative_to(workdir)}")
+    return sorted(p for p in workdir.rglob(simple_name) if "/." not in f"/{p.relative_to(workdir).as_posix()}")
 
 
 def _span_at(source: str, language: str, line: int) -> Optional[FunctionSpan]:
@@ -126,7 +126,7 @@ def localize_java(
     frames = parse_java_frames(failure.traceback)
     for depth, frame in enumerate(reversed(frames)):
         for path in _find_file_by_name(workdir, frame.file_hint):
-            rel = str(path.relative_to(workdir))
+            rel = path.relative_to(workdir).as_posix()
             if not is_product_file("java", rel):
                 continue
             source = path.read_text(encoding="utf-8", errors="replace")
@@ -144,7 +144,7 @@ def localize_java(
         # product method on the stack -- fall back to what the test calls.
         wanted = called_method_names("java", test_source)
         for path in workdir.rglob("*.java"):
-            rel = str(path.relative_to(workdir))
+            rel = path.relative_to(workdir).as_posix()
             if not is_product_file("java", rel):
                 continue
             source = path.read_text(encoding="utf-8", errors="replace")
