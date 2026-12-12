@@ -55,3 +55,6 @@ backend/data/patches/*.patch
 # Environment variables
 .env
 
+
+# Risk model v2 dataset cache (rebuilt by scripts/run_risk_benchmark.py)
+backend/data/risk_v2/
