@@ -10,11 +10,12 @@ import subprocess
 import threading
 import time
 import uuid
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional
 
+from backend.analysis.universal_scanner import scan_repository_all_files
 from backend.healing.languages import SUPPORTED_FOR_HEALING, UNSUPPORTED_LANGUAGE_MESSAGE, detect_language
 from backend.risk.history_miner import identity_path, mine_change_events
 from backend.risk.scoring import score_repository
@@ -46,6 +47,9 @@ class Scan:
     summary: Dict = field(default_factory=dict)
     functions: List[Dict] = field(default_factory=list)
     files: List[Dict] = field(default_factory=list)
+    file_types: Dict[str, int] = field(default_factory=dict)
+    file_errors: List[Dict] = field(default_factory=list)
+    all_files: List[Dict] = field(default_factory=list)
     heal: Optional[Dict] = None
 
     def public(self, with_results: bool = True) -> Dict:
@@ -53,6 +57,8 @@ class Scan:
         data.pop("functions")
         if not with_results:
             data.pop("files")
+            data.pop("file_errors")
+            data.pop("all_files")
             data.pop("heal")
         return data
 
@@ -114,8 +120,41 @@ class ScanService:
         self._save(scan)
 
     def _git(self, *args: str, cwd: Optional[Path] = None, timeout: int = 600) -> str:
-        return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True,
-                              errors="replace", timeout=timeout).stdout
+        try:
+            return subprocess.run(
+                ["git", *args],
+                cwd=cwd,
+                check=True,
+                capture_output=True,
+                text=True,
+                errors="replace",
+                timeout=timeout,
+            ).stdout
+        except subprocess.CalledProcessError as exc:
+            err_text = exc.stderr or ""
+            if "SEC_E_UNTRUSTED_ROOT" in err_text or "schannel" in err_text.lower():
+                return subprocess.run(
+                    ["git", "-c", "http.sslBackend=openssl", *args],
+                    cwd=cwd,
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                    errors="replace",
+                    timeout=timeout,
+                ).stdout
+            raise
+
+    def _file_commit_counts(self, repo: Path) -> Dict[str, int]:
+        try:
+            out = self._git("log", "--no-merges", "--name-only", "--format=", cwd=repo, timeout=120)
+        except subprocess.CalledProcessError:
+            return {}
+        counts: Counter = Counter()
+        for line in out.splitlines():
+            clean = line.strip()
+            if clean:
+                counts[clean] += 1
+        return dict(counts)
 
     def _run(self, scan: Scan) -> None:
         with self._slots:
@@ -131,59 +170,107 @@ class ScanService:
                 scan.head_sha = self._git("rev-parse", "HEAD", cwd=repo).strip()
                 scan.language = detect_language(repo)
 
-                if scan.language != "python":
-                    # Risk scoring is Python-only today (it needs years of mined bug-fix
-                    # history, which only exists for Python here). Say so plainly instead
-                    # of silently returning an empty scan. Self-healing may still work
-                    # (see SUPPORTED_FOR_HEALING) even though scoring doesn't.
-                    self._finish_unsupported(scan)
-                    return
+                self._set(scan, "mining", 0.30, "Reading all file types & mining commit history")
+                commit_counts = self._file_commit_counts(repo)
+                subjects = {}
+                try:
+                    subjects = dict(
+                        line.split("\x1f", 1)
+                        for line in self._git("log", "--no-merges", "--format=%H\x1f%s", cwd=repo).splitlines()
+                        if "\x1f" in line
+                    )
+                except subprocess.CalledProcessError:
+                    pass
 
-                self._set(scan, "mining", 0.35, "Mining commit history for bug fixes")
-                events = mine_change_events(repo)
-                subjects = dict(line.split("\x1f", 1) for line in
-                                self._git("log", "--no-merges", "--format=%H\x1f%s", cwd=repo).splitlines() if "\x1f" in line)
+                events = []
+                results = []
+                if any(p.is_file() for p in repo.rglob("*.py")):
+                    try:
+                        events = mine_change_events(repo)
+                        self._set(scan, "scoring", 0.60, "Scoring functions with risk model v2")
+                        results = score_repository(repo, scan.name, events=events)
+                    except Exception as exc:
+                        logger.warning("Python risk_v2 scoring partial fallback for %s: %s", scan.name, exc)
 
-                self._set(scan, "scoring", 0.75, "Scoring every function with risk model v2")
-                results = score_repository(repo, scan.name, events=events)
+                self._set(scan, "scoring", 0.80, "Scanning all file types & identifying errors")
+                report = scan_repository_all_files(
+                    repo,
+                    skip_polyglot_languages={"python"} if results else set(),
+                    commit_counts_by_file=commit_counts,
+                )
+
                 self._events[scan.id] = events
                 self._subjects[scan.id] = subjects
-                self._finish(scan, repo, results, events)
+                self._finish(scan, repo, results, events, report)
             except Exception as exc:
                 logger.exception("scan %s failed", scan.id)
                 scan.finished_at = time.time()
                 self._set(scan, "failed", scan.progress, f"Scan failed: {exc}"[:300])
 
-    def _finish(self, scan: Scan, repo: Path, results, events) -> None:
+    def _finish(self, scan: Scan, repo: Path, results, events, report=None) -> None:
         fixes = [e for e in events if e.is_fix]
         functions = []
         for i, r in enumerate(results):
             functions.append({
-                "id": i, "function": r.function, "file_path": r.file_path, "start_line": r.start_line,
-                "end_line": r.end_line, "lines_of_code": r.lines_of_code, "probability": r.probability,
-                "score": r.score, "reasons": r.reasons,
+                "id": i, "function": r.function, "file_path": r.file_path, "language": "python",
+                "start_line": r.start_line, "end_line": r.end_line, "lines_of_code": r.lines_of_code,
+                "probability": r.probability, "score": r.score, "reasons": r.reasons,
                 "past_fixes": sum(1 for e in fixes if e.file_path == identity_path(r.file_path) and e.function == r.function),
+                "scoring_mode": "risk_v2",
             })
+
+        if report and report.polyglot_functions:
+            next_id = len(functions)
+            for pf in report.polyglot_functions:
+                pf_row = dict(pf)
+                pf_row["id"] = next_id
+                next_id += 1
+                functions.append(pf_row)
+
         by_file: Dict[str, List[Dict]] = defaultdict(list)
         for f in functions:
             by_file[f["file_path"]].append(f)
+
+        file_err_counts: Dict[str, int] = Counter()
+        if report:
+            for e in report.errors:
+                if e.severity == "error":
+                    file_err_counts[e.file_path] += 1
+
         files = sorted(
             ({"file_path": path, "functions": len(fs), "max_score": max(x["score"] for x in fs),
               "max_probability": max(x["probability"] for x in fs),
               "expected_fixes": round(sum(x["probability"] for x in fs), 2),
+              "error_count": file_err_counts.get(path, 0),
+              "language": fs[0].get("language", "unknown"),
               "top_function_id": max(fs, key=lambda x: x["probability"])["id"]} for path, fs in by_file.items()),
-            key=lambda x: -x["expected_fixes"],
+            key=lambda x: (-x["expected_fixes"], -x["error_count"], x["file_path"]),
         )
         bench = load_benchmark()
         scan.functions, scan.files = functions, files
+        if report:
+            scan.file_types = report.file_types
+            scan.file_errors = [asdict(e) for e in report.errors]
+            scan.all_files = [asdict(inv) for inv in report.inventory]
+        else:
+            scan.file_types = {}
+            scan.file_errors = []
+            scan.all_files = []
+
         scan.summary = {
             "functions": len(functions),
             "files": len(files),
+            "total_files_scanned": report.files_scanned if report else len(files),
+            "file_types": report.file_types if report else {},
+            "errors_total": report.error_count if report else 0,
+            "warnings_total": report.warning_count if report else 0,
+            "errors_by_type": report.errors_by_type if report else {},
             "high_risk": sum(1 for f in functions if f["probability"] >= HIGH_RISK_PROBABILITY),
             "high_risk_threshold": HIGH_RISK_PROBABILITY,
             "bug_fix_commits": len({e.sha for e in fixes}),
             "commits_mined": len({e.sha for e in events}),
             "expected_fixes_6mo": round(sum(f["probability"] for f in functions), 1),
+            "self_healing_supported": scan.language in SUPPORTED_FOR_HEALING if scan.language else False,
             "benchmark": bench,
         }
         scan.finished_at = time.time()
@@ -239,13 +326,36 @@ class ScanService:
              "last_changed_by_fix": blame.get(n, {}).get("sha") in fix_shas}
             for n in range(fn["start_line"], fn["end_line"] + 1)
         ]
-        fn["history"] = [
-            {"sha": e.sha, "date": e.epoch, "is_fix": e.is_fix, "lines": e.lines, "subject": subjects.get(e.sha, "")}
-            for e in sorted(history, key=lambda e: -e.epoch)[:20]
+        if history:
+            fn["history"] = [
+                {"sha": e.sha, "date": e.epoch, "is_fix": e.is_fix, "lines": e.lines, "subject": subjects.get(e.sha, "")}
+                for e in sorted(history, key=lambda e: -e.epoch)[:20]
+            ]
+        else:
+            # Polyglot / non-Python file-level git commit fallback
+            fn["history"] = self._file_git_history(repo, fn["file_path"])
+        fn["file_errors"] = [
+            e for e in (scan.file_errors or [])
+            if e.get("file_path") == fn["file_path"] and fn["start_line"] <= int(e.get("line", 0)) <= fn["end_line"]
         ]
         fn["repo_url"] = f"https://github.com/{scan.name}" if scan.repo_url.startswith("https://") else None
         fn["head_sha"] = scan.head_sha
         return fn
+
+    def _file_git_history(self, repo: Path, rel_path: str) -> List[Dict]:
+        try:
+            out = self._git("log", "--no-merges", "-n", "10", "--format=%H\x1f%ct\x1f%s", "--", rel_path, cwd=repo, timeout=30)
+        except subprocess.CalledProcessError:
+            return []
+        items: List[Dict] = []
+        for line in out.splitlines():
+            parts = line.split("\x1f", 2)
+            if len(parts) == 3:
+                sha, ts, msg = parts
+                low = msg.lower()
+                is_fix = any(w in low for w in ("fix", "bug", "crash", "error", "patch", "resolve"))
+                items.append({"sha": sha, "date": float(ts), "is_fix": is_fix, "lines": 1, "subject": msg})
+        return items
 
     def _blame(self, repo: Path, path: str, start: int, end: int) -> Dict[int, Dict]:
         try:

@@ -67,12 +67,14 @@ def _scrubbed_env(workdir: Path) -> Dict[str, str]:
 
 def _parse_frames(text: str, workdir: Path) -> List[Frame]:
     frames = []
-    root = str(workdir.resolve())
+    root = workdir.resolve()
     for m in FRAME_RE.finditer(text):
-        path = m.group("file")
-        if path.startswith(root):
-            path = os.path.relpath(path, root)
-        frames.append(Frame(path, int(m.group("line")), m.group("func")))
+        raw_path = m.group("file")
+        try:
+            rel = Path(raw_path).resolve().relative_to(root).as_posix()
+        except ValueError:
+            rel = raw_path.replace("\\", "/")
+        frames.append(Frame(rel, int(m.group("line")), m.group("func")))
     return frames
 
 

@@ -185,7 +185,7 @@ class HealingLoop:
         ext = LANGUAGE_FILE_EXT[self.language]
         for path in work.rglob("*"):
             if path.is_file() and path.suffix == ext:
-                rel = str(path.relative_to(work))
+                rel = path.relative_to(work).as_posix()
                 original = repo / rel
                 text = path.read_text(encoding="utf-8", errors="replace")
                 if original.exists() and original.read_text(encoding="utf-8", errors="replace") != text:

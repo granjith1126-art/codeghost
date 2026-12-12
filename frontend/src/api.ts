@@ -4,6 +4,7 @@ export type FunctionRisk = {
   id: number
   function: string
   file_path: string
+  language?: string
   start_line: number
   end_line: number
   lines_of_code: number
@@ -11,6 +12,30 @@ export type FunctionRisk = {
   score: number
   reasons: Reason[]
   past_fixes: number
+  scoring_mode?: string
+}
+
+export type FileError = {
+  file_path: string
+  file_type: string
+  line: number
+  column: number
+  severity: 'error' | 'warning' | 'info' | string
+  category: string
+  rule_id: string
+  message: string
+  snippet?: string
+}
+
+export type FileInventory = {
+  file_path: string
+  file_type: string
+  size_bytes: number
+  line_count: number | null
+  status: string
+  error_count: number
+  warning_count: number
+  functions_count: number
 }
 
 export type FileRisk = {
@@ -19,6 +44,8 @@ export type FileRisk = {
   max_score: number
   max_probability: number
   expected_fixes: number
+  error_count?: number
+  language?: string
   top_function_id: number
 }
 
@@ -67,6 +94,11 @@ export type Scan = {
   summary: {
     functions: number
     files: number
+    total_files_scanned?: number
+    file_types?: Record<string, number>
+    errors_total?: number
+    warnings_total?: number
+    errors_by_type?: Record<string, number>
     high_risk: number
     high_risk_threshold: number
     bug_fix_commits: number
@@ -75,12 +107,16 @@ export type Scan = {
     benchmark: Benchmark | Record<string, never>
   } | Record<string, never>
   files?: FileRisk[]
+  file_types?: Record<string, number>
+  file_errors?: FileError[]
+  all_files?: FileInventory[]
   heal?: Heal | null
 }
 
 export type FunctionDetail = FunctionRisk & {
   lines: { number: number; text: string; last_commit: string | null; last_changed_by_fix: boolean }[]
   history: { sha: string; date: number; is_fix: boolean; lines: number; subject: string }[]
+  file_errors?: FileError[]
   repo_url: string | null
   head_sha: string | null
 }
@@ -141,6 +177,8 @@ const demoApi = {
   },
   startHeal: async (): Promise<Heal> => { throw new Error('Self-healing runs the project\'s test suite, so it needs the live app: python -m backend.api') },
   heal: async (): Promise<Heal> => ({ status: 'not_started' }),
+  errors: async (): Promise<{ total: number; items: FileError[] }> => ({ total: 0, items: [] }),
+  allFiles: async (): Promise<{ total: number; items: FileInventory[] }> => ({ total: 0, items: [] }),
 }
 
 const liveApi = {
@@ -157,6 +195,22 @@ const liveApi = {
   functionDetail: (id: string, fid: number) => request<FunctionDetail>(`/api/scans/${id}/functions/${fid}`),
   startHeal: (id: string) => request<Heal>(`/api/scans/${id}/heal`, { method: 'POST' }),
   heal: (id: string) => request<Heal>(`/api/scans/${id}/heal`),
+  errors: (id: string, params: { severity?: string; file_type?: string; q?: string; limit?: number } = {}) => {
+    const qs = new URLSearchParams()
+    if (params.severity) qs.set('severity', params.severity)
+    if (params.file_type) qs.set('file_type', params.file_type)
+    if (params.q) qs.set('q', params.q)
+    qs.set('limit', String(params.limit ?? 200))
+    return request<{ total: number; items: FileError[] }>(`/api/scans/${id}/errors?${qs}`)
+  },
+  allFiles: (id: string, params: { file_type?: string; only_errors?: boolean; q?: string; limit?: number } = {}) => {
+    const qs = new URLSearchParams()
+    if (params.file_type) qs.set('file_type', params.file_type)
+    if (params.only_errors) qs.set('only_errors', 'true')
+    if (params.q) qs.set('q', params.q)
+    qs.set('limit', String(params.limit ?? 500))
+    return request<{ total: number; items: FileInventory[] }>(`/api/scans/${id}/files?${qs}`)
+  },
 }
 
 export const api: typeof liveApi = DEMO ? (demoApi as unknown as typeof liveApi) : liveApi
