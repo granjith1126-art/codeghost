@@ -126,11 +126,21 @@ TEST_DIR_NAMES: Set[str] = {
 }
 
 SECRET_PATTERNS: List[Tuple[str, re.Pattern[str], str]] = [
-    ("SECRET_AWS_KEY", re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "Hardcoded AWS Access Key ID detected"),
+    ("SECRET_AWS_KEY", re.compile(r"\bAKIA[0-9A-Z_]{12,}\b"), "Hardcoded AWS Access Key ID detected"),
     ("SECRET_GITHUB_TOKEN", re.compile(r"\bgh[pousr]_[A-Za-z0-9_]{20,}\b"), "Hardcoded GitHub token detected"),
     ("SECRET_OPENAI_KEY", re.compile(r"\bsk-(?:proj-|ant-api\d+-)?[A-Za-z0-9_-]{24,}\b"), "Hardcoded API secret key detected"),
+    ("SECRET_GOOGLE_API_KEY", re.compile(r"\bAIza[0-9A-Za-z_-]{16,}\b"), "Hardcoded Google API key detected"),
+    ("SECRET_GOOGLE_OAUTH_SECRET", re.compile(r"\bGOCSPX-[0-9A-Za-z_-]{12,}\b"), "Hardcoded Google OAuth client secret detected"),
+    ("SECRET_STRIPE_KEY", re.compile(r"\bsk_(?:live|test)_[0-9A-Za-z_]{16,}\b"), "Hardcoded Stripe secret key detected"),
+    ("SECRET_SENDGRID_KEY", re.compile(r"\bSG\.[0-9A-Za-z_.-]{16,}\b"), "Hardcoded SendGrid API key detected"),
+    ("SECRET_DB_URI_CREDENTIALS", re.compile(r"(?:jdbc:[a-z0-9]+://|mongodb(?:\+srv)?://|postgres(?:ql)?://|mysql://|redis://)[^/\s:@]+:[^@\s]+@"), "Database/service URI contains embedded plaintext credentials"),
     ("SECRET_PRIVATE_KEY", re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----"), "Private cryptographic key committed in repository"),
 ]
+
+SENSITIVE_KEY_VALUE_RE = re.compile(
+    r"^\s*([A-Za-z0-9_.-]*(?:password|passwd|secret|api[_.-]?key|auth[_.-]?token|encryption[_.-]?key|jwt[_.-]?secret|client[_.-]?secret))\s*[:=]\s*([^\s#${}<>][^#\n]*)$",
+    re.IGNORECASE,
+)
 
 HTML_VOID_TAGS: Set[str] = {
     "area", "base", "br", "col", "embed", "hr", "img", "input",
@@ -507,15 +517,43 @@ def _check_tree_sitter_code(
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "quality", "EMPTY_CATCH_BLOCK", "Empty catch block silently swallows errors.", _line_snippet(lines, idx)))
 
     elif file_type == "java" and not is_test:
+        has_xxe_guard = "DISALLOW_DOCTYPE_DECL" in text or "XMLConstants.FEATURE_SECURE_PROCESSING" in text
+        has_safe_yaml = "SafeConstructor" in text
+        in_token_context = any(k in text.lower() for k in ("gettoken", "createtoken", "random", "secret", "auth"))
         for idx, line in enumerate(lines, 1):
+            low = line.lower()
+            if line.lstrip().startswith(("//", "*", "/*")):
+                continue
             if re.search(r'catch\s*\([^)]+\)\s*\{\s*\}', line):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "quality", "EMPTY_CATCH_BLOCK", "Empty catch block silently discards exception.", _line_snippet(lines, idx)))
             if re.search(r'==\s*"[^"]*"|"[^"]*"\s*==', line):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "runtime", "JAVA_STRING_IDENTITY_COMPARE", "String compared with '==' instead of '.equals()'.", _line_snippet(lines, idx)))
-            if "Runtime.getRuntime().exec(" in line:
-                errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_COMMAND_EXEC", "Direct OS command execution via Runtime.exec().", _line_snippet(lines, idx)))
+            if "Runtime.getRuntime().exec(" in line or "new ProcessBuilder(" in line:
+                errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_COMMAND_EXEC", "Direct OS command execution via Runtime.exec()/ProcessBuilder risks command injection (CWE-78).", _line_snippet(lines, idx)))
             if re.search(r"(?:^|[^/])/\s*0(?![.0-9xobA-Za-z_])", line):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "runtime", "LITERAL_ZERO_DIVISION", "Division by literal zero throws ArithmeticException.", _line_snippet(lines, idx)))
+            if re.search(r'"\s*(?:SELECT|INSERT|UPDATE|DELETE)\b[^"]*"\s*\+\s*[A-Za-z_]', line, re.IGNORECASE):
+                errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_SQL_INJECTION", "SQL query constructed via string concatenation instead of parameterized PreparedStatement (CWE-89).", _line_snippet(lines, idx)))
+            if ("Paths.get(" in line or "new File(" in line) and "+" in line:
+                errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_PATH_TRAVERSAL", "Filesystem path built via string concatenation without canonical path confinement (CWE-22).", _line_snippet(lines, idx)))
+            if re.search(r'return\s+"<[A-Za-z][^>]*>[^"]*"\s*\+\s*[A-Za-z_]', line):
+                errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_XSS_RAW_HTML", "Unescaped variable concatenated directly into HTML response (CWE-79).", _line_snippet(lines, idx)))
+            if ("openConnection(" in line and "url" in low) or re.search(r"new\s+URL\s*\(\s*[a-zA-Z_][a-zA-Z0-9_]*\s*\)", line):
+                errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "security", "JAVA_SSRF_URL", "Outbound HTTP connection created from unvalidated URL parameter (CWE-918).", _line_snippet(lines, idx)))
+            if "new ObjectInputStream(" in line or ".readObject(" in line:
+                errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_INSECURE_DESERIALIZATION", "Untrusted Java ObjectInputStream deserialization risks RCE (CWE-502).", _line_snippet(lines, idx)))
+            if ("DocumentBuilderFactory.newInstance(" in line or "SAXParserFactory.newInstance(" in line or "XMLInputFactory.newInstance(" in line) and not has_xxe_guard:
+                errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_XXE_INJECTION", "XML parser instantiated without disabling external entities / DOCTYPE (CWE-611).", _line_snippet(lines, idx)))
+            if ("new Yaml(" in line or "yaml.load(" in line) and not has_safe_yaml:
+                errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_UNSAFE_YAML", "SnakeYAML deserialization without SafeConstructor allows arbitrary gadget instantiation (CWE-502).", _line_snippet(lines, idx)))
+            if re.search(r'MessageDigest\.getInstance\s*\(\s*"(?:MD5|SHA-?1)"', line, re.IGNORECASE):
+                errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_WEAK_CRYPTO", "Weak cryptographic hash algorithm (MD5/SHA-1) used (CWE-327).", _line_snippet(lines, idx)))
+            if "new Random(" in line and in_token_context:
+                errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "security", "JAVA_INSECURE_RANDOMNESS", "Non-cryptographic java.util.Random used; prefer SecureRandom for tokens (CWE-330).", _line_snippet(lines, idx)))
+            if re.search(r"\.sendRedirect\s*\(\s*[a-zA-Z_][a-zA-Z0-9_]*\s*\)", line):
+                errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_OPEN_REDIRECT", "Unvalidated redirect target passed to response.sendRedirect() (CWE-601).", _line_snippet(lines, idx)))
+            if "System.getenv(" in line or "System.getProperties(" in line or "getStackTrace()" in line:
+                errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "security", "JAVA_INFO_DISCLOSURE", "Sensitive runtime environment, properties, or stack trace exposed in response (CWE-200/209).", _line_snippet(lines, idx)))
 
     elif file_type == "go" and not is_test:
         for idx, line in enumerate(lines, 1):
@@ -737,6 +775,35 @@ def _check_ini(rel_path: str, text: str, lines: List[str], errors: List[FileErro
     except configparser.Error as exc:
         ln = getattr(exc, "lineno", None) or 1
         errors.append(FileErrorRecord(rel_path, "ini", ln, 1, "error", "syntax", "INI_SYNTAX_ERROR", f"Config syntax error: {exc.message}", _line_snippet(lines, ln)))
+
+    cors_wildcard = False
+    cors_creds = False
+    for idx, line in enumerate(lines, 1):
+        s = line.strip()
+        if not s or s.startswith(("#", ";")):
+            continue
+        low = s.lower()
+        if low in ("debug=true", "debug = true"):
+            errors.append(FileErrorRecord(rel_path, "ini", idx, 1, "warning", "security", "CONFIG_DEBUG_MODE", "Debug mode is enabled in configuration (CWE-489).", _line_snippet(lines, idx)))
+        if "management.endpoints.web.exposure.include" in low and "*" in low:
+            errors.append(FileErrorRecord(rel_path, "ini", idx, 1, "error", "security", "CONFIG_EXPOSED_ACTUATOR", "All management/actuator endpoints exposed via wildcard '*'.", _line_snippet(lines, idx)))
+        if "cors.allowed-origins" in low and "*" in low:
+            cors_wildcard = True
+        if "cors.allow-credentials" in low and "true" in low:
+            cors_creds = True
+        m_sec = SENSITIVE_KEY_VALUE_RE.match(line)
+        if m_sec and not any(e.line == idx and e.rule_id.startswith("SECRET_") for e in errors):
+            key_name, val = m_sec.group(1), m_sec.group(2).strip().strip("'\"")
+            if val and not val.lower().startswith(("<", "changeme", "todo")):
+                errors.append(
+                    FileErrorRecord(
+                        rel_path, "ini", idx, 1, "error", "security", "SECRET_HARDCODED_CONFIG",
+                        f"Hardcoded sensitive configuration value for '{key_name}' (CWE-798).",
+                        f"{key_name}={_redact_match(val)}",
+                    )
+                )
+    if cors_wildcard and cors_creds:
+        errors.append(FileErrorRecord(rel_path, "ini", 1, 1, "error", "security", "CONFIG_PERMISSIVE_CORS", "Wildcard CORS allowed-origins '*' combined with allow-credentials=true.", "allowed-origins=* + allow-credentials=true"))
 
 
 def _check_css(rel_path: str, text: str, lines: List[str], errors: List[FileErrorRecord]) -> None:

@@ -147,6 +147,69 @@ export default function Overview() {
         </Card>
       )}
 
+      <section id="errors" className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="m-0 font-display text-[22px]">
+            Detected errors across all files <span className="text-base font-normal text-faint">({filteredErrors.length})</span>
+          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              value={errQuery}
+              onChange={(e) => setErrQuery(e.target.value)}
+              placeholder="Filter errors by path, rule, or message"
+              className="h-10 rounded-full border border-line-2 bg-transparent px-4 text-sm text-fg outline-none placeholder:text-faint focus:border-lime"
+            />
+            {(['', 'error', 'warning'] as const).map((sev) => (
+              <button
+                key={sev || 'all'}
+                type="button"
+                onClick={() => setErrSeverity(sev)}
+                className={`rounded-full px-3.5 py-2 text-sm font-semibold ${errSeverity === sev ? 'bg-fg text-ink' : 'border border-line-2 text-muted'}`}
+              >
+                {sev ? sev.toUpperCase() : 'All severities'}
+              </button>
+            ))}
+          </div>
+        </div>
+        {filteredErrors.length === 0 ? (
+          <Card className="p-6 text-sm text-dim">
+            {allErrors.length === 0 ? 'No syntax, runtime, security, or config errors detected across the scanned files.' : 'No errors match the active filter.'}
+          </Card>
+        ) : (
+          <div className="overflow-x-auto rounded-[18px] border border-line">
+            <table className="w-full min-w-[820px] border-separate border-spacing-0 bg-panel text-[14px]">
+              <thead>
+                <tr className="text-left text-xs font-semibold tracking-[0.08em] text-faint uppercase">
+                  {['Severity', 'File & line', 'Type', 'Rule', 'Message'].map((h) => (
+                    <th key={h} scope="col" className="border-b border-[#22223a] bg-card px-4 py-3.5">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {filteredErrors.slice(0, 150).map((er, idx) => (
+                  <tr key={`${er.file_path}:${er.line}:${er.rule_id}:${idx}`} className="hover:bg-[#16161f] [&:last-child>*]:border-b-0">
+                    <td className="border-b border-[#22223a] px-4 py-3">
+                      <span className={`rounded-full px-2.5 py-1 text-xs font-semibold uppercase ${
+                        er.severity === 'error' ? 'bg-high/15 text-high-2' : er.severity === 'warning' ? 'bg-mid/15 text-mid' : 'bg-violet/15 text-violet-2'
+                      }`}>{er.severity}</span>
+                    </td>
+                    <td className="border-b border-[#22223a] px-4 py-3 font-mono text-xs text-fg">
+                      {er.file_path}:{er.line}:{er.column}
+                    </td>
+                    <td className="border-b border-[#22223a] px-4 py-3 font-mono text-xs text-dim">{er.file_type}</td>
+                    <td className="border-b border-[#22223a] px-4 py-3 font-mono text-xs text-lime">{er.rule_id}</td>
+                    <td className="border-b border-[#22223a] px-4 py-3 text-fg-2">
+                      <div>{er.message}</div>
+                      {er.snippet && <code className="mt-1 block truncate font-mono text-xs text-faint">{er.snippet}</code>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
       <div className="flex flex-wrap gap-4">
         <Card className="flex min-w-0 flex-[2_1_520px] flex-col gap-4 !bg-panel p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -238,69 +301,6 @@ export default function Overview() {
             </tbody>
           </table>
         </div>
-      </section>
-
-      <section id="errors" className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="m-0 font-display text-[22px]">
-            Detected errors across all files <span className="text-base font-normal text-faint">({filteredErrors.length})</span>
-          </h2>
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              value={errQuery}
-              onChange={(e) => setErrQuery(e.target.value)}
-              placeholder="Filter errors by path, rule, or message"
-              className="h-10 rounded-full border border-line-2 bg-transparent px-4 text-sm text-fg outline-none placeholder:text-faint focus:border-lime"
-            />
-            {(['', 'error', 'warning'] as const).map((sev) => (
-              <button
-                key={sev || 'all'}
-                type="button"
-                onClick={() => setErrSeverity(sev)}
-                className={`rounded-full px-3.5 py-2 text-sm font-semibold ${errSeverity === sev ? 'bg-fg text-ink' : 'border border-line-2 text-muted'}`}
-              >
-                {sev ? sev.toUpperCase() : 'All severities'}
-              </button>
-            ))}
-          </div>
-        </div>
-        {filteredErrors.length === 0 ? (
-          <Card className="p-6 text-sm text-dim">
-            {allErrors.length === 0 ? 'No syntax, runtime, security, or config errors detected across the scanned files.' : 'No errors match the active filter.'}
-          </Card>
-        ) : (
-          <div className="overflow-x-auto rounded-[18px] border border-line">
-            <table className="w-full min-w-[820px] border-separate border-spacing-0 bg-panel text-[14px]">
-              <thead>
-                <tr className="text-left text-xs font-semibold tracking-[0.08em] text-faint uppercase">
-                  {['Severity', 'File & line', 'Type', 'Rule', 'Message'].map((h) => (
-                    <th key={h} scope="col" className="border-b border-[#22223a] bg-card px-4 py-3.5">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {filteredErrors.slice(0, 150).map((er, idx) => (
-                  <tr key={`${er.file_path}:${er.line}:${er.rule_id}:${idx}`} className="hover:bg-[#16161f] [&:last-child>*]:border-b-0">
-                    <td className="border-b border-[#22223a] px-4 py-3">
-                      <span className={`rounded-full px-2.5 py-1 text-xs font-semibold uppercase ${
-                        er.severity === 'error' ? 'bg-high/15 text-high-2' : er.severity === 'warning' ? 'bg-mid/15 text-mid' : 'bg-violet/15 text-violet-2'
-                      }`}>{er.severity}</span>
-                    </td>
-                    <td className="border-b border-[#22223a] px-4 py-3 font-mono text-xs text-fg">
-                      {er.file_path}:{er.line}:{er.column}
-                    </td>
-                    <td className="border-b border-[#22223a] px-4 py-3 font-mono text-xs text-dim">{er.file_type}</td>
-                    <td className="border-b border-[#22223a] px-4 py-3 font-mono text-xs text-lime">{er.rule_id}</td>
-                    <td className="border-b border-[#22223a] px-4 py-3 text-fg-2">
-                      <div>{er.message}</div>
-                      {er.snippet && <code className="mt-1 block truncate font-mono text-xs text-faint">{er.snippet}</code>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
       </section>
 
       <HealPanel scanId={scan.id} initial={scan.heal ?? null} />
