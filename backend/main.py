@@ -565,7 +565,7 @@ def main(argv: Optional[list] = None) -> int:
     )
     parser.add_argument(
         "--mode",
-        choices=["ingest", "history", "index", "retrieve", "evaluate", "risk", "explain", "fix", "pr", "scan", "all"],
+        choices=["ingest", "history", "index", "retrieve", "evaluate", "risk", "score", "explain", "fix", "pr", "scan", "all"],
         default=None,
         help="Execution mode: 'ingest', 'history', 'index', 'retrieve', 'evaluate', 'risk', 'explain', 'fix', 'pr', 'scan', or 'all'",
     )
@@ -769,6 +769,27 @@ def main(argv: Optional[list] = None) -> int:
         if args.pairs_file
         else Path(__file__).resolve().parent / "data" / "processed" / "bug_fix_pairs.jsonl"
     )
+
+    # MODE: Risk model v2 scoring of a local clone
+    if mode == "score":
+        from backend.risk.scoring import score_repository
+
+        repo_path = Path(repo_url or ".").resolve()
+        if not (repo_path / ".git").exists():
+            console.print("[bold red]Error:[/bold red] --mode score needs a path to a local git clone")
+            return 1
+        results = score_repository(repo_path, top_n=max(args.top_k, 10))
+        table = Table(title=f"Riskiest functions in {repo_path.name} (risk model v2)")
+        table.add_column("Score", justify="right")
+        table.add_column("Function")
+        table.add_column("File")
+        table.add_column("P(bug fix, 6 mo)", justify="right")
+        table.add_column("Why")
+        for r in results:
+            table.add_row(f"{r.score:.1f}", r.function, f"{r.file_path}:{r.start_line}",
+                          f"{100 * r.probability:.1f}%", ", ".join(x["label"] for x in r.reasons) or "–")
+        console.print(table)
+        return 0
 
     # MODE 1: Ingestion (Milestone 1)
     if mode in ("ingest", "all"):
