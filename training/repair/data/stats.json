@@ -1,0 +1,56 @@
+{
+  "per_repo": {
+    "pallets/flask": {
+      "pairs": 152,
+      "train": 136,
+      "test": 16
+    },
+    "pallets/click": {
+      "pairs": 336,
+      "train": 302,
+      "test": 34
+    },
+    "pallets/werkzeug": {
+      "pairs": 1044,
+      "train": 939,
+      "test": 105
+    },
+    "pallets/jinja": {
+      "pairs": 780,
+      "train": 702,
+      "test": 78
+    },
+    "psf/requests": {
+      "pairs": 286,
+      "train": 257,
+      "test": 29
+    },
+    "encode/httpx": {
+      "pairs": 385,
+      "train": 346,
+      "test": 39
+    },
+    "Textualize/rich": {
+      "pairs": 650,
+      "train": 585,
+      "test": 65
+    },
+    "psf/black": {
+      "pairs": 945,
+      "train": 850,
+      "test": 95
+    },
+    "python-attrs/attrs": {
+      "pairs": 188,
+      "train": 169,
+      "test": 19
+    },
+    "marshmallow-code/marshmallow": {
+      "pairs": 568,
+      "train": 511,
+      "test": 57
+    }
+  },
+  "train": 4797,
+  "test": 537
+}
