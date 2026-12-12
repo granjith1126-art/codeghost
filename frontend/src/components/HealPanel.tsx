@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, type Heal } from '../api'
+import { DEMO, api, type Heal } from '../api'
 import Diff from './Diff'
 import { ErrorNote, Spinner } from './ui'
 
@@ -33,14 +33,15 @@ export default function HealPanel({ scanId, initial, focusFunction }: { scanId: 
             the failing test passes and nothing else breaks.
           </span>
         </div>
-        <button type="button" onClick={start} disabled={heal?.status === 'running'}
+        <button type="button" onClick={start} disabled={DEMO || heal?.status === 'running'}
                 className="h-11 rounded-xl bg-lime px-5 text-sm font-bold text-ink hover:bg-lime-2 disabled:opacity-60">
           {heal && heal.status !== 'not_started' ? 'Run again' : 'Run tests & heal'}
         </button>
       </div>
       <div className="flex flex-col gap-4 px-6 py-5">
         {error && <ErrorNote message={error} />}
-        {!heal || heal.status === 'not_started' ? <p className="m-0 text-dim">Not run yet.</p> : null}
+        {DEMO && <p className="m-0 text-dim">Self-healing runs the project's own test suite, so it needs the live app on your machine: <code className="font-mono text-fg-2">python -m backend.api</code>.</p>}
+        {!DEMO && (!heal || heal.status === 'not_started') ? <p className="m-0 text-dim">Not run yet.</p> : null}
         {heal?.status === 'running' && <Spinner label={heal.message ?? 'Healing…'} />}
         {heal?.status === 'error' && <ErrorNote message={heal.message ?? 'Healing failed'} />}
         {heal && !['running', 'not_started', 'error'].includes(heal.status) && (
