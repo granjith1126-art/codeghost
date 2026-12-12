@@ -15,6 +15,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional
 
+from backend.healing.languages import SUPPORTED_FOR_HEALING, UNSUPPORTED_LANGUAGE_MESSAGE, detect_language
 from backend.risk.history_miner import identity_path, mine_change_events
 from backend.risk.scoring import score_repository
 
@@ -41,6 +42,7 @@ class Scan:
     created_at: float = field(default_factory=time.time)
     finished_at: Optional[float] = None
     head_sha: Optional[str] = None
+    language: Optional[str] = None  # dominant language detected in the repo
     summary: Dict = field(default_factory=dict)
     functions: List[Dict] = field(default_factory=list)
     files: List[Dict] = field(default_factory=list)
@@ -127,6 +129,15 @@ class ScanService:
                     else:
                         self._git("clone", "--quiet", "--", scan.repo_url, str(repo))
                 scan.head_sha = self._git("rev-parse", "HEAD", cwd=repo).strip()
+                scan.language = detect_language(repo)
+
+                if scan.language != "python":
+                    # Risk scoring is Python-only today (it needs years of mined bug-fix
+                    # history, which only exists for Python here). Say so plainly instead
+                    # of silently returning an empty scan. Self-healing may still work
+                    # (see SUPPORTED_FOR_HEALING) even though scoring doesn't.
+                    self._finish_unsupported(scan)
+                    return
 
                 self._set(scan, "mining", 0.35, "Mining commit history for bug fixes")
                 events = mine_change_events(repo)
@@ -177,6 +188,20 @@ class ScanService:
         }
         scan.finished_at = time.time()
         self._set(scan, "done", 1.0, "Scan complete")
+
+    def _finish_unsupported(self, scan: Scan) -> None:
+        heals = scan.language in SUPPORTED_FOR_HEALING
+        scan.functions, scan.files = [], []
+        scan.summary = {
+            "functions": 0, "files": 0, "unsupported_language": scan.language,
+            "message": UNSUPPORTED_LANGUAGE_MESSAGE.format(language=scan.language or "unknown"),
+            "self_healing_supported": heals,
+        }
+        scan.finished_at = time.time()
+        msg = (f"{scan.language.title()} repository detected: risk scoring isn't available for it yet, "
+               + ("but self-healing is -- open Self-heal to run its tests." if heals
+                  else "and self-healing doesn't support it yet either."))
+        self._set(scan, "done", 1.0, msg)
 
     # ------------------------------------------------------------------ queries
     def get(self, scan_id: str) -> Scan:
@@ -239,6 +264,8 @@ class ScanService:
         scan = self.get(scan_id)
         if scan.status != "done":
             raise ScanError("Finish the scan before healing")
+        if scan.language and scan.language not in SUPPORTED_FOR_HEALING:
+            raise ScanError(UNSUPPORTED_LANGUAGE_MESSAGE.format(language=scan.language))
         if scan.heal and scan.heal.get("status") == "running":
             return scan.heal
         scan.heal = {"status": "running", "message": "Running tests", "started_at": time.time()}
@@ -257,7 +284,9 @@ class ScanService:
             except (FileNotFoundError, RuntimeError):
                 model, model_name = None, None
             risk = {(f["file_path"], f["function"]): f["score"] / 10 for f in scan.functions}
-            result = HealingLoop(model, max_attempts=max_attempts, risk_scores=risk).heal(self.clone_dir(scan))
+            language = scan.language if scan.language in SUPPORTED_FOR_HEALING else "python"
+            result = HealingLoop(model, max_attempts=max_attempts, risk_scores=risk, language=language).heal(
+                self.clone_dir(scan))
             scan.heal = {
                 "status": result.status, "model": model_name, "summary": result.summary(),
                 "initial_failures": result.initial_failures, "remaining_failures": result.remaining_failures,

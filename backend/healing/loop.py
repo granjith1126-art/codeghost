@@ -9,15 +9,27 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Set
 
+from backend.healing.java_runner import run_java_tests
 from backend.healing.local_model import CodeModel
 from backend.healing.localize import Suspect, localize
 from backend.healing.patcher import build_prompt, extract_function, looks_like_cheating, splice, unified_diff
+from backend.healing.polyglot import (
+    build_prompt_java,
+    extract_method_java,
+    looks_like_cheating_java,
+    localize_java,
+    splice_java,
+)
 from backend.healing.rules import apply_rules
 from backend.healing.runner import TestFailure, TestRun, run_tests
 from backend.risk.history_miner import extract_function_spans
 
 logger = logging.getLogger(__name__)
-IGNORE = shutil.ignore_patterns(".git", "__pycache__", ".venv", "venv", "node_modules", "*.pyc", ".pytest_cache")
+IGNORE = shutil.ignore_patterns(".git", "__pycache__", ".venv", "venv", "node_modules", "*.pyc",
+                                ".pytest_cache", "target", "build", ".idea")
+
+# File extension self-healing writes back, per language (used to detect changed files at the end).
+LANGUAGE_FILE_EXT = {"python": ".py", "java": ".java"}
 
 
 @dataclass
@@ -63,6 +75,20 @@ def _test_source(workdir: Path, test_id: str) -> Optional[str]:
     return None
 
 
+def _test_source_java(workdir: Path, test_id: str) -> Optional[str]:
+    """Source of the failing @Test method, from a Surefire id like 'com.foo.BarTest::testX'."""
+    from backend.healing.polyglot import extract_function_spans as extract_spans_poly
+
+    fqcn, _, name = test_id.partition("::")
+    simple_class = fqcn.rsplit(".", 1)[-1]
+    for path in workdir.rglob(f"{simple_class}.java"):
+        source = path.read_text(encoding="utf-8", errors="replace")
+        for span in extract_spans_poly("java", source):
+            if span.qualname.split(".")[-1] == name:
+                return span.code
+    return None
+
+
 class HealingLoop:
     def __init__(
         self,
@@ -72,6 +98,7 @@ class HealingLoop:
         timeout: int = 300,
         use_docker: bool = False,
         risk_scores: Optional[Dict[tuple, float]] = None,
+        language: str = "python",
     ):
         self.model = model
         self.max_attempts = max_attempts
@@ -79,8 +106,14 @@ class HealingLoop:
         self.timeout = timeout
         self.use_docker = use_docker
         self.risk_scores = risk_scores or {}
+        if language not in LANGUAGE_FILE_EXT:
+            raise ValueError(f"self-healing has no test runner for language {language!r} yet "
+                              f"(supported: {sorted(LANGUAGE_FILE_EXT)})")
+        self.language = language
 
     def _run(self, workdir: Path) -> TestRun:
+        if self.language == "java":
+            return run_java_tests(workdir, self.test_args, timeout=self.timeout)
         return run_tests(workdir, self.test_args, timeout=self.timeout, use_docker=self.use_docker)
 
     def heal(self, repo: Path, in_place: bool = False) -> HealingResult:
@@ -149,8 +182,9 @@ class HealingLoop:
             logger.info("attempt %d (%s) on %s: %s", number, source, failure.test_id, outcome)
 
         changed = {}
+        ext = LANGUAGE_FILE_EXT[self.language]
         for path in work.rglob("*"):
-            if path.is_file() and path.suffix == ".py":
+            if path.is_file() and path.suffix == ext:
                 rel = str(path.relative_to(work))
                 original = repo / rel
                 text = path.read_text(encoding="utf-8", errors="replace")
@@ -163,6 +197,9 @@ class HealingLoop:
 
     def _propose(self, work: Path, failure: TestFailure, feedback, suspect_cursor, attempts):
         """Next candidate change for ``failure``: a rule first, then the model on the next suspect."""
+        if self.language == "java":
+            return self._propose_java(work, failure, feedback, suspect_cursor, attempts)
+
         tried_rules = {a.source for a in attempts if a.target_test == failure.test_id}
         rule = apply_rules(work, failure)
         if rule and f"rule:{rule[0]}" not in tried_rules:
@@ -188,6 +225,34 @@ class HealingLoop:
             return source, {}, suspect, f"rejected:{cheat}"
         original = (work / suspect.file_path).read_text(encoding="utf-8")
         new_source = splice(original, suspect, new_fn)
+        if new_source is None or new_source == original:
+            return source, {}, suspect, "invalid_answer"
+        return source, {suspect.file_path: new_source}, suspect, None
+
+    def _propose_java(self, work: Path, failure: TestFailure, feedback, suspect_cursor, attempts):
+        """Java analogue of ``_propose``. No rule layer yet (see backend/healing/rules.py docstring) --
+        every Java attempt goes to the local model."""
+        if self.model is None:
+            return None
+        test_src = _test_source_java(work, failure.test_id)
+        suspects = localize_java(work, failure, self.risk_scores, test_source=test_src)
+        if not suspects:
+            return None
+        idx = suspect_cursor.get(failure.test_id, 0)
+        suspect_cursor[failure.test_id] = idx + 1
+        suspect = suspects[(idx // 2) % len(suspects)]
+        prompt = build_prompt_java(suspect, failure, test_src, feedback.get(failure.test_id))
+        answer = self.model.generate(prompt)
+        source = f"model:{self.model.name}"
+        method_name = suspect.span.qualname.split(".")[-1]
+        new_method = extract_method_java(answer, method_name)
+        if new_method is None:
+            return source, {}, suspect, "invalid_answer"
+        cheat = looks_like_cheating_java(new_method, suspect.span.code)
+        if cheat:
+            return source, {}, suspect, f"rejected:{cheat}"
+        original = (work / suspect.file_path).read_text(encoding="utf-8")
+        new_source = splice_java(original, suspect, new_method)
         if new_source is None or new_source == original:
             return source, {}, suspect, "invalid_answer"
         return source, {suspect.file_path: new_source}, suspect, None
