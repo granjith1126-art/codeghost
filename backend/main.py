@@ -565,7 +565,7 @@ def main(argv: Optional[list] = None) -> int:
     )
     parser.add_argument(
         "--mode",
-        choices=["ingest", "history", "index", "retrieve", "evaluate", "risk", "score", "explain", "fix", "pr", "scan", "all"],
+        choices=["ingest", "history", "index", "retrieve", "evaluate", "risk", "score", "heal", "explain", "fix", "pr", "scan", "all"],
         default=None,
         help="Execution mode: 'ingest', 'history', 'index', 'retrieve', 'evaluate', 'risk', 'explain', 'fix', 'pr', 'scan', or 'all'",
     )
@@ -740,6 +740,17 @@ def main(argv: Optional[list] = None) -> int:
         help="Disable repository isolation filter during retrieval",
     )
     parser.add_argument(
+        "--in-place",
+        action="store_true",
+        help="heal mode: write accepted fixes back into the project (default: only show the diff)",
+    )
+    parser.add_argument(
+        "--max-attempts",
+        type=int,
+        default=6,
+        help="heal mode: maximum repair attempts",
+    )
+    parser.add_argument(
         "--verbose",
         "-v",
         action="store_true",
@@ -790,6 +801,40 @@ def main(argv: Optional[list] = None) -> int:
                           f"{100 * r.probability:.1f}%", ", ".join(x["label"] for x in r.reasons) or "–")
         console.print(table)
         return 0
+
+    # MODE: Self-healing repair with the built-in local model
+    if mode == "heal":
+        from rich.syntax import Syntax
+
+        from backend.healing.local_model import load_default_model
+        from backend.healing.loop import HealingLoop
+
+        project = Path(repo_url or ".").resolve()
+        try:
+            model = load_default_model()
+        except (FileNotFoundError, RuntimeError) as exc:
+            console.print(f"[yellow]Built-in model unavailable ({exc}). Only rule-based fixes will run.[/yellow]")
+            model = None
+        risk_scores = {}
+        if (project / ".git").exists():
+            try:
+                from backend.risk.scoring import score_repository
+                risk_scores = {(r.file_path, r.function): r.score / 10 for r in score_repository(project)}
+            except Exception as exc:  # risk prior is optional
+                logging.getLogger(__name__).debug("risk prior unavailable: %s", exc)
+        result = HealingLoop(model, max_attempts=args.max_attempts, risk_scores=risk_scores).heal(
+            project, in_place=args.in_place
+        )
+        console.print(f"[bold]{result.summary()}[/bold]")
+        for a in result.attempts:
+            colour = "green" if a.outcome == "accepted" else "yellow"
+            console.print(f"  [{colour}]#{a.number} {a.source} → {a.function or a.file_path} "
+                          f"({a.target_test}): {a.outcome}[/{colour}]")
+        if result.diff:
+            console.print(Syntax(result.diff, "diff"))
+            if not args.in_place:
+                console.print("[cyan]Re-run with --in-place to apply these changes.[/cyan]")
+        return 0 if result.status in ("healed", "already_passing") else 2
 
     # MODE 1: Ingestion (Milestone 1)
     if mode in ("ingest", "all"):
