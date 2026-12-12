@@ -87,8 +87,8 @@
       "base_rate": 0.011690647482014389,
       "roc_auc": 0.7677252284511992,
       "pr_auc": 0.05218738239365621,
-      "precision_at_10pct": 0.05054263565891473,
-      "recall_at_20pct_loc": 0.11936339522546419
+      "precision_at_10pct": 0.05069767441860465,
+      "recall_at_20pct_loc": 0.1870026525198939
     },
     "baseline: most_changed_last_year": {
       "n": 64496,
@@ -152,7 +152,7 @@
       "base_rate": 0.011690647482014389,
       "roc_auc": 0.7093350124053639,
       "pr_auc": 0.05270651423354085,
-      "precision_at_10pct": 0.044186046511627906,
+      "precision_at_10pct": 0.04434108527131783,
       "recall_at_20pct_loc": 0.27851458885941643
     },
     "process+history": {
@@ -210,7 +210,7 @@
         "roc_auc": 0.7461924044709272,
         "pr_auc": 0.10888661720935534,
         "precision_at_10pct": 0.11823759063022866,
-        "recall_at_20pct_loc": 0.5425531914893617
+        "recall_at_20pct_loc": 0.20212765957446807
       },
       "baseline: most_changed_last_year": {
         "n": 17932,
@@ -248,7 +248,7 @@
         "roc_auc": 0.6963245448669126,
         "pr_auc": 0.049671760421694564,
         "precision_at_10pct": 0.06610800744878957,
-        "recall_at_20pct_loc": 0.690566037735849
+        "recall_at_20pct_loc": 0.22264150943396227
       },
       "baseline: most_changed_last_year": {
         "n": 10744,
@@ -286,7 +286,7 @@
         "roc_auc": 0.6975541646971831,
         "pr_auc": 0.12320329586064772,
         "precision_at_10pct": 0.1310763888888889,
-        "recall_at_20pct_loc": 0.37898089171974525
+        "recall_at_20pct_loc": 0.18630573248407642
       },
       "baseline: most_changed_last_year": {
         "n": 11516,
@@ -294,8 +294,8 @@
         "base_rate": 0.05453282389718652,
         "roc_auc": 0.7225208053510672,
         "pr_auc": 0.1541418693176777,
-        "precision_at_10pct": 0.1605902777777778,
-        "recall_at_20pct_loc": 0.3885350318471338
+        "precision_at_10pct": 0.1597222222222222,
+        "recall_at_20pct_loc": 0.3869426751592357
       }
     },
     "pallets/click": {
@@ -323,8 +323,8 @@
         "base_rate": 0.028449797528813207,
         "roc_auc": 0.713054661056284,
         "pr_auc": 0.08025305812913971,
-        "precision_at_10pct": 0.09190031152647975,
-        "recall_at_20pct_loc": 0.3375912408759124
+        "precision_at_10pct": 0.09138110072689512,
+        "recall_at_20pct_loc": 0.17153284671532848
       },
       "baseline: most_changed_last_year": {
         "n": 19262,
@@ -361,8 +361,8 @@
         "base_rate": 0.02119382185576588,
         "roc_auc": 0.7359297101078289,
         "pr_auc": 0.07148217056637238,
-        "precision_at_10pct": 0.06387921022067364,
-        "recall_at_20pct_loc": 0.3452054794520548
+        "precision_at_10pct": 0.06562137049941928,
+        "recall_at_20pct_loc": 0.23013698630136986
       },
       "baseline: most_changed_last_year": {
         "n": 17222,
@@ -370,7 +370,7 @@
         "base_rate": 0.02119382185576588,
         "roc_auc": 0.6952184410199901,
         "pr_auc": 0.05876407200964452,
-        "precision_at_10pct": 0.062137049941927994,
+        "precision_at_10pct": 0.0627177700348432,
         "recall_at_20pct_loc": 0.29863013698630136
       }
     },
@@ -399,8 +399,8 @@
         "base_rate": 0.016753869927074578,
         "roc_auc": 0.6855675065879988,
         "pr_auc": 0.036945746812704613,
-        "precision_at_10pct": 0.04364326375711575,
-        "recall_at_20pct_loc": 0.3851132686084142
+        "precision_at_10pct": 0.043914339929520194,
+        "recall_at_20pct_loc": 0.20064724919093851
       },
       "baseline: most_changed_last_year": {
         "n": 36887,
@@ -437,8 +437,8 @@
         "base_rate": 0.02881284851120672,
         "roc_auc": 0.6734053404673144,
         "pr_auc": 0.059384336351939945,
-        "precision_at_10pct": 0.07362534948741846,
-        "recall_at_20pct_loc": 0.27277628032345014
+        "precision_at_10pct": 0.07269338303821063,
+        "recall_at_20pct_loc": 0.21024258760107817
       },
       "baseline: most_changed_last_year": {
         "n": 64381,
@@ -446,8 +446,8 @@
         "base_rate": 0.02881284851120672,
         "roc_auc": 0.6626416629011173,
         "pr_auc": 0.055235490608202834,
-        "precision_at_10pct": 0.0664802733768251,
-        "recall_at_20pct_loc": 0.2830188679245283
+        "precision_at_10pct": 0.06508232370301335,
+        "recall_at_20pct_loc": 0.2862533692722372
       }
     },
     "psf/black": {
@@ -475,8 +475,8 @@
         "base_rate": 0.07736266876205443,
         "roc_auc": 0.6916847750090291,
         "pr_auc": 0.18250198510274218,
-        "precision_at_10pct": 0.2357142857142857,
-        "recall_at_20pct_loc": 0.433056325023084
+        "precision_at_10pct": 0.2342857142857143,
+        "recall_at_20pct_loc": 0.21975992613111728
       },
       "baseline: most_changed_last_year": {
         "n": 13999,
@@ -485,7 +485,7 @@
         "roc_auc": 0.6579856717472969,
         "pr_auc": 0.18678672301110838,
         "precision_at_10pct": 0.19785714285714287,
-        "recall_at_20pct_loc": 0.247460757156048
+        "recall_at_20pct_loc": 0.24561403508771928
       }
     },
     "psf/requests": {
@@ -514,7 +514,7 @@
         "roc_auc": 0.7173013550524727,
         "pr_auc": 0.08415088044792361,
         "precision_at_10pct": 0.0968079539508111,
-        "recall_at_20pct_loc": 0.45
+        "recall_at_20pct_loc": 0.18888888888888888
       },
       "baseline: most_changed_last_year": {
         "n": 19107,
@@ -523,7 +523,7 @@
         "roc_auc": 0.7611933458206415,
         "pr_auc": 0.19177064292712703,
         "precision_at_10pct": 0.11773940345368916,
-        "recall_at_20pct_loc": 0.4777777777777778
+        "recall_at_20pct_loc": 0.4703703703703704
       }
     },
     "python-attrs/attrs": {
@@ -551,8 +551,8 @@
         "base_rate": 0.09219579319834874,
         "roc_auc": 0.7590939228253953,
         "pr_auc": 0.2485656932512341,
-        "precision_at_10pct": 0.2829076620825147,
-        "recall_at_20pct_loc": 0.4157782515991471
+        "precision_at_10pct": 0.28487229862475444,
+        "recall_at_20pct_loc": 0.1791044776119403
       },
       "baseline: most_changed_last_year": {
         "n": 5087,
@@ -624,7 +624,7 @@
   },
   "environment": {
     "python": "3.13.18",
-    "run_at": "2026-12-12T09:03:46Z",
+    "run_at": "2026-12-12T09:08:12Z",
     "horizon_days": 180,
     "step_days": 90
   }

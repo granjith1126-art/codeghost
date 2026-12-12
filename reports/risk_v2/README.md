@@ -1,6 +1,6 @@
 # Risk model v2 — benchmark report
 
-Run 2026-12-12T09:03:46Z · label = function gets a bug-fix commit within 180 days · snapshots every 90 days.
+Run 2026-12-12T09:08:12Z · label = function gets a bug-fix commit within 180 days · snapshots every 90 days.
 Reproduce with `python scripts/run_risk_benchmark.py --repos-dir <clones>`.
 
 ## Data
@@ -26,7 +26,7 @@ Train: 146,532 rows from older snapshots whose 6-month label window closed befor
 | Ranking | ROC-AUC | PR-AUC | Precision @ top 10% | Bugs caught reviewing 20% of code |
 |---|---|---|---|---|
 | baseline: random | 0.502 | 0.012 | 1.2% | 20.3% |
-| baseline: largest_first (LOC) | 0.768 | 0.052 | 5.1% | 11.9% |
+| baseline: largest_first (LOC) | 0.768 | 0.052 | 5.1% | 18.7% |
 | baseline: most_changed_last_year | 0.720 | 0.037 | 3.4% | 25.3% |
 | logistic_regression | 0.779 | 0.062 | 5.2% | 32.2% |
 | gradient_boosting | 0.737 | 0.048 | 4.3% | 23.1% |
@@ -51,16 +51,16 @@ Effort column: functions reviewed in order of predicted risk per line of code, f
 
 | Held-out repo | ROC-AUC | Bugs caught @20% code: model | …best baseline | …random |
 |---|---|---|---|---|
-| Textualize/rich | 0.819 | 50.2% | 54.3% | 22.2% |
-| encode/httpx | 0.771 | 47.2% | 69.1% | 27.9% |
-| marshmallow-code/marshmallow | 0.819 | 55.6% | 38.9% | 29.0% |
-| pallets/click | 0.688 | 30.3% | 33.8% | 29.0% |
-| pallets/flask | 0.793 | 42.5% | 34.5% | 18.6% |
-| pallets/jinja | 0.647 | 17.6% | 38.5% | 27.8% |
+| Textualize/rich | 0.819 | 50.2% | 52.7% | 22.2% |
+| encode/httpx | 0.771 | 47.2% | 27.9% | 27.9% |
+| marshmallow-code/marshmallow | 0.819 | 55.6% | 38.7% | 29.0% |
+| pallets/click | 0.688 | 30.3% | 29.0% | 29.0% |
+| pallets/flask | 0.793 | 42.5% | 29.9% | 18.6% |
+| pallets/jinja | 0.647 | 17.6% | 27.8% | 27.8% |
 | pallets/werkzeug | 0.648 | 23.0% | 30.1% | 30.1% |
-| psf/black | 0.645 | 26.8% | 43.3% | 30.4% |
-| psf/requests | 0.811 | 57.2% | 47.8% | 27.2% |
-| python-attrs/attrs | 0.763 | 35.2% | 41.6% | 29.4% |
+| psf/black | 0.645 | 26.8% | 30.4% | 30.4% |
+| psf/requests | 0.811 | 57.2% | 47.0% | 27.2% |
+| python-attrs/attrs | 0.763 | 35.2% | 36.2% | 29.4% |
 
 
 Mean over held-out repos: ROC-AUC 0.740, bugs caught reviewing 20% of code 38.5%.
