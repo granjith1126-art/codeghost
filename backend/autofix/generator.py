@@ -1,7 +1,10 @@
-"""Automated Fix Generator for CodeGhost (Milestone 6).
+"""Rule-based hardening suggestions for CodeGhost.
 
-Synthesizes candidate bug fixes using historical bug-fix analogies,
-AST defensive patterns, exception shields, and LLM-assisted generation.
+These are regex/AST templates (``d[k]`` -> ``d.get(k)``, wrapping ``int()`` in
+try/except, bounds checks, adapting a past fix). They make code more defensive
+but usually do NOT fix the underlying bug, and "sandbox verified" here only
+means the existing tests still pass. Real repairs come from
+``backend.healing`` (test-driven repair loop with the built-in local model).
 """
 
 import ast

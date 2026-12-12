@@ -181,8 +181,10 @@ class BaseLLMScorer(ABC):
 
 class MockLLMScorer(BaseLLMScorer):
     """
-    Deterministic mock LLM scorer for unit tests and local CPU environments.
-    Simulates Qwen2.5-Coder reasoning based on prompt contents and retrieval signals.
+    Rule-based stand-in for the LLM scorer. It does NOT run a language model:
+    it reads the top retrieval similarity from the prompt and returns fixed
+    scores. Use it for tests and wiring only; never report its numbers as
+    LLM results.
     """
 
     def __init__(self, thresholds: Optional[RiskThresholds] = None):

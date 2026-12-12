@@ -322,9 +322,10 @@ class BaselineRiskModel:
         self,
         train_examples: List[RiskExample],
         historical_stats: Optional[Dict[str, Any]] = None,
+        historical_index: Optional[Any] = None,
     ) -> "BaselineRiskModel":
         X_train, y_train, _ = self.feature_extractor.extract_dataset_matrix(
-            train_examples, historical_stats=historical_stats
+            train_examples, historical_stats=historical_stats, historical_index=historical_index
         )
         return self.fit(X_train, y_train)
 
@@ -339,9 +340,12 @@ class BaselineRiskModel:
         example: RiskExample,
         historical_stats: Optional[Dict[str, Any]] = None,
         decision_threshold: Optional[float] = None,
+        historical_index: Optional[Any] = None,
     ) -> RiskPrediction:
         thresh = decision_threshold if decision_threshold is not None else getattr(self, "optimal_threshold", 0.5)
-        feat_dict = self.feature_extractor.extract_from_example(example, historical_stats=historical_stats)
+        feat_dict = self.feature_extractor.extract_from_example(
+            example, historical_stats=historical_stats, historical_index=historical_index
+        )
         X_vec = np.array([self.feature_extractor.features_to_vector(feat_dict)], dtype=np.float32)
         prob = float(self.predict_proba(X_vec)[0])
         score = map_probability_to_score(prob)
@@ -424,12 +428,15 @@ class BaselineRiskModel:
         val_examples: List[RiskExample],
         criterion: str = "f1",
         min_recall: float = 0.80,
+        historical_index: Optional[Any] = None,
     ) -> float:
         """Calibrate decision threshold on validation examples to optimize F1 or target FPR."""
         if not val_examples or not self.is_fitted:
             return self.optimal_threshold
         from backend.risk.evaluator import find_optimal_threshold
-        X_val, y_val, _ = self.feature_extractor.extract_dataset_matrix(val_examples)
+        X_val, y_val, _ = self.feature_extractor.extract_dataset_matrix(
+            val_examples, historical_index=historical_index
+        )
         y_prob = self.predict_proba(X_val)
         best_t, _ = find_optimal_threshold(y_val, y_prob, criterion=criterion, min_recall=min_recall)
         self.optimal_threshold = best_t
