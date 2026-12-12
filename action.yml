@@ -1,0 +1,50 @@
+name: CodeGhost risk review
+description: Comments on pull requests with the riskiest changed Python functions, using CodeGhost risk model v2 (runs locally, no API keys).
+branding:
+  icon: eye
+  color: purple
+inputs:
+  github-token:
+    description: Token used to post the comment
+    default: ${{ github.token }}
+  base:
+    description: Base ref to compare against (defaults to the PR base branch)
+    default: ""
+  top:
+    description: Maximum functions listed in the comment
+    default: "5"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - name: Install CodeGhost (core only)
+      shell: bash
+      run: pip install -q -r "${{ github.action_path }}/requirements-core.txt"
+    - name: Score changed functions
+      shell: bash
+      env:
+        CODEGHOST_REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        CODEGHOST_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        BASE_REF: ${{ inputs.base || format('origin/{0}', github.base_ref) }}
+      run: |
+        cd "${{ github.action_path }}"
+        python -m backend.review_cli "$GITHUB_WORKSPACE" --base "$BASE_REF" --top "${{ inputs.top }}" \
+          --markdown-out "$RUNNER_TEMP/codeghost.md" > /dev/null
+        cat "$RUNNER_TEMP/codeghost.md" >> "$GITHUB_STEP_SUMMARY"
+    - name: Post or update the PR comment
+      if: github.event_name == 'pull_request'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        PR: ${{ github.event.pull_request.number }}
+      run: |
+        cd "$GITHUB_WORKSPACE"
+        existing=$(gh api "repos/${{ github.repository }}/issues/$PR/comments" --paginate \
+          --jq '.[] | select(.body | startswith("<!-- codeghost-review -->")) | .id' | head -n1)
+        if [ -n "$existing" ]; then
+          gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$existing" -F body=@"$RUNNER_TEMP/codeghost.md" > /dev/null
+        else
+          gh pr comment "$PR" --body-file "$RUNNER_TEMP/codeghost.md"
+        fi

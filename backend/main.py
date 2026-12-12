@@ -3,6 +3,7 @@
 import argparse
 import json
 import logging
+import os
 import sys
 from pathlib import Path
 from typing import List, Optional
@@ -565,7 +566,7 @@ def main(argv: Optional[list] = None) -> int:
     )
     parser.add_argument(
         "--mode",
-        choices=["ingest", "history", "index", "retrieve", "evaluate", "risk", "score", "heal", "explain", "fix", "pr", "scan", "all"],
+        choices=["ingest", "history", "index", "retrieve", "evaluate", "risk", "score", "review", "heal", "explain", "fix", "pr", "scan", "all"],
         default=None,
         help="Execution mode: 'ingest', 'history', 'index', 'retrieve', 'evaluate', 'risk', 'explain', 'fix', 'pr', 'scan', or 'all'",
     )
@@ -740,6 +741,16 @@ def main(argv: Optional[list] = None) -> int:
         help="Disable repository isolation filter during retrieval",
     )
     parser.add_argument(
+        "--base",
+        default="origin/main",
+        help="review mode: base ref to compare against (merge base is used)",
+    )
+    parser.add_argument(
+        "--markdown-out",
+        default=None,
+        help="review mode: also write the PR comment markdown to this file",
+    )
+    parser.add_argument(
         "--in-place",
         action="store_true",
         help="heal mode: write accepted fixes back into the project (default: only show the diff)",
@@ -800,6 +811,18 @@ def main(argv: Optional[list] = None) -> int:
             table.add_row(f"{r.score:.1f}", r.function, f"{r.file_path}:{r.start_line}",
                           f"{100 * r.probability:.1f}%", ", ".join(x["label"] for x in r.reasons) or "–")
         console.print(table)
+        return 0
+
+    # MODE: Just-in-time review of a change (used by the GitHub Action)
+    if mode == "review":
+        from backend.risk.pr_review import render_markdown, review_change
+
+        repo_path = Path(repo_url or ".").resolve()
+        results = review_change(repo_path, args.base)
+        md = render_markdown(results, os.environ.get("CODEGHOST_REPO_URL"), os.environ.get("CODEGHOST_HEAD_SHA"))
+        if args.markdown_out:
+            Path(args.markdown_out).write_text(md, encoding="utf-8")
+        console.print(md)
         return 0
 
     # MODE: Self-healing repair with the built-in local model

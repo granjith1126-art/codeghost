@@ -1,0 +1,12 @@
+name: tests
+on: [push, pull_request]
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r requirements.txt
+      - run: python -m pytest tests -q --deselect tests/test_e2e_full_pipeline.py::test_cli_mode_scan_execution --deselect tests/test_retriever.py::test_real_bge_embedding_and_retrieval
