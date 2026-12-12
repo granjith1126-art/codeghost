@@ -1047,7 +1047,7 @@ def main(argv: Optional[list] = None) -> int:
             print_risk_metrics_report(test_metrics)
 
         if args.model in ("llm", "compare"):
-            console.print(f"[bold cyan]Evaluating Model B: Qwen2.5-Coder (Offline / Mock LLM Mode)...[/bold cyan]")
+            console.print(f"[bold cyan]Evaluating Model B: heuristic similarity scorer (NO language model; placeholder until a fine-tuned adapter exists)...[/bold cyan]")
             mock_llm = MockLLMScorer()
             y_true = []
             y_prob = []
@@ -1065,7 +1065,7 @@ def main(argv: Optional[list] = None) -> int:
             llm_metrics = evaluator.evaluate_predictions(
                 y_true=np.array(y_true, dtype=np.int32),
                 y_prob=np.array(y_prob, dtype=np.float32),
-                model_name="Qwen2.5-Coder (Simulated)",
+                model_name="Heuristic scorer (no LLM)",
                 split_name="test",
                 decision_threshold=args.decision_threshold,
             )

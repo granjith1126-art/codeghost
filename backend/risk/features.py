@@ -15,6 +15,7 @@ import numpy as np
 
 from backend.ingestion.ast_parser import ASTParserManager
 from backend.retrieval.schemas import RetrievedMatch
+from backend.risk.history_index import HistoricalBugIndex
 from backend.risk.schemas import RiskExample
 
 logger = logging.getLogger(__name__)
@@ -58,6 +59,8 @@ class CodeRiskFeatureExtractor:
         function_name: Optional[str] = None,
         file_path: Optional[str] = None,
         historical_stats: Optional[Dict[str, Any]] = None,
+        historical_index: Optional[HistoricalBugIndex] = None,
+        as_of_epoch: Optional[float] = None,
     ) -> Dict[str, float]:
         """
         Extract all 15 risk features for a given function and its retrieved historical matches.
@@ -68,7 +71,11 @@ class CodeRiskFeatureExtractor:
             retrieved_matches: List of RetrievedMatch items from vector database.
             function_name: Name of the function.
             file_path: Path of the file.
-            historical_stats: Optional lookup dict with prior bug counts.
+            historical_stats: Optional static lookup dict with prior bug counts
+                (legacy; not time-aware, so only safe for inference on HEAD).
+            historical_index: Time-aware bug-fix index. Preferred: counts only
+                fixes strictly before ``as_of_epoch`` so no future leaks in.
+            as_of_epoch: Point in time the example represents.
 
         Returns:
             Dictionary mapping feature names to float values.
@@ -107,12 +114,18 @@ class CodeRiskFeatureExtractor:
         # ---------------------------------------------------------
         # 3. Historical Bug Frequency Features
         # ---------------------------------------------------------
-        hist = historical_stats or {}
-        fn_key = f"fn::{function_name}" if function_name else ""
-        file_key = f"file::{file_path}" if file_path else ""
-
-        features["hist_bug_count_function"] = float(hist.get(fn_key, 0))
-        features["hist_bug_count_file"] = float(hist.get(file_key, 0))
+        if historical_index is not None and as_of_epoch is not None:
+            fn_count, file_count = historical_index.counts(
+                file_path or "", function_name or "", as_of_epoch
+            )
+            features["hist_bug_count_function"] = float(fn_count)
+            features["hist_bug_count_file"] = float(file_count)
+        else:
+            hist = historical_stats or {}
+            fn_key = f"fn::{function_name}" if function_name else ""
+            file_key = f"file::{file_path}" if file_path else ""
+            features["hist_bug_count_function"] = float(hist.get(fn_key, 0))
+            features["hist_bug_count_file"] = float(hist.get(file_key, 0))
 
         return features
 
@@ -120,6 +133,7 @@ class CodeRiskFeatureExtractor:
         self,
         example: RiskExample,
         historical_stats: Optional[Dict[str, Any]] = None,
+        historical_index: Optional[HistoricalBugIndex] = None,
     ) -> Dict[str, float]:
         """Convenience method to extract features directly from a RiskExample."""
         return self.extract_features(
@@ -129,6 +143,8 @@ class CodeRiskFeatureExtractor:
             function_name=example.function_name,
             file_path=example.file_path,
             historical_stats=historical_stats,
+            historical_index=historical_index,
+            as_of_epoch=example.timestamp_epoch,
         )
 
     def features_to_vector(self, features: Dict[str, float]) -> List[float]:
@@ -139,6 +155,7 @@ class CodeRiskFeatureExtractor:
         self,
         examples: List[RiskExample],
         historical_stats: Optional[Dict[str, Any]] = None,
+        historical_index: Optional[HistoricalBugIndex] = None,
     ) -> Tuple[np.ndarray, np.ndarray, List[str]]:
         """
         Extract feature matrix X and label vector y for a list of RiskExamples.
@@ -152,7 +169,9 @@ class CodeRiskFeatureExtractor:
         X_rows = []
         y_rows = []
         for ex in examples:
-            feat_dict = self.extract_from_example(ex, historical_stats=historical_stats)
+            feat_dict = self.extract_from_example(
+                ex, historical_stats=historical_stats, historical_index=historical_index
+            )
             X_rows.append(self.features_to_vector(feat_dict))
             y_rows.append(ex.label)
 

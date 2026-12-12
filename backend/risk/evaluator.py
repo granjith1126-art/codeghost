@@ -214,6 +214,7 @@ class RiskEvaluator:
         test_examples: List[RiskExample],
         split_name: str = "test",
         decision_threshold: float = 0.5,
+        historical_index=None,
     ) -> RiskEvaluationMetrics:
         """Evaluate a BaselineRiskModel on a list of test RiskExamples."""
         if not test_examples:
@@ -225,7 +226,9 @@ class RiskEvaluator:
             )
 
         start_time = time.time()
-        X_test, y_true, _ = model.feature_extractor.extract_dataset_matrix(test_examples)
+        X_test, y_true, _ = model.feature_extractor.extract_dataset_matrix(
+            test_examples, historical_index=historical_index
+        )
         y_prob = model.predict_proba(X_test)
         elapsed_ms = ((time.time() - start_time) / len(test_examples)) * 1000.0
 

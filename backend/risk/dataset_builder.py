@@ -31,6 +31,23 @@ def parse_iso_timestamp(ts_str: str) -> float:
         return 0.0
 
 
+def _normalize_code(code: str) -> str:
+    """Whitespace-insensitive form of code, used to detect duplicate inputs."""
+    return " ".join(code.split())
+
+
+def find_label_conflicts(examples: List[RiskExample]) -> List[str]:
+    """Return normalized code snippets that appear with BOTH labels.
+
+    Identical inputs with opposite labels make the learning problem impossible
+    and inflate false positives, so every dataset build should check this.
+    """
+    labels: Dict[str, Set[int]] = {}
+    for ex in examples:
+        labels.setdefault(_normalize_code(ex.code), set()).add(ex.label)
+    return [code for code, seen in labels.items() if len(seen) > 1]
+
+
 class RiskDatasetBuilder:
     """Constructs labeled datasets for risk scoring with temporal integrity and leakage prevention."""
 
@@ -87,6 +104,7 @@ class RiskDatasetBuilder:
                             "additions": pair.additions,
                             "deletions": pair.deletions,
                             "class_name": pair.class_name,
+                            "fixed_code": pair.fixed_code,
                             "is_buggy_version": True,
                         },
                     )
@@ -103,26 +121,34 @@ class RiskDatasetBuilder:
         units_path: Optional[Union[str, Path]] = None,
         commits_path: Optional[Union[str, Path]] = None,
         target_count: Optional[int] = None,
+        snapshot_timestamp: Optional[str] = None,
     ) -> List[RiskExample]:
         """
-        Build negative risk examples representing stable, non-buggy function code.
+        Build negative (label 0) examples from a single code snapshot.
 
-        Sources:
-        1. Fixed versions of historical bug-fix pairs that remained stable.
-        2. Stable functions from codebase units that were never buggy in commit history.
+        Each negative is a function from ``units_path`` (extracted at one commit)
+        that never appears in a known bug fix. It is stamped with
+        ``snapshot_timestamp``, the REAL date of the commit the units came from.
+
+        Earlier versions (a) back-filled missing negatives with the BUGGY code of
+        positive examples labelled 0, which put identical inputs in both classes,
+        and (b) copied timestamps from positives so present-day code landed in
+        the "past" training split. Both are removed. For a temporally valid
+        dataset with negatives across the whole timeline, use
+        ``backend.risk.snapshot_dataset.SnapshotDatasetBuilder``.
         """
+        if units_path and not snapshot_timestamp:
+            raise ValueError(
+                "snapshot_timestamp is required: negatives must carry the real "
+                "commit date of the snapshot they were extracted from."
+            )
+
         negative_examples: List[RiskExample] = []
         target = target_count or len(pairs)
+        known_buggy_targets: Set[Tuple[str, str]] = {(p.file_path, p.function_name) for p in pairs}
+        buggy_code: Set[str] = {_normalize_code(p.code) for p in pairs}
+        snapshot_epoch = parse_iso_timestamp(snapshot_timestamp) if snapshot_timestamp else 0.0
 
-        # Set of (file_path, function_name) that had bugs to avoid picking known buggy units
-        known_buggy_targets: Set[Tuple[str, str]] = {
-            (p.file_path, p.function_name) for p in pairs
-        }
-
-        # Sort pairs chronologically so negative timestamps are evenly distributed across the entire timeline
-        sorted_pairs = sorted(pairs, key=lambda p: p.timestamp_epoch) if pairs else []
-
-        # Source 1: Stable codebase units from ingestion (units_path)
         if units_path:
             u_path = Path(units_path).resolve()
             if u_path.exists():
@@ -135,35 +161,33 @@ class RiskDatasetBuilder:
                             continue
                         try:
                             unit = CodeUnit.model_validate_json(line_str)
-                            # Focus on functions and methods with meaningful code (>3 lines)
-                            if unit.unit_type not in ("function", "method"):
-                                continue
-                            if (unit.file_path, unit.name) in known_buggy_targets:
-                                continue
-                            if len(unit.source_code.splitlines()) < 3:
-                                continue
+                        except Exception as e:
+                            logger.debug("Skipping unit at line %d: %s", line_no, e)
+                            continue
+                        if unit.unit_type not in ("function", "method"):
+                            continue
+                        if (unit.file_path, unit.name) in known_buggy_targets:
+                            continue
+                        if len(unit.source_code.splitlines()) < 3:
+                            continue
+                        if _normalize_code(unit.source_code) in buggy_code:
+                            continue
 
-                            # Assign timestamp aligned with chronological positive distribution
-                            idx = len(negative_examples) % len(sorted_pairs) if sorted_pairs else 0
-                            ref_pair = sorted_pairs[idx] if sorted_pairs else None
-                            ref_ts = ref_pair.timestamp if ref_pair else "2026-01-01T00:00:00+00:00"
-                            ref_epoch = (ref_pair.timestamp_epoch + 0.5) if ref_pair else 1767225600.0
-
-                            ex_id = str(uuid.uuid5(uuid.NAMESPACE_DNS, f"neg::unit::{unit.repository}::{unit.file_path}::{unit.name}::{line_no}"))
-                            neg_sha = f"{unit.commit_hash[:8]}_neg_{idx:03d}"
-                            neg_ex = RiskExample(
+                        ex_id = str(uuid.uuid5(uuid.NAMESPACE_DNS, f"neg::unit::{unit.repository}::{unit.commit_hash}::{unit.file_path}::{unit.name}"))
+                        negative_examples.append(
+                            RiskExample(
                                 example_id=ex_id,
                                 repository=unit.repository,
-                                commit_sha=neg_sha,
+                                commit_sha=unit.commit_hash,
                                 parent_sha=None,
                                 function_name=unit.name,
                                 file_path=unit.file_path,
                                 language=unit.language,
                                 code=unit.source_code,
-                                timestamp=ref_ts,
-                                timestamp_epoch=ref_epoch,
+                                timestamp=snapshot_timestamp,
+                                timestamp_epoch=snapshot_epoch,
                                 label=0,
-                                label_rationale="Stable codebase function with no known historical bug fixes",
+                                label_rationale="Function at snapshot commit with no known bug fix",
                                 metadata={
                                     "source": "codebase_unit",
                                     "parent_name": unit.parent_name,
@@ -171,40 +195,15 @@ class RiskDatasetBuilder:
                                     "end_line": unit.end_line,
                                 },
                             )
-                            negative_examples.append(neg_ex)
-                        except Exception as e:
-                            logger.debug("Skipping unit at line %d: %s", line_no, e)
+                        )
 
-        # Source 2: If we still need negatives, use fixed code versions from pairs
-        if len(negative_examples) < target and pairs:
-            for i, p in enumerate(pairs):
-                if len(negative_examples) >= target:
-                    break
-                # Only use if fixed_code is available and differs
-                fixed_code = p.metadata.get("fixed_code")
-                # Alternatively reconstruct from BugFixPair if metadata doesn't hold it
-                # We can also generate from non-buggy commits if commits_path is provided
-                ex_id = str(uuid.uuid5(uuid.NAMESPACE_DNS, f"neg::stable::{p.repository}::{p.commit_sha}::{p.function_name}::{i}"))
-                # Use slightly advanced timestamp (+1 second) to represent stable state after fix
-                neg_ex = RiskExample(
-                    example_id=ex_id,
-                    repository=p.repository,
-                    commit_sha=p.commit_sha,
-                    parent_sha=p.parent_sha,
-                    function_name=p.function_name,
-                    file_path=p.file_path,
-                    language=p.language,
-                    code=p.code,  # If code already clean
-                    timestamp=p.timestamp,
-                    timestamp_epoch=p.timestamp_epoch + 1.0,
-                    label=0,
-                    label_rationale="Verified stable state in repository history",
-                    metadata={
-                        "source": "stable_state",
-                    },
-                )
-                negative_examples.append(neg_ex)
-
+        if len(negative_examples) < target:
+            logger.warning(
+                "Only %d negatives available (target %d). Not padding with synthetic "
+                "or duplicated examples; the dataset stays imbalanced.",
+                len(negative_examples),
+                target,
+            )
         logger.info("Constructed %d negative risk examples (target was %d)", len(negative_examples), target)
         return negative_examples
 

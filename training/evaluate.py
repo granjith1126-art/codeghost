@@ -72,7 +72,7 @@ def compare_models(
     if use_mock_llm or adapter_path is None or not Path(adapter_path).exists():
         logger.info("Evaluating LLM using MockLLMScorer (Offline / CPU mode)...")
         llm_scorer = MockLLMScorer()
-        llm_name = "Qwen2.5-Coder (Simulated)"
+        llm_name = "Heuristic scorer (no LLM)"
     else:
         logger.info("Evaluating fine-tuned Qwen model with adapter '%s'...", adapter_path)
         llm_scorer = QwenLLMScorer(adapter_path=str(adapter_path))
