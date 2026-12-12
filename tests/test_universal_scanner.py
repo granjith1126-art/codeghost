@@ -136,3 +136,46 @@ def test_config_web_infra_and_universal_errors(tmp_path: Path):
     assert "[REDACTED]" in secret_errs[0].snippet
     # Ensure TypeScript function was extracted
     assert any(fn["function"] == "add" and fn["language"] == "typescript" for fn in report.polyglot_functions)
+
+
+def test_java_security_vulnerabilities_and_properties_config_errors():
+    java_src = (
+        "class Ctrl {\n"
+        '  String login(String u) { return "SELECT * FROM users WHERE name = \'" + u; }\n'
+        '  void exec(String c) throws Exception { Runtime.getRuntime().exec(c); }\n'
+        '  void file(String f) { Paths.get("/tmp/" + f); }\n'
+        '  String xss(String q) { return "<h1>" + q; }\n'
+        '  void redir(String u, HttpServletResponse r) throws Exception { r.sendRedirect(u); }\n'
+        '  void xml() throws Exception { DocumentBuilderFactory.newInstance().newDocumentBuilder(); }\n'
+        '  void md5() throws Exception { MessageDigest.getInstance("MD5"); }\n'
+        '  void deser(ObjectInputStream ois) throws Exception { ois.readObject(); }\n'
+        "}\n"
+    ).encode()
+    _, _, java_errs = detect_file_errors("src/Ctrl.java", java_src)
+    assert {
+        "JAVA_SQL_INJECTION",
+        "JAVA_COMMAND_EXEC",
+        "JAVA_PATH_TRAVERSAL",
+        "JAVA_XSS_RAW_HTML",
+        "JAVA_OPEN_REDIRECT",
+        "JAVA_XXE_INJECTION",
+        "JAVA_WEAK_CRYPTO",
+        "JAVA_INSECURE_DESERIALIZATION",
+    } <= _rule_ids(java_errs)
+
+    props = (
+        "debug=true\n"
+        "management.endpoints.web.exposure.include=*\n"
+        "spring.web.cors.allowed-origins=*\n"
+        "spring.web.cors.allow-credentials=true\n"
+        "spring.datasource.password=password123\n"
+        "spring.data.mongodb.uri=mongodb://admin:secret@localhost:27017/db\n"
+    ).encode()
+    _, _, prop_errs = detect_file_errors("src/main/resources/application.properties", props)
+    assert {
+        "CONFIG_DEBUG_MODE",
+        "CONFIG_EXPOSED_ACTUATOR",
+        "CONFIG_PERMISSIVE_CORS",
+        "SECRET_HARDCODED_CONFIG",
+        "SECRET_DB_URI_CREDENTIALS",
+    } <= _rule_ids(prop_errs)
