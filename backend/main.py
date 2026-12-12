@@ -762,6 +762,12 @@ def main(argv: Optional[list] = None) -> int:
         help="heal mode: maximum repair attempts",
     )
     parser.add_argument(
+        "--language",
+        default=None,
+        choices=["python", "java"],
+        help="heal mode: language to heal (default: auto-detect the repo's dominant language)",
+    )
+    parser.add_argument(
         "--verbose",
         "-v",
         action="store_true",
@@ -829,23 +835,32 @@ def main(argv: Optional[list] = None) -> int:
     if mode == "heal":
         from rich.syntax import Syntax
 
+        from backend.healing.languages import UNSUPPORTED_LANGUAGE_MESSAGE, detect_language
         from backend.healing.local_model import load_default_model
         from backend.healing.loop import HealingLoop
 
         project = Path(repo_url or ".").resolve()
+        language = args.language or detect_language(project)
+        if language is None:
+            console.print("[red]Couldn't detect a supported language in this project.[/red]")
+            return 2
+        if language not in ("python", "java"):
+            console.print(f"[yellow]{UNSUPPORTED_LANGUAGE_MESSAGE.format(language=language)}[/yellow]")
+            return 2
         try:
             model = load_default_model()
         except (FileNotFoundError, RuntimeError) as exc:
-            console.print(f"[yellow]Built-in model unavailable ({exc}). Only rule-based fixes will run.[/yellow]")
+            console.print(f"[yellow]Built-in model unavailable ({exc}). "
+                          f"{'Only rule-based fixes will run.' if language == 'python' else 'No fixes can be attempted for Java without it.'}[/yellow]")
             model = None
         risk_scores = {}
-        if (project / ".git").exists():
+        if language == "python" and (project / ".git").exists():
             try:
                 from backend.risk.scoring import score_repository
                 risk_scores = {(r.file_path, r.function): r.score / 10 for r in score_repository(project)}
             except Exception as exc:  # risk prior is optional
                 logging.getLogger(__name__).debug("risk prior unavailable: %s", exc)
-        result = HealingLoop(model, max_attempts=args.max_attempts, risk_scores=risk_scores).heal(
+        result = HealingLoop(model, max_attempts=args.max_attempts, risk_scores=risk_scores, language=language).heal(
             project, in_place=args.in_place
         )
         console.print(f"[bold]{result.summary()}[/bold]")
