@@ -66,10 +66,10 @@ def render_markdown(results: List[ChangedFunctionRisk], repo_url: Optional[str] 
     if not results:
         lines.append("No product Python functions changed in this pull request.")
         return "\n".join(lines) + "\n"
-    high = [r for r in results if r.risk.probability >= 0.10]
+    high = [r for r in results if r.risk.probability >= 0.06]
     lines.append(
         f"Scored **{len(results)}** changed function(s). "
-        + (f"**{len(high)}** have a ≥10% chance of needing a bug fix within 6 months." if high
+        + (f"**{len(high)}** have a ≥6% chance (about 2× the average function) of needing a bug fix within 6 months." if high
            else "None look unusually risky.")
     )
     lines += ["", "| Risk | Function | Chance of a bug fix (6 mo) | Why |", "|---|---|---|---|"]

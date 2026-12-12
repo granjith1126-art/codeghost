@@ -1,0 +1,1 @@
+"""CodeGhost web API (FastAPI)."""
