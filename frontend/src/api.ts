@@ -95,7 +95,55 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>
 }
 
-export const api = {
+// ---------------------------------------------------------------------------
+// Demo mode (npm run build:demo): the same UI reading a snapshot of real scan
+// results from ./data.json instead of the live API. Scanning new repos and
+// self-healing need the live server, so those calls explain that instead.
+export const DEMO = import.meta.env.VITE_DEMO === '1'
+
+type DemoData = {
+  scans: Scan[]
+  scan: Record<string, Scan>
+  functions: Record<string, FunctionRisk[]>
+  details: Record<string, FunctionDetail>
+}
+let demoData: Promise<DemoData> | null = null
+const demo = (): Promise<DemoData> => (demoData ??= fetch('./data.json').then((r) => r.json() as Promise<DemoData>))
+const LIVE_ONLY = 'This in-chat demo shows real results for the repositories listed below. Run CodeGhost locally (python -m backend.api) to scan any repository.'
+
+const demoApi = {
+  startScan: async (repo_url: string): Promise<Scan> => {
+    const d = await demo()
+    const name = repo_url.replace(/^https:\/\/github\.com\//, '').replace(/\.git$|\/$/g, '').toLowerCase()
+    const hit = d.scans.find((s) => s.name.toLowerCase() === name)
+    if (!hit) throw new Error(LIVE_ONLY)
+    return hit
+  },
+  scans: async () => (await demo()).scans,
+  scan: async (id: string) => {
+    const s = (await demo()).scan[id]
+    if (!s) throw new Error('Scan not found in this demo')
+    return s
+  },
+  functions: async (id: string, params: { q?: string; limit?: number; has_history?: boolean } = {}) => {
+    let items = (await demo()).functions[id] ?? []
+    if (params.q) {
+      const q = params.q.toLowerCase()
+      items = items.filter((f) => f.function.toLowerCase().includes(q) || f.file_path.toLowerCase().includes(q))
+    }
+    if (params.has_history) items = items.filter((f) => f.past_fixes > 0)
+    return { total: items.length, items: items.slice(0, params.limit ?? 50) }
+  },
+  functionDetail: async (id: string, fid: number) => {
+    const f = (await demo()).details[`${id}/${fid}`]
+    if (!f) throw new Error('This demo includes full details for the 40 riskiest functions of each repository. Run CodeGhost locally for every function.')
+    return f
+  },
+  startHeal: async (): Promise<Heal> => { throw new Error('Self-healing runs the project\'s test suite, so it needs the live app: python -m backend.api') },
+  heal: async (): Promise<Heal> => ({ status: 'not_started' }),
+}
+
+const liveApi = {
   startScan: (repo_url: string) => request<Scan>('/api/scans', { method: 'POST', body: JSON.stringify({ repo_url }) }),
   scans: () => request<Scan[]>('/api/scans'),
   scan: (id: string) => request<Scan>(`/api/scans/${id}`),
@@ -111,7 +159,10 @@ export const api = {
   heal: (id: string) => request<Heal>(`/api/scans/${id}/heal`),
 }
 
+export const api: typeof liveApi = DEMO ? (demoApi as unknown as typeof liveApi) : liveApi
+
 export function watchScan(id: string, onUpdate: (s: Pick<Scan, 'status' | 'progress' | 'message'>) => void): () => void {
+  if (DEMO) { api.scan(id).then(onUpdate); return () => {} }
   const proto = location.protocol === 'https:' ? 'wss' : 'ws'
   let closed = false
   let poll: number | undefined
