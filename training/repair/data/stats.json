@@ -1,56 +1,56 @@
 {
   "per_repo": {
     "pallets/flask": {
-      "pairs": 152,
-      "train": 136,
-      "test": 16
+      "pairs": 124,
+      "train": 111,
+      "test": 13
     },
     "pallets/click": {
-      "pairs": 336,
-      "train": 302,
-      "test": 34
+      "pairs": 273,
+      "train": 245,
+      "test": 28
     },
     "pallets/werkzeug": {
-      "pairs": 1044,
-      "train": 939,
-      "test": 105
+      "pairs": 980,
+      "train": 882,
+      "test": 98
     },
     "pallets/jinja": {
-      "pairs": 780,
-      "train": 702,
-      "test": 78
+      "pairs": 371,
+      "train": 333,
+      "test": 38
     },
     "psf/requests": {
-      "pairs": 286,
-      "train": 257,
-      "test": 29
+      "pairs": 276,
+      "train": 248,
+      "test": 28
     },
     "encode/httpx": {
-      "pairs": 385,
-      "train": 346,
-      "test": 39
+      "pairs": 173,
+      "train": 155,
+      "test": 18
     },
     "Textualize/rich": {
-      "pairs": 650,
-      "train": 585,
-      "test": 65
+      "pairs": 559,
+      "train": 503,
+      "test": 56
     },
     "psf/black": {
-      "pairs": 945,
-      "train": 850,
-      "test": 95
+      "pairs": 631,
+      "train": 567,
+      "test": 64
     },
     "python-attrs/attrs": {
-      "pairs": 188,
-      "train": 169,
-      "test": 19
+      "pairs": 128,
+      "train": 115,
+      "test": 13
     },
     "marshmallow-code/marshmallow": {
-      "pairs": 568,
-      "train": 511,
-      "test": 57
+      "pairs": 373,
+      "train": 335,
+      "test": 38
     }
   },
-  "train": 4797,
-  "test": 537
+  "train": 3494,
+  "test": 394
 }

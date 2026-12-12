@@ -1,0 +1,286 @@
+"""Scan jobs for the web UI: clone -> mine history -> score -> serve results."""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+import subprocess
+import threading
+import time
+import uuid
+from collections import defaultdict
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Dict, List, Optional
+
+from backend.risk.history_miner import identity_path, mine_change_events
+from backend.risk.scoring import score_repository
+
+logger = logging.getLogger(__name__)
+
+DATA_DIR = Path(os.environ.get("CODEGHOST_DATA_DIR", Path(__file__).resolve().parents[1] / "data" / "web"))
+GITHUB_URL_RE = re.compile(r"^https://github\.com/(?P<owner>[A-Za-z0-9_.-]+)/(?P<repo>[A-Za-z0-9_.-]+?)(?:\.git)?/?$")
+HIGH_RISK_PROBABILITY = 0.06  # about 2x the average function (~3% across the 10 training repos)
+STAGES = ["queued", "cloning", "mining", "scoring", "done"]
+
+
+class ScanError(ValueError):
+    pass
+
+
+@dataclass
+class Scan:
+    id: str
+    repo_url: str
+    name: str
+    status: str = "queued"  # one of STAGES or "failed"
+    progress: float = 0.0
+    message: str = "Waiting to start"
+    created_at: float = field(default_factory=time.time)
+    finished_at: Optional[float] = None
+    head_sha: Optional[str] = None
+    summary: Dict = field(default_factory=dict)
+    functions: List[Dict] = field(default_factory=list)
+    files: List[Dict] = field(default_factory=list)
+    heal: Optional[Dict] = None
+
+    def public(self, with_results: bool = True) -> Dict:
+        data = asdict(self)
+        data.pop("functions")
+        if not with_results:
+            data.pop("files")
+            data.pop("heal")
+        return data
+
+
+def parse_repo_url(url: str) -> tuple[str, str]:
+    url = url.strip()
+    m = GITHUB_URL_RE.match(url)
+    if m:
+        return f"https://github.com/{m['owner']}/{m['repo']}.git", f"{m['owner']}/{m['repo']}"
+    if os.environ.get("CODEGHOST_ALLOW_LOCAL") == "1" and Path(url).is_dir() and (Path(url) / ".git").exists():
+        return str(Path(url).resolve()), Path(url).resolve().name
+    raise ScanError("Enter a public GitHub repository URL like https://github.com/owner/repo")
+
+
+class ScanService:
+    def __init__(self, data_dir: Path = DATA_DIR, max_parallel: int = 2):
+        self.data_dir = Path(data_dir)
+        (self.data_dir / "scans").mkdir(parents=True, exist_ok=True)
+        (self.data_dir / "clones").mkdir(parents=True, exist_ok=True)
+        self.scans: Dict[str, Scan] = {}
+        self._lock = threading.Lock()
+        self._slots = threading.Semaphore(max_parallel)
+        self._events: Dict[str, list] = {}
+        self._subjects: Dict[str, Dict[str, str]] = {}
+        self._load()
+
+    # ------------------------------------------------------------------ storage
+    def _load(self) -> None:
+        for f in sorted((self.data_dir / "scans").glob("*.json")):
+            try:
+                raw = json.loads(f.read_text())
+                scan = Scan(**raw)
+                if scan.status not in ("done", "failed"):
+                    scan.status, scan.message = "failed", "Server restarted during the scan"
+                self.scans[scan.id] = scan
+            except Exception as exc:  # corrupt file: skip it
+                logger.warning("could not load %s: %s", f, exc)
+
+    def _save(self, scan: Scan) -> None:
+        (self.data_dir / "scans" / f"{scan.id}.json").write_text(json.dumps(asdict(scan)))
+
+    def clone_dir(self, scan: Scan) -> Path:
+        if not scan.repo_url.startswith("https://"):
+            return Path(scan.repo_url)
+        return self.data_dir / "clones" / scan.name.replace("/", "__")
+
+    # ------------------------------------------------------------------ jobs
+    def start(self, repo_url: str) -> Scan:
+        url, name = parse_repo_url(repo_url)
+        scan = Scan(id=uuid.uuid4().hex[:12], repo_url=url, name=name)
+        with self._lock:
+            self.scans[scan.id] = scan
+        self._save(scan)
+        threading.Thread(target=self._run, args=(scan,), daemon=True).start()
+        return scan
+
+    def _set(self, scan: Scan, status: str, progress: float, message: str) -> None:
+        scan.status, scan.progress, scan.message = status, progress, message
+        self._save(scan)
+
+    def _git(self, *args: str, cwd: Optional[Path] = None, timeout: int = 600) -> str:
+        return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True,
+                              errors="replace", timeout=timeout).stdout
+
+    def _run(self, scan: Scan) -> None:
+        with self._slots:
+            try:
+                repo = self.clone_dir(scan)
+                self._set(scan, "cloning", 0.05, f"Cloning {scan.name}")
+                if scan.repo_url.startswith("https://"):
+                    if (repo / ".git").exists():
+                        self._git("fetch", "--quiet", "origin", cwd=repo)
+                        self._git("reset", "--quiet", "--hard", "FETCH_HEAD", cwd=repo)
+                    else:
+                        self._git("clone", "--quiet", "--", scan.repo_url, str(repo))
+                scan.head_sha = self._git("rev-parse", "HEAD", cwd=repo).strip()
+
+                self._set(scan, "mining", 0.35, "Mining commit history for bug fixes")
+                events = mine_change_events(repo)
+                subjects = dict(line.split("\x1f", 1) for line in
+                                self._git("log", "--no-merges", "--format=%H\x1f%s", cwd=repo).splitlines() if "\x1f" in line)
+
+                self._set(scan, "scoring", 0.75, "Scoring every function with risk model v2")
+                results = score_repository(repo, scan.name, events=events)
+                self._events[scan.id] = events
+                self._subjects[scan.id] = subjects
+                self._finish(scan, repo, results, events)
+            except Exception as exc:
+                logger.exception("scan %s failed", scan.id)
+                scan.finished_at = time.time()
+                self._set(scan, "failed", scan.progress, f"Scan failed: {exc}"[:300])
+
+    def _finish(self, scan: Scan, repo: Path, results, events) -> None:
+        fixes = [e for e in events if e.is_fix]
+        functions = []
+        for i, r in enumerate(results):
+            functions.append({
+                "id": i, "function": r.function, "file_path": r.file_path, "start_line": r.start_line,
+                "end_line": r.end_line, "lines_of_code": r.lines_of_code, "probability": r.probability,
+                "score": r.score, "reasons": r.reasons,
+                "past_fixes": sum(1 for e in fixes if e.file_path == identity_path(r.file_path) and e.function == r.function),
+            })
+        by_file: Dict[str, List[Dict]] = defaultdict(list)
+        for f in functions:
+            by_file[f["file_path"]].append(f)
+        files = sorted(
+            ({"file_path": path, "functions": len(fs), "max_score": max(x["score"] for x in fs),
+              "max_probability": max(x["probability"] for x in fs),
+              "expected_fixes": round(sum(x["probability"] for x in fs), 2),
+              "top_function_id": max(fs, key=lambda x: x["probability"])["id"]} for path, fs in by_file.items()),
+            key=lambda x: -x["expected_fixes"],
+        )
+        bench = load_benchmark()
+        scan.functions, scan.files = functions, files
+        scan.summary = {
+            "functions": len(functions),
+            "files": len(files),
+            "high_risk": sum(1 for f in functions if f["probability"] >= HIGH_RISK_PROBABILITY),
+            "high_risk_threshold": HIGH_RISK_PROBABILITY,
+            "bug_fix_commits": len({e.sha for e in fixes}),
+            "commits_mined": len({e.sha for e in events}),
+            "expected_fixes_6mo": round(sum(f["probability"] for f in functions), 1),
+            "benchmark": bench,
+        }
+        scan.finished_at = time.time()
+        self._set(scan, "done", 1.0, "Scan complete")
+
+    # ------------------------------------------------------------------ queries
+    def get(self, scan_id: str) -> Scan:
+        scan = self.scans.get(scan_id)
+        if not scan:
+            raise KeyError(scan_id)
+        return scan
+
+    def list(self) -> List[Scan]:
+        return sorted(self.scans.values(), key=lambda s: -s.created_at)
+
+    def function_detail(self, scan_id: str, fid: int) -> Dict:
+        scan = self.get(scan_id)
+        if not (0 <= fid < len(scan.functions)):
+            raise KeyError(fid)
+        fn = dict(scan.functions[fid])
+        repo = self.clone_dir(scan)
+        source = (repo / fn["file_path"]).read_text(encoding="utf-8", errors="replace").splitlines()
+        blame = self._blame(repo, fn["file_path"], fn["start_line"], fn["end_line"])
+        events = self._events.get(scan_id)
+        if events is None:
+            events = mine_change_events(repo)
+            self._events[scan_id] = events
+        subjects = self._subjects.get(scan_id) or {}
+        if not subjects:
+            subjects = dict(line.split("\x1f", 1) for line in
+                            self._git("log", "--no-merges", "--format=%H\x1f%s", cwd=repo).splitlines() if "\x1f" in line)
+            self._subjects[scan_id] = subjects
+        fix_shas = {e.sha for e in events if e.is_fix}
+        key = (identity_path(fn["file_path"]), fn["function"])
+        history = [e for e in events if (e.file_path, e.function) == key]
+        fn["lines"] = [
+            {"number": n, "text": source[n - 1] if n - 1 < len(source) else "",
+             "last_commit": blame.get(n, {}).get("sha"),
+             "last_changed_by_fix": blame.get(n, {}).get("sha") in fix_shas}
+            for n in range(fn["start_line"], fn["end_line"] + 1)
+        ]
+        fn["history"] = [
+            {"sha": e.sha, "date": e.epoch, "is_fix": e.is_fix, "lines": e.lines, "subject": subjects.get(e.sha, "")}
+            for e in sorted(history, key=lambda e: -e.epoch)[:20]
+        ]
+        fn["repo_url"] = f"https://github.com/{scan.name}" if scan.repo_url.startswith("https://") else None
+        fn["head_sha"] = scan.head_sha
+        return fn
+
+    def _blame(self, repo: Path, path: str, start: int, end: int) -> Dict[int, Dict]:
+        try:
+            out = self._git("blame", "--porcelain", "-L", f"{start},{end}", "HEAD", "--", path, cwd=repo, timeout=60)
+        except subprocess.CalledProcessError:
+            return {}
+        result: Dict[int, Dict] = {}
+        for line in out.splitlines():
+            parts = line.split()
+            if len(parts) >= 3 and len(parts[0]) == 40 and all(c in "0123456789abcdef" for c in parts[0]):
+                result[int(parts[2])] = {"sha": parts[0]}
+        return result
+
+    # ------------------------------------------------------------------ healing
+    def start_heal(self, scan_id: str, max_attempts: int = 6) -> Dict:
+        scan = self.get(scan_id)
+        if scan.status != "done":
+            raise ScanError("Finish the scan before healing")
+        if scan.heal and scan.heal.get("status") == "running":
+            return scan.heal
+        scan.heal = {"status": "running", "message": "Running tests", "started_at": time.time()}
+        self._save(scan)
+        threading.Thread(target=self._heal, args=(scan, max_attempts), daemon=True).start()
+        return scan.heal
+
+    def _heal(self, scan: Scan, max_attempts: int) -> None:
+        from backend.healing.local_model import load_default_model
+        from backend.healing.loop import HealingLoop
+
+        try:
+            try:
+                model = load_default_model()
+                model_name = model.name
+            except (FileNotFoundError, RuntimeError):
+                model, model_name = None, None
+            risk = {(f["file_path"], f["function"]): f["score"] / 10 for f in scan.functions}
+            result = HealingLoop(model, max_attempts=max_attempts, risk_scores=risk).heal(self.clone_dir(scan))
+            scan.heal = {
+                "status": result.status, "model": model_name, "summary": result.summary(),
+                "initial_failures": result.initial_failures, "remaining_failures": result.remaining_failures,
+                "attempts": [asdict(a) for a in result.attempts], "diff": result.diff,
+                "finished_at": time.time(),
+            }
+        except Exception as exc:
+            logger.exception("heal failed")
+            scan.heal = {"status": "error", "message": str(exc)[:300], "finished_at": time.time()}
+        self._save(scan)
+
+
+def load_benchmark() -> Dict:
+    path = Path(__file__).resolve().parents[2] / "reports" / "risk_v2" / "results.json"
+    try:
+        r = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return {}
+    t = r["temporal"]
+    return {
+        "recall_at_20pct_loc": t["logistic_regression"]["recall_at_20pct_loc"],
+        "random_recall_at_20pct_loc": t["baseline: random"]["recall_at_20pct_loc"],
+        "roc_auc": t["logistic_regression"]["roc_auc"],
+        "repos": len(r["dataset"]),
+        "rows": sum(v["rows"] for v in r["dataset"].values()),
+    }

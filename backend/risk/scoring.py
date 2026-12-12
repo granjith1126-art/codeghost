@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Sequence
 
 import numpy as np
 
-from backend.risk.history_miner import mine_change_events
+from backend.risk.history_miner import ChangeEvent, mine_change_events
 from backend.risk.snapshot_dataset import SnapshotDatasetBuilder
 from backend.risk.v2_model import RiskModelV2, risk_density
 
@@ -41,6 +41,7 @@ def score_repository(
     model_path: Path = DEFAULT_MODEL_PATH,
     top_n: Optional[int] = None,
     rank_by: str = "probability",
+    events: Optional[Sequence[ChangeEvent]] = None,
 ) -> List[FunctionRisk]:
     """Rank the functions at HEAD.
 
@@ -52,7 +53,8 @@ def score_repository(
         raise ValueError("rank_by must be 'probability' or 'density'")
     repo_path = Path(repo_path)
     model = RiskModelV2.load(model_path)
-    events = mine_change_events(repo_path)
+    if events is None:
+        events = mine_change_events(repo_path)
     df = SnapshotDatasetBuilder(horizon_days=model.horizon_days).build_head(
         repo_path, repo_name or repo_path.name, events
     )

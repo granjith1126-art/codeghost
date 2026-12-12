@@ -52,6 +52,11 @@ NEGATIVE_PATTERNS: List[Tuple[str, float, str]] = [
     (r"\b(?:merge\s+branch|merge\s+pull\s+request)\b", -0.35, "merge_message"),
     (r"\b(?:bump\s+version|release\s+\d+\.\d+|version\s+\d+\.\d+)\b", -0.50, "release_version"),
     (r"\b(?:add|adds|added|adding)\s+new\s+(?:feature|support|module)\b", -0.30, "new_feature"),
+    # "fix" commits that are not behavioural bug fixes (typos, linters, type
+    # checkers, docs, CI, tests). Strong enough to cancel the fix keyword.
+    (r"\bfix(?:es|ed|ing)?\s+(?:a\s+|some\s+|the\s+)?(?:typos?|spelling|grammar|wording|whitespace|formatting|indentation)\b", -0.90, "fix_typo"),
+    (r"\b(?:mypy|pyright|flake8|ruff|pylint|lint|linting|linter|pre-commit|type\s+hints?|typing|annotations?)\b", -0.60, "tooling_fix"),
+    (r"\bfix(?:es|ed|ing)?\s+(?:the\s+)?(?:docs?|documentation|docstrings?|readme|changelog|ci|build|tests?|test\s+suite|coverage|warnings?)\b", -0.80, "non_code_fix"),
 ]
 
 

@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #0a0a0f;
+  --color-ink-2: #0d0d14;
+  --color-panel: #11111a;
+  --color-card: #13131c;
+  --color-line: #24243a;
+  --color-line-2: #2e2e44;
+  --color-fg: #f4f4f8;
+  --color-fg-2: #d6d6e4;
+  --color-muted: #b4b4c8;
+  --color-dim: #9a9ab0;
+  --color-faint: #8a8aa3;
+  --color-lime: #d4ff3a;
+  --color-lime-2: #e6ff85;
+  --color-violet: #7c6cff;
+  --color-violet-2: #c9c2ff;
+  --color-high: #ff5a36;
+  --color-high-2: #ff8a6e;
+  --color-mid: #ffb020;
+  --color-low: #2a6f99;
+  --font-display: "Space Grotesk", ui-sans-serif, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+html, body, #root { background: var(--color-ink); color: var(--color-fg); }
+body { margin: 0; font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+a { color: var(--color-lime); text-decoration: none; }
+a:hover { color: var(--color-lime-2); }
+:focus-visible { outline: 2px solid var(--color-lime); outline-offset: 2px; border-radius: 6px; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
