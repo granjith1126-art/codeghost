@@ -1,0 +1,17 @@
+# CodeGhost reviewing its own pull requests. Copy this file into any Python repo
+# and replace `uses: ./` with `uses: granjith1126-art/codeghost@main`.
+name: CodeGhost risk review
+on:
+  pull_request:
+    paths: ["**.py"]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # full history: the model learns from past commits
+      - uses: ./

@@ -143,3 +143,18 @@ def test_model_trains_and_explains():
     top = df.loc[p.argmax()]
     reasons = model.explain_row(top)
     assert reasons and reasons[0]["feature"] == "fn_fixes_total"
+
+
+def test_pr_review_scores_only_changed_functions(repo):
+    from backend.risk.pr_review import COMMENT_MARKER, changed_line_ranges, render_markdown, review_change
+
+    base = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    _commit(repo, {"pkg/net.py": V3.replace("return x\n", "return x + 0\n")}, "tweak stable", T0 + 900 * int(DAY))
+    assert changed_line_ranges(repo, base) == {"pkg/net.py": [(7, 7)]}
+
+    results = review_change(repo, base)
+    assert [r.risk.function for r in results] == ["stable"]
+    md = render_markdown(results, "https://github.com/o/r", "abc123")
+    assert md.startswith(COMMENT_MARKER)
+    assert "[`stable`](https://github.com/o/r/blob/abc123/pkg/net.py#L6-L7)" in md
+    assert "No product Python functions" in render_markdown([])

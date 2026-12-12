@@ -9,13 +9,15 @@ Extracts a reproducible 15-dimensional numeric feature vector combining:
 import ast
 import logging
 import math
-from typing import Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
-from backend.ingestion.ast_parser import ASTParserManager
-from backend.retrieval.schemas import RetrievedMatch
 from backend.risk.history_index import HistoricalBugIndex
+
+if TYPE_CHECKING:  # heavy optional deps (tree-sitter, qdrant) only when actually used
+    from backend.ingestion.ast_parser import ASTParserManager
+    from backend.retrieval.schemas import RetrievedMatch
 from backend.risk.schemas import RiskExample
 
 logger = logging.getLogger(__name__)
@@ -43,11 +45,13 @@ class CodeRiskFeatureExtractor:
     """Extracts numeric feature vectors from code, retrieval results, and repository history."""
 
     def __init__(self):
-        self._ast_manager: Optional[ASTParserManager] = None
+        self._ast_manager: Optional["ASTParserManager"] = None
 
     @property
-    def ast_manager(self) -> ASTParserManager:
+    def ast_manager(self) -> "ASTParserManager":
         if self._ast_manager is None:
+            from backend.ingestion.ast_parser import ASTParserManager
+
             self._ast_manager = ASTParserManager()
         return self._ast_manager
 
@@ -55,7 +59,7 @@ class CodeRiskFeatureExtractor:
         self,
         code: str,
         language: str = "python",
-        retrieved_matches: Optional[List[RetrievedMatch]] = None,
+        retrieved_matches: Optional[List["RetrievedMatch"]] = None,
         function_name: Optional[str] = None,
         file_path: Optional[str] = None,
         historical_stats: Optional[Dict[str, Any]] = None,

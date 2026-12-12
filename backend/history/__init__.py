@@ -1,11 +1,17 @@
-from backend.history.bug_detector import BugDetector
-from backend.history.commit_miner import CommitMiner
-from backend.history.extractor import HistoryExtractor
-from backend.history.function_matcher import FunctionMatcher
+"""Git history mining: bug-fix detection, commit mining, function matching (lazy imports)."""
 
-__all__ = [
-    "BugDetector",
-    "CommitMiner",
-    "FunctionMatcher",
-    "HistoryExtractor",
-]
+import importlib
+
+_EXPORTS = {
+    "BugDetector": "bug_detector",
+    "CommitMiner": "commit_miner",
+    "FunctionMatcher": "function_matcher",
+    "HistoryExtractor": "extractor",
+}
+__all__ = list(_EXPORTS)
+
+
+def __getattr__(name):
+    if name in _EXPORTS:
+        return getattr(importlib.import_module(f"{__name__}.{_EXPORTS[name]}"), name)
+    raise AttributeError(name)
