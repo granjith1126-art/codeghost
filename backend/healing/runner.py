@@ -12,13 +12,16 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional
 
-SAFE_ENV_KEYS = {"PATH", "HOME", "LANG", "LC_ALL", "PYTHONPATH", "SYSTEMROOT", "TMPDIR", "TEMP", "TMP"}
+SAFE_ENV_KEYS = {"PATH", "HOME", "LANG", "LC_ALL", "PYTHONPATH", "TMPDIR", "TEMP", "TMP",
+                 # Windows needs these for Python and subprocesses to start
+                 "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "USERPROFILE", "APPDATA", "LOCALAPPDATA"}
 FRAME_RE = re.compile(r'File "(?P<file>[^"]+)", line (?P<line>\d+), in (?P<func>\S+)')
 
 
@@ -114,7 +117,7 @@ def run_tests(
                    "pip install -q pytest >/dev/null 2>&1; python -m pytest "
                    + " ".join(shlex.quote(a.replace(str(report), "/report/report.xml")) for a in pytest_args)]
         else:
-            cmd = ["python3", "-m", "pytest", *pytest_args]
+            cmd = [sys.executable, "-m", "pytest", *pytest_args]  # same interpreter, also on Windows
         try:
             proc = subprocess.run(cmd, cwd=workdir, env=_scrubbed_env(workdir), capture_output=True,
                                   text=True, timeout=timeout)
