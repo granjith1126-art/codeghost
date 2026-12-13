@@ -17,8 +17,11 @@ patch is rolled back. Nothing here calls an external API.
 from __future__ import annotations
 
 import difflib
+import hashlib
+import os
 import re
 import shutil
+import subprocess
 import tempfile
 from collections import Counter
 from dataclasses import dataclass, field
@@ -57,7 +60,7 @@ class FindingAttempt:
     line: int
     rule_id: str
     source: str            # "rule:<name>" | "model:<name>" | "none"
-    outcome: str           # accepted | still_failing | regression | invalid_answer | no_fix
+    outcome: str           # accepted | still_failing | regression | compile_error | invalid_answer | no_fix
     diff: str = ""
 
 
@@ -67,6 +70,7 @@ class FindingsFixResult:
     fixed: int = 0
     attempts: List[FindingAttempt] = field(default_factory=list)
     changed_files: Dict[str, str] = field(default_factory=dict)
+    compile_checked: bool = False   # True when javac verified Java patches
     diff: str = ""
 
     @property
@@ -195,11 +199,180 @@ def _fix_empty_catch(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
     return lines[:i] + [new] + lines[i + 1:] if new != line else None
 
 
+
+# ---- Java / config security templates (each returns the full new line list, or None when the shape is unfamiliar)
+def _indent_of(line: str) -> str:
+    return line[: len(line) - len(line.lstrip())]
+
+
+def _method_bounds(lines: List[str], i: int) -> Tuple[int, int]:
+    sig = re.compile(r"^\s*(?:public|private|protected)\b[^=;]*\(")
+    start = i
+    while start > 0 and not (sig.match(lines[start]) and not lines[start].rstrip().endswith(";")):
+        start -= 1
+    end = i + 1
+    while end < len(lines) and not (sig.match(lines[end]) and not lines[end].rstrip().endswith(";")):
+        end += 1
+    return start, end
+
+
+def _find_in_method(lines: List[str], i: int, pattern: str):
+    """First line of the enclosing method (up to and including line ``i`` first, then after it) matching ``pattern``."""
+    lo, hi = _method_bounds(lines, i)
+    order = list(range(i, lo - 1, -1)) + list(range(i + 1, hi))
+    rx = re.compile(pattern)
+    for j in order:
+        m = rx.search(lines[j])
+        if m:
+            return j, m
+    return None, None
+
+
+def _add_java_import(lines: List[str], qualified: str) -> List[str]:
+    stmt = f"import {qualified};"
+    if any(ln.strip() == stmt for ln in lines):
+        return lines
+    last_import = max((k for k, ln in enumerate(lines) if ln.startswith("import ")), default=None)
+    if last_import is not None:
+        return lines[: last_import + 1] + [stmt] + lines[last_import + 1:]
+    pkg = next((k for k, ln in enumerate(lines) if ln.startswith("package ")), None)
+    return lines[: pkg + 1] + ["", stmt] + lines[pkg + 1:] if pkg is not None else [stmt] + lines
+
+
+def _fix_unsafe_yaml(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
+    j, m = _find_in_method(lines, i, r"new\s+Yaml\s*\(\s*\)")
+    if j is None:
+        return None
+    out = lines[:j] + [lines[j][: m.start()] + "new Yaml(new SafeConstructor())" + lines[j][m.end():]] + lines[j + 1:]
+    return _add_java_import(out, "org.yaml.snakeyaml.constructor.SafeConstructor")
+
+
+def _fix_xxe(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
+    line = lines[i]
+    ind = _indent_of(line)
+    m = re.match(r"^\s*(?:final\s+)?(DocumentBuilderFactory|SAXParserFactory)\s+(\w+)\s*=\s*\1\.newInstance\(\)\s*;\s*$", line.rstrip("\r"))
+    if m:
+        v = m.group(2)
+        add = [f'{ind}{v}.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);',
+               f"{ind}{v}.setFeature(javax.xml.XMLConstants.FEATURE_SECURE_PROCESSING, true);"]
+        if m.group(1) == "DocumentBuilderFactory":
+            add.append(f"{ind}{v}.setXIncludeAware(false);")
+        return lines[: i + 1] + add + lines[i + 1:]
+    m = re.match(r"^\s*(?:final\s+)?XMLInputFactory\s+(\w+)\s*=\s*XMLInputFactory\.newInstance\(\)\s*;\s*$", line.rstrip("\r"))
+    if m:
+        v = m.group(1)
+        add = [f"{ind}{v}.setProperty(javax.xml.stream.XMLInputFactory.SUPPORT_DTD, false);",
+               f'{ind}{v}.setProperty("javax.xml.stream.isSupportingExternalEntities", false);']
+        return lines[: i + 1] + add + lines[i + 1:]
+    return None
+
+
+def _fix_deserialization(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
+    j, m = _find_in_method(lines, i, r"^\s*(?:final\s+)?(?:java\.io\.)?ObjectInputStream\s+(\w+)\s*=\s*new\s+(?:java\.io\.)?ObjectInputStream\(.*\)\s*;\s*$")
+    if j is None:
+        return None
+    v = m.group(1)
+    add = [f"{_indent_of(lines[j])}{v}.setObjectInputFilter(java.io.ObjectInputFilter.Config.createFilter("
+           '"java.lang.String;java.lang.Integer;java.lang.Long;java.lang.Double;java.lang.Boolean;!*"));']
+    return lines[: j + 1] + add + lines[j + 1:]
+
+
+def _fix_open_redirect(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
+    m = re.search(r"\.sendRedirect\s*\(\s*(\w+)\s*\)", lines[i])
+    if not m or not lines[i].strip().endswith(";"):
+        return None
+    v, ind = m.group(1), _indent_of(lines[i])
+    guard = [f'{ind}if ({v} == null || !{v}.startsWith("/") || {v}.startsWith("//") || {v}.contains("\\\\")) {{',
+             f'{ind}    throw new IllegalArgumentException("Invalid redirect target");',
+             f"{ind}}}"]
+    return lines[:i] + guard + lines[i:]
+
+
+def _fix_command_exec(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
+    m = re.search(r"(?:\.exec|new\s+ProcessBuilder)\s*\(\s*([A-Za-z_]\w*)\s*\)", lines[i])
+    if not m:
+        return None
+    v, ind = m.group(1), _indent_of(lines[i])
+    lo, _ = _method_bounds(lines, i)
+    if not re.search(rf"\bString\s+{re.escape(v)}\b", "\n".join(lines[lo: i + 1])):
+        return None          # only a plain String argument can be checked against an allowlist
+    guard = [f'{ind}final java.util.Set<String> allowedCommands = java.util.Set.of("date", "whoami", "pwd");',
+             f"{ind}if (!allowedCommands.contains({v})) {{",
+             f'{ind}    throw new IllegalArgumentException("Command not allowed");',
+             f"{ind}}}"]
+    return lines[:i] + guard + lines[i:]
+
+
+def _fix_ssrf(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
+    j, m = _find_in_method(lines, i, r"^\s*(?:final\s+)?(?:java\.net\.)?URL\s+(\w+)\s*=\s*new\s+(?:java\.net\.)?URL\(\s*\w+\s*\)\s*;\s*$")
+    if j is None:
+        return None
+    v, ind = m.group(1), _indent_of(lines[j])
+    guard = [f"{ind}try {{",
+             f"{ind}    java.net.InetAddress ssrfAddress = java.net.InetAddress.getByName({v}.getHost());",
+             f'{ind}    boolean ssrfWebUrl = "http".equals({v}.getProtocol()) || "https".equals({v}.getProtocol());',
+             f"{ind}    if (!ssrfWebUrl || ssrfAddress.isAnyLocalAddress() || ssrfAddress.isLoopbackAddress()",
+             f"{ind}            || ssrfAddress.isLinkLocalAddress() || ssrfAddress.isSiteLocalAddress()) {{",
+             f'{ind}        throw new IllegalArgumentException("URL not allowed");',
+             f"{ind}    }}",
+             f"{ind}}} catch (java.net.UnknownHostException ssrfError) {{",
+             f'{ind}    throw new IllegalArgumentException("URL not allowed", ssrfError);',
+             f"{ind}}}"]
+    return lines[: j + 1] + guard + lines[j + 1:]
+
+
+_HTML_ESCAPE_EXPR = ('String.valueOf({v}).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")'
+                     '.replace("\\"", "&quot;").replace("\'", "&#x27;")')
+
+
+def _fix_xss(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
+    line = lines[i]
+    new = re.sub(r'(")(\s*\+\s*)([A-Za-z_]\w*)(\s*(?:\+|;))',
+                 lambda m: m.group(1) + m.group(2) + _HTML_ESCAPE_EXPR.format(v=m.group(3)) + m.group(4), line, count=1)
+    return lines[:i] + [new] + lines[i + 1:] if new != line else None
+
+
+def _fix_info_disclosure(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
+    stmt = lines[i].strip()
+    if not (stmt.endswith(";") and re.match(r"^[\w.]+\(", stmt) and stmt.count("(") == stmt.count(")")):
+        return None          # not a self-contained statement: leave it to the model
+    return lines[:i] + lines[i + 1:]
+
+
+def _fix_debug_mode(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
+    new = re.sub(r"(?i)^(\s*debug\s*=\s*)true", r"\1false", lines[i])
+    return lines[:i] + [new] + lines[i + 1:] if new != lines[i] else None
+
+
+def _fix_exposed_actuator(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
+    new = re.sub(r"(management\.endpoints\.web\.exposure\.include\s*=\s*).*", r"\1health,info", lines[i])
+    return lines[:i] + [new] + lines[i + 1:] if new != lines[i] else None
+
+
+def _fix_permissive_cors(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
+    for j, ln in enumerate(lines):          # the finding is reported at line 1; the wildcard is wherever it is set
+        m = re.match(r"^(\s*(?:spring\.web\.cors|management\.endpoints\.web\.cors)\.allowed-origins\s*[=:]\s*)\*\s*$", ln.rstrip("\r"))
+        if m:
+            return lines[:j] + [m.group(1) + "${CORS_ALLOWED_ORIGINS:http://localhost:3000}"] + lines[j + 1:]
+    return None
+
+
 RULES: Dict[str, Callable[[List[str], int, dict, str], Edit]] = {
     "JAVA_WEAK_CRYPTO": _fix_weak_crypto,
     "JAVA_STRING_IDENTITY_COMPARE": _fix_string_compare,
     "JAVA_INSECURE_RANDOMNESS": _fix_insecure_random,
     "EMPTY_CATCH_BLOCK": _fix_empty_catch,
+    "JAVA_UNSAFE_YAML": _fix_unsafe_yaml,
+    "JAVA_XXE_INJECTION": _fix_xxe,
+    "JAVA_INSECURE_DESERIALIZATION": _fix_deserialization,
+    "JAVA_OPEN_REDIRECT": _fix_open_redirect,
+    "JAVA_COMMAND_EXEC": _fix_command_exec,
+    "JAVA_SSRF_URL": _fix_ssrf,
+    "JAVA_XSS_RAW_HTML": _fix_xss,
+    "JAVA_INFO_DISCLOSURE": _fix_info_disclosure,
+    "CONFIG_DEBUG_MODE": _fix_debug_mode,
+    "CONFIG_EXPOSED_ACTUATOR": _fix_exposed_actuator,
+    "CONFIG_PERMISSIVE_CORS": _fix_permissive_cors,
 }
 
 
@@ -238,9 +411,109 @@ def _model_edit(model, lines: List[str], i: int, f: dict, file_type: str, feedba
     return lines[:lo] + new_window + lines[hi:], None
 
 
+
+# --------------------------------------------------------------------------- javac compile gate
+_JAVAC_ERROR = re.compile(r".*?\.java:\d+: error: (.*)")
+
+
+class JavaCompileGate:
+    """Rejects Java patches that add compile errors.
+
+    Dependencies are usually not on the classpath here, so absolute error counts are meaningless. Instead the
+    *same file* is compiled before and after the patch and only errors that are new (message + missing symbol)
+    count against the patch. This catches undefined variables, missing imports and unreported exceptions.
+    """
+
+    def __init__(self, work_root: Path, timeout: int = 90):
+        self.work_root = Path(work_root)
+        self.timeout = timeout
+        self.ran = False
+        self._cache: Dict[str, Optional[Counter]] = {}
+
+    @staticmethod
+    def available() -> bool:
+        return shutil.which("javac") is not None
+
+    def errors(self, rel: str, text: str) -> Optional[Counter]:
+        key = hashlib.sha1((rel + "\0" + text).encode("utf-8")).hexdigest()
+        if key not in self._cache:
+            self._cache[key] = self._compile(rel, text)
+        return self._cache[key]
+
+    def _compile(self, rel: str, text: str) -> Optional[Counter]:
+        pkg = re.search(r"^\s*package\s+([\w.]+)\s*;", text, re.M)
+        depth = len(pkg.group(1).split(".")) if pkg else 0
+        src = self.work_root / rel
+        src_root = src.parents[depth] if depth < len(src.parents) else src.parent
+        try:
+            with tempfile.TemporaryDirectory(prefix="codeghost_javac_") as tmp:
+                target = Path(tmp) / "src" / (pkg.group(1).replace(".", "/") if pkg else "") / src.name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(text.encode("utf-8"))
+                out = Path(tmp) / "out"
+                out.mkdir()
+                proc = subprocess.run(
+                    ["javac", "-proc:none", "-implicit:none", "-Xmaxerrs", "500", "-encoding", "UTF-8", "-d", str(out),
+                     "-sourcepath", f"{Path(tmp) / 'src'}{os.pathsep}{src_root}", str(target)],
+                    capture_output=True, text=True, timeout=self.timeout)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        self.ran = True
+        found: Counter = Counter()
+        lines = proc.stderr.splitlines()
+        for n, ln in enumerate(lines):
+            m = _JAVAC_ERROR.match(ln)
+            if not m:
+                continue
+            symbol = ""
+            for nxt in lines[n + 1: n + 6]:
+                if _JAVAC_ERROR.match(nxt):
+                    break
+                if nxt.strip().startswith("symbol:"):
+                    symbol = nxt.strip()
+                    break
+            found[(m.group(1), symbol)] += 1
+        return found
+
+    def introduces_errors(self, rel: str, before: str, after: str) -> bool:
+        base, new = self.errors(rel, before), self.errors(rel, after)
+        if base is None or new is None:
+            return False          # javac unusable here: do not block the patch
+        missing = [m.group(1) for msg, _ in base for m in [re.match(r"package ([\w.]+) does not exist", msg)] if m]
+
+        def under_missing(pkg: str) -> bool:
+            return any(pkg == name or pkg.startswith(name + ".") for name in missing)
+
+        def benign(key: Tuple[str, str]) -> bool:
+            """An error caused only by a library that is already absent from the classpath (e.g. a new import from it)."""
+            msg, symbol = key
+            gone = re.match(r"package ([\w.]+) does not exist", msg)
+            if gone:
+                return under_missing(gone.group(1))
+            wanted = re.match(r"symbol:\s+class\s+(\w+)", symbol)
+            if msg == "cannot find symbol" and wanted:
+                return any(imp.group(2) == wanted.group(1) and under_missing(imp.group(1))
+                           for imp in re.finditer(r"^import\s+(?:static\s+)?([\w.]+)\.(\w+)\s*;", after, re.M))
+            return False
+
+        return any(count > base.get(key, 0) and not benign(key) for key, count in new.items())
+
+
+def _match_eol(old: List[str], new: List[str]) -> List[str]:
+    """New lines inherit the file's CRLF line endings, so inserted code does not create mixed endings."""
+    body = old[:-1]
+    if not body or sum(ln.endswith("\r") for ln in body) * 2 <= len(body):
+        return new
+    known = set(old)
+    return [ln if (ln in known or k == len(new) - 1 or ln.endswith("\r")) else ln + "\r" for k, ln in enumerate(new)]
+
 # --------------------------------------------------------------------------- driver
 class FindingsFixer:
-    def __init__(self, model=None, max_model_tries: int = 2, max_findings: int = 200):
+    def __init__(self, model=None, max_model_tries: int = 2, max_findings: int = 200, compile_check: bool = True,
+                 on_progress: Optional[Callable[[int, int], None]] = None):
+        self.on_progress = on_progress          # called with (attempts so far, patches accepted so far)
+        self.compile_check = compile_check
+        self._gate: Optional[JavaCompileGate] = None
         self.model = model
         self.max_model_tries = max_model_tries
         self.max_findings = max_findings
@@ -253,13 +526,15 @@ class FindingsFixer:
         with tempfile.TemporaryDirectory(prefix="codeghost_fix_") as tmp:
             work = Path(tmp) / repo.name
             shutil.copytree(repo, work, ignore=IGNORE)
+            self._gate = JavaCompileGate(work) if self.compile_check and JavaCompileGate.available() else None
             if files is None:
                 files = [p.relative_to(work).as_posix() for p in work.rglob("*") if p.is_file()]
             for rel in files:
                 if len(result.attempts) >= self.max_findings:
                     break
                 self._fix_file(work, repo, rel, result)
-        result.diff = "".join(_unified(rel, (repo / rel).read_text(encoding="utf-8", errors="replace"), new)
+            result.compile_checked = bool(self._gate and self._gate.ran)
+        result.diff = "".join(_unified(rel, (repo / rel).read_bytes().decode("utf-8", errors="replace"), new)
                               for rel, new in sorted(result.changed_files.items()))
         return result
 
@@ -293,9 +568,13 @@ class FindingsFixer:
             result.attempts.append(attempt[0])
             if attempt[0].outcome == "accepted":
                 text = attempt[1]
-                result.fixed += 1
+            if self.on_progress:
+                self.on_progress(len(result.attempts), sum(a.outcome == "accepted" for a in result.attempts))
         if text != original.decode("utf-8"):
             result.changed_files[rel] = text
+            # one patch can clear several findings (e.g. both lines of a YAML load), so count findings, not patches
+            left = sum(1 for e in detect_file_errors(rel, text.encode("utf-8"))[2] if e.severity in ("error", "warning"))
+            result.fixed += max(0, len(todo) - left)
 
     def _try(self, rel: str, text: str, f: dict, file_type: str, before: List[dict], number: int):
         lines = text.split("\n")
@@ -304,7 +583,7 @@ class FindingsFixer:
         proposals: List[Tuple[str, Edit, Optional[str]]] = []
         name, edit = _rule_edit(lines, i, f, file_type)
         if edit is not None:
-            proposals.append((f"rule:{name}", edit, None))
+            proposals.append((f"rule:{name}", _match_eol(lines, edit), None))
         feedback: List[str] = []
         tries = self.max_model_tries if self.model is not None else 0
         last_outcome, last_source = "no_fix", "none"
@@ -315,6 +594,8 @@ class FindingsFixer:
                             if e.severity in ("error", "warning"))
             worse = [r for r in after if after[r] > counts.get(r, 0)]
             if after[f["rule_id"]] < counts[f["rule_id"]] and not worse:
+                if file_type == "java" and self._gate is not None and self._gate.introduces_errors(rel, text, new_text):
+                    return "compile_error", None, _unified(rel, text, new_text)
                 return "accepted", new_text, _unified(rel, text, new_text)
             return ("regression" if worse else "still_failing"), None, _unified(rel, text, new_text)
 
@@ -329,7 +610,7 @@ class FindingsFixer:
             if invalid:
                 last_outcome, last_source = invalid, source
                 continue
-            outcome, new_text, diff = evaluate(source, new_lines)
+            outcome, new_text, diff = evaluate(source, _match_eol(lines, new_lines))
             if outcome == "accepted":
                 return FindingAttempt(number, rel, f["line"], f["rule_id"], source, outcome, diff), new_text
             feedback.append(f"Patch:\n{diff}\nResult: {outcome}")
