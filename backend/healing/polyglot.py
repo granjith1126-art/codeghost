@@ -102,6 +102,16 @@ def called_method_names(language: str, test_source: str) -> List[str]:
     return names
 
 
+def _shared_package_depth(a: str, b: str) -> int:
+    """Number of leading package segments two packages have in common."""
+    n = 0
+    for x, y in zip(a.split("."), b.split(".")):
+        if x != y:
+            break
+        n += 1
+    return n
+
+
 @dataclass
 class PolyglotSuspect:
     file_path: str  # relative to workdir
@@ -143,6 +153,8 @@ def localize_java(
         # AssertionError-style failures (assertThat(x).isEqualTo(y)) never put the
         # product method on the stack -- fall back to what the test calls.
         wanted = called_method_names("java", test_source)
+        test_pkg = failure.test_id.partition("::")[0].rpartition(".")[0]
+        found = []
         for path in workdir.rglob("*.java"):
             rel = path.relative_to(workdir).as_posix()
             if not is_product_file("java", rel):
@@ -151,11 +163,19 @@ def localize_java(
             for span in extract_function_spans("java", source):
                 short = span.qualname.split(".")[-1]
                 if short in wanted and (rel, span.qualname) not in seen:
-                    seen.add((rel, span.qualname))
-                    order = wanted.index(short)
-                    prior = risk_scores.get((rel, span.qualname), 0.0)
-                    suspects.append(PolyglotSuspect(rel, span, f"called by the failing test as `{short}()`",
-                                                    0.5 / (1 + order) + 0.2 * prior))
+                    m = re.search(r"^\s*package\s+([\w.]+)\s*;", source, re.M)
+                    found.append((_shared_package_depth(test_pkg, m.group(1) if m else ""), rel, span, short))
+        # A big project has many methods with the same name (total, record, ...); the one in the test's own package
+        # (or the closest package) is the one under test.
+        best = max((f[0] for f in found), default=0)
+        for depth, rel, span, short in found:
+            if depth < best or (rel, span.qualname) in seen:
+                continue
+            seen.add((rel, span.qualname))
+            order = wanted.index(short)
+            prior = risk_scores.get((rel, span.qualname), 0.0)
+            suspects.append(PolyglotSuspect(rel, span, f"called by the failing test as `{short}()`",
+                                            0.5 / (1 + order) + 0.2 * prior))
 
     suspects.sort(key=lambda s: -s.score)
     return suspects[:limit]
@@ -191,7 +211,9 @@ def build_prompt_java(
         for attempt in previous_attempts[-2:]:
             parts += ["```", attempt.strip()[:1500], "```"]
     method_name = suspect.span.qualname.split(".")[-1]
-    parts += ["", f"Return the complete corrected `{method_name}` method (same name, signature and visibility, "
+    parts += ["", "Read the test's expected values carefully: the fix must make the test's assertions pass, "
+              "not merely avoid an exception.",
+              f"Return the complete corrected `{method_name}` method (same name, signature and visibility, "
               "without line numbers) in a single ```java block. Do not change the method's signature or delete tests."]
     return "\n".join(parts)
 

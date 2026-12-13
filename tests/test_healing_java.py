@@ -289,3 +289,34 @@ def test_timeout_kills_the_whole_process_tree(tmp_path):
     with pytest.raises(subprocess.TimeoutExpired):
         run_with_tree_kill([sys.executable, str(script)], tmp_path, dict(__import__("os").environ), 2)
     assert time.time() - t0 < 20
+
+
+def test_same_named_methods_in_other_packages_are_not_suspects(tmp_path):
+    from backend.healing.polyglot import localize_java
+    from backend.healing.runner import TestFailure
+    for pkg, body in (("app.one", "return a + b;"), ("app.two", "return a - b;")):
+        d = tmp_path / "src/main/java" / pkg.replace(".", "/")
+        d.mkdir(parents=True)
+        (d / "Calc.java").write_text(f"package {pkg};\npublic class Calc {{\n    public int total(int a, int b) {{\n        {body}\n    }}\n}}\n")
+    failure = TestFailure("app.one.CalcTest::sums", "AssertionError", "expected 3", "")
+    suspects = localize_java(tmp_path, failure, test_source="void sums() { assertThat(new Calc().total(1, 2)).isEqualTo(3); }")
+    assert [s.file_path for s in suspects] == ["src/main/java/app/one/Calc.java"]
+
+
+def test_model_repeating_itself_is_asked_again_before_a_test_run(tmp_path):
+    d = tmp_path / "src/main/java/app"
+    d.mkdir(parents=True)
+    (d / "Greeter.java").write_text('package app;\npublic class Greeter {\n    public String greet(String n) {\n        return "Hi " + n.toUpperCase();\n    }\n}\n')
+    t = tmp_path / "src/test/java/app"
+    t.mkdir(parents=True)
+    (t / "GreeterTest.java").write_text('package app;\nclass GreeterTest {\n    @Test\n    void guest() {\n        assertThat(new Greeter().greet(null)).isEqualTo("Hi GUEST");\n    }\n}\n')
+    same = '```java\npublic String greet(String n) {\n    if (n == null) throw new IllegalArgumentException();\n    return "Hi " + n.toUpperCase();\n}\n```'
+    better = '```java\npublic String greet(String n) {\n    return "Hi " + (n == null ? "GUEST" : n.toUpperCase());\n}\n```'
+    model = ScriptedModel([same, same, better])
+    loop = HealingLoop(model, language="java")
+    failure = TestFailure("app.GreeterTest::guest", "AssertionError", "boom", "")
+    first = loop._propose_java(tmp_path, failure, {}, {}, [])
+    second = loop._propose_java(tmp_path, failure, {}, {}, [])
+    assert first[3] is None and "IllegalArgumentException" in first[1]["src/main/java/app/Greeter.java"]
+    assert second[3] is None and 'n == null ? "GUEST"' in second[1]["src/main/java/app/Greeter.java"]
+    assert len(model.prompts) == 3        # 1 for the first patch, then 2 more because the second answer repeated it

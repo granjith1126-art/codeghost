@@ -62,12 +62,17 @@ def main():
     parser.add_argument("--max-attempts", type=int, default=6)
     parser.add_argument("--limit", type=int, default=None, help="only run the first N bugs (smoke test)")
     parser.add_argument("--out", type=Path, default=Path("reports/java_bug_hunt/results.json"))
+    parser.add_argument("--only", default="", help="comma-separated labels such as easy/bug01,medium/bug84 (diagnosis)")
+    parser.add_argument("--verbose", action="store_true", help="print every attempt's outcome and diff")
     parser.add_argument("--resume", action="store_true",
                         help="skip bugs already recorded in <out>.partial.json (written after every bug)")
     args = parser.parse_args()
 
     repo = args.repo.resolve()
     bugs = find_bugs(repo)
+    if args.only:
+        wanted = {w.strip() for w in args.only.split(",") if w.strip()}
+        bugs = [b for b in bugs if f"{b[0]}/bug{b[1]:02d}" in wanted]
     if args.limit:
         bugs = bugs[: args.limit]
     print(f"Found {len(bugs)} bugs across {len({b[0] for b in bugs})} tiers")
@@ -108,6 +113,11 @@ def main():
             result = loop.heal(repo, in_place=False)
             status = result.status if model is not None else "not_healed (no model)"
             print(f"{status} ({len(result.attempts)} attempts)")
+            if args.verbose:
+                for a in result.attempts:
+                    print(f"    attempt {a.number}: {a.source} -> {a.outcome} ({a.file_path} {a.function})")
+                    for ln in (a.diff or "").splitlines()[:25]:
+                        print("      " + ln)
             results.append({"tier": tier, "bug": number, "test_class": fqcn, "status": result.status,
                             "attempts": len(result.attempts), "summary": result.summary()})
             by_tier[tier]["total"] += 1
