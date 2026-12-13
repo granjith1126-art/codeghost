@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import shutil
 import tempfile
 from dataclasses import dataclass, field
@@ -102,6 +103,7 @@ class HealingLoop:
         language: str = "python",
     ):
         self.model = model
+        self._tried_java: Dict[tuple, set] = {}
         self.max_attempts = max_attempts
         self.test_args = test_args
         self.timeout = timeout
@@ -129,6 +131,7 @@ class HealingLoop:
             return result
 
     def _heal_copy(self, repo: Path, work: Path) -> HealingResult:
+        self._tried_java = {}
         baseline = self._run(work)
         initial = baseline.failed_ids
         if baseline.ok:
@@ -246,10 +249,22 @@ class HealingLoop:
         suspect_cursor[failure.test_id] = idx + 1
         suspect = suspects[(idx // 2) % len(suspects)]
         prompt = build_prompt_java(suspect, failure, test_src, feedback.get(failure.test_id))
-        answer = self.model.generate(prompt)
         source = f"model:{self.model.name}"
         method_name = suspect.span.qualname.split(".")[-1]
-        new_method = extract_method_java(answer, method_name)
+        seen = self._tried_java.setdefault((failure.test_id, suspect.file_path, method_name), set())
+        new_method, cheat = None, None
+        # The small local model often repeats the exact same patch; ask again, hotter, until it offers something new.
+        for temperature in (0.2, 0.6, 0.9):
+            answer = self.model.generate(prompt, temperature=temperature)
+            candidate = extract_method_java(answer, method_name)
+            if candidate is None:
+                break
+            key = re.sub(r"\s+", " ", candidate)
+            if key in seen:
+                continue
+            seen.add(key)
+            new_method = candidate
+            break
         if new_method is None:
             return source, {}, suspect, "invalid_answer"
         cheat = looks_like_cheating_java(new_method, suspect.span.code)
