@@ -1,0 +1,822 @@
+{
+  "model": "qwen2.5-coder-1.5b-instruct-q4_k_m",
+  "elapsed_seconds": 2055.4,
+  "by_tier": {
+    "easy": {
+      "healed": 23,
+      "partially_healed": 5,
+      "not_healed": 22,
+      "error": 0,
+      "total": 50
+    },
+    "medium": {
+      "healed": 9,
+      "partially_healed": 16,
+      "not_healed": 25,
+      "error": 0,
+      "total": 50
+    }
+  },
+  "results": [
+    {
+      "tier": "easy",
+      "bug": 1,
+      "test_class": "com.amigoscode.bughunt.easy.bug01.GreeterTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 2,
+      "test_class": "com.amigoscode.bughunt.easy.bug02.SummerTest",
+      "status": "healed",
+      "attempts": 1,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 3,
+      "test_class": "com.amigoscode.bughunt.easy.bug03.RoleCheckerTest",
+      "status": "healed",
+      "attempts": 1,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 4,
+      "test_class": "com.amigoscode.bughunt.easy.bug04.PercentageTest",
+      "status": "healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 5,
+      "test_class": "com.amigoscode.bughunt.easy.bug05.FactorialTest",
+      "status": "healed",
+      "attempts": 1,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 6,
+      "test_class": "com.amigoscode.bughunt.easy.bug06.AverageTest",
+      "status": "healed",
+      "attempts": 1,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 7,
+      "test_class": "com.amigoscode.bughunt.easy.bug07.ReverserTest",
+      "status": "healed",
+      "attempts": 1,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 8,
+      "test_class": "com.amigoscode.bughunt.easy.bug08.LastElementTest",
+      "status": "healed",
+      "attempts": 1,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 9,
+      "test_class": "com.amigoscode.bughunt.easy.bug09.TemperatureTrackerTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 10,
+      "test_class": "com.amigoscode.bughunt.easy.bug10.TrimmerTest",
+      "status": "healed",
+      "attempts": 1,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 11,
+      "test_class": "com.amigoscode.bughunt.easy.bug11.CoffeeOrderTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 12,
+      "test_class": "com.amigoscode.bughunt.easy.bug12.GradeClassifierTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 13,
+      "test_class": "com.amigoscode.bughunt.easy.bug13.AccountLockTest",
+      "status": "healed",
+      "attempts": 1,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 14,
+      "test_class": "com.amigoscode.bughunt.easy.bug14.QuantityParserTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 15,
+      "test_class": "com.amigoscode.bughunt.easy.bug15.ReceiptTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 16,
+      "test_class": "com.amigoscode.bughunt.easy.bug16.SafeDividerTest",
+      "status": "healed",
+      "attempts": 1,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 17,
+      "test_class": "com.amigoscode.bughunt.easy.bug17.PriceConverterTest",
+      "status": "healed",
+      "attempts": 1,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 18,
+      "test_class": "com.amigoscode.bughunt.easy.bug18.AverageRaterTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 19,
+      "test_class": "com.amigoscode.bughunt.easy.bug19.IpValidatorTest",
+      "status": "partially_healed",
+      "attempts": 3,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 20,
+      "test_class": "com.amigoscode.bughunt.easy.bug20.EmailDomainExtractorTest",
+      "status": "healed",
+      "attempts": 1,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 21,
+      "test_class": "com.amigoscode.bughunt.easy.bug21.InventoryTest",
+      "status": "healed",
+      "attempts": 3,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 22,
+      "test_class": "com.amigoscode.bughunt.easy.bug22.TaskQueueTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 23,
+      "test_class": "com.amigoscode.bughunt.easy.bug23.RoleRegistryTest",
+      "status": "partially_healed",
+      "attempts": 3,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 24,
+      "test_class": "com.amigoscode.bughunt.easy.bug24.ShoppingCartTest",
+      "status": "healed",
+      "attempts": 1,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 25,
+      "test_class": "com.amigoscode.bughunt.easy.bug25.MoneyTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 26,
+      "test_class": "com.amigoscode.bughunt.easy.bug26.LeaderboardTest",
+      "status": "partially_healed",
+      "attempts": 5,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 27,
+      "test_class": "com.amigoscode.bughunt.easy.bug27.UserDirectoryTest",
+      "status": "healed",
+      "attempts": 1,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 28,
+      "test_class": "com.amigoscode.bughunt.easy.bug28.ConfigLoaderTest",
+      "status": "healed",
+      "attempts": 1,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 29,
+      "test_class": "com.amigoscode.bughunt.easy.bug29.WithdrawalServiceTest",
+      "status": "healed",
+      "attempts": 1,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 30,
+      "test_class": "com.amigoscode.bughunt.easy.bug30.ReportBuilderTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 31,
+      "test_class": "com.amigoscode.bughunt.easy.bug31.AppointmentBookTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 32,
+      "test_class": "com.amigoscode.bughunt.easy.bug32.TodoListTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 33,
+      "test_class": "com.amigoscode.bughunt.easy.bug33.InvoiceCalculatorTest",
+      "status": "already_passing",
+      "attempts": 0,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 34,
+      "test_class": "com.amigoscode.bughunt.easy.bug34.UrlMatcherTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 35,
+      "test_class": "com.amigoscode.bughunt.easy.bug35.PlaylistTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 36,
+      "test_class": "com.amigoscode.bughunt.easy.bug36.RequestCounterTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 37,
+      "test_class": "com.amigoscode.bughunt.easy.bug37.UserProfileTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 38,
+      "test_class": "com.amigoscode.bughunt.easy.bug38.NumberParserTest",
+      "status": "healed",
+      "attempts": 1,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 39,
+      "test_class": "com.amigoscode.bughunt.easy.bug39.FeatureFlagsTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 40,
+      "test_class": "com.amigoscode.bughunt.easy.bug40.WordCounterTest",
+      "status": "healed",
+      "attempts": 1,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 41,
+      "test_class": "com.amigoscode.bughunt.easy.bug41.IntStackTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 42,
+      "test_class": "com.amigoscode.bughunt.easy.bug42.BinarySearchTest",
+      "status": "healed",
+      "attempts": 1,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 43,
+      "test_class": "com.amigoscode.bughunt.easy.bug43.DirectoryTest",
+      "status": "healed",
+      "attempts": 3,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 44,
+      "test_class": "com.amigoscode.bughunt.easy.bug44.FibonacciTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 45,
+      "test_class": "com.amigoscode.bughunt.easy.bug45.PowerTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 46,
+      "test_class": "com.amigoscode.bughunt.easy.bug46.AnimalTest",
+      "status": "partially_healed",
+      "attempts": 3,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 47,
+      "test_class": "com.amigoscode.bughunt.easy.bug47.ArrayReverserTest",
+      "status": "healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 48,
+      "test_class": "com.amigoscode.bughunt.easy.bug48.AgeRangeTest",
+      "status": "partially_healed",
+      "attempts": 3,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 49,
+      "test_class": "com.amigoscode.bughunt.easy.bug49.GcdTest",
+      "status": "healed",
+      "attempts": 1,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "easy",
+      "bug": 50,
+      "test_class": "com.amigoscode.bughunt.easy.bug50.FingerprintTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 100,
+      "test_class": "com.amigoscode.bughunt.medium.bug100.DiagnosticsTest",
+      "status": "partially_healed",
+      "attempts": 1,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 51,
+      "test_class": "com.amigoscode.bughunt.medium.bug51.OrderTest",
+      "status": "healed",
+      "attempts": 3,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 52,
+      "test_class": "com.amigoscode.bughunt.medium.bug52.ProductCatalogTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 53,
+      "test_class": "com.amigoscode.bughunt.medium.bug53.StudentRankerTest",
+      "status": "partially_healed",
+      "attempts": 3,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 54,
+      "test_class": "com.amigoscode.bughunt.medium.bug54.SymmetricEqualsTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 55,
+      "test_class": "com.amigoscode.bughunt.medium.bug55.QueryBuilderTest",
+      "status": "partially_healed",
+      "attempts": 5,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 56,
+      "test_class": "com.amigoscode.bughunt.medium.bug56.LogFormatterTest",
+      "status": "partially_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 57,
+      "test_class": "com.amigoscode.bughunt.medium.bug57.TypeSafeMapTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 58,
+      "test_class": "com.amigoscode.bughunt.medium.bug58.ShapeRendererTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 59,
+      "test_class": "com.amigoscode.bughunt.medium.bug59.EnvironmentConfigTest",
+      "status": "partially_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 60,
+      "test_class": "com.amigoscode.bughunt.medium.bug60.CsvReportTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 61,
+      "test_class": "com.amigoscode.bughunt.medium.bug61.ResourceManagerTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 62,
+      "test_class": "com.amigoscode.bughunt.medium.bug62.PaymentProcessorTest",
+      "status": "healed",
+      "attempts": 1,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 63,
+      "test_class": "com.amigoscode.bughunt.medium.bug63.BatchRunnerTest",
+      "status": "partially_healed",
+      "attempts": 1,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 64,
+      "test_class": "com.amigoscode.bughunt.medium.bug64.TemplateEngineTest",
+      "status": "healed",
+      "attempts": 1,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 65,
+      "test_class": "com.amigoscode.bughunt.medium.bug65.FileSorterTest",
+      "status": "healed",
+      "attempts": 3,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 66,
+      "test_class": "com.amigoscode.bughunt.medium.bug66.EmailNotificationTest",
+      "status": "partially_healed",
+      "attempts": 3,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 67,
+      "test_class": "com.amigoscode.bughunt.medium.bug67.BillingCycleTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 68,
+      "test_class": "com.amigoscode.bughunt.medium.bug68.NumberSequenceTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 69,
+      "test_class": "com.amigoscode.bughunt.medium.bug69.ConfigStoreTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 70,
+      "test_class": "com.amigoscode.bughunt.medium.bug70.UserRegistryTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 71,
+      "test_class": "com.amigoscode.bughunt.medium.bug71.TagExtractorTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 72,
+      "test_class": "com.amigoscode.bughunt.medium.bug72.ContactDirectoryTest",
+      "status": "healed",
+      "attempts": 1,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 73,
+      "test_class": "com.amigoscode.bughunt.medium.bug73.StudentSorterTest",
+      "status": "healed",
+      "attempts": 1,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 74,
+      "test_class": "com.amigoscode.bughunt.medium.bug74.ProcessingPipelineTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 75,
+      "test_class": "com.amigoscode.bughunt.medium.bug75.CsvExporterTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 76,
+      "test_class": "com.amigoscode.bughunt.medium.bug76.ColorParserTest",
+      "status": "healed",
+      "attempts": 1,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 77,
+      "test_class": "com.amigoscode.bughunt.medium.bug77.CharacterAnalyzerTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 78,
+      "test_class": "com.amigoscode.bughunt.medium.bug78.EventTest",
+      "status": "partially_healed",
+      "attempts": 5,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 79,
+      "test_class": "com.amigoscode.bughunt.medium.bug79.PasswordPolicyTest",
+      "status": "healed",
+      "attempts": 2,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 80,
+      "test_class": "com.amigoscode.bughunt.medium.bug80.PermissionsTest",
+      "status": "partially_healed",
+      "attempts": 1,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 81,
+      "test_class": "com.amigoscode.bughunt.medium.bug81.AuditedServiceTest",
+      "status": "partially_healed",
+      "attempts": 5,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 82,
+      "test_class": "com.amigoscode.bughunt.medium.bug82.AreaCalculatorTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 83,
+      "test_class": "com.amigoscode.bughunt.medium.bug83.PercentageTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 84,
+      "test_class": "com.amigoscode.bughunt.medium.bug84.UserServiceTest",
+      "status": "partially_healed",
+      "attempts": 3,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 85,
+      "test_class": "com.amigoscode.bughunt.medium.bug85.CsvLineTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 86,
+      "test_class": "com.amigoscode.bughunt.medium.bug86.NotificationQueueTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "from benchmark8.log"
+    },
+    {
+      "tier": "medium",
+      "bug": 87,
+      "test_class": "com.amigoscode.bughunt.medium.bug87.FilteredListTest",
+      "status": "not_healed",
+      "attempts": 0,
+      "summary": "not_healed: fixed 0/0 failing tests in 0 attempts"
+    },
+    {
+      "tier": "medium",
+      "bug": 88,
+      "test_class": "com.amigoscode.bughunt.medium.bug88.DistanceCalculatorTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "not_healed: fixed 0/2 failing tests in 6 attempts"
+    },
+    {
+      "tier": "medium",
+      "bug": 89,
+      "test_class": "com.amigoscode.bughunt.medium.bug89.FormRendererTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "not_healed: fixed 0/2 failing tests in 6 attempts"
+    },
+    {
+      "tier": "medium",
+      "bug": 90,
+      "test_class": "com.amigoscode.bughunt.medium.bug90.SensorValidatorTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "not_healed: fixed 0/4 failing tests in 6 attempts"
+    },
+    {
+      "tier": "medium",
+      "bug": 91,
+      "test_class": "com.amigoscode.bughunt.medium.bug91.SessionTrackerTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "not_healed: fixed 0/2 failing tests in 6 attempts"
+    },
+    {
+      "tier": "medium",
+      "bug": 92,
+      "test_class": "com.amigoscode.bughunt.medium.bug92.BufferWrapperTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "not_healed: fixed 0/2 failing tests in 6 attempts"
+    },
+    {
+      "tier": "medium",
+      "bug": 93,
+      "test_class": "com.amigoscode.bughunt.medium.bug93.ProductSorterTest",
+      "status": "partially_healed",
+      "attempts": 3,
+      "summary": "partially_healed: fixed 1/2 failing tests in 3 attempts"
+    },
+    {
+      "tier": "medium",
+      "bug": 94,
+      "test_class": "com.amigoscode.bughunt.medium.bug94.WordMergerTest",
+      "status": "healed",
+      "attempts": 1,
+      "summary": "healed: fixed 2/2 failing tests in 1 attempts"
+    },
+    {
+      "tier": "medium",
+      "bug": 95,
+      "test_class": "com.amigoscode.bughunt.medium.bug95.ShippingCostCalculatorTest",
+      "status": "not_healed",
+      "attempts": 6,
+      "summary": "not_healed: fixed 0/2 failing tests in 6 attempts"
+    },
+    {
+      "tier": "medium",
+      "bug": 96,
+      "test_class": "com.amigoscode.bughunt.medium.bug96.DataPipelineTest",
+      "status": "partially_healed",
+      "attempts": 1,
+      "summary": "partially_healed: fixed 2/3 failing tests in 1 attempts"
+    },
+    {
+      "tier": "medium",
+      "bug": 97,
+      "test_class": "com.amigoscode.bughunt.medium.bug97.ElectricVehicleTest",
+      "status": "partially_healed",
+      "attempts": 3,
+      "summary": "partially_healed: fixed 3/4 failing tests in 3 attempts"
+    },
+    {
+      "tier": "medium",
+      "bug": 98,
+      "test_class": "com.amigoscode.bughunt.medium.bug98.TagListTest",
+      "status": "partially_healed",
+      "attempts": 1,
+      "summary": "partially_healed: fixed 1/2 failing tests in 1 attempts"
+    },
+    {
+      "tier": "medium",
+      "bug": 99,
+      "test_class": "com.amigoscode.bughunt.medium.bug99.HtmlFormatterTest",
+      "status": "partially_healed",
+      "attempts": 6,
+      "summary": "partially_healed: fixed 1/2 failing tests in 6 attempts"
+    }
+  ]
+}
