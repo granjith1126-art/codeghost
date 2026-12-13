@@ -25,6 +25,33 @@ SAFE_ENV_KEYS = {"PATH", "HOME", "LANG", "LC_ALL", "PYTHONPATH", "TMPDIR", "TEMP
 FRAME_RE = re.compile(r'File "(?P<file>[^"]+)", line (?P<line>\d+), in (?P<func>\S+)')
 
 
+def run_with_tree_kill(cmd, cwd, env, timeout: int) -> "subprocess.CompletedProcess":
+    """``subprocess.run`` with a timeout that also kills the child's children.
+
+    Plain ``subprocess.run(timeout=...)`` only kills the direct child. On Windows, ``mvn.cmd`` starts a JVM that keeps
+    running (and keeps the output pipe open), so a test with an endless loop made the whole run hang forever.
+    """
+    kwargs = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
+    proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, **kwargs)
+    try:
+        out, err = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True, timeout=30)
+            else:
+                import signal
+                os.killpg(proc.pid, signal.SIGKILL)
+        except (OSError, subprocess.SubprocessError):
+            proc.kill()
+        try:
+            out, err = proc.communicate(timeout=15)
+        except subprocess.TimeoutExpired:
+            out, err = "", ""
+        raise subprocess.TimeoutExpired(cmd, timeout, output=out, stderr=err)
+    return subprocess.CompletedProcess(cmd, proc.returncode, out, err)
+
+
 @dataclass
 class Frame:
     file: str
@@ -121,8 +148,7 @@ def run_tests(
         else:
             cmd = [sys.executable, "-m", "pytest", *pytest_args]  # same interpreter, also on Windows
         try:
-            proc = subprocess.run(cmd, cwd=workdir, env=_scrubbed_env(workdir), capture_output=True,
-                                  text=True, timeout=timeout)
+            proc = run_with_tree_kill(cmd, workdir, _scrubbed_env(workdir), timeout)
         except subprocess.TimeoutExpired as exc:
             return TestRun([], [], str(exc.stdout or "")[-4000:], -1, timed_out=True)
         passed, failed = parse_junit(report, workdir)

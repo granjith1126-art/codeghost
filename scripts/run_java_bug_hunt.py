@@ -62,6 +62,8 @@ def main():
     parser.add_argument("--max-attempts", type=int, default=6)
     parser.add_argument("--limit", type=int, default=None, help="only run the first N bugs (smoke test)")
     parser.add_argument("--out", type=Path, default=Path("reports/java_bug_hunt/results.json"))
+    parser.add_argument("--resume", action="store_true",
+                        help="skip bugs already recorded in <out>.partial.json (written after every bug)")
     args = parser.parse_args()
 
     repo = args.repo.resolve()
@@ -81,8 +83,23 @@ def main():
     results = []
     by_tier = defaultdict(lambda: {"healed": 0, "partially_healed": 0, "not_healed": 0, "error": 0, "total": 0})
     t0 = time.time()
+    partial = args.out.with_name(args.out.name + ".partial.json")
+    done = set()
+    if args.resume and partial.exists():
+        for r in json.loads(partial.read_text()):
+            results.append(r)
+            done.add(r["test_class"])
+            by_tier[r["tier"]]["total"] += 1
+            by_tier[r["tier"]][r["status"] if r["status"] in by_tier[r["tier"]] else "not_healed"] += 1
+        print(f"Resuming: {len(done)} bugs already done")
+
+    def save_partial():
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        partial.write_text(json.dumps(results, indent=1))
 
     for i, (tier, number, fqcn) in enumerate(bugs, 1):
+        if fqcn in done:
+            continue
         label = f"{tier}/bug{number:02d}"
         print(f"[{i}/{len(bugs)}] {label} ({fqcn}) ...", end=" ", flush=True)
         try:
@@ -95,11 +112,13 @@ def main():
                             "attempts": len(result.attempts), "summary": result.summary()})
             by_tier[tier]["total"] += 1
             by_tier[tier][result.status if result.status in by_tier[tier] else "not_healed"] += 1
+            save_partial()
         except Exception as exc:
             print(f"ERROR: {exc}")
             results.append({"tier": tier, "bug": number, "test_class": fqcn, "status": "error", "error": str(exc)})
             by_tier[tier]["total"] += 1
             by_tier[tier]["error"] += 1
+            save_partial()
 
     elapsed = time.time() - t0
     args.out.parent.mkdir(parents=True, exist_ok=True)
