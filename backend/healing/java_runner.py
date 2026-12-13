@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import List, Optional, Tuple
 
-from backend.healing.runner import SAFE_ENV_KEYS, TestFailure, TestRun
+from backend.healing.runner import SAFE_ENV_KEYS, TestFailure, TestRun, run_with_tree_kill
 
 SUREFIRE_DIR = Path("target") / "surefire-reports"
 
@@ -72,10 +72,10 @@ def run_java_tests(
     if reports_dir.exists():
         shutil.rmtree(reports_dir)
 
-    cmd = [mvn, "-q", "-B", "-DtrimStackTrace=false", "test", *(test_args or [])]
+    # surefire.timeout kills a test JVM stuck in an endless loop before our own (longer) timeout fires
+    cmd = [mvn, "-q", "-B", "-DtrimStackTrace=false", f"-Dsurefire.timeout={max(30, timeout // 3)}", "test", *(test_args or [])]
     try:
-        proc = subprocess.run(cmd, cwd=workdir, env=_scrubbed_env(), capture_output=True,
-                              text=True, timeout=timeout)
+        proc = run_with_tree_kill(cmd, workdir, _scrubbed_env(), timeout)
     except subprocess.TimeoutExpired as exc:
         return TestRun([], [], str(exc.stdout or "")[-4000:], -1, timed_out=True)
 

@@ -8,6 +8,7 @@ tests stay fast and hermetic.
 
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -276,3 +277,15 @@ def test_healing_loop_java_end_to_end_with_scripted_model(java_project, monkeypa
     assert result.status == "healed", result.summary()
     fixed = (java_project / "src/main/java/com/amigoscode/bughunt/easy/bug01/Greeter.java").read_text()
     assert "GUEST" in fixed
+
+
+def test_timeout_kills_the_whole_process_tree(tmp_path):
+    """A child that spawns a long-running grandchild must not keep the run hanging after the timeout."""
+    import sys, time
+    from backend.healing.runner import run_with_tree_kill
+    script = tmp_path / "spawn.py"
+    script.write_text("import subprocess, sys, time\nsubprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\ntime.sleep(60)\n")
+    t0 = time.time()
+    with pytest.raises(subprocess.TimeoutExpired):
+        run_with_tree_kill([sys.executable, str(script)], tmp_path, dict(__import__("os").environ), 2)
+    assert time.time() - t0 < 20
