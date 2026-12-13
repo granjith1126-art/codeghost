@@ -357,6 +357,56 @@ def _fix_permissive_cors(lines: List[str], i: int, f: dict, file_type: str) -> E
     return None
 
 
+def _fix_secret_constant(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
+    m = re.match(r'^(\s*(?:(?:public|private|protected|static|final)\s+)*String\s+(\w+)\s*=\s*)"[^"\\]*"(\s*;.*)$', lines[i].rstrip("\r"))
+    if not m:
+        return None
+    return lines[:i] + [f'{m.group(1)}System.getenv("{env_name(m.group(2))}"){m.group(3)}'] + lines[i + 1:]
+
+
+def _fix_predictable_token(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
+    m = re.match(r'^(\s*String\s+\w+\s*=\s*)"[^"]+"\s*\+[^;]*;(.*)$', lines[i].rstrip("\r"))
+    if not m:
+        return None
+    return lines[:i] + [f"{m.group(1)}java.util.UUID.randomUUID().toString();{m.group(2)}"] + lines[i + 1:]
+
+
+def _fix_debug_logging(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
+    new = re.sub(r'("logging\.level\.[\w.]+"\s*,\s*")(?:DEBUG|TRACE)(")', r"\1INFO\2", lines[i])
+    return lines[:i] + [new] + lines[i + 1:] if new != lines[i] else None
+
+
+def _fix_cors_wildcard(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
+    line = lines[i]
+    new = re.sub(r'\.allowedOrigins\(\s*"\*"\s*\)',
+                 '.allowedOrigins(java.util.Optional.ofNullable(System.getenv("CORS_ALLOWED_ORIGINS")).orElse("http://localhost:3000").split(","))', line)
+    if new == line:
+        new = re.sub(r'(origins\s*=\s*)"\*"', r'\1"http://localhost:3000"', line)
+    return lines[:i] + [new] + lines[i + 1:] if new != line else None
+
+
+def _fix_path_traversal_var(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
+    m = re.match(r"^(\s*)String\s+(\w+)\s*=\s*[^;]*;\s*(?://.*)?$", lines[i].rstrip("\r"))
+    if not m:
+        return None          # same-line Paths.get(a + b): leave it to the model
+    ind, var = m.group(1), m.group(2)
+    guard = [f"{ind}if (!java.nio.file.Paths.get({var}).normalize().toString().equals(java.nio.file.Paths.get({var}).toString())) {{",
+             f'{ind}    throw new IllegalArgumentException("Invalid path");', f"{ind}}}"]
+    return lines[: i + 1] + guard + lines[i + 1:]
+
+
+def _fix_dependency(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
+    m = re.search(r"Upgrade to (\S+?)\.(?:\s|$)", f["message"])
+    if not m:
+        return None
+    new = re.sub(r"(<version>)\s*[^<$][^<]*(</version>)", lambda g: g.group(1) + m.group(1) + g.group(2), lines[i], count=1)
+    return lines[:i] + [new] + lines[i + 1:] if new != lines[i] else None
+
+
+# findings that are reported but need a human decision, so no automatic patch and no model guess
+MANUAL_RULES = {"JAVA_MISSING_AUTH", "DEPENDENCY_VULNERABLE"}
+
+
 RULES: Dict[str, Callable[[List[str], int, dict, str], Edit]] = {
     "JAVA_WEAK_CRYPTO": _fix_weak_crypto,
     "JAVA_STRING_IDENTITY_COMPARE": _fix_string_compare,
@@ -369,10 +419,16 @@ RULES: Dict[str, Callable[[List[str], int, dict, str], Edit]] = {
     "JAVA_COMMAND_EXEC": _fix_command_exec,
     "JAVA_SSRF_URL": _fix_ssrf,
     "JAVA_XSS_RAW_HTML": _fix_xss,
+    "JAVA_PATH_TRAVERSAL": _fix_path_traversal_var,
     "JAVA_INFO_DISCLOSURE": _fix_info_disclosure,
     "CONFIG_DEBUG_MODE": _fix_debug_mode,
     "CONFIG_EXPOSED_ACTUATOR": _fix_exposed_actuator,
     "CONFIG_PERMISSIVE_CORS": _fix_permissive_cors,
+    "JAVA_HARDCODED_SECRET_CONSTANT": _fix_secret_constant,
+    "JAVA_PREDICTABLE_TOKEN": _fix_predictable_token,
+    "JAVA_DEBUG_LOGGING": _fix_debug_logging,
+    "JAVA_CORS_WILDCARD": _fix_cors_wildcard,
+    "DEPENDENCY_VULNERABLE": _fix_dependency,
 }
 
 
@@ -563,11 +619,12 @@ class FindingsFixer:
             if not candidates:
                 break
             f = candidates[0]
-            tried.add((f["rule_id"], f["snippet"]))
             attempt = self._try(rel, text, f, file_type, errs, len(result.attempts) + 1)
             result.attempts.append(attempt[0])
             if attempt[0].outcome == "accepted":
                 text = attempt[1]
+            else:
+                tried.add((f["rule_id"], f["snippet"]))      # accepted fixes may leave identical-looking twins to fix
             if self.on_progress:
                 self.on_progress(len(result.attempts), sum(a.outcome == "accepted" for a in result.attempts))
         if text != original.decode("utf-8"):
@@ -586,6 +643,8 @@ class FindingsFixer:
             proposals.append((f"rule:{name}", _match_eol(lines, edit), None))
         feedback: List[str] = []
         tries = self.max_model_tries if self.model is not None else 0
+        if f["rule_id"] in MANUAL_RULES:
+            tries = 0          # needs a human decision; never let the model guess
         last_outcome, last_source = "no_fix", "none"
 
         def evaluate(source: str, new_lines: List[str]):
@@ -615,4 +674,6 @@ class FindingsFixer:
                 return FindingAttempt(number, rel, f["line"], f["rule_id"], source, outcome, diff), new_text
             feedback.append(f"Patch:\n{diff}\nResult: {outcome}")
             last_outcome, last_source = outcome, source
+        if f["rule_id"] in MANUAL_RULES and last_outcome == "no_fix":
+            last_outcome = "manual_review"
         return FindingAttempt(number, rel, f["line"], f["rule_id"], last_source, last_outcome), text

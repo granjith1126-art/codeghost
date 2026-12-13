@@ -398,12 +398,13 @@ class ScanService:
             repo = self.clone_dir(scan)
 
             # 1) failing tests (only for languages that have a test runner adapter)
-            test_attempts, initial, remaining, test_diff, test_status = [], [], [], "", "already_passing"
+            test_attempts, initial, remaining, test_diff, test_status, build_error = [], [], [], "", "already_passing", ""
             if scan.language in SUPPORTED_FOR_HEALING:
                 risk = {(f["file_path"], f["function"]): f["score"] / 10 for f in scan.functions}
                 t = HealingLoop(model, max_attempts=max_attempts, risk_scores=risk, language=scan.language).heal(repo)
                 test_attempts = [asdict(a) for a in t.attempts]
                 initial, remaining, test_diff, test_status = t.initial_failures, t.remaining_failures, t.diff, t.status
+                build_error = t.build_error
 
             # 2) detected errors (secrets, weak crypto, risky config, ...): no failing test needed
             scan.heal = {"status": "running", "message": "Fixing detected errors", "started_at": scan.heal.get("started_at")}
@@ -428,6 +429,9 @@ class ScanService:
                 summary += f" and {tests_fixed}/{len(initial)} failing tests"
             if fx.compile_checked:
                 summary += " (Java patches verified with javac)"
+            if build_error:
+                first = next((ln for ln in build_error.splitlines() if "ERROR" in ln), build_error.splitlines()[-1])
+                summary += f" Build failed: {first.strip()[:200]}"
             if model_error:
                 summary += f" (rules only, local model unavailable: {model_error})"
             scan.heal = {
@@ -435,7 +439,7 @@ class ScanService:
                 "initial_failures": initial, "remaining_failures": remaining,
                 "attempts": test_attempts + finding_attempts, "diff": test_diff + fx.diff,
                 "findings_total": fx.total, "findings_fixed": fx.fixed, "compile_checked": fx.compile_checked,
-                "finished_at": time.time(),
+                "build_error": build_error, "finished_at": time.time(),
             }
         except Exception as exc:
             logger.exception("heal failed")

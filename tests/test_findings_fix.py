@@ -260,3 +260,126 @@ def test_properties_rules(tmp_path):
     assert "debug=false" in out and "include=health,info" in out
     assert "allowed-origins=${CORS_ALLOWED_ORIGINS:http://localhost:3000}" in out
     assert res.fixed == res.total == 3
+
+
+EXTRA_JAVA = '''package demo;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.util.HashMap;
+import java.util.Map;
+
+public class Api {
+    public static final String JWT_SECRET = "super_secret_jwt_key_12345";
+    public static final String MODE = "production-mode";
+
+    public static void main(String[] args) {
+        System.setProperty("logging.level.root", "DEBUG");
+    }
+
+    public String cors() {
+        return builder().allowedOrigins("*").toString();
+    }
+
+    String builder() { return ""; }
+
+    public String login(String username) {
+        String token = "fake_jwt_token_" + username + "_" + System.currentTimeMillis();
+        return token;
+    }
+
+    public String read(String filename) throws IOException {
+        String filePath = System.getProperty("user.dir") + "/uploads/" + filename;
+        return new String(Files.readAllBytes(Paths.get(filePath)));
+    }
+
+    public Map<String, Object> debug() {
+        Map<String, Object> response = new HashMap<>();
+        response.put("password", "hashed_password");
+        response.put("jwt_secret", Api.JWT_SECRET);
+        return response;
+    }
+}
+'''
+
+
+def test_new_java_rules_detect_and_fix(tmp_path):
+    (tmp_path / "Api.java").write_text(EXTRA_JAVA)
+    before = _scan(tmp_path, "Api.java", EXTRA_JAVA)
+    assert {"JAVA_HARDCODED_SECRET_CONSTANT", "JAVA_PREDICTABLE_TOKEN", "JAVA_DEBUG_LOGGING",
+            "JAVA_PATH_TRAVERSAL", "JAVA_INFO_DISCLOSURE"} <= set(before)
+    assert before.count("JAVA_HARDCODED_SECRET_CONSTANT") == 1      # MODE is not a secret name
+    assert before.count("JAVA_INFO_DISCLOSURE") == 1                 # the seed value "hashed_password" is a literal, not a leak
+    res = FindingsFixer(model=None, compile_check=False).fix(tmp_path)
+    fixed = res.changed_files["Api.java"]
+    assert 'JWT_SECRET = System.getenv("JWT_SECRET");' in fixed
+    assert "java.util.UUID.randomUUID().toString()" in fixed and '"INFO"' in fixed
+    assert fixed.count("Invalid path") == 1 and "normalize()" in fixed
+    assert 'response.put("jwt_secret"' not in fixed and 'response.put("password", "hashed_password")' in fixed
+    assert _scan(tmp_path, "Api.java", fixed) == []
+
+
+def test_cors_wildcard_in_code_and_missing_admin_auth():
+    cors = 'class C {\n  void a(Object r) {\n    r.allowedOrigins("*");\n  }\n}\n'
+    assert _scan(None, "C.java", cors) == ["JAVA_CORS_WILDCARD"]
+    admin = ('class A {\n  @DeleteMapping("/admin/users/{id}")\n  public void del(int id) {\n    users.remove(id);\n  }\n}\n')
+    secured = admin.replace("  @Delete", "  @PreAuthorize(\"hasRole('ADMIN')\")\n  @Delete")
+    assert _scan(None, "A.java", admin) == ["JAVA_MISSING_AUTH"]
+    assert _scan(None, "A.java", secured) == []
+
+
+def test_missing_auth_is_reported_but_never_patched_by_the_model(tmp_path):
+    src = 'class A {\n  @DeleteMapping("/admin/users/{id}")\n  public void del(int id) {\n    users.remove(id);\n  }\n}\n'
+    (tmp_path / "A.java").write_text(src)
+    model = ScriptedModel(["```\nanything\n```"])
+    res = FindingsFixer(model=model, compile_check=False).fix(tmp_path)
+    assert res.fixed == 0 and not res.changed_files
+    assert [a.outcome for a in res.attempts] == ["manual_review"]
+    assert not model.calls if hasattr(model, "calls") else True
+
+
+POM = '''<project>
+  <dependencies>
+    <dependency>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+      <version>2.9.9</version>
+    </dependency>
+    <dependency>
+      <groupId>log4j</groupId>
+      <artifactId>log4j</artifactId>
+      <version>1.2.17</version>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.commons</groupId>
+      <artifactId>commons-text</artifactId>
+      <version>${commons.text.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>commons-io</groupId>
+      <artifactId>commons-io</artifactId>
+      <version>2.11.0</version>
+    </dependency>
+  </dependencies>
+</project>
+'''
+
+
+def test_vulnerable_dependencies_are_found_and_safe_bumps_applied(tmp_path):
+    (tmp_path / "pom.xml").write_text(POM)
+    before = _scan(tmp_path, "pom.xml", POM)
+    assert before == ["DEPENDENCY_VULNERABLE", "DEPENDENCY_VULNERABLE"]      # property versions and fixed versions are skipped
+    res = FindingsFixer(model=None).fix(tmp_path)
+    fixed = res.changed_files["pom.xml"]
+    assert "<version>2.9.10.8</version>" in fixed and "<version>1.2.17</version>" in fixed
+    assert res.fixed == 1 and sorted(a.outcome for a in res.attempts) == ["accepted", "manual_review"]
+    assert _scan(tmp_path, "pom.xml", fixed) == ["DEPENDENCY_VULNERABLE"]
+
+
+def test_version_comparison():
+    from backend.analysis.dependency_vulns import TABLE, is_affected, version_tuple
+    assert version_tuple("4.1.36.Final") == (4, 1, 36) and version_tuple("2.9.10.8") == (2, 9, 10, 8)
+    jd = TABLE[("com.fasterxml.jackson.core", "jackson-databind")]
+    assert is_affected(jd, "2.9.9") and is_affected(jd, "2.9.10") and not is_affected(jd, "2.9.10.8") and not is_affected(jd, "2.13.0")
+    assert not is_affected(jd, "garbage")

@@ -52,6 +52,7 @@ class HealingResult:
     attempts: List[Attempt]
     diff: str
     changed_files: Dict[str, str]
+    build_error: str = ""   # tail of the build output when the project could not even reach its tests
 
     def summary(self) -> str:
         fixed = len(self.initial_failures) - len(self.remaining_failures)
@@ -193,7 +194,10 @@ class HealingLoop:
         diff = "".join(unified_diff(rel, (repo / rel).read_text(encoding="utf-8"), text) for rel, text in sorted(changed.items()))
         remaining = current.failed_ids
         status = "healed" if current.ok else ("partially_healed" if len(remaining) < len(initial) else "not_healed")
-        return HealingResult(status, initial, remaining, attempts, diff, changed)
+        build_error = ""
+        if "<build>" in initial:
+            build_error = "\n".join(baseline.errors_output.strip().splitlines()[-40:])[-4000:]
+        return HealingResult(status, initial, remaining, attempts, diff, changed, build_error)
 
     def _propose(self, work: Path, failure: TestFailure, feedback, suspect_cursor, attempts):
         """Next candidate change for ``failure``: a rule first, then the model on the next suspect."""
