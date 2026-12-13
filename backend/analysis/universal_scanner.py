@@ -559,6 +559,35 @@ def _check_tree_sitter_code(
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "security", "JAVA_INSECURE_RANDOMNESS", "Non-cryptographic java.util.Random used; prefer SecureRandom for tokens (CWE-330).", _line_snippet(lines, idx)))
             if re.search(r"\.sendRedirect\s*\(\s*[a-zA-Z_][a-zA-Z0-9_]*\s*\)", line) and not guarded("JAVA_OPEN_REDIRECT", idx):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_OPEN_REDIRECT", "Unvalidated redirect target passed to response.sendRedirect() (CWE-601).", _line_snippet(lines, idx)))
+            m_secret = _JAVA_SECRET_CONST.match(line)
+            if m_secret and not any(e.line == idx and e.rule_id.startswith("SECRET_") for e in errors) \
+                    and not _JAVA_PLACEHOLDER.search(m_secret.group(2)) and re.search(r"[A-Z0-9]|[^a-z_.\-]", m_secret.group(2)):
+                errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_HARDCODED_SECRET_CONSTANT", f"Secret '{m_secret.group(1)}' is hardcoded in source (CWE-798).", _line_snippet(lines, idx)))
+            if _JAVA_TOKEN_ASSIGN.search(line) and not _JAVA_SECRET_CONST.match(line):
+                errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_PREDICTABLE_TOKEN", "Token built from predictable parts (username, timestamp); use a random value (CWE-330/CWE-340).", _line_snippet(lines, idx)))
+            if re.search(r'System\.setProperty\(\s*"logging\.level\.[\w.]+"\s*,\s*"(?:DEBUG|TRACE)"', line):
+                errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "security", "JAVA_DEBUG_LOGGING", "Debug/trace logging forced on in code (CWE-489).", _line_snippet(lines, idx)))
+            if re.search(r'\.allowedOrigins\(\s*"\*"\s*\)|@CrossOrigin\([^)]*origins\s*=\s*"\*"', line):
+                errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_CORS_WILDCARD", "CORS allows any origin ('*'); list trusted origins explicitly (CWE-942).", _line_snippet(lines, idx)))
+            if _JAVA_SECRET_PUT.search(line):
+                errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_INFO_DISCLOSURE", "Secret value returned in a response (CWE-200).", _line_snippet(lines, idx)))
+            m_path = _JAVA_PATH_VAR.search(line)
+            if m_path and not line.lstrip().startswith("//"):
+                var, param = m_path.group(1), m_path.group(2)
+                body = _java_method_text(lines, idx)
+                sig_line = body.split("{", 1)[0]
+                uses = re.search(r'(?:Paths\.get|new\s+File|Path\.of|new\s+FileInputStream|new\s+FileReader)\s*\(\s*' + re.escape(var) + r'\b', body) \
+                    or re.search(r'Files\.\w+\(\s*Paths\.get\(\s*' + re.escape(var) + r'\b', body)
+                if uses and re.search(r'\b' + re.escape(param) + r'\b', sig_line) and not _JAVA_PATH_GUARD.search(body):
+                    errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_PATH_TRAVERSAL", "Filesystem path built from a request parameter without canonical path confinement (CWE-22).", _line_snippet(lines, idx)))
+            if _JAVA_ADMIN_MAPPING.search(line):
+                k = idx
+                while k < len(lines) and not _JAVA_METHOD_SIG.match(lines[k]):
+                    k += 1
+                above = "\n".join(lines[max(0, idx - 4):idx])
+                if k < len(lines) and not _JAVA_AUTH_ANNOTATION.search(above) and not _JAVA_AUTH_ANNOTATION.search(_java_annotations_above(lines, k + 1)) \
+                        and not re.search(r"@PreAuthorize|isAuthenticated|hasRole|SecurityContextHolder|checkAuth", _java_method_text(lines, k + 1)):
+                    errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_MISSING_AUTH", "Admin endpoint has no authentication or authorization check (CWE-862).", _line_snippet(lines, idx)))
             if re.search(r"System\.getenv\(\s*\)", line) or "System.getProperties(" in line or "getStackTrace()" in line:
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "security", "JAVA_INFO_DISCLOSURE", "Sensitive runtime environment, properties, or stack trace exposed in response (CWE-200/209).", _line_snippet(lines, idx)))
 
@@ -703,6 +732,12 @@ def _check_toml(rel_path: str, text: str, lines: List[str], errors: List[FileErr
 
 
 def _check_xml(rel_path: str, text: str, lines: List[str], errors: List[FileErrorRecord]) -> None:
+    if rel_path.replace("\\", "/").endswith("pom.xml"):
+        from backend.analysis.dependency_vulns import scan_pom
+        for ln, entry, version in scan_pom(lines):
+            fix = f" Upgrade to {entry.upgrade_to}." if entry.upgrade_to else " Needs a manual upgrade."
+            errors.append(FileErrorRecord(rel_path, "xml", ln, 1, "error" if "RCE" in entry.summary or "remote code" in entry.summary else "warning", "security", "DEPENDENCY_VULNERABLE",
+                                          f"{entry.group}:{entry.artifact} {version} is vulnerable: {entry.summary}.{fix}", _line_snippet(lines, ln)))
     if "<!ENTITY" in text:
         errors.append(FileErrorRecord(rel_path, "xml", 1, 1, "warning", "security", "XML_ENTITY_DECLARATION", "XML document contains custom ENTITY declarations (potential XXE hazard)."))
         return
@@ -935,6 +970,25 @@ def _check_dockerfile(rel_path: str, lines: List[str], errors: List[FileErrorRec
     if not has_from and any(ln.strip() and not ln.strip().startswith("#") for ln in lines):
         errors.append(FileErrorRecord(rel_path, "dockerfile", 1, 1, "error", "syntax", "DOCKER_MISSING_FROM", "Dockerfile does not contain a 'FROM' base image instruction."))
 
+
+_JAVA_SECRET_CONST = re.compile(
+    r'^\s*(?:(?:public|private|protected|static|final)\s+)*String\s+(\w*(?:secret|password|passwd|pwd|token|api_?key|private_?key|credential)\w*)\s*=\s*"([^"\\]{6,})"\s*;', re.I)
+_JAVA_PLACEHOLDER = re.compile(r'\$\{|\{\{|%\(|^<.*>$|changeme|example|xxx', re.I)
+_JAVA_TOKEN_ASSIGN = re.compile(r'\bString\s+(\w*(?:token|jwt|session|nonce|otp)\w*)\s*=\s*"[^"]+"\s*\+\s*[A-Za-z_]', re.I)
+_JAVA_PATH_VAR = re.compile(r'\bString\s+(\w+)\s*=\s*[^;]*"\s*\+\s*([A-Za-z_]\w*)\s*;')
+_JAVA_PATH_GUARD = re.compile(r'\.normalize\(|getCanonicalPath|toRealPath|contains\(\s*"\.\."|startsWith\(\s*(?:base|root|upload)', re.I)
+_JAVA_SECRET_PUT = re.compile(r'\.put\(\s*"[^"]*(?:secret|password|passwd|api_?key|private_?key)[^"]*"\s*,\s*(?!["\s])', re.I)
+_JAVA_AUTH_ANNOTATION = re.compile(r'@(?:PreAuthorize|Secured|RolesAllowed|PermitAll|DenyAll)\b')
+_JAVA_ADMIN_MAPPING = re.compile(r'@(?:Get|Post|Put|Delete|Patch|Request)Mapping\s*\(\s*(?:value\s*=\s*)?\{?\s*"[^"]*/admin\b[^"]*"')
+
+
+def _java_annotations_above(lines: List[str], idx: int) -> str:
+    """Annotation lines directly above the method whose signature is on 1-based line ``idx``."""
+    out, j = [], idx - 2
+    while j >= 0 and lines[j].strip().startswith("@"):
+        out.append(lines[j])
+        j -= 1
+    return "\n".join(out)
 
 _JAVA_METHOD_SIG = re.compile(r"^\s*(?:public|private|protected)\b[^=;]*\(")
 _JAVA_LITERAL_ARGS = re.compile(r'(?:\.exec|new\s+ProcessBuilder)\s*\(\s*"[^"]*"(?:\s*,\s*"[^"]*")*\s*\)')
