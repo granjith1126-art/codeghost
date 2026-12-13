@@ -374,8 +374,6 @@ class ScanService:
         scan = self.get(scan_id)
         if scan.status != "done":
             raise ScanError("Finish the scan before healing")
-        if scan.language and scan.language not in SUPPORTED_FOR_HEALING:
-            raise ScanError(UNSUPPORTED_LANGUAGE_MESSAGE.format(language=scan.language))
         if scan.heal and scan.heal.get("status") == "running":
             return scan.heal
         scan.heal = {"status": "running", "message": "Running tests", "started_at": time.time()}
@@ -384,24 +382,54 @@ class ScanService:
         return scan.heal
 
     def _heal(self, scan: Scan, max_attempts: int) -> None:
+        """Repair failing tests (Python/Java) and fix statically detected errors (every file type)."""
+        from backend.healing.findings_fix import FindingsFixer
         from backend.healing.local_model import load_default_model
         from backend.healing.loop import HealingLoop
 
         try:
+            model, model_name, model_error = None, None, None
             try:
                 model = load_default_model()
                 model_name = model.name
-            except (FileNotFoundError, RuntimeError):
-                model, model_name = None, None
-            risk = {(f["file_path"], f["function"]): f["score"] / 10 for f in scan.functions}
-            language = scan.language if scan.language in SUPPORTED_FOR_HEALING else "python"
-            result = HealingLoop(model, max_attempts=max_attempts, risk_scores=risk, language=language).heal(
-                self.clone_dir(scan))
+            except (FileNotFoundError, RuntimeError, OSError) as exc:
+                model_error = str(exc)[:160]
+                logger.warning("local model unavailable: %s", exc)
+            repo = self.clone_dir(scan)
+
+            # 1) failing tests (only for languages that have a test runner adapter)
+            test_attempts, initial, remaining, test_diff, test_status = [], [], [], "", "already_passing"
+            if scan.language in SUPPORTED_FOR_HEALING:
+                risk = {(f["file_path"], f["function"]): f["score"] / 10 for f in scan.functions}
+                t = HealingLoop(model, max_attempts=max_attempts, risk_scores=risk, language=scan.language).heal(repo)
+                test_attempts = [asdict(a) for a in t.attempts]
+                initial, remaining, test_diff, test_status = t.initial_failures, t.remaining_failures, t.diff, t.status
+
+            # 2) detected errors (secrets, weak crypto, risky config, ...): no failing test needed
+            scan.heal = {"status": "running", "message": "Fixing detected errors", "started_at": scan.heal.get("started_at")}
+            fx = FindingsFixer(model).fix(repo, scan.file_errors or [])
+            n = len(test_attempts)
+            finding_attempts = [{
+                "number": n + a.number, "source": a.source, "target_test": f"{a.rule_id} @ {a.file_path}:{a.line}",
+                "file_path": a.file_path, "function": None, "diff": a.diff, "outcome": a.outcome, "failed_after": [],
+            } for a in fx.attempts]
+
+            tests_fixed = len(initial) - len(remaining)
+            total, fixed = len(initial) + fx.total, tests_fixed + fx.fixed
+            if total == 0:
+                status = "already_passing"
+            else:
+                status = "healed" if fixed == total else ("partially_healed" if fixed else "not_healed")
+            summary = f"{status}: fixed {fx.fixed}/{fx.total} detected errors"
+            if initial:
+                summary += f" and {tests_fixed}/{len(initial)} failing tests"
+            if model_error:
+                summary += f" (rules only, local model unavailable: {model_error})"
             scan.heal = {
-                "status": result.status, "model": model_name, "summary": result.summary(),
-                "initial_failures": result.initial_failures, "remaining_failures": result.remaining_failures,
-                "attempts": [asdict(a) for a in result.attempts], "diff": result.diff,
-                "finished_at": time.time(),
+                "status": status, "model": model_name, "summary": summary,
+                "initial_failures": initial, "remaining_failures": remaining,
+                "attempts": test_attempts + finding_attempts, "diff": test_diff + fx.diff,
+                "findings_total": fx.total, "findings_fixed": fx.fixed, "finished_at": time.time(),
             }
         except Exception as exc:
             logger.exception("heal failed")

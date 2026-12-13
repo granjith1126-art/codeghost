@@ -552,7 +552,7 @@ def _check_tree_sitter_code(
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "security", "JAVA_INSECURE_RANDOMNESS", "Non-cryptographic java.util.Random used; prefer SecureRandom for tokens (CWE-330).", _line_snippet(lines, idx)))
             if re.search(r"\.sendRedirect\s*\(\s*[a-zA-Z_][a-zA-Z0-9_]*\s*\)", line):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_OPEN_REDIRECT", "Unvalidated redirect target passed to response.sendRedirect() (CWE-601).", _line_snippet(lines, idx)))
-            if "System.getenv(" in line or "System.getProperties(" in line or "getStackTrace()" in line:
+            if re.search(r"System\.getenv\(\s*\)", line) or "System.getProperties(" in line or "getStackTrace()" in line:
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "security", "JAVA_INFO_DISCLOSURE", "Sensitive runtime environment, properties, or stack trace exposed in response (CWE-200/209).", _line_snippet(lines, idx)))
 
     elif file_type == "go" and not is_test:
@@ -794,7 +794,7 @@ def _check_ini(rel_path: str, text: str, lines: List[str], errors: List[FileErro
         m_sec = SENSITIVE_KEY_VALUE_RE.match(line)
         if m_sec and not any(e.line == idx and e.rule_id.startswith("SECRET_") for e in errors):
             key_name, val = m_sec.group(1), m_sec.group(2).strip().strip("'\"")
-            if val and not val.lower().startswith(("<", "changeme", "todo")):
+            if val and not val.lower().startswith(("<", "changeme", "todo", "${", "{{", "%(", "$(", "env:")):
                 errors.append(
                     FileErrorRecord(
                         rel_path, "ini", idx, 1, "error", "security", "SECRET_HARDCODED_CONFIG",
