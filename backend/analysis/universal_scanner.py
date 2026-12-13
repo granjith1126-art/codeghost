@@ -517,7 +517,12 @@ def _check_tree_sitter_code(
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "quality", "EMPTY_CATCH_BLOCK", "Empty catch block silently swallows errors.", _line_snippet(lines, idx)))
 
     elif file_type == "java" and not is_test:
-        has_xxe_guard = "DISALLOW_DOCTYPE_DECL" in text or "XMLConstants.FEATURE_SECURE_PROCESSING" in text
+        has_xxe_guard = any(k in text for k in ("DISALLOW_DOCTYPE_DECL", "disallow-doctype-decl", "XMLConstants.FEATURE_SECURE_PROCESSING",
+                                                 "SUPPORT_DTD", "isSupportingExternalEntities"))
+
+        def guarded(rule: str, idx: int) -> bool:
+            return bool(_JAVA_GUARDS[rule].search(_java_method_text(lines, idx)))
+
         has_safe_yaml = "SafeConstructor" in text
         in_token_context = any(k in text.lower() for k in ("gettoken", "createtoken", "random", "secret", "auth"))
         for idx, line in enumerate(lines, 1):
@@ -528,7 +533,8 @@ def _check_tree_sitter_code(
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "quality", "EMPTY_CATCH_BLOCK", "Empty catch block silently discards exception.", _line_snippet(lines, idx)))
             if re.search(r'==\s*"[^"]*"|"[^"]*"\s*==', line):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "runtime", "JAVA_STRING_IDENTITY_COMPARE", "String compared with '==' instead of '.equals()'.", _line_snippet(lines, idx)))
-            if "Runtime.getRuntime().exec(" in line or "new ProcessBuilder(" in line:
+            if ("Runtime.getRuntime().exec(" in line or "new ProcessBuilder(" in line) and not _JAVA_LITERAL_ARGS.search(line) \
+                    and not guarded("JAVA_COMMAND_EXEC", idx):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_COMMAND_EXEC", "Direct OS command execution via Runtime.exec()/ProcessBuilder risks command injection (CWE-78).", _line_snippet(lines, idx)))
             if re.search(r"(?:^|[^/])/\s*0(?![.0-9xobA-Za-z_])", line):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "runtime", "LITERAL_ZERO_DIVISION", "Division by literal zero throws ArithmeticException.", _line_snippet(lines, idx)))
@@ -536,11 +542,12 @@ def _check_tree_sitter_code(
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_SQL_INJECTION", "SQL query constructed via string concatenation instead of parameterized PreparedStatement (CWE-89).", _line_snippet(lines, idx)))
             if ("Paths.get(" in line or "new File(" in line) and "+" in line:
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_PATH_TRAVERSAL", "Filesystem path built via string concatenation without canonical path confinement (CWE-22).", _line_snippet(lines, idx)))
-            if re.search(r'return\s+"<[A-Za-z][^>]*>[^"]*"\s*\+\s*[A-Za-z_]', line):
+            if re.search(r'return\s+"<[A-Za-z][^>]*>[^"]*"\s*\+\s*[A-Za-z_]', line) and not _HTML_ESCAPED.search(line):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_XSS_RAW_HTML", "Unescaped variable concatenated directly into HTML response (CWE-79).", _line_snippet(lines, idx)))
-            if ("openConnection(" in line and "url" in low) or re.search(r"new\s+URL\s*\(\s*[a-zA-Z_][a-zA-Z0-9_]*\s*\)", line):
+            if (("openConnection(" in line and "url" in low) or re.search(r"new\s+URL\s*\(\s*[a-zA-Z_][a-zA-Z0-9_]*\s*\)", line)) \
+                    and not guarded("JAVA_SSRF_URL", idx):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "security", "JAVA_SSRF_URL", "Outbound HTTP connection created from unvalidated URL parameter (CWE-918).", _line_snippet(lines, idx)))
-            if "new ObjectInputStream(" in line or ".readObject(" in line:
+            if ("new ObjectInputStream(" in line or ".readObject(" in line) and not guarded("JAVA_INSECURE_DESERIALIZATION", idx):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_INSECURE_DESERIALIZATION", "Untrusted Java ObjectInputStream deserialization risks RCE (CWE-502).", _line_snippet(lines, idx)))
             if ("DocumentBuilderFactory.newInstance(" in line or "SAXParserFactory.newInstance(" in line or "XMLInputFactory.newInstance(" in line) and not has_xxe_guard:
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_XXE_INJECTION", "XML parser instantiated without disabling external entities / DOCTYPE (CWE-611).", _line_snippet(lines, idx)))
@@ -550,7 +557,7 @@ def _check_tree_sitter_code(
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_WEAK_CRYPTO", "Weak cryptographic hash algorithm (MD5/SHA-1) used (CWE-327).", _line_snippet(lines, idx)))
             if "new Random(" in line and in_token_context:
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "security", "JAVA_INSECURE_RANDOMNESS", "Non-cryptographic java.util.Random used; prefer SecureRandom for tokens (CWE-330).", _line_snippet(lines, idx)))
-            if re.search(r"\.sendRedirect\s*\(\s*[a-zA-Z_][a-zA-Z0-9_]*\s*\)", line):
+            if re.search(r"\.sendRedirect\s*\(\s*[a-zA-Z_][a-zA-Z0-9_]*\s*\)", line) and not guarded("JAVA_OPEN_REDIRECT", idx):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_OPEN_REDIRECT", "Unvalidated redirect target passed to response.sendRedirect() (CWE-601).", _line_snippet(lines, idx)))
             if re.search(r"System\.getenv\(\s*\)", line) or "System.getProperties(" in line or "getStackTrace()" in line:
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "security", "JAVA_INFO_DISCLOSURE", "Sensitive runtime environment, properties, or stack trace exposed in response (CWE-200/209).", _line_snippet(lines, idx)))
@@ -927,6 +934,31 @@ def _check_dockerfile(rel_path: str, lines: List[str], errors: List[FileErrorRec
             errors.append(FileErrorRecord(rel_path, "dockerfile", idx, 1, "warning", "security", "DOCKER_WORLD_WRITABLE", "Avoid 'chmod 777' in container image builds.", s[:160]))
     if not has_from and any(ln.strip() and not ln.strip().startswith("#") for ln in lines):
         errors.append(FileErrorRecord(rel_path, "dockerfile", 1, 1, "error", "syntax", "DOCKER_MISSING_FROM", "Dockerfile does not contain a 'FROM' base image instruction."))
+
+
+_JAVA_METHOD_SIG = re.compile(r"^\s*(?:public|private|protected)\b[^=;]*\(")
+_JAVA_LITERAL_ARGS = re.compile(r'(?:\.exec|new\s+ProcessBuilder)\s*\(\s*"[^"]*"(?:\s*,\s*"[^"]*")*\s*\)')
+_JAVA_GUARDS = {
+    "JAVA_COMMAND_EXEC": re.compile(r"(?:allow|white|permit)\w*\s*\.contains\(", re.I),
+    "JAVA_SSRF_URL": re.compile(
+        r"isLoopbackAddress|isSiteLocalAddress|(?:is|validate|check)\w*(?:Safe|Allowed|Public|Valid|Trusted)\w*\s*\(|"
+        r"(?:allow|white)\w*\s*\.contains\(|allowed\w*hosts?", re.I),
+    "JAVA_INSECURE_DESERIALIZATION": re.compile(r"ObjectInputFilter|ValidatingObjectInputStream|resolveClass"),
+    "JAVA_OPEN_REDIRECT": re.compile(
+        r'startsWith\(\s*"/"|(?:is|validate|check)\w*(?:Safe|Allowed|Valid|Trusted|Relative)\w*\s*\(|(?:allow|white)\w*\s*\.contains\(', re.I),
+}
+_HTML_ESCAPED = re.compile(r'\.replace\(\s*"<"|escape\w*\(|htmlEscape|encodeForHtml|forHtml|sanitize\w*\(', re.I)
+
+
+def _java_method_text(lines: List[str], idx: int) -> str:
+    """Source of the method that contains 1-based line ``idx`` (signature line to the next signature)."""
+    start = idx - 1
+    while start > 0 and not (_JAVA_METHOD_SIG.match(lines[start]) and not lines[start].rstrip().endswith(";")):
+        start -= 1
+    end = idx
+    while end < len(lines) and not (_JAVA_METHOD_SIG.match(lines[end]) and not lines[end].rstrip().endswith(";")):
+        end += 1
+    return "\n".join(lines[start:end])
 
 
 def detect_file_errors(

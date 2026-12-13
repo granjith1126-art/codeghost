@@ -407,7 +407,10 @@ class ScanService:
 
             # 2) detected errors (secrets, weak crypto, risky config, ...): no failing test needed
             scan.heal = {"status": "running", "message": "Fixing detected errors", "started_at": scan.heal.get("started_at")}
-            fx = FindingsFixer(model).fix(repo, scan.file_errors or [])
+            def progress(checked: int, accepted: int) -> None:
+                scan.heal = {**scan.heal, "message": f"Fixing detected errors: {checked} attempted, {accepted} fixed so far"}
+
+            fx = FindingsFixer(model, on_progress=progress).fix(repo, scan.file_errors or [])
             n = len(test_attempts)
             finding_attempts = [{
                 "number": n + a.number, "source": a.source, "target_test": f"{a.rule_id} @ {a.file_path}:{a.line}",
@@ -423,13 +426,16 @@ class ScanService:
             summary = f"{status}: fixed {fx.fixed}/{fx.total} detected errors"
             if initial:
                 summary += f" and {tests_fixed}/{len(initial)} failing tests"
+            if fx.compile_checked:
+                summary += " (Java patches verified with javac)"
             if model_error:
                 summary += f" (rules only, local model unavailable: {model_error})"
             scan.heal = {
                 "status": status, "model": model_name, "summary": summary,
                 "initial_failures": initial, "remaining_failures": remaining,
                 "attempts": test_attempts + finding_attempts, "diff": test_diff + fx.diff,
-                "findings_total": fx.total, "findings_fixed": fx.fixed, "finished_at": time.time(),
+                "findings_total": fx.total, "findings_fixed": fx.fixed, "compile_checked": fx.compile_checked,
+                "finished_at": time.time(),
             }
         except Exception as exc:
             logger.exception("heal failed")
