@@ -9,6 +9,32 @@
 - **Self-healing**: runs your tests, localizes failures, patches them with rules and a built-in local model, and keeps a patch only if the failing test passes and **nothing else breaks**.
 - **Web app**: scan any public GitHub repo, then drill into the risk map, the code, and its fix history.
 
+## Fix your repository: command line and AI coding agents
+
+No website, no server, no API key. Give CodeGhost a repository link; it scans **every file** (any language, config, CI, Docker,
+Terraform, dependency files), fixes what it can with built-in rules and a small model that runs on your machine, checks each
+fix, and writes the **corrected repository**.
+
+```bash
+git clone https://github.com/granjith1126-art/codeghost && cd codeghost
+pip install -r requirements-cli.txt        # scanner + fixer
+python codeghost.py setup                  # one time: local fix model (~1.1 GB). Skip it and the rules still work
+python codeghost.py fix https://github.com/you/your-repo        # or  owner/repo  or  ./a-local-folder
+```
+
+You get, in `codeghost-out/<repo>/`: `corrected-repo/` (and `.zip`) with the fixes applied, `codeghost-fixes.patch`
+(`git apply` it to your checkout), `report.md` / `report.sarif` listing every finding, and `summary.json`. Your original is
+never touched unless you pass `--in-place` on a folder. `--pr` opens a pull request instead (needs `GITHUB_TOKEN`; forks the
+repo if you cannot push). `python codeghost.py scan <repo>` only lists problems. Private repo: set `GITHUB_TOKEN`.
+
+**With an AI coding agent** (Claude Code, Antigravity, Codex, Cursor, ...): tell it
+
+> Clone https://github.com/granjith1126-art/codeghost, follow its AGENTS.md, and run it on https://github.com/you/your-repo.
+> Give me the corrected repository.
+
+`AGENTS.md`, `CLAUDE.md`, `GEMINI.md` and a Claude Code skill (`.claude/skills/codeghost`) tell the agent exactly what to run. It
+never starts the website unless you ask: `python codeghost.py serve` is the only thing that does.
+
 ## Results
 
 Risk model v2, benchmarked on **10 Python projects** (flask, click, werkzeug, jinja, requests, httpx, rich, black, attrs, marshmallow): **216,137 function snapshots**. Each label says whether the function got a bug-fix commit in the following 180 days. Features use only data from before each snapshot. Full report: [`reports/risk_v2/`](reports/risk_v2/README.md).
@@ -37,7 +63,8 @@ Ablation: process and history features together beat code-complexity features al
 ```bash
 pip install -r requirements.txt
 
-# Web app (http://127.0.0.1:8000)
+# Web app (http://127.0.0.1:8000), optional
+# (or: python codeghost.py serve)
 cd frontend && npm install && npm run build && cd ..
 python -m backend.api
 
@@ -110,7 +137,7 @@ The earlier retrieval pipeline (Tree-sitter ingestion, Qdrant/BM25 search over p
 ## Development
 
 ```bash
-python -m pytest tests -q          # 110 tests
+python -m pytest tests -q
 python scripts/run_risk_benchmark.py --repos-dir ../clones   # ~5 min with 10 full clones
 cd frontend && npm run dev         # UI with hot reload (proxies /api to :8000)
 ```

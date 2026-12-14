@@ -414,6 +414,29 @@ def _fix_dependency(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
     return lines[:i] + [new] + lines[i + 1:] if new != line else None
 
 
+def _fix_js_eval(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
+    """``eval(expr)`` -> ``JSON.parse(expr)``: same result for data (numbers, arrays, objects), and code is no longer executed."""
+    line = lines[i]
+    if re.search(r"\bnew\s+Function\b|\bFunction\s*\(", line) or not re.search(r"(?<![\w.])eval\s*\(", line):
+        return None
+    new = re.sub(r"(?<![\w.])eval\s*\(", "JSON.parse(", line, count=1)
+    return lines[:i] + [new] + lines[i + 1:]
+
+
+def _fix_js_innerhtml(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
+    """``el.innerHTML = value`` -> ``el.textContent = value`` unless the value is markup we would break."""
+    line = lines[i]
+    m = re.search(r"\.innerHTML(\s*)=(?!=)(.*)$", line)
+    if not m or re.search(r"<[A-Za-z/!]|&[a-z#0-9]+;", m.group(2)):
+        return None
+    return lines[:i] + [line[:m.start()] + ".textContent" + m.group(1) + "=" + m.group(2)] + lines[i + 1:]
+
+
+def _fix_bare_except(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
+    new = re.sub(r"^(\s*)except\s*:", r"\1except Exception:", lines[i], count=1)
+    return lines[:i] + [new] + lines[i + 1:] if new != lines[i] else None
+
+
 def _flip(pattern: str, repl: str):
     """Rule that rewrites one setting on the flagged line (e.g. ``privileged: true`` -> ``privileged: false``)."""
     def fix(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
@@ -439,6 +462,8 @@ IAC_FLIPS: Dict[str, Callable] = {
 # findings that are reported but need a human decision, so no automatic patch and no model guess
 MANUAL_RULES = {
     "JAVA_MISSING_AUTH", "DEPENDENCY_VULNERABLE",
+    "SECRET_PRIVATE_KEY",            # delete the file from history and rotate the key: not an edit
+
     # deployment/CI settings where a wrong guess is worse than a reported finding
     "GHA_PWN_REQUEST", "GHA_SCRIPT_INJECTION", "GHA_UNPINNED_ACTION", "GHA_CURL_PIPE_SHELL",
     "K8S_UNPINNED_IMAGE", "K8S_HOSTPATH_VOLUME", "COMPOSE_HOST_NETWORK", "COMPOSE_DOCKER_SOCKET", "TF_OPEN_TO_WORLD",
@@ -467,6 +492,9 @@ RULES: Dict[str, Callable[[List[str], int, dict, str], Edit]] = {
     "JAVA_DEBUG_LOGGING": _fix_debug_logging,
     "JAVA_CORS_WILDCARD": _fix_cors_wildcard,
     "DEPENDENCY_VULNERABLE": _fix_dependency,
+    "JS_DANGEROUS_EVAL": _fix_js_eval,
+    "JS_XSS_INNERHTML": _fix_js_innerhtml,
+    "BARE_EXCEPT": _fix_bare_except,
     **IAC_FLIPS,
 }
 

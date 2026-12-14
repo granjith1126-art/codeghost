@@ -142,6 +142,12 @@ SENSITIVE_KEY_VALUE_RE = re.compile(
     re.IGNORECASE,
 )
 
+_PLACEHOLDER_CREDENTIAL = re.compile(r"[<>{}$]|%\(|%s|\*{3,}|x{3,}|changeme|example", re.I)
+HTML_OPTIONAL_END_TAGS: Set[str] = {          # their end tag may be omitted in HTML5, so a missing one is valid, not an error
+    "p", "li", "dt", "dd", "tr", "td", "th", "thead", "tbody", "tfoot", "option", "optgroup", "colgroup", "caption", "rt", "rp",
+    "head", "body", "html",
+}
+_TEMPLATE_FRAGMENT = re.compile(r"\{%-?\s*(?:extends|block|include|endblock|call|macro)\b|<%[-=]?\s*(?:include|yield)|@(?:extends|section|yield)\b")
 HTML_VOID_TAGS: Set[str] = {
     "area", "base", "br", "col", "embed", "hr", "img", "input",
     "link", "meta", "param", "source", "track", "wbr",
@@ -206,6 +212,18 @@ def classify_file_type(rel_path: str) -> str:
     if suffix:
         return suffix.lstrip(".")
     return "text"
+
+
+_VENDOR_DIRS = {"vendor", "vendors", "third_party", "third-party", "thirdparty", "node_modules", "bower_components", "external"}
+
+
+def _is_vendored_or_minified(rel_path: str, lines: List[str]) -> bool:
+    """Bundled third-party libraries (jquery.min.js, vendor/ folders) are not the project's own code; heuristics on them are noise."""
+    p = Path(rel_path.replace("\\", "/"))
+    name = p.name.lower()
+    if name.endswith((".min.js", "-min.js", ".bundle.js", ".min.mjs")) or any(part.lower() in _VENDOR_DIRS for part in p.parts[:-1]):
+        return True
+    return any(len(line) > 1500 for line in lines[:200])      # minified output: very long lines
 
 
 def _is_test_path(rel_path: str) -> bool:
@@ -276,6 +294,8 @@ def _check_universal_text(rel_path: str, file_type: str, raw: bytes, errors: Lis
             )
         for rule_id, pat, msg in SECRET_PATTERNS:
             m = pat.search(line)
+            if m and rule_id == "SECRET_DB_URI_CREDENTIALS" and _PLACEHOLDER_CREDENTIAL.search(m.group(0)):
+                m = None               # "<username>:<password>@host", "${USER}:${PASS}@host" and friends are documentation, not leaks
             if m:
                 redacted = line.replace(m.group(0), _redact_match(m.group(0))).strip()[:160]
                 errors.append(
@@ -505,10 +525,12 @@ def _check_tree_sitter_code(
 
     is_test = _is_test_path(rel_path)
 
-    if file_type in ("javascript", "typescript", "tsx") and not is_test:
+    if file_type in ("javascript", "typescript", "tsx") and not is_test and not _is_vendored_or_minified(rel_path, lines):
         for idx, line in enumerate(lines, 1):
             if re.search(r"\bdebugger\s*;?", line):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "quality", "DEBUGGER_STATEMENT", "Leftover 'debugger' statement.", _line_snippet(lines, idx)))
+            if line.lstrip().startswith(("//", "/*", "*")):
+                continue                      # comments describing eval() are not calls to it
             if re.search(r"\b(?:eval|Function)\s*\(", line):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JS_DANGEROUS_EVAL", "Unsafe dynamic code evaluation via eval/Function.", _line_snippet(lines, idx)))
             if "dangerouslySetInnerHTML" in line or re.search(r"\.innerHTML\s*=", line):
@@ -781,8 +803,9 @@ def _check_xml(rel_path: str, text: str, lines: List[str], errors: List[FileErro
 
 
 class _StrictHTMLTagChecker(HTMLParser):
-    def __init__(self) -> None:
+    def __init__(self, fragment: bool = False) -> None:
         super().__init__(convert_charrefs=True)
+        self.fragment = fragment          # template partial: tags legitimately open or close in another file
         self.stack: List[Tuple[str, int, int]] = []
         self.issues: List[Tuple[int, int, str]] = []
 
@@ -800,8 +823,15 @@ class _StrictHTMLTagChecker(HTMLParser):
         ln, col = self.getpos()
         if t in HTML_VOID_TAGS:
             return
+        if t in HTML_OPTIONAL_END_TAGS:
+            for idx in range(len(self.stack) - 1, -1, -1):          # </p> and friends may close an element that is still open
+                if self.stack[idx][0] == t:
+                    self.stack = self.stack[:idx]
+                    break
+            return
         if not self.stack:
-            self.issues.append((ln, col + 1, f"Unexpected closing </{t}> tag with no matching opening tag."))
+            if not self.fragment:
+                self.issues.append((ln, col + 1, f"Unexpected closing </{t}> tag with no matching opening tag."))
             return
         if self.stack[-1][0] == t:
             self.stack.pop()
@@ -812,13 +842,15 @@ class _StrictHTMLTagChecker(HTMLParser):
                 unclosed = self.stack[idx + 1:]
                 self.stack = self.stack[:idx]
                 for utag, uln, ucol in unclosed:
-                    self.issues.append((uln, ucol, f"Unclosed <{utag}> tag before </{t}> at line {ln}."))
+                    if utag not in HTML_OPTIONAL_END_TAGS and not self.fragment:
+                        self.issues.append((uln, ucol, f"Unclosed <{utag}> tag before </{t}> at line {ln}."))
                 return
-        self.issues.append((ln, col + 1, f"Unexpected closing </{t}> tag; expected </{self.stack[-1][0]}>."))
+        if not self.fragment:
+            self.issues.append((ln, col + 1, f"Unexpected closing </{t}> tag; expected </{self.stack[-1][0]}>."))
 
 
 def _check_html(rel_path: str, text: str, lines: List[str], errors: List[FileErrorRecord]) -> None:
-    parser = _StrictHTMLTagChecker()
+    parser = _StrictHTMLTagChecker(fragment=bool(_TEMPLATE_FRAGMENT.search(text)))
     try:
         parser.feed(text)
         parser.close()
@@ -830,7 +862,7 @@ def _check_html(rel_path: str, text: str, lines: List[str], errors: List[FileErr
         sev = "warning" if "javascript:" in msg else "error"
         cat = "security" if "javascript:" in msg else "syntax"
         errors.append(FileErrorRecord(rel_path, "html", ln, col, sev, cat, "HTML_STRUCTURE_ERROR", msg, _line_snippet(lines, ln)))
-    for utag, uln, ucol in parser.stack[:5]:
+    for utag, uln, ucol in [x for x in parser.stack if x[0] not in HTML_OPTIONAL_END_TAGS][:5] if not parser.fragment else []:
         errors.append(FileErrorRecord(rel_path, "html", uln, ucol, "error", "syntax", "HTML_UNCLOSED_TAG", f"Unclosed <{utag}> tag reaches end of file.", _line_snippet(lines, uln)))
 
 

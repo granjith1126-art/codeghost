@@ -1,0 +1,16 @@
+# Everything the headless command line needs (no web server, no website, no Node).
+tree-sitter>=0.24.0
+tree-sitter-python>=0.23.0
+tree-sitter-javascript>=0.23.0
+tree-sitter-typescript>=0.23.0
+tree-sitter-go>=0.23.0
+tree-sitter-java>=0.23.0
+tree-sitter-rust>=0.23.0
+tree-sitter-cpp>=0.23.0
+pyyaml>=6.0
+numpy>=1.26
+gitpython>=3.1.40
+pydantic>=2.10
+rich>=13.7
+# The local fix model is installed separately by `python codeghost.py setup` (llama-cpp-python + huggingface_hub)
+# so that a machine without a C++ compiler still gets the full rule-based scanner and fixer.

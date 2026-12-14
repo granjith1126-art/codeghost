@@ -95,7 +95,7 @@ def test_polyglot_non_python_repo_scans_all_file_types_and_errors(client, tmp_pa
         encoding="utf-8",
     )
     (poly / "broken.json").write_text('{"port": }', encoding="utf-8")
-    (poly / "index.html").write_text("<div><p>oops</div>", encoding="utf-8")
+    (poly / "index.html").write_text("<div><span>oops</div>", encoding="utf-8")
     subprocess.run(["git", "-C", str(poly), "init", "-q"], check=True)
     subprocess.run(["git", "-C", str(poly), "config", "user.name", "Test"], check=True)
     subprocess.run(["git", "-C", str(poly), "config", "user.email", "test@local"], check=True)
