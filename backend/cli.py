@@ -44,6 +44,9 @@ def build_parser() -> argparse.ArgumentParser:
     fix.add_argument("--no-model", action="store_true", help="built-in rules only, do not load the local model")
     fix.add_argument("--run-tests", action="store_true",
                      help="also repair failing Python/Java tests. This RUNS the repository's own code")
+    fix.add_argument("--allow-major-upgrades", action="store_true",
+                     help="bump vulnerable dependencies to the fixed version even across a major version (may break your app; run your tests)")
+    fix.add_argument("--model-path", help="use another .gguf model file (for example the 3B or 7B one) instead of the default")
     fix.add_argument("--no-folder", action="store_true", help="write the zip and patch but not the corrected-repo folder")
     fix.add_argument("--strict", action="store_true", help=f"exit with {EXIT_PARTIAL} if any finding is left unfixed")
     fix.add_argument("--pr", action="store_true", help="open a GitHub pull request with the fixes (needs a token)")
@@ -67,6 +70,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 def cmd_fix(args: argparse.Namespace, scan_only: bool = False) -> int:
     from backend.pipeline import PipelineError, human_summary, run_fix
+
+    if getattr(args, "allow_major_upgrades", False):
+        os.environ["CODEGHOST_ALLOW_MAJOR_UPGRADES"] = "1"
+    if getattr(args, "model_path", None):
+        os.environ["CODEGHOST_MODEL_PATH"] = str(Path(args.model_path).resolve())
 
     def log(msg: str) -> None:
         if not args.quiet:

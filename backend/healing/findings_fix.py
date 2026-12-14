@@ -437,6 +437,180 @@ def _fix_bare_except(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
     return lines[:i] + [new] + lines[i + 1:] if new != lines[i] else None
 
 
+# ---- SQL injection (Java/JDBC): turn string concatenation into a PreparedStatement
+def _split_concat(expr: str) -> Optional[List[str]]:
+    """Split a Java expression at its top-level ``+`` signs; None when quotes or brackets do not balance."""
+    parts, cur, depth, in_str, k = [], "", 0, False, 0
+    while k < len(expr):
+        c = expr[k]
+        if in_str:
+            cur += c
+            if c == "\\" and k + 1 < len(expr):
+                cur += expr[k + 1]
+                k += 1
+            elif c == '"':
+                in_str = False
+        elif c == '"':
+            in_str, cur = True, cur + c
+        elif c in "([{":
+            depth, cur = depth + 1, cur + c
+        elif c in ")]}":
+            depth, cur = depth - 1, cur + c
+        elif c == "+" and depth == 0:
+            parts.append(cur.strip())
+            cur = ""
+        else:
+            cur += c
+        k += 1
+    parts.append(cur.strip())
+    return parts if not in_str and depth == 0 and all(parts) else None
+
+
+_SQL_IDENT_CONTEXT = re.compile(r"(?:\bFROM|\bJOIN|\bINTO|\bUPDATE|\bTABLE|\bORDER\s+BY|\bGROUP\s+BY|\bLIMIT|\bOFFSET)\s*$", re.I)
+
+
+def _parameterize(expr: str) -> Optional[Tuple[str, List[str]]]:
+    """``"... = '" + a + "' AND y = " + b`` -> (``... = ? AND y = ?``, [a, b]). None when a value cannot safely become a parameter."""
+    toks = _split_concat(expr)
+    if not toks:
+        return None
+    items = [("lit", t[1:-1]) if len(t) >= 2 and t[0] == t[-1] == '"' else ("var", t) for t in toks]
+    out, params = "", []
+    for k, (kind, val) in enumerate(items):
+        if kind == "lit":
+            out += val
+            continue
+        nxt = items[k + 1][1] if k + 1 < len(items) and items[k + 1][0] == "lit" else ""
+        quoted_before, quoted_after = out.endswith("'"), nxt.startswith("'")
+        if quoted_before != quoted_after:
+            return None                                  # one-sided quote: not a plain quoted value
+        if quoted_before:
+            out = out[:-1]
+            items[k + 1] = ("lit", nxt[1:])
+            nxt = nxt[1:]
+        if out.rstrip().endswith("%") or nxt.lstrip().startswith("%") or _SQL_IDENT_CONTEXT.search(out):
+            return None                                  # LIKE patterns and table/column names are not simple values
+        out += "?"
+        params.append(val)
+    return (out, params) if params and re.match(r"\s*(SELECT|INSERT|UPDATE|DELETE)\b", out, re.I) else None
+
+
+def _matching_paren(text: str, open_idx: int) -> int:
+    depth, in_str, k = 0, False, open_idx
+    while k < len(text):
+        c = text[k]
+        if in_str:
+            if c == "\\":
+                k += 1
+            elif c == '"':
+                in_str = False
+        elif c == '"':
+            in_str = True
+        elif c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth == 0:
+                return k
+        k += 1
+    return -1
+
+
+def _statement_start_is_safe(lines: List[str], j: int) -> bool:
+    """True when new statements can be inserted before line ``j`` without changing what an unbraced if/else/loop controls."""
+    prev = next((lines[k].strip() for k in range(j - 1, -1, -1) if lines[k].strip()), "")
+    return not (prev.endswith(")") or prev == "else" or prev.endswith("->") or lines[j].lstrip().startswith(("try (", "for (", "while (", "if (", "}")) \
+                or prev.endswith(("&&", "||", "+", ",", "=")))
+
+
+def _fix_sql_injection(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
+    lines = [ln.rstrip("\r") for ln in lines]
+    line = lines[i]
+    lit = re.search(r'"\s*(?:SELECT|INSERT|UPDATE|DELETE)\b', line, re.I)
+    if not lit:
+        return None
+    start = lit.start()
+    lo, hi = _method_bounds(lines, i)
+    ps = "psCg" if any(re.search(r"\bps\b", ln) for ln in lines[lo:hi]) else "ps"
+    call = re.search(r"(?:(\w+)\s*\.\s*createStatement\(\)|\b\w+)\s*\.\s*(execute\w*)\s*\(\s*$", line[:start])
+    if call:                                              # query built inside the call: stmt.executeQuery("..." + x)
+        open_idx = line.rindex("(", 0, start)
+        close = _matching_paren(line, open_idx)
+        param = _parameterize(line[start:close]) if close > 0 else None
+        conn = call.group(1) or next((c.group(1) for ln in lines[lo:hi] if (c := re.search(r"(\w+)\s*\.\s*createStatement\(", ln))), None)
+        if not param or not conn or not _statement_start_is_safe(lines, i):
+            return None
+        template, params = param
+        new_line = line[:call.start()] + f"{ps}.{call.group(2)}()" + line[close + 1:]
+        ind = _indent_of(line)
+        insert = [f'{ind}PreparedStatement {ps} = {conn}.prepareStatement("{template}");'] + \
+                 [f"{ind}{ps}.setObject({n}, {v});" for n, v in enumerate(params, 1)]
+        return _add_java_import(lines[:i] + insert + [new_line] + lines[i + 1:], "java.sql.PreparedStatement")
+
+    m = re.match(r"^(\s*)(?:final\s+)?String\s+(\w+)\s*=\s*", line)          # query kept in a variable
+    if not m or not line.rstrip().endswith(";") or start != m.end():
+        return None
+    qvar = m.group(2)
+    param = _parameterize(line[start:line.rstrip().rindex(";")])
+    if not param:
+        return None
+    template, params = param
+    use_rx = re.compile(rf"\b(\w+)\s*\.\s*(execute\w*)\(\s*{re.escape(qvar)}\s*\)")
+    j = next((k for k in range(i + 1, hi) if use_rx.search(lines[k])), None)
+    conn = next((c.group(1) for ln in lines[lo:hi] if (c := re.search(r"(\w+)\s*\.\s*createStatement\(", ln))), None)
+    if j is None or not conn or not _statement_start_is_safe(lines, j) or sum(use_rx.search(ln) is not None for ln in lines[i + 1:hi]) != 1:
+        return None
+    u = use_rx.search(lines[j])
+    new_use = lines[j][:u.start()] + f"{ps}.{u.group(2)}()" + lines[j][u.end():]
+    ind = _indent_of(lines[j])
+    insert = [f"{ind}PreparedStatement {ps} = {conn}.prepareStatement({qvar});"] + \
+             [f"{ind}{ps}.setObject({n}, {v});" for n, v in enumerate(params, 1)]
+    out = lines[:i] + [line[:start] + f'"{template}";'] + lines[i + 1:j] + insert + [new_use] + lines[j + 1:]
+    return _add_java_import(out, "java.sql.PreparedStatement")
+
+
+# ---- GitHub Actions: pin a moving branch to the latest release commit
+_TAG_CACHE: Dict[str, Optional[Tuple[str, str]]] = {}
+
+
+def _latest_release(repo: str) -> Optional[Tuple[str, str]]:
+    """(tag, commit sha) of the newest stable release tag of ``owner/repo`` on GitHub, or None (offline, no releases)."""
+    if repo in _TAG_CACHE:
+        return _TAG_CACHE[repo]
+    result = None
+    try:
+        out = subprocess.run(["git", "-c", "credential.helper=", "ls-remote", "--tags", f"https://github.com/{repo}.git"],
+                             capture_output=True, text=True, timeout=30, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"}).stdout
+        tags: Dict[str, str] = {}
+        for ln in out.splitlines():
+            sha, _, ref = ln.partition("\t")
+            name = ref.removeprefix("refs/tags/")
+            peeled = name.endswith("^{}")
+            name = name.removesuffix("^{}")
+            if re.fullmatch(r"v?\d+(?:\.\d+){0,2}", name):
+                if peeled or name not in tags:
+                    tags[name] = sha                         # the peeled line is the commit an annotated tag points at
+        if tags:
+            best = max(tags, key=lambda t: tuple(int(x) for x in t.lstrip("v").split(".")) + (0,) * (3 - len(t.lstrip("v").split("."))))
+            result = (best, tags[best])
+    except (subprocess.SubprocessError, OSError, ValueError):
+        result = None
+    _TAG_CACHE[repo] = result
+    return result
+
+
+def _fix_gha_unpinned(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
+    m = re.search(r"(uses\s*:\s*)([\w.-]+/[\w.-]+)((?:/[\w./-]+)?)@(main|master|latest|dev|develop|HEAD)\b", lines[i])
+    if not m:
+        return None
+    release = _latest_release(m.group(2))
+    if not release:
+        return None
+    tag, sha = release
+    new = lines[i][:m.start()] + f"{m.group(1)}{m.group(2)}{m.group(3)}@{sha} # {tag}" + lines[i][m.end():]
+    return lines[:i] + [new] + lines[i + 1:]
+
+
 def _flip(pattern: str, repl: str):
     """Rule that rewrites one setting on the flagged line (e.g. ``privileged: true`` -> ``privileged: false``)."""
     def fix(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
@@ -465,9 +639,13 @@ MANUAL_RULES = {
     "SECRET_PRIVATE_KEY",            # delete the file from history and rotate the key: not an edit
 
     # deployment/CI settings where a wrong guess is worse than a reported finding
-    "GHA_PWN_REQUEST", "GHA_SCRIPT_INJECTION", "GHA_UNPINNED_ACTION", "GHA_CURL_PIPE_SHELL",
+    "GHA_PWN_REQUEST", "GHA_SCRIPT_INJECTION", "GHA_CURL_PIPE_SHELL",
     "K8S_UNPINNED_IMAGE", "K8S_HOSTPATH_VOLUME", "COMPOSE_HOST_NETWORK", "COMPOSE_DOCKER_SOCKET", "TF_OPEN_TO_WORLD",
 }
+
+
+# fixed by a rule or not at all: the model would only guess (a version tag, a commit), so it is never asked
+RULE_ONLY = {"GHA_UNPINNED_ACTION"}
 
 
 RULES: Dict[str, Callable[[List[str], int, dict, str], Edit]] = {
@@ -495,6 +673,8 @@ RULES: Dict[str, Callable[[List[str], int, dict, str], Edit]] = {
     "JS_DANGEROUS_EVAL": _fix_js_eval,
     "JS_XSS_INNERHTML": _fix_js_innerhtml,
     "BARE_EXCEPT": _fix_bare_except,
+    "JAVA_SQL_INJECTION": _fix_sql_injection,
+    "GHA_UNPINNED_ACTION": _fix_gha_unpinned,
     **IAC_FLIPS,
 }
 
@@ -718,7 +898,7 @@ class FindingsFixer:
             proposals.append((f"rule:{name}", _match_eol(lines, edit), None))
         feedback: List[str] = []
         tries = self.max_model_tries if self.model is not None else 0
-        if f["rule_id"] in MANUAL_RULES:
+        if f["rule_id"] in MANUAL_RULES or f["rule_id"] in RULE_ONLY:
             tries = 0          # needs a human decision; never let the model guess
         last_outcome, last_source = "no_fix", "none"
 
@@ -751,6 +931,6 @@ class FindingsFixer:
                 return FindingAttempt(number, rel, f["line"], f["rule_id"], source, outcome, diff), new_text
             feedback.append(f"Patch:\n{diff}\nResult: {outcome}")
             last_outcome, last_source = outcome, source
-        if f["rule_id"] in MANUAL_RULES and last_outcome == "no_fix":
+        if (f["rule_id"] in MANUAL_RULES or f["rule_id"] in RULE_ONLY) and last_outcome == "no_fix":
             last_outcome = "manual_review"
         return FindingAttempt(number, rel, f["line"], f["rule_id"], last_source, last_outcome), text

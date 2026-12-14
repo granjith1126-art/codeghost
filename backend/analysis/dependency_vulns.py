@@ -8,6 +8,7 @@ reported but never applied automatically.
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
@@ -55,7 +56,7 @@ _PYPI = [
     ("requests", "2.31.0", "CVE-2023-32681 (Proxy-Authorization header leak)", "2.31.0"),
     ("urllib3", "1.26.18", "CVE-2023-45803 (request body kept on redirect)", "1.26.18"),
     ("jinja2", "3.1.3", "CVE-2024-22195 (XSS through the xmlattr filter)", "3.1.3"),
-    ("flask", "2.2.5", "CVE-2023-30861 (session cookie disclosure behind caching proxies)", "2.2.5"),
+    ("flask", "2.2.5", "CVE-2023-30861 (session cookie disclosure behind caching proxies)", "3.0.3"),
     ("werkzeug", "3.0.3", "CVE-2024-34069 (debugger remote code execution)", "3.0.3"),
     ("django", "3.2.25", "multiple CVEs (SQL injection, denial of service) fixed in the 3.2.25 security release", "3.2.25"),
     ("pillow", "10.0.1", "CVE-2023-4863 (libwebp heap overflow)", None),
@@ -138,12 +139,21 @@ def scan_pom(lines: List[str]) -> List[Tuple[int, VulnerableDependency, str]]:
     return found
 
 
+def allow_major_upgrades() -> bool:
+    """Opt in with ``--allow-major-upgrades`` (or CODEGHOST_ALLOW_MAJOR_UPGRADES=1): bump to the fixed version even across a major version."""
+    return os.environ.get("CODEGHOST_ALLOW_MAJOR_UPGRADES", "").lower() in ("1", "true", "yes")
+
+
+def is_major_change(entry: VulnerableDependency, version: str) -> bool:
+    cur, new = version_tuple(version), version_tuple(entry.upgrade_to or "")
+    return bool(cur and new and cur[0] != new[0])
+
+
 def safe_upgrade(entry: VulnerableDependency, version: str) -> Optional[str]:
-    """The drop-in upgrade for ``version``, or None when it would change the major version (needs a human)."""
+    """The drop-in upgrade for ``version``; None when it would change the major version (needs a human) unless opted in."""
     if not entry.upgrade_to:
         return None
-    cur, new = version_tuple(version), version_tuple(entry.upgrade_to)
-    if cur and new and cur[0] != new[0]:
+    if is_major_change(entry, version) and not allow_major_upgrades():
         return None
     return entry.upgrade_to
 
@@ -156,6 +166,8 @@ def describe(entry: VulnerableDependency, version: str) -> str:
     """Finding message; the fixer reads the "Upgrade to X." sentence."""
     up = safe_upgrade(entry, version)
     tail = f" Upgrade to {up}." if up else " Needs a manual upgrade."
+    if up and is_major_change(entry, version):
+        tail += " This is a major version change: run your tests."
     return f"{_label(entry)} {version} is vulnerable: {entry.summary}.{tail}"
 
 

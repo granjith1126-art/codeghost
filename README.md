@@ -25,7 +25,8 @@ python codeghost.py fix https://github.com/you/your-repo        # or  owner/repo
 You get, in `codeghost-out/<repo>/`: `corrected-repo/` (and `.zip`) with the fixes applied, `codeghost-fixes.patch`
 (`git apply` it to your checkout), `report.md` / `report.sarif` listing every finding, and `summary.json`. Your original is
 never touched unless you pass `--in-place` on a folder. `--pr` opens a pull request instead (needs `GITHUB_TOKEN`; forks the
-repo if you cannot push). `python codeghost.py scan <repo>` only lists problems. Private repo: set `GITHUB_TOKEN`.
+repo if you cannot push). `python codeghost.py scan <repo>` only lists problems. Vulnerable dependencies are bumped only within the same
+major version unless you add `--allow-major-upgrades`; unpinned GitHub Actions are pinned to the latest release commit; Java string-built SQL becomes `PreparedStatement`. Private repo: set `GITHUB_TOKEN`.
 
 **With an AI coding agent** (Claude Code, Antigravity, Codex, Cursor, ...): tell it
 
