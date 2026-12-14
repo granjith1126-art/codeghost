@@ -11,8 +11,8 @@ docker build -t codeghost --build-arg WITH_JAVA=1 --build-arg WITH_MODEL=1 .   #
 docker run -p 8000:8000 -v codeghost-data:/data codeghost
 ```
 
-Or `docker compose up --build`. The Dockerfile has not been built in CI yet: build it once and open
-`/api/health` before you rely on it.
+Or `docker compose up --build`. GitHub Actions builds the image and checks `/api/health` on every push
+(`.github/workflows/cli-and-docker.yml`). The `WITH_JAVA` and `WITH_MODEL` build variants are not built in CI.
 
 Without Docker: `pip install -r requirements-web.txt`, `cd frontend && npm ci && npm run build`, then
 `HOST=0.0.0.0 PORT=8000 python -m backend.api` behind a reverse proxy with HTTPS.

@@ -13,6 +13,9 @@ def mock_repo(tmp_path: Path):
     repo_dir = tmp_path / "test_git_repo"
     repo_dir.mkdir()
     repo = git.Repo.init(repo_dir)
+    with repo.config_writer() as cfg:          # the merge below needs an identity; CI runners and fresh machines have none
+        cfg.set_value("user", "name", "Test Committer")
+        cfg.set_value("user", "email", "committer@example.com")
 
     author = git.Actor("Test Committer", "committer@example.com")
 
