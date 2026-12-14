@@ -132,6 +132,10 @@ steps:
 
 For each finding CodeGhost first tries a built-in rule (deterministic, confidence 0.95). If none applies, the local model is asked up to `--candidates` times (default 3) with different temperatures. Only answers that pass every check count: the file still parses, the finding is gone, nothing new appears, no unimported name is used, a division is guarded and not deleted, and Java still compiles. Two identical verified answers stop the search; otherwise the most agreed answer wins, and on a tie the smallest change. `summary.json` and `report.md` list every fix with a confidence (a heuristic 0 to 1 for which fixes to read first, not a probability) and a one-line explanation.
 
+## Checking fixes against your own tests
+
+`python codeghost.py fix . --verify-tests` runs the project's tests (pytest, `npm test`, `go test` or Maven) before the fixes and again after. If a test that used to pass now fails, the fixes in the culprit files are searched out by halves and undone, and those findings are listed as unfixed. Without a working baseline (the tests do not run on the original code) the check is skipped and says why. **This executes the repository's code**, so it is opt-in: add `--sandbox docker` to run it in a container with no host access, and `--install-deps` to install the project's dependencies first. Fixes are kept or undone per file.
+
 ## Configuration, suppression and baseline
 
 Put a `.codeghost.yml` in the repository root (every key is optional):

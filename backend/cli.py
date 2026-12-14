@@ -52,6 +52,11 @@ def build_parser() -> argparse.ArgumentParser:
     fix.add_argument("--model-path", help="use another .gguf model file (for example the 3B or 7B one) instead of the default")
     fix.add_argument("--candidates", type=int, default=3,
                      help="model answers to compare per finding; only answers that pass every check count, the most agreed one wins (default 3, 1 = fastest)")
+    fix.add_argument("--verify-tests", action="store_true",
+                     help="run the project's own tests before and after, and undo fixes that break a passing test. RUNS the repository's code")
+    fix.add_argument("--sandbox", choices=["none", "docker"], default="none",
+                     help="with --verify-tests: run the tests inside a locked-down Docker container")
+    fix.add_argument("--install-deps", action="store_true", help="with --verify-tests: install the project's dependencies first (pip/npm)")
     fix.add_argument("--no-folder", action="store_true", help="write the zip and patch but not the corrected-repo folder")
     fix.add_argument("--strict", action="store_true", help=f"exit with {EXIT_PARTIAL} if any finding is left unfixed")
     fix.add_argument("--pr", action="store_true", help="open a GitHub pull request with the fixes (needs a token)")
@@ -92,7 +97,8 @@ def cmd_fix(args: argparse.Namespace, scan_only: bool = False) -> int:
             token=args.token, full_history=args.full_history, ref=args.ref,
             write_tree=not getattr(args, "no_folder", False), baseline=args.baseline,
             update_baseline=args.update_baseline, min_severity=args.min_severity,
-            candidates=getattr(args, "candidates", 3), log=log,
+            candidates=getattr(args, "candidates", 3), verify_tests=getattr(args, "verify_tests", False),
+            sandbox=getattr(args, "sandbox", "none"), install_deps=getattr(args, "install_deps", False), log=log,
         )
     except PipelineError as exc:
         print(f"codeghost: {exc}", file=sys.stderr)

@@ -1,0 +1,102 @@
+import json
+import sys
+from pathlib import Path
+
+from backend import cli
+from backend.healing.test_gate import (docker_command, gate_changes, parse_go_json, parse_junit_files,
+                                       detect_suite)
+
+SAFE = "def total(xs):\n    try:\n        return sum(xs)\n    except:\n        return 0\n"
+SAFE_FIXED = SAFE.replace("except:", "except Exception:")
+RISKY = "import sys\n\ndef run():\n    try:\n        sys.exit(2)\n    except:\n        return 'caught'\n"
+RISKY_FIXED = RISKY.replace("except:", "except Exception:")
+TESTS = ("from safe import total\nfrom risky import run\n\n"
+         "def test_total():\n    assert total([1, 2]) == 3\n\ndef test_run():\n    assert run() == 'caught'\n")
+
+
+def _repo(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "safe.py").write_text(SAFE)
+    (repo / "risky.py").write_text(RISKY)
+    (repo / "test_app.py").write_text(TESTS)
+    return repo
+
+
+def test_gate_keeps_safe_fixes_and_undoes_the_one_that_breaks_a_test(tmp_path):
+    repo = _repo(tmp_path)
+    keep, gate = gate_changes(repo, {"safe.py": SAFE_FIXED, "risky.py": RISKY_FIXED})
+    assert gate.suite == "pytest" and gate.status == "reverted"
+    assert set(keep) == {"safe.py"}
+    assert [r["file_path"] for r in gate.reverted] == ["risky.py"]
+    assert any("test_run" in t for t in gate.reverted[0]["tests"])
+
+
+def test_gate_passes_when_nothing_breaks(tmp_path):
+    repo = _repo(tmp_path)
+    keep, gate = gate_changes(repo, {"safe.py": SAFE_FIXED})
+    assert gate.status == "passed" and keep == {"safe.py": SAFE_FIXED} and gate.baseline_passed == 2
+
+
+def test_gate_skips_when_there_is_no_suite_or_the_baseline_cannot_run(tmp_path):
+    empty = tmp_path / "e"
+    empty.mkdir()
+    (empty / "a.py").write_text("x = 1\n")
+    keep, gate = gate_changes(empty, {"a.py": "x = 2\n"})
+    assert gate.status == "skipped" and "No test suite" in gate.note and keep == {"a.py": "x = 2\n"}
+    broken = tmp_path / "b"
+    broken.mkdir()
+    (broken / "test_x.py").write_text("import not_a_real_module_xyz\n\ndef test_a():\n    pass\n")
+    keep, gate = gate_changes(broken, {"test_x.py": "pass\n"})
+    assert gate.status == "skipped" and "original code" in gate.note
+
+
+def test_only_tests_that_passed_before_count(tmp_path):
+    repo = _repo(tmp_path)
+    (repo / "test_app.py").write_text(TESTS + "\ndef test_already_broken():\n    assert False\n")
+    keep, gate = gate_changes(repo, {"safe.py": SAFE_FIXED})
+    assert gate.status == "passed" and "safe.py" in keep           # the pre-existing failure is not the fix's fault
+
+
+def test_cli_verify_tests_reports_and_does_not_apply_the_bad_fix(tmp_path):
+    repo = _repo(tmp_path)
+    out = tmp_path / "out"
+    assert cli.main(["fix", str(repo), "--out", str(out), "--no-model", "--quiet", "--verify-tests"]) == 0
+    s = json.loads((out / "summary.json").read_text())
+    assert s["tests_gate"]["status"] == "reverted" and s["files_changed"] == 1
+    fixed = (out / "corrected-repo" / "risky.py").read_text()
+    assert "except:" in fixed                                      # left as it was, because the fix broke test_run
+    assert any(u["file_path"] == "risky.py" for u in s["unfixed"] + s["manual_review"])
+    assert "except Exception" in (out / "corrected-repo" / "safe.py").read_text()
+
+
+def test_parsers_and_docker_command():
+    xml = Path(__file__).parent / "_gate.xml"
+    xml.write_text('<testsuite><testcase classname="a.B" name="ok"/><testcase classname="a.B" name="bad"><failure/></testcase>'
+                   '<testcase classname="a.B" name="skip"><skipped/></testcase></testsuite>')
+    try:
+        passed, failed = parse_junit_files([xml])
+    finally:
+        xml.unlink()
+    assert passed == {"a.B::ok"} and failed == {"a.B::bad"}
+    p, f = parse_go_json('{"Action":"pass","Package":"p","Test":"TestA"}\n{"Action":"fail","Package":"p","Test":"TestB"}\nnoise\n')
+    assert p == {"p::TestA"} and f == {"p::TestB"}
+    cmd = docker_command("pytest", Path("/tmp/w"), [sys.executable, "-m", "pytest"], [sys.executable, "-m", "pip", "install", "x"])
+    assert cmd[:2] == ["docker", "run"] and "--cap-drop" in cmd and "no-new-privileges" in cmd and "--memory" in cmd
+    assert cmd[-1].startswith("python -m pip install x && python -m pytest")
+
+
+import pytest
+import shutil
+
+
+@pytest.mark.skipif(not shutil.which("go"), reason="Go is not installed")
+def test_gate_works_for_go(tmp_path):
+    repo = tmp_path / "g"
+    repo.mkdir()
+    (repo / "go.mod").write_text("module example.com/g\n\ngo 1.21\n")
+    (repo / "a.go").write_text("package g\n\nfunc Add(a, b int) int { return a + b }\n")
+    (repo / "a_test.go").write_text('package g\n\nimport "testing"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(1, 2) != 3 {\n\t\tt.Fatal("bad")\n\t}\n}\n')
+    keep, gate = gate_changes(repo, {"a.go": "package g\n\nfunc Add(a, b int) int { return a - b }\n"})
+    assert gate.suite == "go" and gate.status == "reverted_all" or gate.status == "reverted"
+    assert keep == {} and gate.reverted[0]["file_path"] == "a.go"
