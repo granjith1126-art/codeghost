@@ -111,6 +111,23 @@ On that benchmark (Ryzen 5, CPU only) the 1.5B and 3B models each fixed 9 of 9; 
 
 **Make it yours**: [`training/repair/finetune_repair_colab.ipynb`](training/repair/finetune_repair_colab.ipynb) fine-tunes the model (QLoRA, free Colab T4) on **3,888 real buggy→fixed function pairs** mined from the 10 projects (3,494 train / 394 held out by date). It then exports one `.gguf` file for CodeGhost. Compare base and fine-tuned offline with `training/repair/eval_repair.py`.
 
+## Use CodeGhost as a GitHub Action (any repository, with the owner's permission)
+
+Anyone can add CodeGhost to their own repository. They copy [`examples/codeghost-workflow.yml`](examples/codeghost-workflow.yml) to `.github/workflows/codeghost.yml`. The workflow's `permissions:` block is exactly what they allow it to do.
+
+```yaml
+permissions: { contents: write, pull-requests: write }
+steps:
+  - uses: actions/checkout@v4
+  - uses: granjith1126-art/codeghost@main
+    with: { mode: pr, model: 1.5b }     # mode: report = only attach the corrected repo as a download
+```
+
+- `mode: report` changes nothing in the repository: the corrected repo, patch and report are attached to the run.
+- `mode: pr` opens a pull request with the fixes. The repository setting **Settings, Actions, General, "Allow GitHub Actions to create and approve pull requests"** must be on.
+- The model runs on the GitHub runner (downloaded once, cached); nothing is sent to an AI service. `model: none` uses the built-in rules only.
+- Outputs: `findings-before`, `findings-fixed`, `findings-remaining`, `pull-request`. Set `fail-on-findings: true` to make a job fail when findings remain.
+
 ## How it works
 
 ```

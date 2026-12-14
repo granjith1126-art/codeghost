@@ -23,3 +23,26 @@ jobs:
           docker run -d --name cg -p 8000:8000 codeghost
           for i in $(seq 1 30); do curl -fs localhost:8000/api/health && exit 0; sleep 2; done
           docker logs cg; exit 1
+  action:                   # the published GitHub Action, run from this checkout exactly as a user's workflow would
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [none, "1.5b"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make a small project with two real bugs
+        run: |
+          mkdir -p "$RUNNER_TEMP/sample"
+          printf 'import pickle\n\ndef load(b):\n    return pickle.loads(b)\n\ndef avg(v):\n    return sum(v) / len(v)\n' > "$RUNNER_TEMP/sample/app.py"
+      - uses: ./
+        id: cg
+        with:
+          mode: report
+          path: ${{ runner.temp }}/sample
+          model: ${{ matrix.model }}
+      - name: Check the results
+        run: |
+          echo "before=${{ steps.cg.outputs.findings-before }} fixed=${{ steps.cg.outputs.findings-fixed }} remaining=${{ steps.cg.outputs.findings-remaining }}"
+          test "${{ steps.cg.outputs.findings-before }}" = "2"
+          if [ "${{ matrix.model }}" != "none" ]; then test "${{ steps.cg.outputs.findings-fixed }}" -ge 1; fi

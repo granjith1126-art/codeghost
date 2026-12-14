@@ -1,50 +1,134 @@
-name: CodeGhost risk review
-description: Comments on pull requests with the riskiest changed Python functions, using CodeGhost risk model v2 (runs locally, no API keys).
+name: "CodeGhost: scan and fix"
+description: "Scan every file in your repository for bugs, security problems and risky config, fix what it can with rules plus a small local model (no external AI API), and return the corrected repository or open a pull request."
+author: "Ranjith"
 branding:
-  icon: eye
+  icon: shield
   color: purple
+
 inputs:
-  github-token:
-    description: Token used to post the comment
+  mode:
+    description: "report = scan and fix on the runner, upload the corrected repo and patch as an artifact (changes nothing in your repo). pr = also open a pull request with the fixes."
+    default: report
+  path:
+    description: "Folder to scan (report mode). Needs actions/checkout before this step."
+    default: "."
+  model:
+    description: "Local fix model: none (rules only), 1.5b or 3b. It is downloaded once and cached."
+    default: "1.5b"
+  allow-major-upgrades:
+    description: "Let dependency fixes cross a major version (may break the app; run your tests)."
+    default: "false"
+  fail-on-findings:
+    description: "Fail the job when findings remain after fixing."
+    default: "false"
+  token:
+    description: "Token for pr mode. The default workflow token works when the workflow has contents: write and pull-requests: write."
     default: ${{ github.token }}
-  base:
-    description: Base ref to compare against (defaults to the PR base branch)
-    default: ""
-  top:
-    description: Maximum functions listed in the comment
-    default: "5"
+
+outputs:
+  findings-before:
+    description: "Findings before fixing"
+    value: ${{ steps.run.outputs.findings_before }}
+  findings-fixed:
+    description: "Findings fixed and verified"
+    value: ${{ steps.run.outputs.findings_fixed }}
+  findings-remaining:
+    description: "Findings left (needs a human)"
+    value: ${{ steps.run.outputs.findings_remaining }}
+  pull-request:
+    description: "URL of the pull request (pr mode)"
+    value: ${{ steps.run.outputs.pull_request }}
+
 runs:
   using: composite
   steps:
     - uses: actions/setup-python@v5
       with:
         python-version: "3.12"
-    - name: Install CodeGhost (core only)
+
+    - name: Install CodeGhost
       shell: bash
-      run: pip install -q -r "${{ github.action_path }}/requirements-core.txt"
-    - name: Score changed functions
-      shell: bash
-      env:
-        CODEGHOST_REPO_URL: ${{ github.server_url }}/${{ github.repository }}
-        CODEGHOST_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        BASE_REF: ${{ inputs.base || format('origin/{0}', github.base_ref) }}
-      run: |
-        cd "${{ github.action_path }}"
-        python -m backend.review_cli "$GITHUB_WORKSPACE" --base "$BASE_REF" --top "${{ inputs.top }}" \
-          --markdown-out "$RUNNER_TEMP/codeghost.md" > /dev/null
-        cat "$RUNNER_TEMP/codeghost.md" >> "$GITHUB_STEP_SUMMARY"
-    - name: Post or update the PR comment
-      if: github.event_name == 'pull_request'
+      run: python -m pip install -q -r "${{ github.action_path }}/requirements-cli.txt"
+
+    - name: Cache the local model
+      if: inputs.model != 'none'
+      uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/codeghost-models
+        key: codeghost-model-${{ inputs.model }}-v1
+
+    - name: Install the local model
+      if: inputs.model != 'none'
       shell: bash
       env:
-        GH_TOKEN: ${{ inputs.github-token }}
-        PR: ${{ github.event.pull_request.number }}
+        CODEGHOST_MODEL_DIR: ${{ runner.temp }}/codeghost-models
       run: |
-        cd "$GITHUB_WORKSPACE"
-        existing=$(gh api "repos/${{ github.repository }}/issues/$PR/comments" --paginate \
-          --jq '.[] | select(.body | startswith("<!-- codeghost-review -->")) | .id' | head -n1)
-        if [ -n "$existing" ]; then
-          gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$existing" -F body=@"$RUNNER_TEMP/codeghost.md" > /dev/null
+        # Best effort: if anything here fails, CodeGhost still runs with its built-in rules.
+        python -m pip install -q "llama-cpp-python>=0.3.0" "huggingface_hub>=0.24" \
+          --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu \
+          && python "${{ github.action_path }}/scripts/download_model.py" --size "${{ inputs.model }}" \
+          || echo "::warning::Could not install the local model; continuing with built-in rules only."
+
+    - name: Scan and fix
+      id: run
+      shell: bash
+      env:
+        CODEGHOST_MODEL_DIR: ${{ runner.temp }}/codeghost-models
+        GITHUB_TOKEN: ${{ inputs.token }}
+        CG_MODE: ${{ inputs.mode }}
+        CG_PATH: ${{ inputs.path }}
+        CG_MODEL: ${{ inputs.model }}
+        CG_MAJOR: ${{ inputs.allow-major-upgrades }}
+        CG_STRICT: ${{ inputs.fail-on-findings }}
+        CG_REPO: ${{ github.repository }}
+        CG_OUT: ${{ runner.temp }}/codeghost-out
+      run: |
+        args=(--out "$CG_OUT" --json)
+        [ "$CG_MODEL" = "none" ] && args+=(--no-model)
+        [ "$CG_MAJOR" = "true" ] && args+=(--allow-major-upgrades)
+        [ "$CG_STRICT" = "true" ] && args+=(--strict)
+        if [ "$CG_MODE" = "pr" ]; then
+          target="$CG_REPO"; args+=(--pr)
         else
-          gh pr comment "$PR" --body-file "$RUNNER_TEMP/codeghost.md"
+          target="$(cd "$CG_PATH" && pwd)"
         fi
+        set +e
+        python "${{ github.action_path }}/codeghost.py" fix "$target" "${args[@]}" > "$RUNNER_TEMP/codeghost-result.json"
+        code=$?
+        set -e
+        [ -s "$RUNNER_TEMP/codeghost-result.json" ] || exit "$code"
+        python - <<'PY'
+        import json, os
+        r = json.load(open(os.path.join(os.environ["RUNNER_TEMP"], "codeghost-result.json")))
+        out = {"findings_before": r["findings_before"], "findings_fixed": r["findings_fixed"],
+               "findings_remaining": r["findings_remaining"], "pull_request": r.get("pull_request", "")}
+        with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+            fh.writelines(f"{k}={v}\n" for k, v in out.items())
+        lines = ["## CodeGhost", "",
+                 f"- Files scanned: **{r['files_scanned']}**, findings: **{r['findings_before']}**",
+                 f"- Fixed and re-checked: **{r['findings_fixed']}** in **{r['files_changed']}** file(s)",
+                 f"- Left for a human: **{r['findings_remaining']}**",
+                 f"- Model: {r.get('model') or 'built-in rules only'}"]
+        if r.get("pull_request"):
+            lines.append(f"- Pull request: {r['pull_request']}")
+        for title, key in (("Needs a human decision", "manual_review"), ("Could not be fixed", "unfixed")):
+            items = r.get(key) or []
+            if items:
+                lines += ["", f"### {title}"] + [f"- `{i.get('file_path')}:{i.get('line')}` {i.get('rule_id')}" for i in items[:50]]
+        lines += ["", "Fixes are checked (the finding disappears, no new one appears) but can still be wrong. Review the diff."]
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as fh:
+            fh.write("\n".join(lines) + "\n")
+        PY
+        exit "$code"
+
+    - name: Upload the corrected repository
+      if: always() && steps.run.outputs.findings_before != ''
+      uses: actions/upload-artifact@v4
+      with:
+        name: codeghost-corrected-repo
+        path: |
+          ${{ runner.temp }}/codeghost-out/corrected-repo.zip
+          ${{ runner.temp }}/codeghost-out/codeghost-fixes.patch
+          ${{ runner.temp }}/codeghost-out/report.md
+          ${{ runner.temp }}/codeghost-out/report.sarif
+        if-no-files-found: ignore
