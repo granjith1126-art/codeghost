@@ -34,6 +34,7 @@ def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--quiet", action="store_true", help="No progress messages")
     p.add_argument("--baseline", help="JSON file of known findings to hide (default: .codeghost-baseline.json in the repo)")
     p.add_argument("--update-baseline", action="store_true", help="record every current finding as known, so later runs show only new ones")
+    p.add_argument("--history", action="store_true", help="also search the whole git history for secrets that were committed and later removed (clones the full history)")
     p.add_argument("--sbom", action="store_true", help="also write sbom.cdx.json (CycloneDX bill of materials with known vulnerabilities)")
     p.add_argument("--min-severity", choices=["info", "warning", "error"], help="hide findings below this level")
 
@@ -103,7 +104,7 @@ def cmd_fix(args: argparse.Namespace, scan_only: bool = False) -> int:
             use_model=not getattr(args, "no_model", False), run_tests=getattr(args, "run_tests", False),
             token=args.token, full_history=args.full_history, ref=args.ref,
             write_tree=not getattr(args, "no_folder", False), baseline=args.baseline,
-            update_baseline=args.update_baseline, min_severity=args.min_severity, sbom=args.sbom,
+            update_baseline=args.update_baseline, min_severity=args.min_severity, sbom=args.sbom, history=args.history,
             candidates=getattr(args, "candidates", 3), verify_tests=getattr(args, "verify_tests", False),
             sandbox=getattr(args, "sandbox", "none"), install_deps=getattr(args, "install_deps", False), log=log,
         )

@@ -173,6 +173,7 @@ def run_fix(
     min_severity: Optional[str] = None,
     candidates: int = 3,
     verify_tests: bool = False,
+    history: bool = False,
     sbom: bool = False,
     sandbox: str = "none",
     install_deps: bool = False,
@@ -199,12 +200,26 @@ def run_fix(
     with tempfile.TemporaryDirectory(prefix="codeghost_run_") as tmp:
         repo = Path(tmp) / name
         log(f"Getting {resolved}")
-        commit = prepare_workdir(resolved, repo, token=token, full_history=full_history, ref=ref)
+        commit = prepare_workdir(resolved, repo, token=token, full_history=full_history or history, ref=ref)
 
         language = detect_language(repo)
         log("Reading every file")
         report = scan_repository_all_files(repo, skip_polyglot_languages=set())
         findings = [asdict(e) for e in report.errors]
+        if history:
+            from backend.analysis.secrets import scan_history
+            log("Looking through the git history for secrets")
+            past = [h for h in scan_history(repo) if not h.still_present]      # still-present ones are reported by the normal scan
+            for h in past:
+                findings.append({
+                    "file_path": h.path, "file_type": "text", "line": h.line, "column": 1, "severity": "error", "category": "security",
+                    "rule_id": "SECRET_IN_HISTORY", "fp": h.fingerprint,
+                    "message": (f"A secret ({h.rule_id.replace('SECRET_', '').replace('_', ' ').lower()}) was committed in {h.commit[:10]} "
+                                f"({h.date[:10]}) and later removed, but it is still in the git history. Rotate it, then purge history "
+                                f"(git filter-repo) if the repository was ever shared."),
+                    "snippet": h.redacted,
+                })
+            log(f"History: {len(past)} secret(s) that are gone from the current files but still in past commits")
         try:
             cfg = load_config(repo)
         except ConfigError as exc:

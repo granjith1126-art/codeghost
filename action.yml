@@ -18,6 +18,9 @@ inputs:
   vuln-db:
     description: "true = download the OSV vulnerability database first (PyPI, npm, Maven, Go, crates.io) so dependency checks cover every known advisory, including lockfiles."
     default: "false"
+  history:
+    description: "true = also search the git history for secrets that were committed and later removed. Needs actions/checkout with fetch-depth: 0 (mode report), mode pr clones the full history itself."
+    default: "false"
   sbom:
     description: "true = also write sbom.cdx.json (CycloneDX bill of materials with known vulnerabilities) into the uploaded artifact."
     default: "false"
@@ -91,6 +94,7 @@ runs:
         CG_MODEL: ${{ inputs.model }}
         CG_MAJOR: ${{ inputs.allow-major-upgrades }}
         CG_SBOM: ${{ inputs.sbom }}
+        CG_HISTORY: ${{ inputs.history }}
         CG_STRICT: ${{ inputs.fail-on-findings }}
         CG_REPO: ${{ github.repository }}
         CG_OUT: ${{ runner.temp }}/codeghost-out
@@ -99,6 +103,7 @@ runs:
         [ "$CG_MODEL" = "none" ] && args+=(--no-model)
         [ "$CG_MAJOR" = "true" ] && args+=(--allow-major-upgrades)
         [ "$CG_SBOM" = "true" ] && args+=(--sbom)
+        [ "$CG_HISTORY" = "true" ] && args+=(--history)
         [ "$CG_STRICT" = "true" ] && args+=(--strict)
         if [ "$CG_MODE" = "pr" ]; then
           target="$CG_REPO"; args+=(--pr)
