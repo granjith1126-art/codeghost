@@ -1,0 +1,25 @@
+name: cli-and-docker
+on:
+  push:
+  pull_request:
+jobs:
+  cli:                      # the lean headless install that AI coding agents use: no web server, no Node
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements-cli.txt pytest
+      - run: python codeghost.py doctor || true
+      - run: python -m pytest tests/test_cli.py -q
+      - name: Fix a public repository end to end
+        run: python codeghost.py fix OWASP/NodeGoat --no-model --out out --quiet && test -f out/summary.json
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t codeghost .
+      - run: |
+          docker run -d --name cg -p 8000:8000 codeghost
+          for i in $(seq 1 30); do curl -fs localhost:8000/api/health && exit 0; sleep 2; done
+          docker logs cg; exit 1

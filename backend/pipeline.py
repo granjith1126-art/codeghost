@@ -1,0 +1,342 @@
+"""Headless CodeGhost: scan a repository, fix what it finds, write the corrected repo. No web UI, no server.
+
+    result = run_fix("https://github.com/owner/repo", out_dir="codeghost-out")
+
+Used by ``python codeghost.py fix <repo>`` (see ``backend/cli.py``) and importable from any script or AI coding agent.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import logging
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import time
+import zipfile
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Callable, Dict, List, Optional
+
+from backend.analysis.universal_scanner import scan_repository_all_files
+from backend.api.export import build_patch, save_fix, write_fixed_zip
+from backend.api.report import to_markdown, to_sarif
+from backend.healing.languages import SUPPORTED_FOR_HEALING, detect_language
+
+logger = logging.getLogger(__name__)
+
+GITHUB_SHORT_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+GIT_IDENT = ["-c", "user.name=CodeGhost", "-c", "user.email=codeghost@localhost", "-c", "commit.gpgsign=false"]
+
+
+class PipelineError(RuntimeError):
+    """A problem the user can act on (bad URL, private repo, ...). The message is meant to be shown as is."""
+
+
+@dataclass
+class FixRun:
+    target: str
+    name: str
+    commit: str
+    language: Optional[str]
+    files_scanned: int
+    findings_before: int           # errors + warnings found by the scan
+    errors_before: int
+    findings_fixed: int
+    findings_remaining: int
+    files_changed: int
+    tests_fixed: int = 0
+    tests_failing_before: int = 0
+    status: str = "no_findings"    # no_findings | healed | partially_healed | not_healed
+    model: Optional[str] = None
+    model_note: str = ""
+    manual_review: List[Dict] = field(default_factory=list)       # findings that need a human decision
+    unfixed: List[Dict] = field(default_factory=list)             # findings no fix could be verified for
+    outputs: Dict[str, str] = field(default_factory=dict)
+    seconds: float = 0.0
+    applied_in_place: bool = False
+
+    def to_dict(self) -> Dict:
+        return asdict(self)
+
+
+def normalize_target(target: str) -> str:
+    """``owner/repo`` -> https URL; URLs and local paths pass through."""
+    t = target.strip()
+    if Path(t).exists():
+        return str(Path(t).resolve())
+    if GITHUB_SHORT_RE.match(t):
+        return f"https://github.com/{t}"
+    if t.startswith(("https://", "http://", "git@", "ssh://", "file://")):
+        return t
+    raise PipelineError(f"'{target}' is not a folder on this machine or a repository link. "
+                        "Use a path, 'owner/repo', or a full URL such as https://github.com/owner/repo.")
+
+
+def _repo_name(target: str) -> str:
+    base = target.rstrip("/").split("/")[-1].split(":")[-1]
+    return re.sub(r"\.git$", "", base) or "repo"
+
+
+def _git(*args: str, cwd: Optional[Path] = None, token: Optional[str] = None, timeout: int = 900) -> str:
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}     # never hang waiting for a password
+    if token:       # passed through the environment so it never shows up in a process list or a URL
+        basic = base64.b64encode(f"x-access-token:{token}".encode()).decode()
+        env.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="http.https://github.com/.extraheader",
+                   GIT_CONFIG_VALUE_0=f"AUTHORIZATION: basic {basic}")
+    cmd = ["git", *args]
+    try:
+        return subprocess.run(cmd, cwd=cwd, check=True, capture_output=True, text=True, errors="replace",
+                              timeout=timeout, env=env).stdout
+    except subprocess.CalledProcessError as exc:
+        err = exc.stderr or ""
+        if "SEC_E_UNTRUSTED_ROOT" in err or "schannel" in err.lower():          # Windows certificate store quirk
+            return subprocess.run(["git", "-c", "http.sslBackend=openssl", *args], cwd=cwd, check=True, capture_output=True,
+                                  text=True, errors="replace", timeout=timeout, env=env).stdout
+        raise
+
+
+def prepare_workdir(target: str, work: Path, token: Optional[str] = None, full_history: bool = False,
+                    ref: Optional[str] = None) -> str:
+    """Put a pristine copy of the repository in ``work`` as a git checkout and return its commit. Never touches the original."""
+    if "://" in target or target.startswith("git@"):
+        args = ["clone", "--quiet"]
+        if not full_history and not ref:
+            args += ["--depth", "1"]
+        try:
+            _git(*args, "--", target, str(work), token=token)
+            if ref:
+                _git("checkout", "--quiet", ref, cwd=work, token=token)
+        except subprocess.CalledProcessError as exc:
+            err = (exc.stderr or "").lower()
+            if "not found" in err or "could not read username" in err or "authentication" in err or "terminal prompts disabled" in err:
+                raise PipelineError("Repository not found, or it is private. For a private repository set GITHUB_TOKEN "
+                                    "(or pass --token), or clone it yourself and pass the folder path.")
+            raise PipelineError(f"git clone failed: {(exc.stderr or '').strip()[-300:]}")
+        except subprocess.TimeoutExpired:
+            raise PipelineError("Cloning timed out. Clone the repository yourself and pass the folder path.")
+        return _git("rev-parse", "HEAD", cwd=work).strip()
+
+    src = Path(target)
+    if not src.is_dir():
+        raise PipelineError(f"{target} is not a folder.")
+    shutil.copytree(src, work, symlinks=True, ignore=shutil.ignore_patterns("node_modules", ".venv", "venv", "__pycache__", "target", "dist", "build"))
+    if not (work / ".git").exists():
+        _git("init", "--quiet", cwd=work)
+    # Record the working tree exactly as it is now (uncommitted edits included), so the patch is relative to what the user has.
+    _git("add", "-A", cwd=work)
+    status = _git("status", "--porcelain", cwd=work)
+    has_head = subprocess.run(["git", "rev-parse", "--verify", "HEAD"], cwd=work, capture_output=True).returncode == 0
+    if status.strip() or not has_head:
+        _git(*GIT_IDENT, "commit", "--quiet", "--allow-empty", "-m", "codeghost snapshot", cwd=work)
+    return _git("rev-parse", "HEAD", cwd=work).strip()
+
+
+def _write_tree(zip_path: Path, dest: Path, top: str) -> None:
+    dest.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(zip_path) as z:
+        for info in z.infolist():
+            rel = info.filename[len(top) + 1:]
+            if not rel or info.is_dir():
+                continue
+            target = (dest / rel).resolve()
+            if dest.resolve() not in target.parents:     # never write outside the output folder
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(z.read(info))
+
+
+def run_fix(
+    target: str,
+    out_dir: Optional[str] = None,
+    *,
+    in_place: bool = False,
+    scan_only: bool = False,
+    use_model: bool = True,
+    run_tests: bool = False,
+    token: Optional[str] = None,
+    full_history: bool = False,
+    ref: Optional[str] = None,
+    write_tree: bool = True,
+    max_attempts: int = 6,
+    log: Callable[[str], None] = lambda msg: None,
+) -> FixRun:
+    """Scan ``target`` (URL, ``owner/repo`` or folder) and fix what can be fixed.
+
+    Writes to ``out_dir``: ``codeghost-fixes.patch``, ``corrected-repo.zip``, ``corrected-repo/``, ``report.md``,
+    ``report.sarif``, ``findings.json`` and ``summary.json``. With ``in_place`` (folders only) the fixes are also written
+    into the original folder. ``run_tests`` additionally repairs failing Python/Java tests, which *executes the repository's
+    own code*, so it is off by default.
+    """
+    started = time.time()
+    token = token or os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    resolved = normalize_target(target)
+    is_local = Path(resolved).is_dir()
+    if in_place and not is_local:
+        raise PipelineError("--in-place only works on a folder on this machine. For a link, use the patch or corrected-repo output.")
+    name = _repo_name(resolved)
+    out = Path(out_dir) if out_dir else Path.cwd() / "codeghost-out" / name
+    out.mkdir(parents=True, exist_ok=True)
+
+    with tempfile.TemporaryDirectory(prefix="codeghost_run_") as tmp:
+        repo = Path(tmp) / name
+        log(f"Getting {resolved}")
+        commit = prepare_workdir(resolved, repo, token=token, full_history=full_history, ref=ref)
+
+        language = detect_language(repo)
+        log("Reading every file")
+        report = scan_repository_all_files(repo, skip_polyglot_languages=set())
+        findings = [asdict(e) for e in report.errors]
+        todo = [f for f in findings if f["severity"] in ("error", "warning")]
+        log(f"{report.files_scanned} files read, {report.error_count} errors, {report.warning_count} warnings")
+
+        scan_dict = {
+            "name": name, "repo_url": resolved if "://" in resolved else "", "head_sha": commit,
+            "summary": {"total_files_scanned": report.files_scanned}, "file_errors": findings, "heal": {},
+        }
+        run = FixRun(target=resolved, name=name, commit=commit, language=language, files_scanned=report.files_scanned,
+                     findings_before=len(todo), errors_before=report.error_count, findings_fixed=0,
+                     findings_remaining=len(todo), files_changed=0)
+
+        changed: Dict[str, str] = {}
+        attempts = []
+        if not scan_only and (todo or run_tests):
+            from backend.healing.findings_fix import MANUAL_RULES, FindingsFixer
+            model = None
+            if use_model:
+                try:
+                    from backend.healing.local_model import load_shared_model
+                    model = load_shared_model()
+                    run.model = model.name
+                except (FileNotFoundError, RuntimeError, OSError, ImportError) as exc:
+                    run.model_note = (f"Local model not available ({str(exc)[:120]}); used built-in rules only. "
+                                      "Run `python codeghost.py setup` once to install it.")
+                    log(run.model_note)
+
+            test_changed: Dict[str, str] = {}
+            if run_tests and language in SUPPORTED_FOR_HEALING:
+                from backend.healing.loop import HealingLoop
+                log("Running the project's tests (this executes the repository's code)")
+                t = HealingLoop(model, max_attempts=max_attempts, language=language).heal(repo)
+                run.tests_failing_before = len(t.initial_failures)
+                run.tests_fixed = len(t.initial_failures) - len(t.remaining_failures)
+                test_changed = dict(t.changed_files)
+
+            from backend.healing.findings_fix import IGNORE
+            base = Path(tmp) / "fixbase"
+            shutil.copytree(repo, base, ignore=IGNORE)
+            for rel, text in test_changed.items():
+                (base / rel).write_bytes(text.encode("utf-8"))
+
+            def progress(checked: int, accepted: int) -> None:
+                if checked % 10 == 0:
+                    log(f"Fixing: {checked} attempted, {accepted} fixed")
+
+            log("Fixing findings")
+            fx = FindingsFixer(model, on_progress=progress).fix(base, todo)
+            changed = {**test_changed, **fx.changed_files}
+            attempts = fx.attempts
+            # What is left is decided by re-reading every changed file, not by matching line numbers (they move as fixes land).
+            from backend.healing.findings_fix import detect_file_errors
+            changed_set = set(changed)
+            left = [f for f in todo if f["file_path"] not in changed_set]
+            for rel in sorted(changed_set):
+                left += [{k: getattr(e, k) for k in ("file_path", "line", "rule_id", "severity", "message")}
+                         for e in detect_file_errors(rel, changed[rel].encode("utf-8"))[2] if e.severity in ("error", "warning")]
+            why: Dict = {}
+            for a in fx.attempts:             # best explanation per (file, rule): a human decision beats any other outcome
+                key = (a.file_path, a.rule_id)
+                if why.get(key) != "manual_review":
+                    why[key] = a.outcome
+            run.findings_remaining = len(left)
+            run.findings_fixed = max(0, len(todo) - len(left))
+            for f in left:
+                row = {k: f[k] for k in ("file_path", "line", "rule_id", "severity", "message")}
+                reason = why.get((f["file_path"], f["rule_id"]), "not attempted")
+                if f["rule_id"] in MANUAL_RULES:
+                    reason = "manual_review"
+                (run.manual_review if reason == "manual_review" else run.unfixed).append({**row, "why": reason})
+
+        total_fixed = run.findings_fixed + run.tests_fixed
+        total = run.findings_before + run.tests_failing_before
+        run.status = ("no_findings" if total == 0 else "healed" if total_fixed >= total else
+                      "partially_healed" if total_fixed else "not_healed")
+        run.files_changed = len(changed)
+
+        # ---- outputs
+        if changed:
+            save_fix(out, repo, changed, commit)
+            (out / "files.json").unlink(missing_ok=True)          # internal bookkeeping for the web app, not an output
+            zip_path = out / "corrected-repo.zip"
+            write_fixed_zip(repo, changed, zip_path, name, commit)
+            run.outputs["patch"] = str(out / "codeghost-fixes.patch")
+            run.outputs["zip"] = str(zip_path)
+            if write_tree:
+                tree = out / "corrected-repo"
+                if tree.exists():
+                    shutil.rmtree(tree)
+                _write_tree(zip_path, tree, name)
+                run.outputs["folder"] = str(tree)
+            if in_place:
+                _apply_in_place(Path(resolved), changed)
+                run.applied_in_place = True
+        else:
+            for stale in ("codeghost-fixes.patch", "corrected-repo.zip"):
+                (out / stale).unlink(missing_ok=True)
+            shutil.rmtree(out / "corrected-repo", ignore_errors=True)
+
+        scan_dict["heal"] = {"summary": _summary_line(run)}
+        (out / "report.md").write_text(to_markdown(scan_dict), encoding="utf-8")
+        (out / "report.sarif").write_text(json.dumps(to_sarif(scan_dict), indent=1), encoding="utf-8")
+        (out / "findings.json").write_text(json.dumps(findings, indent=1), encoding="utf-8")
+        run.outputs.update(report=str(out / "report.md"), sarif=str(out / "report.sarif"), findings=str(out / "findings.json"))
+        run.seconds = round(time.time() - started, 1)
+        (out / "summary.json").write_text(json.dumps(run.to_dict(), indent=1), encoding="utf-8")
+        run.outputs["summary"] = str(out / "summary.json")
+        return run
+
+
+def _apply_in_place(src: Path, changed: Dict[str, str]) -> None:
+    root = src.resolve()
+    for rel, text in changed.items():
+        target = (root / rel).resolve()
+        if root not in target.parents:
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(text.encode("utf-8"))
+
+
+def _summary_line(run: FixRun) -> str:
+    if run.status == "no_findings":
+        return "No errors or warnings found."
+    parts = [f"{run.status}: fixed {run.findings_fixed}/{run.findings_before} detected errors in {run.files_changed} file(s)"]
+    if run.tests_failing_before:
+        parts.append(f"and {run.tests_fixed}/{run.tests_failing_before} failing tests")
+    if run.manual_review:
+        parts.append(f"{len(run.manual_review)} need a human decision")
+    return " ".join(parts)
+
+
+def human_summary(run: FixRun) -> str:
+    lines = [f"CodeGhost: {run.name} @ {run.commit[:10]}  ({run.files_scanned} files read, {run.seconds}s)",
+             f"  {_summary_line(run)}"]
+    if run.model_note:
+        lines.append(f"  Note: {run.model_note}")
+    if run.model:
+        lines.append(f"  Local model: {run.model}")
+    for key, label in (("folder", "Corrected repository"), ("zip", "Corrected zip"), ("patch", "Patch (git apply)"),
+                       ("report", "Report"), ("summary", "Summary JSON")):
+        if key in run.outputs:
+            lines.append(f"  {label}: {run.outputs[key]}")
+    if run.applied_in_place:
+        lines.append("  Fixes were also written into your folder (review with `git diff`).")
+    if run.manual_review:
+        lines.append("  Needs a human decision:")
+        lines += [f"    - {u['file_path']}:{u['line']} {u['rule_id']}: {u['message'][:90]}" for u in run.manual_review[:10]]
+    if run.unfixed:
+        lines.append(f"  Not fixed ({len(run.unfixed)}), see report.md:")
+        lines += [f"    - {u['file_path']}:{u['line']} {u['rule_id']}" for u in run.unfixed[:10]]
+    return "\n".join(lines)

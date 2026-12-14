@@ -1,0 +1,205 @@
+"""CodeGhost command line. Headless by default: nothing starts a server or opens a browser unless you run ``serve``.
+
+    python codeghost.py fix  <repo-link | owner/repo | folder>   scan every file, fix, write the corrected repo
+    python codeghost.py scan <repo-link | owner/repo | folder>   only list the errors
+    python codeghost.py serve                                    the website (only when you ask for it)
+    python codeghost.py setup                                    one-time install of the local fix model
+    python codeghost.py doctor                                   check that everything needed is installed
+
+Exit codes: 0 finished (see the summary for what was fixed), 1 the run failed, 2 bad arguments,
+            10 finished with `--strict` but some findings are still unfixed.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import List, Optional
+
+ROOT = Path(__file__).resolve().parents[1]
+EXIT_PARTIAL = 10
+
+
+def _common(p: argparse.ArgumentParser) -> None:
+    p.add_argument("target", help="GitHub link, 'owner/repo', or a folder on this machine")
+    p.add_argument("--out", help="Where to write results (default: ./codeghost-out/<repo name>)")
+    p.add_argument("--json", action="store_true", help="Print one JSON object to stdout (progress goes to stderr)")
+    p.add_argument("--token", help="GitHub token for private repositories (or set GITHUB_TOKEN)")
+    p.add_argument("--ref", help="Branch, tag or commit to check out")
+    p.add_argument("--full-history", action="store_true", help="Clone the full history instead of only the latest commit")
+    p.add_argument("--quiet", action="store_true", help="No progress messages")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(prog="codeghost", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="command", required=True)
+
+    fix = sub.add_parser("fix", help="scan and fix a repository, write the corrected repo")
+    _common(fix)
+    fix.add_argument("--in-place", action="store_true", help="folders only: also write the fixes into the folder itself")
+    fix.add_argument("--no-model", action="store_true", help="built-in rules only, do not load the local model")
+    fix.add_argument("--run-tests", action="store_true",
+                     help="also repair failing Python/Java tests. This RUNS the repository's own code")
+    fix.add_argument("--no-folder", action="store_true", help="write the zip and patch but not the corrected-repo folder")
+    fix.add_argument("--strict", action="store_true", help=f"exit with {EXIT_PARTIAL} if any finding is left unfixed")
+    fix.add_argument("--pr", action="store_true", help="open a GitHub pull request with the fixes (needs a token)")
+    fix.add_argument("--pr-branch", default="codeghost/fixes", help="branch name for --pr")
+
+    scan = sub.add_parser("scan", help="only list errors and warnings, change nothing")
+    _common(scan)
+    scan.add_argument("--strict", action="store_true", help=f"exit with {EXIT_PARTIAL} if any error-level finding exists")
+
+    serve = sub.add_parser("serve", help="start the website (only when you ask for it)")
+    serve.add_argument("--host", default=os.environ.get("HOST", "127.0.0.1"))
+    serve.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8000")))
+
+    setup = sub.add_parser("setup", help="install requirements and download the local fix model (one time)")
+    setup.add_argument("--size", choices=["1.5b", "3b", "7b"], default="1.5b")
+    setup.add_argument("--no-model", action="store_true", help="install packages only")
+
+    sub.add_parser("doctor", help="check that everything needed is installed")
+    return ap
+
+
+def cmd_fix(args: argparse.Namespace, scan_only: bool = False) -> int:
+    from backend.pipeline import PipelineError, human_summary, run_fix
+
+    def log(msg: str) -> None:
+        if not args.quiet:
+            print(msg, file=sys.stderr, flush=True)
+
+    try:
+        run = run_fix(
+            args.target, args.out, in_place=getattr(args, "in_place", False), scan_only=scan_only,
+            use_model=not getattr(args, "no_model", False), run_tests=getattr(args, "run_tests", False),
+            token=args.token, full_history=args.full_history, ref=args.ref,
+            write_tree=not getattr(args, "no_folder", False), log=log,
+        )
+    except PipelineError as exc:
+        print(f"codeghost: {exc}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        return 1
+
+    pr_url = None
+    if getattr(args, "pr", False):
+        from backend.pr_publish import PublishError, publish_pull_request
+        try:
+            pr_url = publish_pull_request(run, token=args.token or os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN"),
+                                          branch=args.pr_branch, log=log)
+        except PublishError as exc:
+            print(f"codeghost: could not open a pull request: {exc}", file=sys.stderr)
+            print("The corrected repo and patch were still written.", file=sys.stderr)
+
+    if args.json:
+        data = run.to_dict()
+        if pr_url:
+            data["pull_request"] = pr_url
+        print(json.dumps(data, indent=2))
+    else:
+        print(human_summary(run))
+        if pr_url:
+            print(f"  Pull request: {pr_url}")
+
+    if getattr(args, "strict", False):
+        left = run.findings_remaining if not scan_only else run.errors_before
+        if left:
+            return EXIT_PARTIAL
+    return 0
+
+
+def cmd_serve(args: argparse.Namespace) -> int:
+    if not (ROOT / "frontend" / "dist").exists():
+        print("The website is not built yet. Run:  cd frontend && npm install && npm run build   then try again.\n"
+              "(The command line does not need the website: `python codeghost.py fix <repo>`.)", file=sys.stderr)
+        return 1
+    try:
+        import uvicorn
+    except ImportError:
+        print("Install the web requirements first:  pip install -r requirements-web.txt", file=sys.stderr)
+        return 1
+    print(f"CodeGhost website: http://{args.host}:{args.port}")
+    uvicorn.run("backend.api.app:app", host=args.host, port=args.port)
+    return 0
+
+
+def cmd_setup(args: argparse.Namespace) -> int:
+    pip = [sys.executable, "-m", "pip", "install", "-q", "-r", str(ROOT / "requirements-cli.txt")]
+    print("Installing packages...")
+    if subprocess.run(pip).returncode != 0:
+        print("pip install failed. Try adding --break-system-packages or use a virtual environment.", file=sys.stderr)
+        return 1
+    if args.no_model:
+        return 0
+    print("Installing the local model engine (llama-cpp-python)...")
+    engine = [sys.executable, "-m", "pip", "install", "-q", "llama-cpp-python>=0.3.0", "huggingface_hub>=0.24",
+              "--extra-index-url", "https://abetlen.github.io/llama-cpp-python/whl/cpu"]        # prebuilt CPU wheels, no compiler needed
+    if subprocess.run(engine).returncode != 0:
+        print("Could not install the model engine (it may need a C++ compiler). CodeGhost still works with its built-in rules; "
+              "see README 'The built-in repair model' to add the model later.", file=sys.stderr)
+        return 0
+    print(f"Downloading the {args.size} fix model (one time, runs offline afterwards)...")
+    return subprocess.run([sys.executable, str(ROOT / "scripts" / "download_model.py"), "--size", args.size]).returncode
+
+
+def cmd_doctor(_: argparse.Namespace) -> int:
+    ok = True
+
+    def check(label: str, passed: bool, hint: str = "") -> None:
+        nonlocal ok
+        ok = ok and passed
+        print(f"  [{'ok' if passed else '!!'}] {label}" + ("" if passed else f"   -> {hint}"))
+
+    print("CodeGhost doctor")
+    check("Python 3.10+", sys.version_info >= (3, 10), "install Python 3.10 or newer")
+    check("git", subprocess.run(["git", "--version"], capture_output=True).returncode == 0, "install git")
+    try:
+        import tree_sitter  # noqa: F401
+        scanner = True
+    except ImportError:
+        scanner = False
+    check("scanner packages", scanner, "python codeghost.py setup")
+    try:
+        import llama_cpp  # noqa: F401
+        engine = True
+    except ImportError:
+        engine = False
+    check("local model engine (llama-cpp-python)", engine, "python codeghost.py setup  (fixes still work with built-in rules only)")
+    try:
+        from backend.healing.local_model import DEFAULT_MODEL_DIR, DEFAULT_MODEL_FILE
+        path = Path(os.environ.get("CODEGHOST_MODEL_PATH") or DEFAULT_MODEL_DIR / DEFAULT_MODEL_FILE)
+        model = path.exists()
+    except Exception:
+        model = False
+    check("local model file", model, "python codeghost.py setup  (rules-only mode still works)")
+    jdk = subprocess.run(["javac", "-version"], capture_output=True).returncode == 0 if _which("javac") else False
+    print(f"  [{'ok' if jdk else '--'}] JDK (only needed to verify Java fixes with javac)")
+    return 0 if ok else 1
+
+
+def _which(name: str) -> Optional[str]:
+    from shutil import which
+    return which(name)
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    args = build_parser().parse_args(argv)
+    if args.command == "fix":
+        return cmd_fix(args)
+    if args.command == "scan":
+        return cmd_fix(args, scan_only=True)
+    if args.command == "serve":
+        return cmd_serve(args)
+    if args.command == "setup":
+        return cmd_setup(args)
+    if args.command == "doctor":
+        return cmd_doctor(args)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

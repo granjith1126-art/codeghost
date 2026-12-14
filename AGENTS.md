@@ -1,0 +1,66 @@
+# CodeGhost for AI coding agents
+
+This file is for AI coding agents (Claude Code, Antigravity, Codex, Cursor, Copilot agent, Aider, ...). If a user gave you
+this repository **and a link to their own repository**, your job is: run CodeGhost on their repository and hand back the
+corrected repository. Do not start the website. Do not call any external AI/API: CodeGhost fixes code with rules plus a small
+model that runs on this machine.
+
+## The task, step by step
+
+1. **Check the install** (one time):
+   ```bash
+   python codeghost.py doctor          # prints [ok] / [!!] for each requirement
+   python codeghost.py setup           # only if something is [!!]; installs packages and downloads the ~1.1 GB local model
+   ```
+   Needs Python 3.10+ and git. `setup --no-model` skips the model download; fixes then use built-in rules only (still useful).
+
+2. **Run it on the user's repository** (a GitHub link, `owner/repo`, or a folder):
+   ```bash
+   python codeghost.py fix <USER_REPO_LINK> --out codeghost-out --json
+   ```
+   Progress goes to stderr, a single JSON object goes to stdout. It scans every file in the repo (any language, config, CI,
+   Docker, Terraform, dependency manifests), fixes what it can, and verifies each fix (the finding disappears and no new one
+   appears; Java fixes must also compile). The original repository is never modified unless you pass `--in-place` on a folder.
+
+3. **Read `codeghost-out/summary.json`** (same as the stdout JSON). Key fields: `status`, `findings_before`, `findings_fixed`,
+   `files_changed`, `manual_review` (needs a human decision), `unfixed`, `outputs`.
+
+4. **Give the user the corrected repository.** Outputs in `codeghost-out/`:
+   - `corrected-repo/` and `corrected-repo.zip`: the whole repository with the fixes applied
+   - `codeghost-fixes.patch`: apply to the user's checkout with `git apply codeghost-fixes.patch`
+   - `report.md`, `report.sarif`: every finding, fixed or not
+   For a folder on this machine, `--in-place` writes the fixes into it; then show `git diff`.
+
+5. **Report to the user**: what was fixed, and list `manual_review` and `unfixed` items in plain words (for example a committed
+   private key must be rotated, a vulnerable dependency needs a major-version upgrade). Tell them to review the diff.
+
+## Rules for you
+
+- **Never launch the UI/website** (`python codeghost.py serve`) unless the user asks for it. Everything above is headless.
+- **Do not commit, push or open a pull request unless the user asks.** If they do ask for a pull request:
+  `python codeghost.py fix <link> --pr` (needs `GITHUB_TOKEN`; forks the repo if the user cannot push to it).
+- **`--run-tests` executes the repository's own code** (it repairs failing Python/Java tests). Use it only if the user agrees.
+- **Private repositories**: set `GITHUB_TOKEN` in the environment (or `--token`), or clone it first and pass the folder path.
+  Never print or store the token.
+- Only list problems, change nothing: `python codeghost.py scan <repo>`. Useful flags: `--strict` exits with code 10 when
+  findings remain, `--ref <branch|tag|sha>`, `--no-model`, `--quiet`.
+- Exit codes: `0` finished, `1` failed (message on stderr), `2` bad arguments, `10` finished but findings remain (`--strict`).
+- Fixes by the small model can still be wrong. Always show the user the diff; do not claim the code is "verified correct",
+  only that the specific findings no longer appear.
+
+## Example prompt a user can give you
+
+> Clone https://github.com/granjith1126-art/codeghost, follow its AGENTS.md, and run it on https://github.com/me/my-project.
+> Give me the corrected repository.
+
+## What is in this repository
+
+| Path | What |
+|---|---|
+| `codeghost.py` | the command line (`fix`, `scan`, `doctor`, `setup`, `serve`) |
+| `backend/pipeline.py` | headless scan + fix + export, importable: `from backend.pipeline import run_fix` |
+| `backend/analysis/` | scanner for every file type, dependency and CI/Kubernetes/Terraform rules |
+| `backend/healing/` | rule fixes, local-model fallback, verification |
+| `backend/api/`, `frontend/` | the optional website (only for `serve`) |
+
+Run the tests with `python -m pytest tests -q`.

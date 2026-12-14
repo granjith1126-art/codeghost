@@ -2,7 +2,7 @@
 #   docker build -t codeghost .                       # scan + static fixes (smallest)
 #   docker build -t codeghost --build-arg WITH_JAVA=1 --build-arg WITH_MODEL=1 .
 #   docker run -p 8000:8000 -v codeghost-data:/data codeghost
-# Not tested in CI yet: build it once on your machine before relying on it.
+# Built and health-checked by .github/workflows/cli-and-docker.yml on every push.
 
 FROM node:20-slim AS frontend
 WORKDIR /app/frontend
