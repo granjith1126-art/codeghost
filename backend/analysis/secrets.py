@@ -58,8 +58,13 @@ def _classes(s: str) -> int:
     return sum(bool(re.search(p, s)) for p in (r"[a-z]", r"[A-Z]", r"\d", r"[^A-Za-z0-9]"))
 
 
+PASSWORD_HASH = re.compile(r"^\$(?:2[abxy]|argon2\w*|pbkdf2[\w-]*|[156]|scrypt)\$")      # a hash of a password is not the password
+
+
 def credential_value_ok(value: str) -> bool:
     """Does this literal, assigned to a secret-sounding name, look like a real secret rather than a word or a placeholder?"""
+    if PASSWORD_HASH.match(value):
+        return False
     if len(value) < 8 or " " in value.strip() or PLACEHOLDER.search(value) or UUID.match(value):
         return False
     if value.startswith(("http://", "https://", "/", "./", "../", "~")) and "@" not in value:
@@ -120,6 +125,8 @@ def find_in_line(line: str, file_type: str = "text", is_test: bool = False) -> L
         for m in LITERAL.finditer(line):
             if any(a <= m.start("val") < b for a, b in taken):
                 continue
+            if m.start() > 0 and line[m.start() - 1] in "\"'`" or line[m.start() - 2:m.start()] == "W/":
+                continue                           # a quote inside another string: an ETag or serialized data, not a key
             if generic_value_ok(m.group("val")):
                 hits.append(SecretHit("SECRET_HIGH_ENTROPY", m.start("val") + 1, "", m.group("val")))
     return hits
