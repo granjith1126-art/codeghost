@@ -15,6 +15,12 @@ inputs:
   model:
     description: "Local fix model: none (rules only), 1.5b or 3b. It is downloaded once and cached."
     default: "1.5b"
+  vuln-db:
+    description: "true = download the OSV vulnerability database first (PyPI, npm, Maven, Go, crates.io) so dependency checks cover every known advisory, including lockfiles."
+    default: "false"
+  sbom:
+    description: "true = also write sbom.cdx.json (CycloneDX bill of materials with known vulnerabilities) into the uploaded artifact."
+    default: "false"
   allow-major-upgrades:
     description: "Let dependency fixes cross a major version (may break the app; run your tests)."
     default: "false"
@@ -69,6 +75,11 @@ runs:
           && python "${{ github.action_path }}/scripts/download_model.py" --size "${{ inputs.model }}" \
           || echo "::warning::Could not install the local model; continuing with built-in rules only."
 
+    - name: Download the vulnerability database
+      if: inputs.vuln-db == 'true'
+      shell: bash
+      run: python "${{ github.action_path }}/codeghost.py" update-db || echo "::warning::Could not download the vulnerability database; using the built-in table."
+
     - name: Scan and fix
       id: run
       shell: bash
@@ -79,6 +90,7 @@ runs:
         CG_PATH: ${{ inputs.path }}
         CG_MODEL: ${{ inputs.model }}
         CG_MAJOR: ${{ inputs.allow-major-upgrades }}
+        CG_SBOM: ${{ inputs.sbom }}
         CG_STRICT: ${{ inputs.fail-on-findings }}
         CG_REPO: ${{ github.repository }}
         CG_OUT: ${{ runner.temp }}/codeghost-out
@@ -86,6 +98,7 @@ runs:
         args=(--out "$CG_OUT" --json)
         [ "$CG_MODEL" = "none" ] && args+=(--no-model)
         [ "$CG_MAJOR" = "true" ] && args+=(--allow-major-upgrades)
+        [ "$CG_SBOM" = "true" ] && args+=(--sbom)
         [ "$CG_STRICT" = "true" ] && args+=(--strict)
         if [ "$CG_MODE" = "pr" ]; then
           target="$CG_REPO"; args+=(--pr)

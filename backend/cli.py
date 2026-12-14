@@ -34,6 +34,7 @@ def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--quiet", action="store_true", help="No progress messages")
     p.add_argument("--baseline", help="JSON file of known findings to hide (default: .codeghost-baseline.json in the repo)")
     p.add_argument("--update-baseline", action="store_true", help="record every current finding as known, so later runs show only new ones")
+    p.add_argument("--sbom", action="store_true", help="also write sbom.cdx.json (CycloneDX bill of materials with known vulnerabilities)")
     p.add_argument("--min-severity", choices=["info", "warning", "error"], help="hide findings below this level")
 
 
@@ -74,6 +75,12 @@ def build_parser() -> argparse.ArgumentParser:
     setup.add_argument("--size", choices=["1.5b", "3b", "7b"], default="1.5b")
     setup.add_argument("--no-model", action="store_true", help="install packages only")
 
+    upd = sub.add_parser("update-db", help="download the OSV vulnerability database (PyPI, npm, Maven, Go, crates.io) for offline use")
+    upd.add_argument("--ecosystems", nargs="+", default=None, help="subset of: PyPI npm Maven Go crates.io (default: all)")
+    upd.add_argument("--db", help="database file (default ~/.codeghost/osv.sqlite or $CODEGHOST_OSV_DB)")
+    upd.add_argument("--mirror", help="download from this base URL instead of osv.dev's bucket (for an internal mirror)")
+    upd.add_argument("--include-malware", action="store_true", help="also keep MAL- reports about malicious packages")
+
     sub.add_parser("doctor", help="check that everything needed is installed")
     return ap
 
@@ -96,7 +103,7 @@ def cmd_fix(args: argparse.Namespace, scan_only: bool = False) -> int:
             use_model=not getattr(args, "no_model", False), run_tests=getattr(args, "run_tests", False),
             token=args.token, full_history=args.full_history, ref=args.ref,
             write_tree=not getattr(args, "no_folder", False), baseline=args.baseline,
-            update_baseline=args.update_baseline, min_severity=args.min_severity,
+            update_baseline=args.update_baseline, min_severity=args.min_severity, sbom=args.sbom,
             candidates=getattr(args, "candidates", 3), verify_tests=getattr(args, "verify_tests", False),
             sandbox=getattr(args, "sandbox", "none"), install_deps=getattr(args, "install_deps", False), log=log,
         )
@@ -167,6 +174,23 @@ def cmd_setup(args: argparse.Namespace) -> int:
     return subprocess.run([sys.executable, str(ROOT / "scripts" / "download_model.py"), "--size", args.size]).returncode
 
 
+def cmd_update_db(args: argparse.Namespace) -> int:
+    from backend.analysis import osv
+    path = Path(args.db) if args.db else osv.default_db_path()
+    ecos = args.ecosystems or list(osv.ECOSYSTEMS)
+    bad = [e for e in ecos if e not in osv.ECOSYSTEMS]
+    if bad:
+        print(f"Unknown ecosystem {bad}. Choose from: {' '.join(osv.ECOSYSTEMS)}", file=sys.stderr)
+        return 2
+    try:
+        counts = osv.update_db(ecos, path, base_url=args.mirror or osv.BASE_URL, include_malware=args.include_malware, log=lambda m: print(m, file=sys.stderr, flush=True))
+    except OSError as exc:
+        print(f"codeghost: could not download the database: {exc}", file=sys.stderr)
+        return 1
+    print(f"Vulnerability database ready: {path}  ({', '.join(f'{k}: {v}' for k, v in counts.items())})")
+    return 0
+
+
 def cmd_doctor(_: argparse.Namespace) -> int:
     ok = True
 
@@ -198,6 +222,13 @@ def cmd_doctor(_: argparse.Namespace) -> int:
     except Exception:
         model = False
     check(f"local model file ({path.name})" if model else "local model file", model, "python codeghost.py setup  (rules-only mode still works)")
+    try:
+        from backend.analysis import osv
+        db = osv.get_db()
+        have = ", ".join(sorted(db._have)) if db else ""
+    except Exception:
+        db, have = None, ""
+    print(f"  [{'ok' if db else '--'}] vulnerability database" + (f" ({have})" if db else "  -> python codeghost.py update-db (without it a small built-in table is used)"))
     jdk = subprocess.run(["javac", "-version"], capture_output=True).returncode == 0 if _which("javac") else False
     print(f"  [{'ok' if jdk else '--'}] JDK (only needed to verify Java fixes with javac)")
     return 0 if ok else 1
@@ -218,6 +249,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         return cmd_serve(args)
     if args.command == "setup":
         return cmd_setup(args)
+    if args.command == "update-db":
+        return cmd_update_db(args)
     if args.command == "doctor":
         return cmd_doctor(args)
     return 2
