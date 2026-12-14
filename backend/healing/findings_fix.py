@@ -782,6 +782,15 @@ FIX_HINTS = {
     "JAVA_XSS_RAW_HTML": "Escape the user value before it is written into HTML.",
 }
 FIX_HINTS.update({
+    "TAINT_COMMAND_INJECTION": "Never put the input in a shell string. Use subprocess with a list of arguments and no shell, or validate it against an allow-list, or quote it with shlex.quote.",
+    "TAINT_CODE_INJECTION": "Never eval/exec user input. Parse data with json.loads or ast.literal_eval, or look the value up in a dict of allowed choices.",
+    "TAINT_SQL_INJECTION": "Pass the values as parameters (`cursor.execute(sql, (value,))`) with placeholders in the SQL text; never format them into the string.",
+    "TAINT_PATH_TRAVERSAL": "Take only the file name with os.path.basename, join it to a fixed folder, resolve it, and check it is still inside that folder.",
+    "TAINT_SSRF": "Check the URL's scheme and host against an allow-list before requesting it.",
+    "TAINT_OPEN_REDIRECT": "Redirect only to relative paths on this site or to hosts on an allow-list.",
+    "TAINT_DESERIALIZATION": "Do not deserialize untrusted data with pickle/yaml.load; use json.loads or yaml.safe_load.",
+    "TAINT_TEMPLATE_INJECTION": "Render a fixed template file and pass the input as a variable instead of building the template from it.",
+    "TAINT_XSS": "Escape the value with html.escape (or let the template engine autoescape) before putting it in HTML.",
     "JAVA_WEAK_CRYPTO": "Use a strong algorithm (AES-GCM, SHA-256 or better) instead of DES/MD5/SHA-1.",
     "JAVA_INSECURE_RANDOMNESS": "Use SecureRandom instead of java.util.Random for anything security related.",
     "JAVA_UNSAFE_YAML": "Use a SafeConstructor so YAML cannot instantiate arbitrary classes.",

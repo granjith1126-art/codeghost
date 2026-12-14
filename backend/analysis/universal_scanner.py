@@ -24,6 +24,7 @@ from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 import yaml
 
+from backend.analysis.taint import PATTERN_TWIN, find_taint_flows, is_constant_expr
 from backend.ingestion.ast_parser import ASTParserManager
 from backend.models.schemas import CodeUnitType
 from backend.risk.features import CodeRiskFeatureExtractor
@@ -475,7 +476,11 @@ def _check_python(rel_path: str, text: str, lines: List[str], errors: List[FileE
 
         if isinstance(node, ast.Call) and not _is_test_path(rel_path):
             call_name = _call_qualname(node.func)
-            if call_name in ("eval", "exec"):
+            first = node.args[0] if node.args else None
+            if first is not None and is_constant_expr(first) and (
+                    call_name in ("eval", "exec", "pickle.loads", "pickle.load") or call_name.startswith("subprocess.")):
+                pass                    # the argument is fixed in the source: nothing an attacker controls can reach it
+            elif call_name in ("eval", "exec"):
                 errors.append(
                     FileErrorRecord(
                         rel_path, "python", node.lineno, node.col_offset + 1, "error", "security", "DANGEROUS_EVAL_EXEC",
@@ -502,6 +507,26 @@ def _check_python(rel_path: str, text: str, lines: List[str], errors: List[FileE
                         _line_snippet(lines, node.lineno),
                     )
                 )
+
+    if not _is_test_path(rel_path):
+        _merge_taint_flows(rel_path, tree, lines, errors)
+
+
+def _merge_taint_flows(rel_path: str, tree: ast.AST, lines: List[str], errors: List[FileErrorRecord]) -> None:
+    """Add the data-flow findings. Where an older pattern rule already flags the same call, upgrade that finding instead."""
+    try:
+        flows = find_taint_flows(tree)
+    except RecursionError:
+        return
+    for flow in flows:
+        twin = PATTERN_TWIN.get(flow.rule_id)
+        existing = next((e for e in errors if e.file_path == rel_path and e.line == flow.line and e.rule_id == twin), None) if twin else None
+        if existing is not None:
+            existing.severity = "error"
+            existing.message += " Confirmed by data-flow analysis: " + flow.message[0].lower() + flow.message[1:]
+            continue
+        errors.append(FileErrorRecord(rel_path, "python", flow.line, flow.col, "error", "security", flow.rule_id, flow.message,
+                                      _line_snippet(lines, flow.line)))
 
 
 def _exc_matches_zero(exc_node: ast.AST) -> bool:
