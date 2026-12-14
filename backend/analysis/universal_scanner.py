@@ -142,7 +142,7 @@ SENSITIVE_KEY_VALUE_RE = re.compile(
     re.IGNORECASE,
 )
 
-_PLACEHOLDER_CREDENTIAL = re.compile(r"[<>{}$]|%\(|%s|\*{3,}|x{3,}|changeme|example", re.I)
+_PLACEHOLDER_CREDENTIAL = re.compile(r"\[\^|\\[sSdDwW\\]|\(\?:|[<>{}$]|%\(|%s|\*{3,}|x{3,}|changeme|example", re.I)
 HTML_OPTIONAL_END_TAGS: Set[str] = {          # their end tag may be omitted in HTML5, so a missing one is valid, not an error
     "p", "li", "dt", "dd", "tr", "td", "th", "thead", "tbody", "tfoot", "option", "optgroup", "colgroup", "caption", "rt", "rp",
     "head", "body", "html",
@@ -226,6 +226,26 @@ def _is_vendored_or_minified(rel_path: str, lines: List[str]) -> bool:
     return any(len(line) > 1500 for line in lines[:200])      # minified output: very long lines
 
 
+_COUNT_LIKE = re.compile(r"^(?:n|num|number|count|cnt|total|size|length|len|denom|denominator|divisor|den|width|height|elapsed|duration|steps|"
+                         r"(?:n|num|total|batch)_\w+|\w+_(?:count|cnt|total|size|len|length|num|n|steps))$", re.I)
+
+
+def _may_be_zero_divisor(node: ast.BinOp) -> bool:
+    """Only count-like divisors are worth a warning. ``ROOT / "dir"`` (pathlib) and ``"%s" % x`` (string formatting) are not divisions."""
+    lhs, rhs = node.left, node.right
+    if isinstance(lhs, (ast.Constant, ast.JoinedStr)) and isinstance(getattr(lhs, "value", ""), (str, bytes)) or isinstance(lhs, ast.JoinedStr):
+        return False
+    if isinstance(rhs, (ast.Constant, ast.JoinedStr)):
+        return False
+    if isinstance(rhs, ast.Call):
+        return isinstance(rhs.func, ast.Name) and rhs.func.id in ("len", "sum")
+    if isinstance(rhs, ast.Name):
+        return bool(_COUNT_LIKE.match(rhs.id))
+    if isinstance(rhs, ast.Attribute):
+        return bool(_COUNT_LIKE.match(rhs.attr))
+    return False
+
+
 def _is_test_path(rel_path: str) -> bool:
     p = Path(rel_path)
     parts_low = [part.lower() for part in p.parts[:-1]]
@@ -294,6 +314,8 @@ def _check_universal_text(rel_path: str, file_type: str, raw: bytes, errors: Lis
             )
         for rule_id, pat, msg in SECRET_PATTERNS:
             m = pat.search(line)
+            if m and re.search(r"\bre\.(?:compile|search|match|fullmatch|findall|sub)\s*\(", line):
+                m = None               # a regular expression that describes secrets is not a secret
             if m and rule_id == "SECRET_DB_URI_CREDENTIALS" and _PLACEHOLDER_CREDENTIAL.search(m.group(0)):
                 m = None               # "<username>:<password>@host", "${USER}:${PASS}@host" and friends are documentation, not leaks
             if m:
@@ -398,7 +420,7 @@ def _check_python(rel_path: str, text: str, lines: List[str], errors: List[FileE
                         _line_snippet(lines, node.lineno),
                     )
                 )
-            elif not is_nonzero_const and not in_zero_try and not _is_test_path(rel_path):
+            elif not is_nonzero_const and not in_zero_try and not _is_test_path(rel_path) and _may_be_zero_divisor(node):
                 if not re.search(r"if\s+[^:\n]*(==\s*0|!=\s*0|not\s+[A-Za-z_]|>\s*0|<\s*0)", "\n".join(lines[max(0, node.lineno - 5): node.lineno])):
                     errors.append(
                         FileErrorRecord(
