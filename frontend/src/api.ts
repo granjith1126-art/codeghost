@@ -86,6 +86,32 @@ export type Heal = {
   files_changed?: number
 }
 
+export type Fix = {
+  id: number
+  file_path: string
+  line: number
+  rule_id: string
+  source: string
+  confidence: number
+  explanation: string
+  diff: string
+}
+
+export type Preview = { files_changed: number; skipped: number[]; diff: string }
+
+export type HistoryRow = {
+  id: string
+  created_at: number
+  head_sha: string | null
+  errors: number
+  warnings: number
+  files: number | null
+  new: number | null
+  resolved: number | null
+  healed: number | null
+}
+export type HistoryGroup = { name: string; repo_url: string; scans: HistoryRow[] }
+
 export type Scan = {
   id: string
   repo_url: string
@@ -186,6 +212,9 @@ const demoApi = {
   },
   startHeal: async (): Promise<Heal> => { throw new Error('Self-healing runs the project\'s test suite, so it needs the live app: python -m backend.api') },
   heal: async (): Promise<Heal> => ({ status: 'not_started' }),
+  fixes: async (): Promise<{ fixes: Fix[] }> => ({ fixes: [] }),
+  preview: async (): Promise<Preview> => ({ files_changed: 0, skipped: [], diff: '' }),
+  history: async (): Promise<HistoryGroup[]> => [],
   errors: async (): Promise<{ total: number; items: FileError[] }> => ({ total: 0, items: [] }),
   allFiles: async (): Promise<{ total: number; items: FileInventory[] }> => ({ total: 0, items: [] }),
 }
@@ -204,6 +233,10 @@ const liveApi = {
   functionDetail: (id: string, fid: number) => request<FunctionDetail>(`/api/scans/${id}/functions/${fid}`),
   startHeal: (id: string) => request<Heal>(`/api/scans/${id}/heal`, { method: 'POST' }),
   heal: (id: string) => request<Heal>(`/api/scans/${id}/heal`),
+  fixes: (id: string) => request<{ fixes: Fix[] }>(`/api/scans/${id}/heal/fixes`),
+  preview: (id: string, ids: number[]) =>
+    request<Preview>(`/api/scans/${id}/heal/preview`, { method: 'POST', body: JSON.stringify({ ids }) }),
+  history: () => request<HistoryGroup[]>('/api/history'),
   errors: (id: string, params: { severity?: string; file_type?: string; q?: string; limit?: number } = {}) => {
     const qs = new URLSearchParams()
     if (params.severity) qs.set('severity', params.severity)

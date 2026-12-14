@@ -352,6 +352,73 @@ class ScanService:
         self._set(scan, "done", 1.0, msg)
 
     # ------------------------------------------------------------------ queries
+    # ------------------------------------------------------------------ per-fix review
+    def _save_fix_list(self, scan: Scan, offset: int, attempts, test_changed: Dict[str, str]) -> None:
+        """Remember every verified fix on its own so the user can accept or reject them one by one."""
+        d = self.data_dir / "fixed" / scan.id
+        d.mkdir(parents=True, exist_ok=True)
+        fixes = [{"id": offset + a.number, "file_path": a.file_path, "line": a.line, "rule_id": a.rule_id, "source": a.source,
+                  "confidence": a.confidence, "explanation": a.explanation, "diff": a.diff}
+                 for a in attempts if a.outcome == "accepted"]
+        (d / "fixes.json").write_text(json.dumps({"fixes": fixes, "base": test_changed}), encoding="utf-8")
+
+    def fix_list(self, scan_id: str) -> Dict:
+        self.get(scan_id)
+        path = self.data_dir / "fixed" / scan_id / "fixes.json"
+        if not path.is_file():
+            return {"fixes": []}
+        return {"fixes": json.loads(path.read_text(encoding="utf-8"))["fixes"]}
+
+    def selected_changes(self, scan_id: str, ids: List[int]):
+        """(rev, {path: text}, skipped ids) for the fixes the user accepted."""
+        from backend.api.export import load_fix_meta, normalize_changes
+        from backend.api.selection import select_fixes
+        scan = self.get(scan_id)
+        d = self.data_dir / "fixed" / scan_id
+        if not (d / "fixes.json").is_file():
+            raise ScanError("Run the heal step first")
+        saved = json.loads((d / "fixes.json").read_text(encoding="utf-8"))
+        rev, _ = load_fix_meta(d)
+        repo = self.clone_dir(scan)
+        base: Dict[str, str] = dict(saved.get("base") or {})
+        for fx in saved["fixes"]:
+            if fx["file_path"] not in base:
+                p = repo / fx["file_path"]
+                base[fx["file_path"]] = p.read_bytes().decode("utf-8", errors="replace") if p.is_file() else ""
+        changed, skipped = select_fixes(base, saved["fixes"], set(ids))
+        for rel, text in (saved.get("base") or {}).items():          # fixes from the failing-test step are always part of it
+            changed.setdefault(rel, text)
+        return rev, normalize_changes(repo, changed, rev), skipped
+
+    def history(self) -> List[Dict]:
+        """Finished scans grouped by repository, oldest first, with what is new and what was resolved since the scan before."""
+        import re as _re
+
+        def fps(scan: Scan) -> set:
+            return {(e["file_path"], e["rule_id"], _re.sub(r"\s+", " ", (e.get("snippet") or e.get("message") or "").strip()))
+                    for e in scan.file_errors or [] if e.get("severity") in ("error", "warning")}
+
+        groups: Dict[str, List[Scan]] = {}
+        for scan in self.list():
+            if scan.status == "done":
+                groups.setdefault(scan.name, []).append(scan)
+        out = []
+        for name, scans in groups.items():
+            scans.sort(key=lambda s: s.created_at)
+            rows, previous = [], None
+            for sc in scans:
+                now = fps(sc)
+                errors = sum(1 for e in sc.file_errors or [] if e.get("severity") == "error")
+                rows.append({"id": sc.id, "created_at": sc.created_at, "head_sha": sc.head_sha, "errors": errors,
+                             "warnings": sum(1 for e in sc.file_errors or [] if e.get("severity") == "warning"),
+                             "files": (sc.summary or {}).get("total_files_scanned"),
+                             "new": len(now - previous) if previous is not None else None,
+                             "resolved": len(previous - now) if previous is not None else None,
+                             "healed": (sc.heal or {}).get("findings_fixed")})
+                previous = now
+            out.append({"name": name, "repo_url": scans[-1].repo_url, "scans": rows})
+        return sorted(out, key=lambda g: g["scans"][-1]["created_at"], reverse=True)
+
     def get(self, scan_id: str) -> Scan:
         scan = self.scans.get(scan_id)
         if not scan:
@@ -493,6 +560,7 @@ class ScanService:
                 fx = FindingsFixer(model, on_progress=progress).fix(base, scan.file_errors or [])
             final_changed = {**test_changed, **fx.changed_files}
             files_changed = save_fix(self.data_dir / "fixed" / scan.id, repo, final_changed, scan.head_sha or "HEAD") if final_changed else 0
+            self._save_fix_list(scan, len(test_attempts), fx.attempts, test_changed)
             final_diff = build_patch(repo, final_changed, scan.head_sha or "HEAD") if final_changed else ""
             n = len(test_attempts)
             finding_attempts = [{

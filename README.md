@@ -226,6 +226,17 @@ Go and crates.io advisories into `~/.codeghost/osv.sqlite`. After that scanning 
 - `--sbom` writes `sbom.cdx.json`, a CycloneDX 1.5 bill of materials with the known vulnerabilities attached.
 - In the GitHub Action: `vuln-db: true` and `sbom: true`.
 
+## Review each fix in the web app, and scan history
+
+Start the site with `python codeghost.py serve`, scan a repository and press **Run tests & heal**. Every verified fix then
+appears as its own card with the file and line, the rule, the confidence, a one-line explanation and its diff. Tick the ones you
+want (fixes under 50% confidence start unticked) and download exactly those as a `.zip` or a `git apply` patch.
+A fix that only applies on top of one you left out is reported as skipped instead of being forced in.
+
+The **History** page lists every finished scan per repository with the number of findings that are new or resolved since
+the scan before it. The same data is available at `GET /api/scans/{id}/heal/fixes`, `POST /api/scans/{id}/heal/preview`,
+`GET /api/scans/{id}/heal/patch?ids=1,3` and `GET /api/history`.
+
 ## How it works
 
 ```
