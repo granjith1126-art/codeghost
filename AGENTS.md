@@ -45,7 +45,7 @@ model that runs on this machine.
 - Only list problems, change nothing: `python codeghost.py scan <repo>`. Useful flags: `--strict` exits with code 10 when
   findings remain, `--ref <branch|tag|sha>`, `--no-model`, `--quiet`,
   `--allow-major-upgrades` (bump vulnerable dependencies across a major version; may break the app, tell the user to run their tests),
-  `--model-path <file.gguf>` (use the 3B/7B model for better model-written fixes).
+  `--model-path <file.gguf>` (force one model; by default CodeGhost uses the largest of the 7B/3B/1.5B files in `models/` that fits in free RAM).
 - Exit codes: `0` finished, `1` failed (message on stderr), `2` bad arguments, `10` finished but findings remain (`--strict`).
 - Fixes by the small model can still be wrong. Always show the user the diff; do not claim the code is "verified correct",
   only that the specific findings no longer appear.

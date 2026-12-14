@@ -177,13 +177,14 @@ def cmd_doctor(_: argparse.Namespace) -> int:
     except ImportError:
         engine = False
     check("local model engine (llama-cpp-python)", engine, "python codeghost.py setup  (fixes still work with built-in rules only)")
+    path = Path("model")
     try:
-        from backend.healing.local_model import DEFAULT_MODEL_DIR, DEFAULT_MODEL_FILE
-        path = Path(os.environ.get("CODEGHOST_MODEL_PATH") or DEFAULT_MODEL_DIR / DEFAULT_MODEL_FILE)
+        from backend.healing.local_model import resolve_model_path
+        path = resolve_model_path()
         model = path.exists()
     except Exception:
         model = False
-    check("local model file", model, "python codeghost.py setup  (rules-only mode still works)")
+    check(f"local model file ({path.name})" if model else "local model file", model, "python codeghost.py setup  (rules-only mode still works)")
     jdk = subprocess.run(["javac", "-version"], capture_output=True).returncode == 0 if _which("javac") else False
     print(f"  [{'ok' if jdk else '--'}] JDK (only needed to verify Java fixes with javac)")
     return 0 if ok else 1

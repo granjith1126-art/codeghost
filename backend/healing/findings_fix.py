@@ -84,6 +84,41 @@ class FindingsFixResult:
         return self.total - self.fixed
 
 
+def _undefined_names(source: str) -> set:
+    """Names a Python module reads but never defines, imports or gets from builtins (a cheap pyflakes)."""
+    import builtins
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError):
+        return set()
+    defined = set(dir(builtins)) | {"__file__", "__name__", "__doc__", "__path__", "__builtins__"}
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            defined.add(node.name)
+            if not isinstance(node, ast.ClassDef):
+                a = node.args
+                for arg in a.posonlyargs + a.args + a.kwonlyargs + [x for x in (a.vararg, a.kwarg) if x]:
+                    defined.add(arg.arg)
+        elif isinstance(node, ast.Lambda):
+            a = node.args
+            for arg in a.posonlyargs + a.args + a.kwonlyargs + [x for x in (a.vararg, a.kwarg) if x]:
+                defined.add(arg.arg)
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            for al in node.names:
+                defined.add((al.asname or al.name).split(".")[0])
+                if al.name == "*":
+                    return set()                      # star import: cannot know
+        elif isinstance(node, ast.ExceptHandler) and node.name:
+            defined.add(node.name)
+        elif isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
+            defined.add(node.id)
+        elif isinstance(node, (ast.Global, ast.Nonlocal)):
+            defined.update(node.names)
+        elif isinstance(node, ast.MatchAs) and node.name:
+            defined.add(node.name)
+    return {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id not in defined}
+
+
 def _unified(rel: str, old: str, new: str) -> str:
     return "".join(difflib.unified_diff(old.splitlines(keepends=True), new.splitlines(keepends=True),
                                         f"a/{rel}", f"b/{rel}"))
@@ -438,6 +473,20 @@ def _fix_bare_except(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
     return lines[:i] + [new] + lines[i + 1:] if new != lines[i] else None
 
 
+def _fix_duplicate_dict_key(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
+    """Python keeps the LAST value of a repeated key, so drop the earlier entry: behaviour stays exactly the same."""
+    m = re.search(r"overwrites entry at line (\d+)", f.get("message", ""))
+    if not m:
+        return None
+    j = int(m.group(1)) - 1
+    if not (0 <= j < i) or not lines[j].rstrip().endswith(","):
+        return None
+    entry = lines[j]
+    if entry.count("(") != entry.count(")") or entry.count("[") != entry.count("]") or entry.count("{") != entry.count("}"):
+        return None                       # the value spans several lines: leave it to the model
+    return lines[:j] + lines[j + 1:]
+
+
 # ---- SQL injection (Java/JDBC): turn string concatenation into a PreparedStatement
 def _split_concat(expr: str) -> Optional[List[str]]:
     """Split a Java expression at its top-level ``+`` signs; None when quotes or brackets do not balance."""
@@ -650,6 +699,7 @@ RULE_ONLY = {"GHA_UNPINNED_ACTION"}
 
 
 RULES: Dict[str, Callable[[List[str], int, dict, str], Edit]] = {
+    "DUPLICATE_DICT_KEY": _fix_duplicate_dict_key,
     "JAVA_WEAK_CRYPTO": _fix_weak_crypto,
     "JAVA_STRING_IDENTITY_COMPARE": _fix_string_compare,
     "JAVA_INSECURE_RANDOMNESS": _fix_insecure_random,
@@ -695,8 +745,30 @@ def _rule_edit(lines: List[str], i: int, f: dict, file_type: str) -> Tuple[Optio
 # --------------------------------------------------------------------------- model fallback
 MAX_MODEL_WINDOW_CHARS = 4000
 
+# What a correct fix looks like, per rule. A small model does far better with a concrete recipe than with the bare finding.
+FIX_HINTS = {
+    "UNGUARDED_DIVISION": "Guard the divisor so a zero cannot raise ZeroDivisionError, for example `x / d if d else 0` or an `if d == 0:` early return. Do not change the result when the divisor is not zero.",
+    "SECRET_AWS_KEY": "Read the value from an environment variable instead of writing it in the code.",
+    "SECRET_DB_URI_CREDENTIALS": "Build the URI from environment variables instead of embedding the user and password.",
+    "JAVA_SQL_INJECTION": "Use a PreparedStatement with ? placeholders and set the values with setString/setInt/setObject. Never join values into the SQL text.",
+    "SUBPROCESS_SHELL_TRUE": "Pass the command as a list of arguments and drop shell=True, so user input is never parsed by a shell.",
+    "JAVA_COMMAND_EXEC": "Pass the command and its arguments as separate strings (ProcessBuilder) and never build one shell string from user input.",
+    "JAVA_PATH_TRAVERSAL": "Normalize the path and check it stays inside the intended base folder before opening it.",
+    "BARE_EXCEPT": "Catch `Exception` (or the specific error) instead of a bare except, and do not hide the error.",
+    "EMPTY_CATCH_BLOCK": "Handle the error: log it or re-throw it instead of leaving the catch block empty.",
+    "MUTABLE_DEFAULT_ARG": "Use `None` as the default and create the list/dict inside the function body.",
+    "LITERAL_ZERO_DIVISION": "Remove the division by a literal zero: it always raises. Return the value the surrounding code actually needs.",
+    "DUPLICATE_DICT_KEY": "Remove the repeated key so each key appears once, keeping the value the code intends.",
+    "DANGEROUS_EVAL_EXEC": "If eval() only reads a literal (number, list, dict, string), use ast.literal_eval and add `import ast`. Never run user text as code.",
+    "UNSAFE_DESERIALIZATION": "Replace pickle/marshal/yaml.load of untrusted data with a safe format (json.loads, yaml.safe_load) and add the import it needs.",
+    "RUST_UNCHECKED_UNWRAP": "Replace `.unwrap()` with `?` or an explicit match / unwrap_or so a failure is handled.",
+    "GO_SWALLOWED_ERROR": "Check the returned error and handle or return it instead of discarding it with `_`.",
+    "JAVA_XSS_RAW_HTML": "Escape the user value before it is written into HTML.",
+}
+RETRY_TEMPERATURES = (0.1, 0.5, 0.8)
 
-def _model_edit(model, lines: List[str], i: int, f: dict, file_type: str, feedback: List[str]) -> Tuple[Edit, Optional[str]]:
+
+def _model_edit(model, lines: List[str], i: int, f: dict, file_type: str, feedback: List[str], attempt: int = 0) -> Tuple[Edit, Optional[str]]:
     """Ask the local model to rewrite a few lines around the finding. Returns (new_lines, invalid_reason)."""
     lo, hi = max(0, i - 2), min(len(lines), i + 3)
     window = "\n".join(lines[lo:hi])
@@ -705,13 +777,14 @@ def _model_edit(model, lines: List[str], i: int, f: dict, file_type: str, feedba
     prompt = (
         f"File type: {file_type}\nFinding: {f['rule_id']} - {f['message']}\nLine {i + 1} is the flagged line.\n\n"
         f"Code (lines {lo + 1}-{hi}):\n```\n{window}\n```\n\n"
-        "Rewrite exactly these lines so the finding is fixed with the smallest correct change. Keep the same "
+        + (f"How to fix it: {FIX_HINTS[f['rule_id']]}\n\n" if f["rule_id"] in FIX_HINTS else "")
+        + "Rewrite exactly these lines so the finding is fixed with the smallest correct change. Keep the same "
         "indentation and behaviour otherwise. Reply with only the corrected lines in one fenced code block."
     )
     if feedback:
         prompt += "\n\nEarlier attempts did not work:\n" + "\n".join(feedback[-2:])
     try:
-        answer = model.generate(prompt, max_tokens=400)
+        answer = model.generate(prompt, max_tokens=400, temperature=RETRY_TEMPERATURES[min(attempt, len(RETRY_TEMPERATURES) - 1)])
     except Exception:                               # one unusable prompt must never abort the whole heal run
         return None, "model_error"
     m = re.search(r"```[a-zA-Z]*\n(.*?)```", answer, re.S)
@@ -913,6 +986,8 @@ class FindingsFixer:
                     ast.parse(new_text)
                 except (SyntaxError, ValueError):
                     return "invalid_answer", None, _unified(rel, text, new_text)      # a fix must never break the file
+                if _undefined_names(new_text) - _undefined_names(text):
+                    return "invalid_answer", None, _unified(rel, text, new_text)      # ...or use a name it never imported
             after = Counter(e.rule_id for e in detect_file_errors(rel, new_text.encode("utf-8"))[2]
                             if e.severity in ("error", "warning"))
             worse = [r for r in after if after[r] > counts.get(r, 0)]
@@ -927,8 +1002,8 @@ class FindingsFixer:
             if outcome == "accepted":
                 return FindingAttempt(number, rel, f["line"], f["rule_id"], source, outcome, diff), new_text
             last_outcome, last_source = outcome, source
-        for _ in range(tries):
-            new_lines, invalid = _model_edit(self.model, lines, i, f, file_type, feedback)
+        for attempt in range(tries):
+            new_lines, invalid = _model_edit(self.model, lines, i, f, file_type, feedback, attempt)
             source = f"model:{getattr(self.model, 'name', 'local')}"
             if invalid:
                 last_outcome, last_source = invalid, source

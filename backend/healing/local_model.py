@@ -20,6 +20,68 @@ from typing import List, Optional, Protocol, Sequence
 DEFAULT_MODEL_DIR = Path(os.environ.get("CODEGHOST_MODEL_DIR", Path(__file__).resolve().parents[2] / "models"))
 DEFAULT_MODEL_FILE = "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf"
 
+# Largest first. CodeGhost picks the biggest model that is present in the models folder and fits in free memory.
+MODEL_FILES = (
+    "qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+    "qwen2.5-coder-3b-instruct-q4_k_m.gguf",
+    "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+)
+
+
+def available_memory_bytes() -> Optional[int]:
+    """Free RAM in bytes, or None when it cannot be determined."""
+    try:
+        import psutil
+        return int(psutil.virtual_memory().available)
+    except Exception:
+        pass
+    try:
+        if os.name == "nt":
+            import ctypes
+
+            class _Mem(ctypes.Structure):
+                _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong), ("total", ctypes.c_ulonglong),
+                            ("avail", ctypes.c_ulonglong), ("tpf", ctypes.c_ulonglong), ("apf", ctypes.c_ulonglong),
+                            ("tv", ctypes.c_ulonglong), ("av", ctypes.c_ulonglong), ("ext", ctypes.c_ulonglong)]
+            m = _Mem()
+            m.length = ctypes.sizeof(_Mem)
+            ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))     # type: ignore[attr-defined]
+            return int(m.avail)
+        with open("/proc/meminfo", encoding="utf-8") as fh:
+            for line in fh:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) * 1024
+    except Exception:
+        pass
+    return None
+
+
+def resolve_model_path(model_dir: Optional[Path] = None, free_bytes: Optional[int] = None) -> Path:
+    """Which model file to load.
+
+    1. ``CODEGHOST_MODEL_PATH`` (also set by ``--model-path``) always wins.
+    2. Otherwise the largest model in the models folder that fits in free RAM (file size x 1.3 + 1.5 GB for context).
+       When free RAM cannot be read, models above 3B are skipped.
+    3. Otherwise the default 1.5B path (the caller reports it missing).
+    """
+    explicit = os.environ.get("CODEGHOST_MODEL_PATH")
+    if explicit:
+        return Path(explicit)
+    folder = model_dir or DEFAULT_MODEL_DIR
+    free = free_bytes if free_bytes is not None else available_memory_bytes()
+    for i, name in enumerate(MODEL_FILES):
+        path = folder / name
+        if not path.exists():
+            continue
+        if free is None:
+            if i == 0:
+                continue
+            return path
+        if path.stat().st_size * 1.3 + 1.5 * 2 ** 30 <= free or name == MODEL_FILES[-1]:
+            return path
+    return folder / DEFAULT_MODEL_FILE
+
+
 SYSTEM_PROMPT = (
     "You are CodeGhost, a careful Python repair assistant. You fix the root cause of a failing test "
     "with the smallest correct change. You never delete or weaken tests, never special-case test "
@@ -43,7 +105,7 @@ class LlamaCppModel:
             from llama_cpp import Llama
         except ImportError as exc:  # pragma: no cover - depends on optional install
             raise RuntimeError("llama-cpp-python is not installed: pip install llama-cpp-python") from exc
-        path = Path(model_path or DEFAULT_MODEL_DIR / DEFAULT_MODEL_FILE)
+        path = Path(model_path) if model_path else resolve_model_path()
         if not path.exists():
             raise FileNotFoundError(f"model weights not found at {path}; run scripts/download_model.py")
         self.name = path.stem
