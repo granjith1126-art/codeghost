@@ -24,6 +24,7 @@ from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 import yaml
 
+from backend.analysis import java_taint
 from backend.analysis.taint import PATTERN_TWIN, find_taint_flows, is_constant_expr
 from backend.ingestion.ast_parser import ASTParserManager
 from backend.models.schemas import CodeUnitType
@@ -695,7 +696,7 @@ def _check_tree_sitter_code(
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "runtime", "LITERAL_ZERO_DIVISION", "Division by literal zero throws ArithmeticException.", _line_snippet(lines, idx)))
             if re.search(r'"\s*(?:SELECT|INSERT|UPDATE|DELETE)\b[^"]*"\s*\+\s*[A-Za-z_]', line, re.IGNORECASE):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_SQL_INJECTION", "SQL query constructed via string concatenation instead of parameterized PreparedStatement (CWE-89).", _line_snippet(lines, idx)))
-            if ("Paths.get(" in line or "new File(" in line) and "+" in line:
+            if re.search(r"(?:Paths\.get|new\s+(?:java\.io\.)?File)\s*\([^()]*\+", line):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_PATH_TRAVERSAL", "Filesystem path built via string concatenation without canonical path confinement (CWE-22).", _line_snippet(lines, idx)))
             if re.search(r'return\s+"<[A-Za-z][^>]*>[^"]*"\s*\+\s*[A-Za-z_]', line) and not _HTML_ESCAPED.search(line):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_XSS_RAW_HTML", "Unescaped variable concatenated directly into HTML response (CWE-79).", _line_snippet(lines, idx)))
@@ -745,6 +746,8 @@ def _check_tree_sitter_code(
                     errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_MISSING_AUTH", "Admin endpoint has no authentication or authorization check (CWE-862).", _line_snippet(lines, idx)))
             if re.search(r"System\.getenv\(\s*\)", line) or "System.getProperties(" in line or "getStackTrace()" in line:
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "security", "JAVA_INFO_DISCLOSURE", "Sensitive runtime environment, properties, or stack trace exposed in response (CWE-200/209).", _line_snippet(lines, idx)))
+
+        _java_dataflow(rel_path, file_type, text, lines, errors)
 
     elif file_type == "go" and not is_test:
         for idx, line in enumerate(lines, 1):
@@ -1376,6 +1379,53 @@ def extract_polyglot_functions(
     return rows
 
 
+_JAVA_PROPS: Dict[str, str] = {}
+_JAVA_INDEX: Optional["java_taint.RepoIndex"] = None
+_JAVA_TAINT_LEGACY = {"JAVA_SQL_INJECTION", "JAVA_COMMAND_EXEC", "JAVA_PATH_TRAVERSAL", "JAVA_XSS_RAW_HTML"}
+_JAVA_TAINT_SEVERITY = {"JAVA_INSECURE_RANDOMNESS": "warning", "JAVA_INSECURE_COOKIE": "warning"}
+_JAVA_INDEX_MAX_CHARS = 40_000_000
+_JAVA_REQUEST_API = re.compile(r"HttpServletRequest|ServletRequest|@RequestParam|@PathVariable|@RequestBody|@RequestMapping|@GetMapping|@PostMapping")
+
+
+def _prepare_java_context(repo: Path) -> None:
+    """Read the repository's .properties files (so getProperty("hashAlg1", ...) resolves to its real value) and index the
+    methods of its Java files (so a call to a helper in another file can be followed)."""
+    global _JAVA_PROPS, _JAVA_INDEX
+    props, java = [], []
+    for root, dirs, names in os.walk(repo):
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_SCAN_DIRS)
+        for name in sorted(names):
+            if name.endswith((".properties", ".java")):
+                path = Path(root) / name
+                try:
+                    if path.stat().st_size > 300_000:
+                        continue
+                    text = path.read_text(encoding="utf-8", errors="replace")
+                except OSError:
+                    continue
+                (props if name.endswith(".properties") else java).append((path.relative_to(repo).as_posix(), text))
+    _JAVA_PROPS = java_taint.load_properties(props)
+    _JAVA_INDEX = None
+    if java and sum(len(t) for _, t in java) <= _JAVA_INDEX_MAX_CHARS:
+        _JAVA_INDEX = java_taint.RepoIndex(_JAVA_PROPS)
+        for rel, text in java:
+            _JAVA_INDEX.add(rel, text)
+
+
+def _java_dataflow(rel_path: str, file_type: str, text: str, lines: List[str], errors: List["FileErrorRecord"]) -> None:
+    """Follow request data to SQL/command/file/response sinks. Where the file takes HTTP input, this replaces the
+    pattern-only guesses for the same classes of bug, which cannot tell a constant from user input."""
+    hits, saw_request = java_taint.analyze(text, _JAVA_PROPS, _JAVA_INDEX, rel_path)
+    if saw_request or _JAVA_REQUEST_API.search(text):
+        errors[:] = [e for e in errors if e.rule_id not in _JAVA_TAINT_LEGACY]
+    have = {(e.line, e.rule_id) for e in errors}
+    for line, rule in hits:
+        if (line, rule) in have:
+            continue
+        errors.append(FileErrorRecord(rel_path, file_type, line, 1, _JAVA_TAINT_SEVERITY.get(rule, "error"), "security", rule,
+                                      java_taint.MESSAGES[rule], _line_snippet(lines, line)))
+
+
 def scan_repository_all_files(
     repo: Path,
     skip_polyglot_languages: Optional[Set[str]] = None,
@@ -1383,6 +1433,7 @@ def scan_repository_all_files(
 ) -> RepoScanReport:
     """Walk every file in ``repo``, classify file types, identify errors, and extract polyglot functions."""
     repo = Path(repo).resolve()
+    _prepare_java_context(repo)
     ast_mgr = ASTParserManager()
     file_types: Counter = Counter()
     errors_by_type: Counter = Counter()

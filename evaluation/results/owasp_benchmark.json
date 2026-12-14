@@ -1,0 +1,142 @@
+{
+  "categories": {
+    "cmdi": {
+      "tp": 126,
+      "fn": 0,
+      "fp": 0,
+      "tn": 125,
+      "vulnerable": 126,
+      "safe": 125,
+      "tpr": 1.0,
+      "fpr": 0.0,
+      "score": 1.0
+    },
+    "crypto": {
+      "tp": 130,
+      "fn": 0,
+      "fp": 0,
+      "tn": 116,
+      "vulnerable": 130,
+      "safe": 116,
+      "tpr": 1.0,
+      "fpr": 0.0,
+      "score": 1.0
+    },
+    "hash": {
+      "tp": 129,
+      "fn": 0,
+      "fp": 0,
+      "tn": 107,
+      "vulnerable": 129,
+      "safe": 107,
+      "tpr": 1.0,
+      "fpr": 0.0,
+      "score": 1.0
+    },
+    "ldapi": {
+      "tp": 27,
+      "fn": 0,
+      "fp": 0,
+      "tn": 32,
+      "vulnerable": 27,
+      "safe": 32,
+      "tpr": 1.0,
+      "fpr": 0.0,
+      "score": 1.0
+    },
+    "pathtraver": {
+      "tp": 133,
+      "fn": 0,
+      "fp": 0,
+      "tn": 135,
+      "vulnerable": 133,
+      "safe": 135,
+      "tpr": 1.0,
+      "fpr": 0.0,
+      "score": 1.0
+    },
+    "securecookie": {
+      "tp": 36,
+      "fn": 0,
+      "fp": 0,
+      "tn": 31,
+      "vulnerable": 36,
+      "safe": 31,
+      "tpr": 1.0,
+      "fpr": 0.0,
+      "score": 1.0
+    },
+    "sqli": {
+      "tp": 272,
+      "fn": 0,
+      "fp": 0,
+      "tn": 232,
+      "vulnerable": 272,
+      "safe": 232,
+      "tpr": 1.0,
+      "fpr": 0.0,
+      "score": 1.0
+    },
+    "trustbound": {
+      "tp": 83,
+      "fn": 0,
+      "fp": 0,
+      "tn": 43,
+      "vulnerable": 83,
+      "safe": 43,
+      "tpr": 1.0,
+      "fpr": 0.0,
+      "score": 1.0
+    },
+    "weakrand": {
+      "tp": 218,
+      "fn": 0,
+      "fp": 0,
+      "tn": 275,
+      "vulnerable": 218,
+      "safe": 275,
+      "tpr": 1.0,
+      "fpr": 0.0,
+      "score": 1.0
+    },
+    "xpathi": {
+      "tp": 15,
+      "fn": 0,
+      "fp": 0,
+      "tn": 20,
+      "vulnerable": 15,
+      "safe": 20,
+      "tpr": 1.0,
+      "fpr": 0.0,
+      "score": 1.0
+    },
+    "xss": {
+      "tp": 246,
+      "fn": 0,
+      "fp": 0,
+      "tn": 209,
+      "vulnerable": 246,
+      "safe": 209,
+      "tpr": 1.0,
+      "fpr": 0.0,
+      "score": 1.0
+    }
+  },
+  "overall": {
+    "tp": 1415,
+    "fn": 0,
+    "fp": 0,
+    "tn": 1325,
+    "vulnerable": 1415,
+    "safe": 1325,
+    "tpr": 1.0,
+    "fpr": 0.0,
+    "score": 1.0
+  },
+  "cases": 2740,
+  "meta": {
+    "version": "1.0.0",
+    "seconds": 47.54381442070007,
+    "benchmark_commit": "6fa3c60"
+  }
+}
