@@ -1,0 +1,17 @@
+# Use in another repository's .pre-commit-config.yaml:
+#
+#   repos:
+#     - repo: https://github.com/granjith1126-art/codeghost
+#       rev: v1.0.0
+#       hooks:
+#         - id: codeghost
+#
+# Blocks the commit when a changed file has an error-level finding. It only reports, it never edits your files.
+- id: codeghost
+  name: CodeGhost
+  description: Scan the staged files for bugs, secrets and risky config (offline, no external AI).
+  entry: codeghost-hook
+  language: python
+  pass_filenames: true
+  require_serial: true
+  stages: [pre-commit]

@@ -1,10 +1,11 @@
-.git
-**/node_modules
 **/__pycache__
+**/node_modules
+*.gguf
+.git
+.venv
+backend/data/web
 frontend/dist
 frontend/dist-demo
-backend/data/web
+frontend/node_modules
 models
 reports/java_bug_hunt
-.venv
-*.gguf

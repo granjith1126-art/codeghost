@@ -89,3 +89,21 @@ jobs:
           echo "before=${{ steps.cg.outputs.findings-before }} fixed=${{ steps.cg.outputs.findings-fixed }} remaining=${{ steps.cg.outputs.findings-remaining }}"
           test "${{ steps.cg.outputs.findings-before }}" = "2"
           if [ "${{ matrix.model }}" != "none" ]; then test "${{ steps.cg.outputs.findings-fixed }}" -ge 1; fi
+  package:                  # pip install from a built wheel, the pre-commit hook and the command line image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install build && python -m build
+      - name: Install the wheel into a clean environment
+        run: |
+          python -m venv "$RUNNER_TEMP/v" && "$RUNNER_TEMP/v/bin/pip" install -q dist/*.whl
+          cd "$RUNNER_TEMP" && "$RUNNER_TEMP/v/bin/codeghost" --version && "$RUNNER_TEMP/v/bin/codeghost" doctor || true
+          mkdir "$RUNNER_TEMP/p" && cd "$RUNNER_TEMP/p" && printf 'KEY = "AKIA%s"\n' IOSFODNN7EXAMPLE > a.py
+          if "$RUNNER_TEMP/v/bin/codeghost-hook" a.py; then echo "hook should have failed"; exit 1; fi
+      - name: Command line image
+        run: |
+          docker build -f Dockerfile.cli -t codeghost-cli .
+          docker run --rm codeghost-cli --version
+          docker run --rm -v "$PWD:/repo" codeghost-cli scan /repo --out /tmp/out --quiet
