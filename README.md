@@ -142,3 +142,7 @@ python -m pytest tests -q
 python scripts/run_risk_benchmark.py --repos-dir ../clones   # ~5 min with 10 full clones
 cd frontend && npm run dev         # UI with hot reload (proxies /api to :8000)
 ```
+
+## License
+
+MIT, see [LICENSE](LICENSE). The default repair model (Qwen2.5-Coder) is Apache-2.0 and is downloaded separately.
