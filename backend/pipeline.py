@@ -17,7 +17,7 @@ import subprocess
 import tempfile
 import time
 import zipfile
-from dataclasses import asdict, dataclass, field
+from dataclasses import replace, asdict, dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
@@ -61,6 +61,7 @@ class FixRun:
     applied_in_place: bool = False
     suppressed: Dict[str, int] = field(default_factory=dict)      # findings hidden by config, comments or the baseline
     baseline_written: str = ""
+    tests_gate: Dict = field(default_factory=dict)              # result of --verify-tests
     fixes: List[Dict] = field(default_factory=list)              # every verified fix with its confidence and explanation
 
     def to_dict(self) -> Dict:
@@ -170,6 +171,9 @@ def run_fix(
     update_baseline: bool = False,
     min_severity: Optional[str] = None,
     candidates: int = 3,
+    verify_tests: bool = False,
+    sandbox: str = "none",
+    install_deps: bool = False,
     log: Callable[[str], None] = lambda msg: None,
 ) -> FixRun:
     """Scan ``target`` (URL, ``owner/repo`` or folder) and fix what can be fixed.
@@ -269,7 +273,21 @@ def run_fix(
 
             log("Fixing findings")
             fx = FindingsFixer(model, on_progress=progress, candidates=candidates).fix(base, todo)
-            changed = {**test_changed, **fx.changed_files}
+            fixed_files = fx.changed_files
+            if verify_tests and fixed_files:
+                from backend.healing.test_gate import gate_changes
+                fixed_files, gate = gate_changes(repo, fixed_files, sandbox=sandbox, install_deps=install_deps, log=log)
+                run.tests_gate = gate.to_dict()
+                if gate.reverted:
+                    log(f"Tests: undid the fixes in {len(gate.reverted)} file(s) that broke passing tests")
+                elif gate.status == "skipped":
+                    log(f"Tests: {gate.note}")
+                else:
+                    log("Tests: all previously passing tests still pass with the fixes")
+                undone = {r["file_path"] for r in gate.reverted}
+                fx.attempts = [a for a in fx.attempts if not (a.outcome == "accepted" and a.file_path in undone)] + \
+                    [replace(a, outcome="reverted_by_tests") for a in fx.attempts if a.outcome == "accepted" and a.file_path in undone]
+            changed = {**test_changed, **fixed_files}
             attempts = fx.attempts
             run.fixes = sorted(
                 ({"file_path": a.file_path, "line": a.line, "rule_id": a.rule_id, "source": a.source,
