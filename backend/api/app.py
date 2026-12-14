@@ -304,5 +304,7 @@ if DIST.exists():
     def spa(path: str):
         candidate = (DIST / path).resolve()
         if path and candidate.is_file() and DIST in candidate.parents:
-            return FileResponse(candidate)
-        return FileResponse(DIST / "index.html")
+            return FileResponse(candidate, headers={"Cache-Control": "no-cache"})
+        # Never let a browser keep an old index.html: it points at the JS bundle, so a stale
+        # copy would keep showing an older UI after an update.
+        return FileResponse(DIST / "index.html", headers={"Cache-Control": "no-cache"})
