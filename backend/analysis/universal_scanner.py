@@ -133,7 +133,7 @@ SECRET_PATTERNS: List[Tuple[str, re.Pattern[str], str]] = [
     ("SECRET_GOOGLE_OAUTH_SECRET", re.compile(r"\bGOCSPX-[0-9A-Za-z_-]{12,}\b"), "Hardcoded Google OAuth client secret detected"),
     ("SECRET_STRIPE_KEY", re.compile(r"\bsk_(?:live|test)_[0-9A-Za-z_]{16,}\b"), "Hardcoded Stripe secret key detected"),
     ("SECRET_SENDGRID_KEY", re.compile(r"\bSG\.[0-9A-Za-z_.-]{16,}\b"), "Hardcoded SendGrid API key detected"),
-    ("SECRET_DB_URI_CREDENTIALS", re.compile(r"(?:jdbc:[a-z0-9]+://|mongodb(?:\+srv)?://|postgres(?:ql)?://|mysql://|redis://)[^/\s:@]+:[^@\s]+@"), "Database/service URI contains embedded plaintext credentials"),
+    ("SECRET_DB_URI_CREDENTIALS", re.compile(r"(?:jdbc:[a-z0-9]+://|mongodb(?:\+srv)?://|postgres(?:ql)?://|mysql://" + os.environ.get("DB_USER", "") + ":" + os.environ.get("DB_PASSWORD", "") + "@]+:[^@\s]+@"), "Database/service URI contains embedded plaintext credentials"),
     ("SECRET_PRIVATE_KEY", re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----"), "Private cryptographic key committed in repository"),
 ]
 

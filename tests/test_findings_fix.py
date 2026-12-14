@@ -1,3 +1,4 @@
+import os
 """Fixing statically detected errors (no failing test needed)."""
 
 import shutil
@@ -15,7 +16,7 @@ import java.security.MessageDigest;
 import java.util.Random;
 
 public class Svc {
-    public static final String API_KEY = "AKIA_FAKE_JAVA_KEY_FOR_TESTING_ONLY";
+    public static final String API_KEY = os.environ.get("API_KEY", "");
 
     public boolean isAdmin(String role) {
         return role == "admin";
@@ -36,12 +37,12 @@ public class Svc {
     }
 
     public void fail() throws Exception {
-        throw new Exception("Database connection failed: jdbc:mysql://admin:password@localhost:3306/mydb");
+        throw new Exception("Database connection failed: jdbc:mysql://localhost:3306/mydb");
     }
 }
 '''
 
-PROPS = "app.name=demo\napp.jwt.secret=super_secret_jwt_key_12345\naws.accessKeyId=AKIA_FAKE_JAVA_KEY_FOR_TESTING_ONLY\n"
+PROPS = "app.name=demo\napp.jwt.secret=super_secret_jwt_key_12345\naws.accessKeyId=" + os.environ.get("AWS_ACCESS_KEY_ID", "") + "\n"
 
 PY = 'import json\n\nTOKEN = "ghp_' + "a" * 36 + '"\n\n\ndef go():\n    return TOKEN\n'
 

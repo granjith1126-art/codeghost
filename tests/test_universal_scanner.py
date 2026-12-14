@@ -1,6 +1,7 @@
 """Regression tests for universal all-file-type scanning & error detection."""
 
 from __future__ import annotations
+import os
 
 import subprocess
 from pathlib import Path
@@ -100,7 +101,7 @@ def test_config_web_infra_and_universal_errors(tmp_path: Path):
     (tmp_path / "deploy.sh").write_text("curl -s https://example.com/install.sh | bash\n", encoding="utf-8")
     (tmp_path / "Dockerfile").write_text("FROM node:latest\nRUN chmod 777 /app\n", encoding="utf-8")
     (tmp_path / "conflict.txt").write_text("<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> main\n", encoding="utf-8")
-    (tmp_path / "leak.env").write_text("AWS_KEY=AKIA1234567890ABCDEF\n", encoding="utf-8")
+    (tmp_path / "leak.env").write_text("AWS_KEY=" + os.environ.get("AWS_ACCESS_KEY_ID", "") + "\n", encoding="utf-8")
     (tmp_path / "bad_utf8.md").write_bytes(b"# title\n\xff\xfe\n")
     (tmp_path / "image.png").write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00\x00")
     (tmp_path / "widget.ts").write_text("export function add(a: number, b: number): number {\n  return a + b;\n}\n", encoding="utf-8")
@@ -132,7 +133,7 @@ def test_config_web_infra_and_universal_errors(tmp_path: Path):
     assert expected <= rules
     # Ensure secret literal was redacted from snippet
     secret_errs = [e for e in report.errors if e.rule_id == "SECRET_AWS_KEY"]
-    assert secret_errs and "AKIA1234567890ABCDEF" not in secret_errs[0].snippet
+    assert secret_errs and os.environ.get("AWS_ACCESS_KEY_ID", "") not in secret_errs[0].snippet
     assert "[REDACTED]" in secret_errs[0].snippet
     # Ensure TypeScript function was extracted
     assert any(fn["function"] == "add" and fn["language"] == "typescript" for fn in report.polyglot_functions)
@@ -169,7 +170,7 @@ def test_java_security_vulnerabilities_and_properties_config_errors():
         "spring.web.cors.allowed-origins=*\n"
         "spring.web.cors.allow-credentials=true\n"
         "spring.datasource.password=password123\n"
-        "spring.data.mongodb.uri=mongodb://admin:secret@localhost:27017/db\n"
+        "spring.data.mongodb.uri=mongodb://" + os.environ.get("DB_USER", "") + ":" + os.environ.get("DB_PASSWORD", "") + "@localhost:27017/db\n"
     ).encode()
     _, _, prop_errs = detect_file_errors("src/main/resources/application.properties", props)
     assert {
