@@ -128,6 +128,20 @@ steps:
 - The model runs on the GitHub runner (downloaded once, cached); nothing is sent to an AI service. `model: none` uses the built-in rules only.
 - Outputs: `findings-before`, `findings-fixed`, `findings-remaining`, `pull-request`. Set `fail-on-findings: true` to make a job fail when findings remain.
 
+## Configuration, suppression and baseline
+
+Put a `.codeghost.yml` in the repository root (every key is optional):
+
+```yaml
+ignore_paths: ["tests/fixtures/**", "vendor/**", "*.min.js"]
+ignore_rules: [UNGUARDED_DIVISION]
+min_severity: warning        # info (default) | warning | error
+baseline: .codeghost-baseline.json
+```
+
+- **Inline:** `# codeghost:ignore RULE_ID` (or `// codeghost:ignore`) on the flagged line or the line above hides it. `codeghost:ignore-file` in the first 5 lines skips the file.
+- **Baseline:** `python codeghost.py scan . --update-baseline` records every current finding. Later runs show only new ones. A finding is remembered by its file, rule and line text, not its line number, so moving code does not bring it back.
+
 ## How it works
 
 ```

@@ -32,6 +32,9 @@ def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--ref", help="Branch, tag or commit to check out")
     p.add_argument("--full-history", action="store_true", help="Clone the full history instead of only the latest commit")
     p.add_argument("--quiet", action="store_true", help="No progress messages")
+    p.add_argument("--baseline", help="JSON file of known findings to hide (default: .codeghost-baseline.json in the repo)")
+    p.add_argument("--update-baseline", action="store_true", help="record every current finding as known, so later runs show only new ones")
+    p.add_argument("--min-severity", choices=["info", "warning", "error"], help="hide findings below this level")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -85,7 +88,8 @@ def cmd_fix(args: argparse.Namespace, scan_only: bool = False) -> int:
             args.target, args.out, in_place=getattr(args, "in_place", False), scan_only=scan_only,
             use_model=not getattr(args, "no_model", False), run_tests=getattr(args, "run_tests", False),
             token=args.token, full_history=args.full_history, ref=args.ref,
-            write_tree=not getattr(args, "no_folder", False), log=log,
+            write_tree=not getattr(args, "no_folder", False), baseline=args.baseline,
+            update_baseline=args.update_baseline, min_severity=args.min_severity, log=log,
         )
     except PipelineError as exc:
         print(f"codeghost: {exc}", file=sys.stderr)
