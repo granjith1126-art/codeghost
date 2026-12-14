@@ -7,6 +7,7 @@ const ICONS: Record<string, ReactNode> = {
   overview: <><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></>,
   functions: <path d="M8 6 2 12l6 6M16 6l6 6-6 6" />,
   heal: <path d="M12 21s-7-4.4-9.3-9A5 5 0 0 1 12 6a5 5 0 0 1 9.3 6c-2.3 4.6-9.3 9-9.3 9z" />,
+  history: <path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 8v5l3 2" />,
   new: <path d="M12 5v14M5 12h14" />,
 }
 
@@ -17,16 +18,17 @@ export default function Shell({ scan, children }: { scan?: Scan; children: React
         ['overview', 'Overview', `/scans/${scan.id}`],
         ['functions', 'Functions', `/scans/${scan.id}#functions`],
         ['heal', 'Self-heal', `/scans/${scan.id}#heal`],
+        ['history', 'History', '/history'],
         ['new', 'New scan', '/'],
       ]
-    : [['new', 'New scan', '/']]
+    : [['history', 'History', '/history'], ['new', 'New scan', '/']]
   return (
     <div className="flex min-h-screen flex-wrap">
       <aside className="flex w-full flex-col gap-3 border-b border-[#1e1e2e] bg-ink-2 px-4 py-4 sm:w-auto sm:max-w-[260px] sm:flex-[1_1_240px] sm:gap-7 sm:border-r sm:border-b-0 sm:py-6">
         <div className="px-2"><Brand /></div>
         <nav aria-label="Repository" className="flex flex-row flex-wrap gap-1 text-[15px] sm:flex-col">
           {items.map(([key, label, href]) => {
-            const active = key === 'overview' && pathname === href
+            const active = (key === 'overview' || key === 'history') && pathname === href
             return (
               <Link key={key} to={href} aria-current={active ? 'page' : undefined}
                     className={`flex items-center gap-3 rounded-[10px] px-3 py-2.5 ${active ? 'bg-lime/10 font-semibold !text-lime' : '!text-muted hover:bg-white/[0.03] hover:!text-fg'}`}>

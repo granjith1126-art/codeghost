@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { DEMO, api, apiUrl, type Heal } from '../api'
+import { DEMO, api, apiUrl, type Fix, type Heal } from '../api'
 import Diff from './Diff'
 import { ErrorNote, Spinner } from './ui'
 
@@ -21,6 +21,27 @@ export default function HealPanel({ scanId, initial, focusFunction }: { scanId: 
     setError('')
     try { setHeal(await api.startHeal(scanId)) } catch (e) { setError((e as Error).message) }
   }
+
+  const [fixes, setFixes] = useState<Fix[]>([])
+  const [picked, setPicked] = useState<Set<number>>(new Set())
+  const [skipped, setSkipped] = useState<number[]>([])
+  const done = heal && !['running', 'not_started', 'error'].includes(heal.status)
+
+  useEffect(() => {
+    if (!done || DEMO) return
+    api.fixes(scanId).then(({ fixes }) => {
+      setFixes(fixes)
+      setPicked(new Set(fixes.filter((f) => f.confidence >= 0.5).map((f) => f.id)))
+    }).catch(() => {})
+  }, [done, heal?.summary, scanId])
+
+  useEffect(() => {
+    if (fixes.length === 0) return
+    api.preview(scanId, [...picked]).then((p) => setSkipped(p.skipped)).catch(() => {})
+  }, [picked, fixes, scanId])
+
+  const toggle = (id: number) => setPicked((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n })
+  const idsQuery = [...picked].sort((a, b) => a - b).join(',')
 
   const attempts = (heal?.attempts ?? []).filter((a) => !focusFunction || a.function === focusFunction)
   return (
@@ -76,6 +97,43 @@ export default function HealPanel({ scanId, initial, focusFunction }: { scanId: 
                   </li>
                 ))}
               </ol>
+            )}
+            {fixes.length > 0 && (
+              <div className="flex flex-col gap-3 rounded-xl border border-line bg-card px-4 py-4">
+                <div className="flex flex-wrap items-center gap-3">
+                  <h3 className="m-0 font-display text-lg">Review each fix</h3>
+                  <span className="text-sm text-dim">{picked.size} of {fixes.length} selected</span>
+                  <button type="button" onClick={() => setPicked(new Set(fixes.map((f) => f.id)))} className="text-sm text-fg-2 underline">Select all</button>
+                  <button type="button" onClick={() => setPicked(new Set())} className="text-sm text-fg-2 underline">Select none</button>
+                </div>
+                <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                  {fixes.map((f) => (
+                    <li key={f.id} className="rounded-lg border border-line bg-ink-2 px-3 py-2">
+                      <label className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                        <input type="checkbox" checked={picked.has(f.id)} onChange={() => toggle(f.id)} />
+                        <span className="font-mono text-fg-2">{f.file_path}:{f.line}</span>
+                        <span className="font-semibold">{f.rule_id}</span>
+                        <span className="text-faint">{f.source}</span>
+                        <span className={`ml-auto font-semibold ${f.confidence >= 0.8 ? 'text-lime' : f.confidence >= 0.5 ? 'text-mid' : 'text-high-2'}`}>
+                          {Math.round(f.confidence * 100)}% confident
+                        </span>
+                      </label>
+                      {f.explanation && <p className="m-0 mt-1 text-sm text-dim">{f.explanation}</p>}
+                      {skipped.includes(f.id) && (
+                        <p className="m-0 mt-1 text-sm text-high-2">Cannot be applied without a fix you left out; it will be skipped.</p>
+                      )}
+                      <details className="mt-2">
+                        <summary className="cursor-pointer text-sm text-fg-2">Show change</summary>
+                        <div className="mt-2 overflow-hidden rounded-lg border border-line"><Diff text={f.diff} /></div>
+                      </details>
+                    </li>
+                  ))}
+                </ul>
+                <div className="flex flex-wrap items-center gap-3 text-sm">
+                  <a href={apiUrl(`/api/scans/${scanId}/heal/download?ids=${idsQuery}`)} className="rounded-lg bg-lime px-3.5 py-2 font-bold text-ink hover:bg-lime-2">Download selected (.zip)</a>
+                  <a href={apiUrl(`/api/scans/${scanId}/heal/patch?ids=${idsQuery}`)} className="rounded-lg border border-line px-3.5 py-2 font-semibold text-fg-2 hover:text-fg">Download selected patch</a>
+                </div>
+              </div>
             )}
             {heal.diff && !DEMO && heal.files_changed != null ? (
               <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-card px-4 py-3 text-sm">

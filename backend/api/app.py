@@ -251,23 +251,79 @@ def _fix_dir(scan_id: str) -> Path:
     return d
 
 
+def _ids(ids: str) -> list:
+    try:
+        return [int(x) for x in ids.split(",") if x.strip()]
+    except ValueError:
+        raise HTTPException(400, "ids must be comma-separated numbers")
+
+
+@app.get("/api/history")
+def scan_history():
+    """Finished scans grouped by repository with what is new / resolved between consecutive scans."""
+    if MULTI_USER and os.environ.get("CODEGHOST_SHOW_RECENT") != "1":
+        return []
+    return svc().history()
+
+
+@app.get("/api/scans/{scan_id}/heal/fixes")
+def heal_fixes(scan_id: str):
+    """Every verified fix on its own (with its diff, confidence and explanation) so each can be accepted or rejected."""
+    try:
+        return svc().fix_list(scan_id)
+    except KeyError:
+        raise HTTPException(404, "scan not found")
+
+
+class Selection(BaseModel):
+    ids: list[int]
+
+
+@app.post("/api/scans/{scan_id}/heal/preview")
+def heal_preview(scan_id: str, sel: Selection):
+    """The patch you would get from exactly these fixes, and which of them cannot be applied without a rejected neighbour."""
+    from backend.api.export import build_patch
+    try:
+        rev, changed, skipped = svc().selected_changes(scan_id, sel.ids)
+        return {"files_changed": len(changed), "skipped": skipped, "diff": build_patch(svc().clone_dir(svc().get(scan_id)), changed, rev)}
+    except KeyError:
+        raise HTTPException(404, "scan not found")
+    except ScanError as exc:
+        raise HTTPException(409, str(exc))
+
+
 @app.get("/api/scans/{scan_id}/heal/patch")
-def download_patch(scan_id: str):
-    """Unified diff of every verified fix: ``git apply codeghost-fixes.patch`` in a checkout of the repository."""
+def download_patch(scan_id: str, ids: str | None = None):
+    """Unified diff of every verified fix (or of ``ids`` only): ``git apply codeghost-fixes.patch`` in a checkout."""
     d = _fix_dir(scan_id)
+    if ids is not None:
+        from backend.api.export import build_patch
+        try:
+            rev, changed, _ = svc().selected_changes(scan_id, _ids(ids))
+        except ScanError as exc:
+            raise HTTPException(409, str(exc))
+        patch = build_patch(svc().clone_dir(svc().get(scan_id)), changed, rev)
+        return PlainTextResponse(patch, media_type="text/x-diff", headers={"Content-Disposition": 'attachment; filename="codeghost-fixes.patch"'})
     return PlainTextResponse((d / "codeghost-fixes.patch").read_text(encoding="utf-8"), media_type="text/x-diff",
                              headers={"Content-Disposition": 'attachment; filename="codeghost-fixes.patch"'})
 
 
 @app.get("/api/scans/{scan_id}/heal/download")
-def download_fixed_repo(scan_id: str):
-    """The whole repository with the verified fixes applied, as a zip (one top-level folder)."""
+def download_fixed_repo(scan_id: str, ids: str | None = None):
+    """The whole repository with the verified fixes (or only ``ids``) applied, as a zip (one top-level folder)."""
     from backend.api.export import load_fix_meta, write_fixed_zip
     d = _fix_dir(scan_id)
     scan = svc().get(scan_id)
     name = scan.name.replace("/", "__") + "-fixed"
     dest = d / f"{name}.zip"
-    rev, changed = load_fix_meta(d)
+    if ids is not None:
+        try:
+            rev, changed, _ = svc().selected_changes(scan_id, _ids(ids))
+        except ScanError as exc:
+            raise HTTPException(409, str(exc))
+        dest = d / f"{name}-selected.zip"
+    else:
+        rev, changed = load_fix_meta(d)
     write_fixed_zip(svc().clone_dir(scan), changed, dest, scan.name.split("/")[-1], rev)
     return FileResponse(dest, media_type="application/zip", filename=f"{name}.zip")
 
