@@ -135,6 +135,16 @@ SECRET_PATTERNS: List[Tuple[str, re.Pattern[str], str]] = [
     ("SECRET_STRIPE_KEY", re.compile(r"\bsk_(?:live|test)_[0-9A-Za-z_]{16,}\b"), "Hardcoded Stripe secret key detected"),
     ("SECRET_SENDGRID_KEY", re.compile(r"\bSG\.[0-9A-Za-z_.-]{16,}\b"), "Hardcoded SendGrid API key detected"),
     ("SECRET_DB_URI_CREDENTIALS", re.compile(r"(?:jdbc:[a-z0-9]+://|mongodb(?:\+srv)?://|postgres(?:ql)?://|mysql://|redis://)[^/\s:@]+:[^@\s]+@"), "Database/service URI contains embedded plaintext credentials"),
+    ("SECRET_SLACK_TOKEN", re.compile(r"\bxox[abprs]-[0-9A-Za-z-]{10,}\b"), "Hardcoded Slack token detected"),
+    ("SECRET_SLACK_WEBHOOK", re.compile(r"https://hooks\.slack\.com/services/T[A-Z0-9]+/B[A-Z0-9]+/[A-Za-z0-9]{16,}"), "Hardcoded Slack webhook URL detected"),
+    ("SECRET_DISCORD_WEBHOOK", re.compile(r"https://discord(?:app)?\.com/api/webhooks/\d+/[A-Za-z0-9_-]{30,}"), "Hardcoded Discord webhook URL detected"),
+    ("SECRET_JWT", re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b"), "Hardcoded JSON Web Token detected"),
+    ("SECRET_NPM_TOKEN", re.compile(r"\bnpm_[A-Za-z0-9]{36}\b"), "Hardcoded npm access token detected"),
+    ("SECRET_PYPI_TOKEN", re.compile(r"\bpypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{40,}"), "Hardcoded PyPI upload token detected"),
+    ("SECRET_GITLAB_TOKEN", re.compile(r"\bglpat-[A-Za-z0-9_-]{20}\b"), "Hardcoded GitLab token detected"),
+    ("SECRET_HUGGINGFACE_TOKEN", re.compile(r"\bhf_[A-Za-z0-9]{34,}\b"), "Hardcoded Hugging Face token detected"),
+    ("SECRET_AZURE_STORAGE_KEY", re.compile(r"AccountKey=[A-Za-z0-9+/=]{40,}"), "Hardcoded Azure storage account key detected"),
+    ("SECRET_TWILIO_KEY", re.compile(r"\bSK[0-9a-f]{32}\b"), "Hardcoded Twilio API key detected"),
     ("SECRET_PRIVATE_KEY", re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----"), "Private cryptographic key committed in repository"),
 ]
 
@@ -372,6 +382,19 @@ def _check_universal_text(rel_path: str, file_type: str, raw: bytes, errors: Lis
                         redacted,
                     )
                 )
+        if not any(e.line == idx and e.rule_id.startswith("SECRET_") for e in errors) and not _is_vendored_or_minified(rel_path, lines[:200]) \
+                and Path(rel_path).name.lower() not in LOCKFILE_NAMES:
+            from backend.analysis import secrets as _secrets
+            test_file = _is_test_path(rel_path)
+            for hit in _secrets.find_in_line(line, file_type):
+                if hit.rule_id == "SECRET_HARDCODED_CREDENTIAL":
+                    msg = f"Hardcoded credential assigned to '{hit.key}' (CWE-798): keep it out of the source and read it from the environment or a secret store."
+                    severity = "info" if test_file else "error"
+                else:
+                    msg = "A long random-looking string literal: if it is a key or token it must not be committed (CWE-798)."
+                    severity = "info" if test_file else "warning"
+                errors.append(FileErrorRecord(rel_path, file_type, idx, hit.column, severity, "security", hit.rule_id, msg,
+                                              line.replace(hit.value, _secrets.redact(hit.value)).strip()[:160]))
     return text
 
 

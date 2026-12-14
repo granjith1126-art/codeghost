@@ -154,6 +154,19 @@ baseline: .codeghost-baseline.json
 - **Inline:** `# codeghost:ignore RULE_ID` (or `// codeghost:ignore`) on the flagged line or the line above hides it. `codeghost:ignore-file` in the first 5 lines skips the file.
 - **Baseline:** `python codeghost.py scan . --update-baseline` records every current finding. Later runs show only new ones. A finding is remembered by its file, rule and line text, not its line number, so moving code does not bring it back.
 
+## Secrets: formats, entropy and git history
+
+- Known formats (AWS, GitHub, GitLab, Slack, Stripe, npm, PyPI, Hugging Face, JWT, webhooks, private keys, database URLs...)
+  are matched exactly.
+- `SECRET_HARDCODED_CREDENTIAL`: a variable whose *name* says password / token / api key / secret, assigned a random-looking
+  literal. Words, placeholders (`changeme`, `<your key>`), environment lookups and ids are ignored. It is fixed automatically by
+  reading the value from the environment (`os.environ.get("PASSWORD", "")`, `process.env.API_KEY`).
+- `SECRET_HIGH_ENTROPY`: a long random-looking string with no telling name (hashes, UUIDs, slugs and checksums are filtered out).
+  Reported only: CodeGhost cannot know it is not a cache key. Findings in test folders are downgraded to `info`.
+- `--history` also searches every commit on every branch (`SECRET_IN_HISTORY`): secrets that were committed and then deleted are
+  still exposed in the history. They are listed with commit and date (the secret itself is never printed); rotate them, then
+  purge history with `git filter-repo`. The Action needs `fetch-depth: 0` for this (`history: true`).
+
 ## Vulnerable dependencies: offline OSV database, lockfiles, SBOM
 
 By default CodeGhost knows a small built-in table of dangerous library versions. Run `python codeghost.py update-db` once

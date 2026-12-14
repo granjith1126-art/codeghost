@@ -155,7 +155,7 @@ def apply_filters(repo: Path, findings: List[dict], cfg: Config,
         if _suppressed_inline(lines, f["line"], f["rule_id"]):
             dropped["inline"] += 1
             continue
-        fp = fingerprint(rel, f["rule_id"], _line_text(lines, f["line"]))
+        fp = f.get("fp") or fingerprint(rel, f["rule_id"], _line_text(lines, f["line"]))
         baseline_candidates.append(fp)
         if baseline and fp in baseline:
             dropped["baseline"] += 1
