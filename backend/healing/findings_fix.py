@@ -739,6 +739,7 @@ MANUAL_RULES = {
 
 # fixed by a rule or not at all: the model would only guess (a version tag, a commit), so it is never asked
 RULE_ONLY = {"GHA_UNPINNED_ACTION"}
+from backend.healing import langfix as _langfix
 
 
 RULES: Dict[str, Callable[[List[str], int, dict, str], Edit]] = {
@@ -770,7 +771,9 @@ RULES: Dict[str, Callable[[List[str], int, dict, str], Edit]] = {
     "JAVA_SQL_INJECTION": _fix_sql_injection,
     "GHA_UNPINNED_ACTION": _fix_gha_unpinned,
     **IAC_FLIPS,
+    **_langfix.RULES,
 }
+MANUAL_RULES |= _langfix.MANUAL
 
 
 def _rule_edit(lines: List[str], i: int, f: dict, file_type: str) -> Tuple[Optional[str], Edit]:
@@ -809,6 +812,7 @@ FIX_HINTS = {
     "GO_SWALLOWED_ERROR": "Check the returned error and handle or return it instead of discarding it with `_`.",
     "JAVA_XSS_RAW_HTML": "Escape the user value before it is written into HTML.",
 }
+FIX_HINTS.update(_langfix.HINTS)
 FIX_HINTS.update({
     "TAINT_COMMAND_INJECTION": "Never put the input in a shell string. Use subprocess with a list of arguments and no shell, or validate it against an allow-list, or quote it with shlex.quote.",
     "TAINT_CODE_INJECTION": "Never eval/exec user input. Parse data with json.loads or ast.literal_eval, or look the value up in a dict of allowed choices.",

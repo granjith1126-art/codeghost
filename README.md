@@ -154,6 +154,23 @@ baseline: .codeghost-baseline.json
 - **Inline:** `# codeghost:ignore RULE_ID` (or `// codeghost:ignore`) on the flagged line or the line above hides it. `codeghost:ignore-file` in the first 5 lines skips the file.
 - **Baseline:** `python codeghost.py scan . --update-baseline` records every current finding. Later runs show only new ones. A finding is remembered by its file, rule and line text, not its line number, so moving code does not bring it back.
 
+## Language and framework rules (with automatic fixes)
+
+Besides Python, Java and Rust, CodeGhost has rules for JavaScript/TypeScript (Node and Express), Go, C/C++, Django and Spring.
+Most have a deterministic fix that is verified like every other fix (the finding must disappear and nothing new may appear);
+the rest go to the local model or to you.
+
+| Area | Found | Fixed automatically |
+|---|---|---|
+| JS / TS, Node, Express | TLS verification off, MD5/SHA-1, `Math.random()` for tokens, SQL built with template strings, path traversal, open redirect, insecure cookie flags, CORS `*`, JWT `none`, command injection, reflected XSS | all except command injection and reflected XSS (model / human) |
+| Go | `InsecureSkipVerify`, MD5/SHA-1, `Sprintf` into `Query`/`Exec`, shell command lines, `template.HTML(var)` | the first three (placeholders `?` or `$1` chosen from the driver) |
+| C / C++ | `gets`, `strcpy`, `strcat`, `sprintf`, `printf(var)`, `scanf("%s")` | when the destination is a real `char buf[N]` array (a pointer's `sizeof` is never guessed) |
+| Django | `DEBUG = True`, `ALLOWED_HOSTS = ['*']`, insecure cookie flags, `mark_safe(var)`, `@csrf_exempt` | all but `csrf_exempt` (a decision) |
+| Python SQL | `execute`/`raw` with f-strings, `%` or `.format` | rewritten to query parameters (`?` for sqlite3, `%s` otherwise) |
+| Spring | H2 console on, stack traces in responses, health details, `csrf().disable()`, `anyRequest().permitAll()` | the three settings; the security config is for a human |
+
+A table or column name cannot be a query parameter, so such queries are reported but never rewritten.
+
 ## Secrets: formats, entropy and git history
 
 - Known formats (AWS, GitHub, GitLab, Slack, Stripe, npm, PyPI, Hugging Face, JWT, webhooks, private keys, database URLs...)

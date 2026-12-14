@@ -66,6 +66,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     scan = sub.add_parser("scan", help="only list errors and warnings, change nothing")
     _common(scan)
+    scan.add_argument("--no-model", action="store_true", help=argparse.SUPPRESS)      # scanning never loads the model; accepted so one command line works for both
     scan.add_argument("--strict", action="store_true", help=f"exit with {EXIT_PARTIAL} if any error-level finding exists")
 
     serve = sub.add_parser("serve", help="start the website (only when you ask for it)")
