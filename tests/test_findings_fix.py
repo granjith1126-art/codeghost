@@ -425,3 +425,19 @@ def test_python_and_npm_dependencies(tmp_path):
     assert res.fixed == 5
     import json
     json.loads(pkg)
+
+
+class _Exploding:
+    name = "exploding"
+
+    def generate(self, prompt, max_tokens=768, temperature=0.2):
+        raise ValueError("Requested tokens exceed context window")
+
+
+def test_oversized_lines_and_model_errors_do_not_abort_the_run(tmp_path):
+    big = 'var a = eval("x");' + " x" * 6000                     # a minified one-liner far above the model's context
+    (tmp_path / "bundle.js").write_text(big + "\n")
+    (tmp_path / "small.js").write_text('const q = eval(input);\n')
+    res = FindingsFixer(model=_Exploding()).fix(tmp_path)           # must return normally, not raise
+    assert res.total >= 1
+    assert all(a.outcome in ("too_large", "model_error", "no_fix", "accepted", "manual_review", "invalid_answer", "still_failing", "regression") for a in res.attempts)

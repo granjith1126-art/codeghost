@@ -456,10 +456,15 @@ def _rule_edit(lines: List[str], i: int, f: dict, file_type: str) -> Tuple[Optio
 
 
 # --------------------------------------------------------------------------- model fallback
+MAX_MODEL_WINDOW_CHARS = 4000
+
+
 def _model_edit(model, lines: List[str], i: int, f: dict, file_type: str, feedback: List[str]) -> Tuple[Edit, Optional[str]]:
     """Ask the local model to rewrite a few lines around the finding. Returns (new_lines, invalid_reason)."""
     lo, hi = max(0, i - 2), min(len(lines), i + 3)
     window = "\n".join(lines[lo:hi])
+    if len(window) > MAX_MODEL_WINDOW_CHARS:      # minified bundles / generated one-line files do not fit the model's context
+        return None, "too_large"
     prompt = (
         f"File type: {file_type}\nFinding: {f['rule_id']} - {f['message']}\nLine {i + 1} is the flagged line.\n\n"
         f"Code (lines {lo + 1}-{hi}):\n```\n{window}\n```\n\n"
@@ -468,7 +473,10 @@ def _model_edit(model, lines: List[str], i: int, f: dict, file_type: str, feedba
     )
     if feedback:
         prompt += "\n\nEarlier attempts did not work:\n" + "\n".join(feedback[-2:])
-    answer = model.generate(prompt, max_tokens=400)
+    try:
+        answer = model.generate(prompt, max_tokens=400)
+    except Exception:                               # one unusable prompt must never abort the whole heal run
+        return None, "model_error"
     m = re.search(r"```[a-zA-Z]*\n(.*?)```", answer, re.S)
     if not m:
         return None, "invalid_answer"
@@ -679,6 +687,8 @@ class FindingsFixer:
             source = f"model:{getattr(self.model, 'name', 'local')}"
             if invalid:
                 last_outcome, last_source = invalid, source
+                if invalid in ("too_large", "model_error"):
+                    break
                 continue
             outcome, new_text, diff = evaluate(source, _match_eol(lines, new_lines))
             if outcome == "accepted":
