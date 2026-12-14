@@ -15,7 +15,7 @@ from typing import Dict, List, Optional, Tuple
 
 @dataclass(frozen=True)
 class VulnerableDependency:
-    group: str
+    group: str                    # Maven groupId; "pypi" / "npm" for the other ecosystems
     artifact: str
     fixed_in: str                 # versions below this are affected
     summary: str
@@ -49,6 +49,50 @@ _ENTRIES = [
     VulnerableDependency("org.thymeleaf", "thymeleaf", "3.0.12", "CVE-2021-43466 (server-side template injection)", "3.0.12.RELEASE"),
 ]
 TABLE: Dict[Tuple[str, str], VulnerableDependency] = {(e.group, e.artifact): e for e in _ENTRIES}
+
+_PYPI = [
+    ("pyyaml", "5.4", "CVE-2020-14343 (arbitrary code execution through yaml.load)", "5.4.1"),
+    ("requests", "2.31.0", "CVE-2023-32681 (Proxy-Authorization header leak)", "2.31.0"),
+    ("urllib3", "1.26.18", "CVE-2023-45803 (request body kept on redirect)", "1.26.18"),
+    ("jinja2", "3.1.3", "CVE-2024-22195 (XSS through the xmlattr filter)", "3.1.3"),
+    ("flask", "2.2.5", "CVE-2023-30861 (session cookie disclosure behind caching proxies)", "2.2.5"),
+    ("werkzeug", "3.0.3", "CVE-2024-34069 (debugger remote code execution)", "3.0.3"),
+    ("django", "3.2.25", "multiple CVEs (SQL injection, denial of service) fixed in the 3.2.25 security release", "3.2.25"),
+    ("pillow", "10.0.1", "CVE-2023-4863 (libwebp heap overflow)", None),
+    ("cryptography", "42.0.0", "CVE-2023-50782 (RSA decryption timing oracle)", "42.0.0"),
+    ("paramiko", "3.4.0", "CVE-2023-48795 (Terrapin SSH prefix truncation)", "3.4.0"),
+    ("sqlalchemy", "1.2.18", "CVE-2019-7164 (SQL injection through order_by)", "1.2.18"),
+    ("lxml", "4.9.1", "CVE-2022-2309 (NULL pointer dereference)", "4.9.1"),
+    ("pyjwt", "2.4.0", "CVE-2022-29217 (algorithm confusion)", "2.4.0"),
+    ("gunicorn", "22.0.0", "CVE-2024-1135 (HTTP request smuggling)", "22.0.0"),
+    ("tornado", "6.3.3", "CVE-2023-28370 (open redirect)", "6.3.3"),
+    ("aiohttp", "3.9.2", "CVE-2024-23334 (path traversal in static routes)", "3.9.2"),
+    ("setuptools", "65.5.1", "CVE-2022-40897 (ReDoS in package_index)", "65.5.1"),
+]
+_NPM = [
+    ("lodash", "4.17.21", "CVE-2021-23337 (command injection) and prototype pollution", "4.17.21"),
+    ("minimist", "1.2.6", "CVE-2021-44906 (prototype pollution)", "1.2.6"),
+    ("axios", "1.6.0", "CVE-2023-45857 (CSRF token leak)", "1.6.0"),
+    ("express", "4.19.2", "CVE-2024-29041 (open redirect)", "4.19.2"),
+    ("jsonwebtoken", "9.0.0", "CVE-2022-23529 (insecure key handling)", "9.0.0"),
+    ("node-fetch", "2.6.7", "CVE-2022-0235 (cookie / header leak on redirect)", "2.6.7"),
+    ("moment", "2.29.4", "CVE-2022-31129 (ReDoS)", "2.29.4"),
+    ("handlebars", "4.7.7", "CVE-2021-23369 (remote code execution via templates)", "4.7.7"),
+    ("underscore", "1.12.1", "CVE-2021-23358 (arbitrary code execution via template)", "1.12.1"),
+    ("ws", "7.4.6", "CVE-2021-32640 (ReDoS)", "7.4.6"),
+    ("jquery", "3.5.0", "CVE-2020-11022 (XSS in htmlPrefilter)", "3.5.0"),
+    ("serialize-javascript", "3.1.0", "CVE-2020-7660 (remote code execution)", "3.1.0"),
+    ("ejs", "3.1.7", "CVE-2022-29078 (remote code execution via template options)", "3.1.7"),
+    ("json5", "2.2.2", "CVE-2022-46175 (prototype pollution)", "2.2.2"),
+    ("semver", "7.5.2", "CVE-2022-25883 (ReDoS)", "7.5.2"),
+    ("braces", "3.0.3", "CVE-2024-4068 (resource exhaustion)", "3.0.3"),
+    ("nth-check", "2.0.1", "CVE-2021-3803 (ReDoS)", "2.0.1"),
+    ("postcss", "8.4.31", "CVE-2023-44270 (line-return parsing error)", "8.4.31"),
+    ("cross-spawn", "7.0.5", "CVE-2024-21538 (ReDoS)", "7.0.5"),
+]
+for _eco, _rows in (("pypi", _PYPI), ("npm", _NPM)):
+    for _name, _fixed, _summary, _upgrade in _rows:
+        TABLE[(_eco, _name)] = VulnerableDependency(_eco, _name, _fixed, _summary, _upgrade)
 
 
 def version_tuple(version: str) -> Tuple[int, ...]:
@@ -91,4 +135,57 @@ def scan_pom(lines: List[str]) -> List[Tuple[int, VulnerableDependency, str]]:
                 if entry and is_affected(entry, v[1]):
                     found.append((v[0], entry, v[1]))
             block = None
+    return found
+
+
+def safe_upgrade(entry: VulnerableDependency, version: str) -> Optional[str]:
+    """The drop-in upgrade for ``version``, or None when it would change the major version (needs a human)."""
+    if not entry.upgrade_to:
+        return None
+    cur, new = version_tuple(version), version_tuple(entry.upgrade_to)
+    if cur and new and cur[0] != new[0]:
+        return None
+    return entry.upgrade_to
+
+
+def _label(entry: VulnerableDependency) -> str:
+    return entry.artifact if entry.group in ("pypi", "npm") else f"{entry.group}:{entry.artifact}"
+
+
+def describe(entry: VulnerableDependency, version: str) -> str:
+    """Finding message; the fixer reads the "Upgrade to X." sentence."""
+    up = safe_upgrade(entry, version)
+    tail = f" Upgrade to {up}." if up else " Needs a manual upgrade."
+    return f"{_label(entry)} {version} is vulnerable: {entry.summary}.{tail}"
+
+
+_REQ = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[[^\]]*\])?\s*===?\s*([0-9][^\s;#,]*)")
+
+
+def scan_requirements(lines: List[str]) -> List[Tuple[int, VulnerableDependency, str]]:
+    """Affected exact pins (``name==version``) in a pip requirements file."""
+    found: List[Tuple[int, VulnerableDependency, str]] = []
+    for number, line in enumerate(lines, 1):
+        m = _REQ.match(line)
+        if not m:
+            continue
+        entry = TABLE.get(("pypi", re.sub(r"[-_.]+", "-", m.group(1)).lower()))
+        if entry and is_affected(entry, m.group(2)):
+            found.append((number, entry, m.group(2)))
+    return found
+
+
+_NPM_LINE = re.compile(r'^\s*"([^"]+)"\s*:\s*"([\^~=v]*)(\d+\.\d+\.\d+[^"]*)"\s*,?\s*$')
+
+
+def scan_package_json(lines: List[str]) -> List[Tuple[int, VulnerableDependency, str]]:
+    """Affected declared versions in package.json dependency maps (ranges like ``^1.2.3`` use their lower bound)."""
+    found: List[Tuple[int, VulnerableDependency, str]] = []
+    for number, line in enumerate(lines, 1):
+        m = _NPM_LINE.match(line)
+        if not m:
+            continue
+        entry = TABLE.get(("npm", m.group(1)))
+        if entry and is_affected(entry, m.group(3)):
+            found.append((number, entry, m.group(3)))
     return found

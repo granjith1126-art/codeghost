@@ -70,8 +70,12 @@ It needs only `requirements-core.txt` (pandas, scikit-learn) and keeps one comme
 ```bash
 pip install -r requirements-model.txt
 python scripts/download_model.py            # Qwen2.5-Coder-1.5B GGUF, ~1.1 GB, runs on CPU
+python scripts/download_model.py --size 3b  # ~2 GB, needs ~4 GB free RAM
 python scripts/download_model.py --size 7b  # better fixes, ~8 GB RAM
+# use a non-default model:  CODEGHOST_MODEL_PATH=models/qwen2.5-coder-3b-instruct-q4_k_m.gguf
 ```
+
+**What the website scans and fixes.** Paste any GitHub URL: every text file is read (Python, Java, JS/TS, Go, Rust, C/C++, YAML, JSON, TOML, XML, SQL, shell, Dockerfile, ...). Findings include syntax errors, hardcoded secrets, injection and unsafe-deserialization patterns, weak crypto, risky config, and known-vulnerable dependencies in `pom.xml`, `requirements.txt` and `package.json` (offline table, no network). Fixes run on a temporary copy; a patch is kept only if its finding disappears and no new one appears (Java patches must also compile). Risky changes such as major-version upgrades are listed as "manual review". For Java repos, the heal step needs a JDK and Maven on the machine; if the project's own build fails, the log is shown on the heal panel.
 
 **Make it yours**: [`training/repair/finetune_repair_colab.ipynb`](training/repair/finetune_repair_colab.ipynb) fine-tunes the model (QLoRA, free Colab T4) on **3,888 real buggy→fixed function pairs** mined from the 10 projects (3,494 train / 394 held out by date). It then exports one `.gguf` file for CodeGhost. Compare base and fine-tuned offline with `training/repair/eval_repair.py`.
 
