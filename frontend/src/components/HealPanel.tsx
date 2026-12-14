@@ -77,7 +77,7 @@ export default function HealPanel({ scanId, initial, focusFunction }: { scanId: 
                 ))}
               </ol>
             )}
-            {heal.diff && !DEMO ? (
+            {heal.diff && !DEMO && heal.files_changed != null ? (
               <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-card px-4 py-3 text-sm">
                 <span className="text-fg-2">{heal.files_changed ?? 'Some'} file(s) corrected. Put the fixes in your own repository:</span>
                 <a href={apiUrl(`/api/scans/${scanId}/heal/download`)} className="rounded-lg bg-lime px-3.5 py-2 font-bold text-ink hover:bg-lime-2">Download corrected repo (.zip)</a>
@@ -86,6 +86,8 @@ export default function HealPanel({ scanId, initial, focusFunction }: { scanId: 
                   Unzip over your project, or run <code className="font-mono">git apply codeghost-fixes.patch</code> in your checkout, review the diff, then commit and push.
                 </span>
               </div>
+            ) : heal.diff && !DEMO ? (
+              <p className="m-0 text-sm text-dim">This fix was made by an older version, so its download is not available. Run healing again to get the corrected-repo download.</p>
             ) : null}
             {heal.diff ? (
               <div className="overflow-hidden rounded-xl border border-line bg-ink-2"><Diff text={heal.diff} /></div>
