@@ -100,8 +100,12 @@ pip install -r requirements-model.txt
 python scripts/download_model.py            # Qwen2.5-Coder-1.5B GGUF, ~1.1 GB, runs on CPU
 python scripts/download_model.py --size 3b  # ~2 GB, needs ~4 GB free RAM
 python scripts/download_model.py --size 7b  # better fixes, ~8 GB RAM
-# use a non-default model:  CODEGHOST_MODEL_PATH=models/qwen2.5-coder-3b-instruct-q4_k_m.gguf
+# CodeGhost uses the largest of these found in models/ that fits in free RAM (7B, then 3B, then 1.5B).
+# to force one:  python codeghost.py fix <repo> --model-path models/qwen2.5-coder-3b-instruct-q4_k_m.gguf
+python scripts/model_benchmark.py           # compare the models you have on 9 bugs that only the model can fix
 ```
+
+On that benchmark (Ryzen 5, CPU only) the 1.5B and 3B models each fixed 9 of 9; 3B took about 1.7x longer (58 s vs 34 s for the set). Every model answer is checked before it is kept: the file must still parse, the finding must disappear, no new finding may appear, and a Python fix may not use a name it never imported. The 7B model has not been measured here.
 
 **What the website scans and fixes.** Paste any GitHub URL: every text file is read (Python, Java, JS/TS, Go, Rust, C/C++, YAML, JSON, TOML, XML, SQL, shell, Dockerfile, ...). Findings include syntax errors, hardcoded secrets, injection and unsafe-deserialization patterns, weak crypto, risky config, and known-vulnerable dependencies in `pom.xml`, `requirements.txt` and `package.json` (offline table, no network). Fixes run on a temporary copy; a patch is kept only if its finding disappears and no new one appears (Java patches must also compile). Risky changes such as major-version upgrades are listed as "manual review". It also checks GitHub Actions workflows, Kubernetes manifests, docker-compose files and Terraform for risky settings (privileged containers, public buckets, script injection, open firewalls), and safe settings are flipped automatically. After a fix run, download the corrected repository (zip) or a `git apply` patch from the heal panel, and export the findings as SARIF (GitHub code scanning) or Markdown. Hosting it publicly? Read [DEPLOYMENT.md](DEPLOYMENT.md) first. For Java repos, the heal step needs a JDK and Maven on the machine; if the project's own build fails, the log is shown on the heal panel.
 
