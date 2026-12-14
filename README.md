@@ -59,6 +59,32 @@ Ablation: process and history features together beat code-complexity features al
 - Python only; tests, docs and examples are excluded from scoring.
 - The self-healing loop is tested end to end with a scripted model. The fine-tuned model's numbers come from the Colab notebook and are not in this README yet.
 
+## Install as a package, pre-commit hook, Docker image
+
+```bash
+pip install "git+https://github.com/granjith1126-art/codeghost@v1.0.0"      # or: pip install codeghost  (once published to PyPI)
+pip install "codeghost[model]"        # adds the local model engine; then:  codeghost setup   (downloads the model to ~/.codeghost/models)
+codeghost fix owner/repo --out codeghost-out
+```
+
+Pre-commit (scans only the files in the commit, blocks on error-level findings, never edits files):
+
+```yaml
+repos:
+  - repo: https://github.com/granjith1126-art/codeghost
+    rev: v1.0.0
+    hooks:
+      - id: codeghost
+```
+
+Docker (command line only, rules-only by default; built and pushed to GHCR by `.github/workflows/release.yml` when a `v*` tag is pushed):
+
+```bash
+docker run --rm -v "$PWD:/repo" ghcr.io/granjith1126-art/codeghost:latest scan /repo --strict
+```
+
+Uploading to PyPI needs your own PyPI account and token, so it is not automated here: `python -m build && twine upload dist/*`.
+
 ## Quick start
 
 ```bash

@@ -39,8 +39,21 @@ def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--min-severity", choices=["info", "warning", "error"], help="hide findings below this level")
 
 
+def _cmd() -> str:
+    return "python codeghost.py" if (ROOT / "codeghost.py").is_file() else "codeghost"
+
+
+def _version() -> str:
+    try:
+        from importlib.metadata import version
+        return version("codeghost")
+    except Exception:
+        return "dev"
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="codeghost", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--version", action="version", version=f"codeghost {_version()}")
     sub = ap.add_subparsers(dest="command", required=True)
 
     fix = sub.add_parser("fix", help="scan and fix a repository, write the corrected repo")
@@ -174,11 +187,12 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
 
 def cmd_setup(args: argparse.Namespace) -> int:
-    pip = [sys.executable, "-m", "pip", "install", "-q", "-r", str(ROOT / "requirements-cli.txt")]
-    print("Installing packages...")
-    if subprocess.run(pip).returncode != 0:
-        print("pip install failed. Try adding --break-system-packages or use a virtual environment.", file=sys.stderr)
-        return 1
+    reqs = ROOT / "requirements-cli.txt"
+    if reqs.is_file():                      # a source checkout; with `pip install codeghost` the packages are already there
+        print("Installing packages...")
+        if subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-r", str(reqs)]).returncode != 0:
+            print("pip install failed. Try adding --break-system-packages or use a virtual environment.", file=sys.stderr)
+            return 1
     if args.no_model:
         return 0
     print("Installing the local model engine (llama-cpp-python)...")
@@ -189,7 +203,8 @@ def cmd_setup(args: argparse.Namespace) -> int:
               "see README 'The built-in repair model' to add the model later.", file=sys.stderr)
         return 0
     print(f"Downloading the {args.size} fix model (one time, runs offline afterwards)...")
-    return subprocess.run([sys.executable, str(ROOT / "scripts" / "download_model.py"), "--size", args.size]).returncode
+    return subprocess.run([sys.executable, "-m", "backend.healing.model_download", "--size", args.size],
+                          cwd=str(ROOT) if (ROOT / "codeghost.py").is_file() else None).returncode
 
 
 def cmd_review(args: argparse.Namespace) -> int:
@@ -268,13 +283,13 @@ def cmd_doctor(_: argparse.Namespace) -> int:
         scanner = True
     except ImportError:
         scanner = False
-    check("scanner packages", scanner, "python codeghost.py setup")
+    check("scanner packages", scanner, f"{_cmd()} setup")
     try:
         import llama_cpp  # noqa: F401
         engine = True
     except ImportError:
         engine = False
-    check("local model engine (llama-cpp-python)", engine, "python codeghost.py setup  (fixes still work with built-in rules only)")
+    check("local model engine (llama-cpp-python)", engine, f"{_cmd()} setup  (fixes still work with built-in rules only)")
     path = Path("model")
     try:
         from backend.healing.local_model import resolve_model_path
@@ -282,14 +297,14 @@ def cmd_doctor(_: argparse.Namespace) -> int:
         model = path.exists()
     except Exception:
         model = False
-    check(f"local model file ({path.name})" if model else "local model file", model, "python codeghost.py setup  (rules-only mode still works)")
+    check(f"local model file ({path.name})" if model else "local model file", model, f"{_cmd()} setup  (rules-only mode still works)")
     try:
         from backend.analysis import osv
         db = osv.get_db()
         have = ", ".join(sorted(db._have)) if db else ""
     except Exception:
         db, have = None, ""
-    print(f"  [{'ok' if db else '--'}] vulnerability database" + (f" ({have})" if db else "  -> python codeghost.py update-db (without it a small built-in table is used)"))
+    print(f"  [{'ok' if db else '--'}] vulnerability database" + (f" ({have})" if db else f"  -> {_cmd()} update-db (without it a small built-in table is used)"))
     jdk = subprocess.run(["javac", "-version"], capture_output=True).returncode == 0 if _which("javac") else False
     print(f"  [{'ok' if jdk else '--'}] JDK (only needed to verify Java fixes with javac)")
     return 0 if ok else 1

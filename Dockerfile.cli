@@ -1,0 +1,22 @@
+# CodeGhost command line in a container (no website, no Node):
+#   docker run --rm -v "$PWD:/repo" ghcr.io/granjith1126-art/codeghost:latest fix /repo --out /repo/codeghost-out
+#   docker run --rm -v "$PWD:/repo" ghcr.io/granjith1126-art/codeghost:latest scan /repo --strict
+# Rules only by default. Build with --build-arg WITH_MODEL=1 to bake in the 1.5B local model (~1.1 GB larger).
+FROM python:3.12-slim
+ARG WITH_MODEL=0
+ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 CODEGHOST_MODEL_DIR=/models
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY pyproject.toml README.md LICENSE ./
+COPY backend ./backend
+RUN pip install . \
+    && if [ "$WITH_MODEL" = "1" ]; then \
+         pip install llama-cpp-python huggingface_hub psutil --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu \
+         && python -m backend.healing.model_download --size 1.5b --dir /models; \
+       fi \
+    && rm -rf /src
+RUN git config --system --add safe.directory '*' && useradd --create-home --uid 10001 ghost && mkdir -p /models && chown -R ghost /models
+USER ghost
+WORKDIR /repo
+ENTRYPOINT ["codeghost"]
+CMD ["--help"]

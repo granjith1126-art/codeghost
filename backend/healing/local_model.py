@@ -7,7 +7,7 @@ Backends:
   CPU, or GPU if llama.cpp was built with it. Nothing leaves the machine.
 * ``ScriptedModel``: returns canned answers; used in tests and demos.
 
-Get weights once with ``python scripts/download_model.py``; after that
+Get weights once with ``codeghost setup`` (or ``python scripts/download_model.py``); after that
 CodeGhost works offline.
 """
 
@@ -17,7 +17,17 @@ import os
 from pathlib import Path
 from typing import List, Optional, Protocol, Sequence
 
-DEFAULT_MODEL_DIR = Path(os.environ.get("CODEGHOST_MODEL_DIR", Path(__file__).resolve().parents[2] / "models"))
+def _default_model_dir() -> Path:
+    """CODEGHOST_MODEL_DIR, else ./models of a source checkout, else ~/.codeghost/models (a pip install has no checkout)."""
+    if os.environ.get("CODEGHOST_MODEL_DIR"):
+        return Path(os.environ["CODEGHOST_MODEL_DIR"])
+    root = Path(__file__).resolve().parents[2]
+    if (root / "codeghost.py").is_file():
+        return root / "models"
+    return Path.home() / ".codeghost" / "models"
+
+
+DEFAULT_MODEL_DIR = _default_model_dir()
 DEFAULT_MODEL_FILE = "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf"
 
 # Largest first. CodeGhost picks the biggest model that is present in the models folder and fits in free memory.
