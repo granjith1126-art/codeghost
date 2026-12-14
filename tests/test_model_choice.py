@@ -58,9 +58,9 @@ def test_prompt_carries_a_recipe_and_retries_use_a_higher_temperature(tmp_path):
     rec = _Recorder()
     findings_fix.FindingsFixer(rec, compile_check=False).fix(
         tmp_path, [{"file_path": "a.py", "line": 2, "rule_id": "UNGUARDED_DIVISION", "message": "m", "severity": "warning"}])
-    assert len(rec.calls) == 2
+    assert len(rec.calls) == 3                 # 3 candidates, none usable
     assert "How to fix it" in rec.calls[0][0] and "ZeroDivisionError" in rec.calls[0][0]
-    assert rec.calls[1][1] > rec.calls[0][1]
+    assert rec.calls[1][1] > rec.calls[0][1] and rec.calls[2][1] >= rec.calls[1][1]
 
 
 def test_duplicate_dict_key_keeps_the_value_python_actually_used(tmp_path):
@@ -87,3 +87,52 @@ def test_a_model_fix_that_uses_an_unimported_name_is_rejected(tmp_path):
         tmp_path, [{"file_path": "l.py", "line": 5, "rule_id": "UNSAFE_DESERIALIZATION", "message": "m", "severity": "warning"}])
     assert "l.py" not in res.changed_files
     assert findings_fix._undefined_names("import json\nx = json.loads('1')\n") == set()
+
+
+class _Votes:
+    """Returns the scripted answers in order; used to test candidate selection."""
+    name = "votes"
+
+    def __init__(self, answers):
+        self.answers, self.n = answers, 0
+
+    def generate(self, prompt, max_tokens=768, temperature=0.2):
+        self.n += 1
+        return self.answers[min(self.n - 1, len(self.answers) - 1)]
+
+
+def _div_fix(tmp_path, answers, candidates=3):
+    (tmp_path / "a.py").write_text("def avg(v):\n    return sum(v) / len(v)\n", encoding="utf-8")
+    model = _Votes(answers)
+    res = findings_fix.FindingsFixer(model, compile_check=False, candidates=candidates).fix(
+        tmp_path, [{"file_path": "a.py", "line": 2, "rule_id": "UNGUARDED_DIVISION", "message": "m", "severity": "warning"}])
+    return res, model
+
+
+def test_two_identical_verified_answers_stop_the_search_and_raise_confidence(tmp_path):
+    good = "```python\ndef avg(v):\n    return sum(v) / len(v) if v else 0\n```"
+    res, model = _div_fix(tmp_path, [good])
+    a = res.attempts[0]
+    assert a.outcome == "accepted" and model.n == 2            # the second identical answer ended it
+    assert a.candidates == 2 and a.verified == 2 and a.confidence >= 0.85
+    assert "Checked" in a.explanation and "built-in rule" not in a.explanation
+
+
+def test_the_smallest_of_different_verified_answers_wins(tmp_path):
+    big = "```python\ndef avg(v):\n    total = sum(v)\n    if len(v) == 0:\n        return 0\n    return total / len(v)\n```"
+    small = "```python\ndef avg(v):\n    return sum(v) / len(v) if v else 0\n```"
+    res, _ = _div_fix(tmp_path, [big, small, "```python\ndef avg(v):\n    return 0\n```"])      # third answer deletes the division: rejected
+    a = res.attempts[0]
+    assert a.outcome == "accepted" and a.verified == 2
+    assert "if v else 0" in res.changed_files["a.py"]
+    assert a.confidence < 0.85                                 # the answers disagreed
+
+
+def test_single_candidate_mode_and_rule_fixes_carry_confidence(tmp_path):
+    good = "```python\ndef avg(v):\n    return sum(v) / len(v) if v else 0\n```"
+    res, model = _div_fix(tmp_path, [good], candidates=1)
+    assert model.n == 1 and res.attempts[0].verified == 1
+    (tmp_path / "b.py").write_text("try:\n    pass\nexcept:\n    pass\n", encoding="utf-8")
+    res = findings_fix.FindingsFixer(None, compile_check=False).fix(
+        tmp_path, [{"file_path": "b.py", "line": 3, "rule_id": "BARE_EXCEPT", "message": "m", "severity": "warning"}])
+    assert res.attempts[0].confidence == 0.95 and "built-in rule" in res.attempts[0].explanation

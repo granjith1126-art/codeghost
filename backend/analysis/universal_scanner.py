@@ -230,6 +230,47 @@ _COUNT_LIKE = re.compile(r"^(?:n|num|number|count|cnt|total|size|length|len|deno
                          r"(?:n|num|total|batch)_\w+|\w+_(?:count|cnt|total|size|len|length|num|n|steps))$", re.I)
 
 
+_PARENTS_CACHE: dict = {}
+
+
+def _parents(tree: ast.AST) -> dict:
+    cached = _PARENTS_CACHE.get(id(tree))
+    if cached is None or cached[0] is not tree:
+        mapping = {}
+        for parent in ast.walk(tree):
+            for child in ast.iter_child_nodes(parent):
+                mapping[child] = parent
+        _PARENTS_CACHE.clear()
+        _PARENTS_CACHE[id(tree)] = (tree, mapping)
+        return mapping
+    return cached[1]
+
+
+def _names_in(node: ast.AST) -> set:
+    return {n.id for n in ast.walk(node) if isinstance(n, ast.Name)} - {"len", "sum", "int", "float", "abs", "max", "min"}
+
+
+def _guarded_by_enclosing_test(node: ast.BinOp, parents: dict) -> bool:
+    """True when the division sits inside `x / d if d else 0`, `if d: ... x / d`, or `d and x / d` where the test names the divisor."""
+    divisor = _names_in(node.right)
+    if not divisor:
+        return False
+    child, cur = node, parents.get(node)
+    while cur is not None:
+        if isinstance(cur, ast.IfExp) and child is not cur.test and divisor & _names_in(cur.test):
+            return True
+        if isinstance(cur, (ast.If, ast.While)) and child in cur.body and divisor & _names_in(cur.test):
+            return True
+        if isinstance(cur, ast.BoolOp) and isinstance(cur.op, ast.And):
+            idx = cur.values.index(child)
+            if any(divisor & _names_in(v) for v in cur.values[:idx]):
+                return True
+        if isinstance(cur, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef, ast.Module)):
+            return False
+        child, cur = cur, parents.get(cur)
+    return False
+
+
 def _may_be_zero_divisor(node: ast.BinOp) -> bool:
     """Only count-like divisors are worth a warning. ``ROOT / "dir"`` (pathlib) and ``"%s" % x`` (string formatting) are not divisions."""
     lhs, rhs = node.left, node.right
@@ -421,7 +462,9 @@ def _check_python(rel_path: str, text: str, lines: List[str], errors: List[FileE
                     )
                 )
             elif not is_nonzero_const and not in_zero_try and not _is_test_path(rel_path) and _may_be_zero_divisor(node):
-                if not re.search(r"if\s+[^:\n]*(==\s*0|!=\s*0|not\s+[A-Za-z_]|>\s*0|<\s*0)", "\n".join(lines[max(0, node.lineno - 5): node.lineno])):
+                if _guarded_by_enclosing_test(node, _parents(tree)):
+                    pass
+                elif not re.search(r"if\s+[^:\n]*(==\s*0|!=\s*0|not\s+[A-Za-z_]|>\s*0|<\s*0)", "\n".join(lines[max(0, node.lineno - 5): node.lineno])):
                     errors.append(
                         FileErrorRecord(
                             rel_path, "python", node.lineno, node.col_offset + 1, "warning", "runtime", "UNGUARDED_DIVISION",

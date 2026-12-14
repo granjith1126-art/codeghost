@@ -50,6 +50,8 @@ def build_parser() -> argparse.ArgumentParser:
     fix.add_argument("--allow-major-upgrades", action="store_true",
                      help="bump vulnerable dependencies to the fixed version even across a major version (may break your app; run your tests)")
     fix.add_argument("--model-path", help="use another .gguf model file (for example the 3B or 7B one) instead of the default")
+    fix.add_argument("--candidates", type=int, default=3,
+                     help="model answers to compare per finding; only answers that pass every check count, the most agreed one wins (default 3, 1 = fastest)")
     fix.add_argument("--no-folder", action="store_true", help="write the zip and patch but not the corrected-repo folder")
     fix.add_argument("--strict", action="store_true", help=f"exit with {EXIT_PARTIAL} if any finding is left unfixed")
     fix.add_argument("--pr", action="store_true", help="open a GitHub pull request with the fixes (needs a token)")
@@ -89,7 +91,8 @@ def cmd_fix(args: argparse.Namespace, scan_only: bool = False) -> int:
             use_model=not getattr(args, "no_model", False), run_tests=getattr(args, "run_tests", False),
             token=args.token, full_history=args.full_history, ref=args.ref,
             write_tree=not getattr(args, "no_folder", False), baseline=args.baseline,
-            update_baseline=args.update_baseline, min_severity=args.min_severity, log=log,
+            update_baseline=args.update_baseline, min_severity=args.min_severity,
+            candidates=getattr(args, "candidates", 3), log=log,
         )
     except PipelineError as exc:
         print(f"codeghost: {exc}", file=sys.stderr)

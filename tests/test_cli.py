@@ -162,3 +162,14 @@ def test_fake_secrets_in_tests_are_reported_but_not_rewritten(tmp_path):
     assert cli.main(["fix", str(tmp_path), "--out", str(out), "--no-model", "--quiet"]) == 0
     assert (t / "test_x.py").read_text(encoding="utf-8") == 'KEY = "%s"\n' % FAKE_KEY
     assert not (out / "codeghost-fixes.patch").exists()
+
+
+def test_summary_and_report_list_each_fix_with_confidence_and_explanation(tmp_path):
+    repo = tmp_path / "r"
+    repo.mkdir()
+    (repo / "a.py").write_text("try:\n    pass\nexcept:\n    pass\n", encoding="utf-8")
+    out = tmp_path / "out"
+    assert cli.main(["fix", str(repo), "--out", str(out), "--no-model", "--quiet"]) == 0
+    s = json.loads((out / "summary.json").read_text())
+    assert s["fixes"][0]["confidence"] == 0.95 and "Checked" in s["fixes"][0]["explanation"]
+    assert "Fixes applied" in (out / "report.md").read_text()
