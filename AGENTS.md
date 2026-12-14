@@ -46,6 +46,17 @@ model that runs on this machine.
   findings remain, `--ref <branch|tag|sha>`, `--no-model`, `--quiet`,
   `--allow-major-upgrades` (bump vulnerable dependencies across a major version; may break the app, tell the user to run their tests),
   `--model-path <file.gguf>` (force one model; by default CodeGhost uses the largest of the 7B/3B/1.5B files in `models/` that fits in free RAM).
+- More flags (all optional):
+  - `--candidates N` tries N model answers per finding and keeps the best verified one.
+  - `--verify-tests` runs the project's own tests before and after, and undoes any fix that breaks them. It RUNS the repository's
+    code, so ask the user first. `--sandbox docker` runs them in a container and `--install-deps` installs the project's dependencies.
+  - `--baseline FILE` and `--update-baseline` hide known findings, so only new ones show. `.codeghost.yml` in the repository sets
+    rules, ignores and severity. `--min-severity {info,warning,error}` filters the report.
+  - `--history` also searches the git history for secrets. `--sbom` also writes `sbom.cdx.json` (CycloneDX).
+  - `--no-folder` writes the zip and patch but not `corrected-repo/`.
+  - `python codeghost.py review <repo> --base <ref>` reports only what a change introduced (pull-request mode).
+  - `python codeghost.py update-db` refreshes the offline vulnerability database.
+  - Installed with pip, the same commands are `codeghost ...`; `codeghost-hook` is the pre-commit hook.
 - Exit codes: `0` finished, `1` failed (message on stderr), `2` bad arguments, `10` finished but findings remain (`--strict`).
 - Fixes by the small model can still be wrong. Always show the user the diff; do not claim the code is "verified correct",
   only that the specific findings no longer appear.
