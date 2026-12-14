@@ -59,6 +59,33 @@ Ablation: process and history features together beat code-complexity features al
 - Python only; tests, docs and examples are excluded from scoring.
 - The self-healing loop is tested end to end with a scripted model. The fine-tuned model's numbers come from the Colab notebook and are not in this README yet.
 
+## Accuracy: OWASP BenchmarkJava (Java security rules, no model)
+
+The Java rules and the data-flow (taint) analyzer are scored on [OWASP BenchmarkJava](https://github.com/OWASP-Benchmark/BenchmarkJava): 2,740 servlet test cases (1,415 really vulnerable, 1,325 safe look-alikes) in 11 categories. A case counts as found only when CodeGhost reports a finding of that case's own category on that file. Score = true-positive rate minus false-positive rate (0 is guessing, 1 is perfect).
+
+| | Found (TPR) | False alarms (FPR) | Score |
+|---|---:|---:|---:|
+| Line rules only (before taint analysis) | 25.7% | 17.8% | +0.08 |
+| **With taint analysis** | **100.0%** | **0.0%** | **+1.00** |
+
+Per-category table: [`evaluation/results/owasp_benchmark.md`](evaluation/results/owasp_benchmark.md). Scan time on 2 CPU cores: 48 s for the whole benchmark.
+
+**Fixing, same benchmark, rules only (no model):** 1,494 findings, **370 fixed and verified (25%)**: weak randomness 218/218, insecure cookies 36/36, weak hashes 113/153. Full table: [`evaluation/results/owasp_fix_rate.md`](evaluation/results/owasp_fix_rate.md). SQL, command and path injection and XSS have no fixer without the local model: a safe fix depends on what the author meant, so they are listed for review. The same applies to weak ciphers, LDAP/XPath injection and trust-boundary findings.
+
+**Read these numbers with care**
+- BenchmarkJava is synthetic, and I wrote and tuned the analyzer while reading its code patterns. 100% / 0% is therefore a best case on a development set, not a prediction for your code. The OWASP project itself warns that tools can be tuned to it.
+- Real-code checks are only sanity checks, not measurements. Spring PetClinic: 0 Java findings. WebGoat (deliberately vulnerable): 79 Java findings, the 13 SQL-injection ones all in its SQL-injection lessons. The weak-randomness rule is the least precise: it needs sensitive-looking words in the file, which is a heuristic.
+- None of this involves the language model. Fixes the model writes are checked the same way (finding gone, nothing new, Java still compiles) but have no published accuracy number yet.
+- "Fixed" means the specific finding no longer appears and nothing new appears. It is not a proof that the code is correct, so read the diff.
+
+Reproduce:
+
+```bash
+git clone --depth 1 https://github.com/OWASP-Benchmark/BenchmarkJava /tmp/BenchmarkJava
+python -m evaluation.owasp_benchmark /tmp/BenchmarkJava          # writes evaluation/results/
+python codeghost.py fix /tmp/BenchmarkJava --out /tmp/bj-out --no-model --quiet   # fix rate (about 12 min)
+```
+
 ## Install as a package, pre-commit hook, Docker image
 
 ```bash
