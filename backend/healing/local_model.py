@@ -74,3 +74,29 @@ class ScriptedModel:
 def load_default_model() -> CodeModel:
     """The built-in local model; raises a clear error if weights are missing."""
     return LlamaCppModel(Path(os.environ["CODEGHOST_MODEL_PATH"]) if "CODEGHOST_MODEL_PATH" in os.environ else None)
+
+
+_shared_lock = __import__("threading").Lock()
+_shared: Optional["_LockedModel"] = None
+
+
+class _LockedModel:
+    """One loaded model for the whole server; llama.cpp contexts are not thread-safe, so calls are serialised."""
+
+    def __init__(self, inner) -> None:
+        self._inner = inner
+        self._call_lock = __import__("threading").Lock()
+        self.name = inner.name
+
+    def generate(self, prompt: str, max_tokens: int = 768, temperature: float = 0.2) -> str:
+        with self._call_lock:
+            return self._inner.generate(prompt, max_tokens=max_tokens, temperature=temperature)
+
+
+def load_shared_model() -> CodeModel:
+    """Load the default model once and reuse it (loading takes seconds and ~1 GB of RAM each time)."""
+    global _shared
+    with _shared_lock:
+        if _shared is None:
+            _shared = _LockedModel(load_default_model())
+        return _shared

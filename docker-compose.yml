@@ -1,0 +1,17 @@
+services:
+  codeghost:
+    build:
+      context: .
+      args:
+        WITH_JAVA: "0"      # "1" adds a JDK + Maven so Java projects can be compiled and their tests run
+        WITH_MODEL: "0"     # "1" bakes the 1.5B repair model into the image (+1.1 GB)
+    ports: ["8000:8000"]
+    environment:
+      CODEGHOST_TRUST_PROXY: "0"          # "1" when behind nginx / Caddy / Cloudflare
+      CODEGHOST_ALLOW_TEST_EXECUTION: "0" # keep 0 on a public server: running a repo's tests runs its code
+      # CODEGHOST_CORS: "https://app.example.com"   # only if the frontend is hosted on another origin
+    volumes: ["codeghost-data:/data"]
+    mem_limit: 3g
+    restart: unless-stopped
+volumes:
+  codeghost-data:

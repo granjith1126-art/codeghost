@@ -441,3 +441,24 @@ def test_oversized_lines_and_model_errors_do_not_abort_the_run(tmp_path):
     res = FindingsFixer(model=_Exploding()).fix(tmp_path)           # must return normally, not raise
     assert res.total >= 1
     assert all(a.outcome in ("too_large", "model_error", "no_fix", "accepted", "manual_review", "invalid_answer", "still_failing", "regression") for a in res.attempts)
+
+
+def test_ci_kubernetes_and_terraform_rules_detect_and_fix(tmp_path):
+    files = {
+        ".github/workflows/ci.yml": "on:\n  pull_request_target:\npermissions: write-all\njobs:\n  a:\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          ref: ${{ github.event.pull_request.head.sha }}\n      - uses: someone/action@main\n      - run: |\n          echo ${{ github.event.issue.body }}\n",
+        "k8s/dep.yaml": "apiVersion: apps/v1\nkind: Deployment\nspec:\n  template:\n    spec:\n      hostNetwork: true\n      containers:\n      - name: a\n        image: nginx:1.25\n        securityContext:\n          privileged: true\n",
+        "main.tf": 'resource "aws_s3_bucket" "b" {\n  acl = "public-read"\n}\nresource "aws_db_instance" "d" {\n  publicly_accessible = true\n  storage_encrypted = false\n  password = "hunter2hunter2"\n}\n',
+    }
+    for rel, text in files.items():
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(text)
+    assert sorted(_scan(tmp_path, ".github/workflows/ci.yml", files[".github/workflows/ci.yml"])) == sorted(
+        ["GHA_PERMISSIONS_WRITE_ALL", "GHA_PWN_REQUEST", "GHA_UNPINNED_ACTION", "GHA_SCRIPT_INJECTION"])
+    res = FindingsFixer(model=None).fix(tmp_path)
+    tf = res.changed_files["main.tf"]
+    assert 'acl = "private"' in tf and "publicly_accessible = false" in tf and "storage_encrypted = true" in tf and "var.REPLACE_WITH_SECRET" in tf
+    k8s = res.changed_files["k8s/dep.yaml"]
+    assert "privileged: false" in k8s and "hostNetwork: false" in k8s and "image: nginx:1.25" in k8s
+    assert "permissions: read-all" in res.changed_files[".github/workflows/ci.yml"]
+    outcomes = {a.rule_id: a.outcome for a in res.attempts}
+    assert outcomes["GHA_UNPINNED_ACTION"] in ("no_fix", "manual_review") or outcomes["GHA_UNPINNED_ACTION"] != "accepted"

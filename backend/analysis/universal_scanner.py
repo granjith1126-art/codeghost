@@ -689,6 +689,22 @@ def _check_json(rel_path: str, text: str, lines: List[str], errors: List[FileErr
         )
 
 
+def _check_iac(rel_path: str, file_type: str, text: str, lines: List[str], errors: List[FileErrorRecord]) -> None:
+    from backend.analysis import iac_rules as iac
+    found: list = []
+    if file_type == "yaml":
+        if iac.is_github_workflow(rel_path):
+            found += iac.check_github_workflow(lines)
+        if iac.looks_like_kubernetes(text):
+            found += iac.check_kubernetes(lines)
+        if iac.looks_like_compose(rel_path, text) and not iac.looks_like_kubernetes(text):
+            found += iac.check_compose(lines)
+    elif file_type == "tf":
+        found += iac.check_terraform(lines)
+    for ln, severity, rule_id, message in found:
+        errors.append(FileErrorRecord(rel_path, file_type, ln, 1, severity, "security" if severity == "error" else "config", rule_id, message, _line_snippet(lines, ln)))
+
+
 def _check_yaml(rel_path: str, text: str, lines: List[str], errors: List[FileErrorRecord]) -> None:
     try:
         docs = list(yaml.safe_load_all(text))
@@ -1052,6 +1068,9 @@ def detect_file_errors(
         _check_json(rel_path, text, lines, errors)
     elif file_type == "yaml":
         _check_yaml(rel_path, text, lines, errors)
+        _check_iac(rel_path, file_type, text, lines, errors)
+    elif file_type == "tf":
+        _check_iac(rel_path, file_type, text, lines, errors)
     elif file_type == "toml":
         _check_toml(rel_path, text, lines, errors)
     elif file_type == "xml":

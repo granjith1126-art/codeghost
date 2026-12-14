@@ -26,6 +26,29 @@ DATA_DIR = Path(os.environ.get("CODEGHOST_DATA_DIR", Path(__file__).resolve().pa
 GITHUB_URL_RE = re.compile(r"^https://github\.com/(?P<owner>[A-Za-z0-9_.-]+)/(?P<repo>[A-Za-z0-9_.-]+?)(?:\.git)?/?$")
 HIGH_RISK_PROBABILITY = 0.06  # about 2x the average function (~3% across the 10 training repos)
 STAGES = ["queued", "cloning", "mining", "scoring", "done"]
+MAX_REPO_MB = int(os.environ.get("CODEGHOST_MAX_REPO_MB", "500"))                  # refuse bigger clones
+RETENTION_HOURS = float(os.environ.get("CODEGHOST_RETENTION_HOURS", "0"))          # 0 = keep everything (local use)
+LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+
+def test_execution_allowed() -> bool:
+    """Running a repository's own tests executes its code. Safe on your own laptop, dangerous on a public server,
+    so it is on only for loopback binds unless CODEGHOST_ALLOW_TEST_EXECUTION=1 is set (do that only inside a sandbox)."""
+    flag = os.environ.get("CODEGHOST_ALLOW_TEST_EXECUTION")
+    if flag is not None:
+        return flag == "1"
+    return os.environ.get("HOST", "127.0.0.1") in LOOPBACK_HOSTS
+
+
+def _dir_mb(path: Path) -> float:
+    total = 0
+    for p in Path(path).rglob("*"):
+        try:
+            if p.is_file() and not p.is_symlink():
+                total += p.stat().st_size
+        except OSError:
+            pass
+    return total / 1_000_000
 
 
 class ScanError(ValueError):
@@ -81,11 +104,29 @@ class ScanService:
         self.scans: Dict[str, Scan] = {}
         self._lock = threading.Lock()
         self._slots = threading.Semaphore(max_parallel)
+        self._heal_slots = threading.Semaphore(int(os.environ.get("CODEGHOST_MAX_HEALS", "1")))   # CPU/RAM heavy
         self._events: Dict[str, list] = {}
         self._subjects: Dict[str, Dict[str, str]] = {}
         self._load()
+        self.cleanup()
 
     # ------------------------------------------------------------------ storage
+    def cleanup(self) -> int:
+        """Delete scans, clones and fixes older than CODEGHOST_RETENTION_HOURS (disabled when 0). Returns scans removed."""
+        if RETENTION_HOURS <= 0:
+            return 0
+        import shutil
+        cutoff, removed = time.time() - RETENTION_HOURS * 3600, 0
+        for scan in list(self.scans.values()):
+            if scan.status in ("done", "failed") and (scan.finished_at or scan.created_at) < cutoff:
+                for d in (self.data_dir / "clones" / scan.id, self.data_dir / "fixed" / scan.id):
+                    shutil.rmtree(d, ignore_errors=True)
+                (self.data_dir / "scans" / f"{scan.id}.json").unlink(missing_ok=True)
+                with self._lock:
+                    self.scans.pop(scan.id, None)
+                removed += 1
+        return removed
+
     def _load(self) -> None:
         for f in sorted((self.data_dir / "scans").glob("*.json")):
             try:
@@ -93,6 +134,8 @@ class ScanService:
                 scan = Scan(**raw)
                 if scan.status not in ("done", "failed"):
                     scan.status, scan.message = "failed", "Server restarted during the scan"
+                if scan.heal and scan.heal.get("status") == "running":
+                    scan.heal = {"status": "error", "message": "Server restarted during the heal run; run it again."}
                 self.scans[scan.id] = scan
             except Exception as exc:  # corrupt file: skip it
                 logger.warning("could not load %s: %s", f, exc)
@@ -103,7 +146,9 @@ class ScanService:
     def clone_dir(self, scan: Scan) -> Path:
         if not scan.repo_url.startswith("https://"):
             return Path(scan.repo_url)
-        return self.data_dir / "clones" / scan.name.replace("/", "__")
+        legacy = self.data_dir / "clones" / scan.name.replace("/", "__")        # scans made before clones were per-scan
+        own = self.data_dir / "clones" / scan.id
+        return legacy if legacy.exists() and not own.exists() and scan.finished_at else own
 
     # ------------------------------------------------------------------ jobs
     def start(self, repo_url: str) -> Scan:
@@ -120,27 +165,30 @@ class ScanService:
         self._save(scan)
 
     def _git(self, *args: str, cwd: Optional[Path] = None, timeout: int = 600) -> str:
+        env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}     # private repos fail fast, no prompt
         try:
             return subprocess.run(
-                ["git", *args],
+                ["git", "-c", "credential.helper=", *args],
                 cwd=cwd,
                 check=True,
                 capture_output=True,
                 text=True,
                 errors="replace",
                 timeout=timeout,
+                env=env,
             ).stdout
         except subprocess.CalledProcessError as exc:
             err_text = exc.stderr or ""
             if "SEC_E_UNTRUSTED_ROOT" in err_text or "schannel" in err_text.lower():
                 return subprocess.run(
-                    ["git", "-c", "http.sslBackend=openssl", *args],
+                    ["git", "-c", "credential.helper=", "-c", "http.sslBackend=openssl", *args],
                     cwd=cwd,
                     check=True,
                     capture_output=True,
                     text=True,
                     errors="replace",
                     timeout=timeout,
+                    env=env,
                 ).stdout
             raise
 
@@ -166,7 +214,20 @@ class ScanService:
                         self._git("fetch", "--quiet", "origin", cwd=repo)
                         self._git("reset", "--quiet", "--hard", "FETCH_HEAD", cwd=repo)
                     else:
-                        self._git("clone", "--quiet", "--", scan.repo_url, str(repo))
+                        try:
+                            self._git("clone", "--quiet", "--", scan.repo_url, str(repo))
+                        except subprocess.CalledProcessError as exc:
+                            err = (exc.stderr or "").lower()
+                            if "not found" in err or "could not read username" in err or "authentication" in err:
+                                raise ScanError("Repository not found, or it is private. Only public GitHub repositories can be scanned.")
+                            raise ScanError(f"git clone failed: {(exc.stderr or '').strip()[-200:]}")
+                        except subprocess.TimeoutExpired:
+                            raise ScanError("Cloning timed out: the repository is too large for this server.")
+                    size_mb = _dir_mb(repo)
+                    if size_mb > MAX_REPO_MB:
+                        import shutil
+                        shutil.rmtree(repo, ignore_errors=True)
+                        raise ScanError(f"Repository is {size_mb:.0f} MB; this server's limit is {MAX_REPO_MB} MB.")
                 scan.head_sha = self._git("rev-parse", "HEAD", cwd=repo).strip()
                 scan.language = detect_language(repo)
 
@@ -384,13 +445,19 @@ class ScanService:
     def _heal(self, scan: Scan, max_attempts: int) -> None:
         """Repair failing tests (Python/Java) and fix statically detected errors (every file type)."""
         from backend.healing.findings_fix import FindingsFixer
-        from backend.healing.local_model import load_default_model
+        from backend.healing.local_model import load_shared_model
         from backend.healing.loop import HealingLoop
 
+        scan.heal = {"status": "running", "message": "Waiting for a free worker", "started_at": scan.heal.get("started_at")}
+        with self._heal_slots:
+            self._heal_locked(scan, max_attempts, load_shared_model, HealingLoop, FindingsFixer)
+
+    def _heal_locked(self, scan: Scan, max_attempts: int, load_shared_model, HealingLoop, FindingsFixer) -> None:
+        scan.heal = {"status": "running", "message": "Running tests", "started_at": scan.heal.get("started_at")}
         try:
             model, model_name, model_error = None, None, None
             try:
-                model = load_default_model()
+                model = load_shared_model()
                 model_name = model.name
             except (FileNotFoundError, RuntimeError, OSError) as exc:
                 model_error = str(exc)[:160]
@@ -399,19 +466,34 @@ class ScanService:
 
             # 1) failing tests (only for languages that have a test runner adapter)
             test_attempts, initial, remaining, test_diff, test_status, build_error = [], [], [], "", "already_passing", ""
-            if scan.language in SUPPORTED_FOR_HEALING:
+            test_changed: Dict[str, str] = {}
+            tests_enabled = test_execution_allowed()
+            if scan.language in SUPPORTED_FOR_HEALING and tests_enabled:
                 risk = {(f["file_path"], f["function"]): f["score"] / 10 for f in scan.functions}
                 t = HealingLoop(model, max_attempts=max_attempts, risk_scores=risk, language=scan.language).heal(repo)
                 test_attempts = [asdict(a) for a in t.attempts]
                 initial, remaining, test_diff, test_status = t.initial_failures, t.remaining_failures, t.diff, t.status
                 build_error = t.build_error
+                test_changed = dict(t.changed_files)
 
             # 2) detected errors (secrets, weak crypto, risky config, ...): no failing test needed
             scan.heal = {"status": "running", "message": "Fixing detected errors", "started_at": scan.heal.get("started_at")}
             def progress(checked: int, accepted: int) -> None:
                 scan.heal = {**scan.heal, "message": f"Fixing detected errors: {checked} attempted, {accepted} fixed so far"}
 
-            fx = FindingsFixer(model, on_progress=progress).fix(repo, scan.file_errors or [])
+            # findings are fixed on top of the test fixes, so overlapping edits in one file combine instead of clashing
+            import shutil, tempfile
+            from backend.api.export import build_patch, save_fix
+            from backend.healing.findings_fix import IGNORE
+            with tempfile.TemporaryDirectory(prefix="codeghost_base_") as base_tmp:
+                base = Path(base_tmp) / repo.name
+                shutil.copytree(repo, base, ignore=IGNORE)
+                for rel, new_text in test_changed.items():
+                    (base / rel).write_bytes(new_text.encode("utf-8"))
+                fx = FindingsFixer(model, on_progress=progress).fix(base, scan.file_errors or [])
+            final_changed = {**test_changed, **fx.changed_files}
+            files_changed = save_fix(self.data_dir / "fixed" / scan.id, repo, final_changed, scan.head_sha or "HEAD") if final_changed else 0
+            final_diff = build_patch(repo, final_changed, scan.head_sha or "HEAD") if final_changed else ""
             n = len(test_attempts)
             finding_attempts = [{
                 "number": n + a.number, "source": a.source, "target_test": f"{a.rule_id} @ {a.file_path}:{a.line}",
@@ -432,12 +514,14 @@ class ScanService:
             if build_error:
                 first = next((ln for ln in build_error.splitlines() if "ERROR" in ln), build_error.splitlines()[-1])
                 summary += f" Build failed: {first.strip()[:200]}"
+            if scan.language in SUPPORTED_FOR_HEALING and not tests_enabled:
+                summary += " Failing tests were not run: running a repository's tests executes its code, which is disabled on this server."
             if model_error:
                 summary += f" (rules only, local model unavailable: {model_error})"
             scan.heal = {
                 "status": status, "model": model_name, "summary": summary,
                 "initial_failures": initial, "remaining_failures": remaining,
-                "attempts": test_attempts + finding_attempts, "diff": test_diff + fx.diff,
+                "attempts": test_attempts + finding_attempts, "diff": final_diff, "files_changed": files_changed,
                 "findings_total": fx.total, "findings_fixed": fx.fixed, "compile_checked": fx.compile_checked,
                 "build_error": build_error, "finished_at": time.time(),
             }
