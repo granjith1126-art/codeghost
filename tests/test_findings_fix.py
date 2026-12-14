@@ -462,3 +462,80 @@ def test_ci_kubernetes_and_terraform_rules_detect_and_fix(tmp_path):
     assert "permissions: read-all" in res.changed_files[".github/workflows/ci.yml"]
     outcomes = {a.rule_id: a.outcome for a in res.attempts}
     assert outcomes["GHA_UNPINNED_ACTION"] in ("no_fix", "manual_review") or outcomes["GHA_UNPINNED_ACTION"] != "accepted"
+
+
+# ---- SQL injection, GitHub Action pinning, opt-in major upgrades
+SQL_JAVA = '''package demo;
+
+import java.sql.*;
+
+public class Dao {
+    public String find(Connection conn, String name, int age) throws SQLException {
+        Statement stmt = conn.createStatement();
+        String q = "SELECT * FROM users WHERE name = '" + name + "' AND age > " + age;
+        ResultSet rs = stmt.executeQuery(q);
+        return rs.next() ? rs.getString(1) : null;
+    }
+
+    public void remove(Connection conn, String id) throws SQLException {
+        conn.createStatement().executeUpdate("DELETE FROM t WHERE id = '" + id + "'");
+    }
+
+    public ResultSet byTable(Connection conn, String table) throws SQLException {
+        return conn.createStatement().executeQuery("SELECT * FROM " + table);
+    }
+}
+'''
+
+
+def test_sql_injection_becomes_prepared_statements_and_still_compiles(tmp_path):
+    src = tmp_path / "src" / "demo"
+    src.mkdir(parents=True)
+    (src / "Dao.java").write_text(SQL_JAVA, encoding="utf-8")
+    res = FindingsFixer(None).fix(tmp_path)
+    fixed = res.changed_files["src/demo/Dao.java"]
+    assert 'prepareStatement(q)' in fixed and "ps.setObject(1, name);" in fixed and "ps.setObject(2, age);" in fixed
+    assert 'prepareStatement("DELETE FROM t WHERE id = ?")' in fixed and "ps.executeUpdate();" in fixed
+    assert '"SELECT * FROM " + table' in fixed                    # a table name cannot be a parameter: left for a human
+    assert [a.outcome for a in res.attempts if a.rule_id == "JAVA_SQL_INJECTION"].count("accepted") == 2
+    if shutil.which("javac"):
+        out = tmp_path / "out"
+        out.mkdir()
+        (out / "Dao.java").write_text(fixed, encoding="utf-8")
+        run = subprocess.run(["javac", "-d", str(out), str(out / "Dao.java")], capture_output=True, text=True)
+        assert run.returncode == 0, run.stderr
+
+
+WORKFLOW = "on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: acme/tool@main\n"
+
+
+def test_unpinned_action_is_pinned_to_the_latest_release_commit(tmp_path, monkeypatch):
+    from backend.healing import findings_fix
+    monkeypatch.setattr(findings_fix, "_latest_release", lambda repo: ("v2.3.1", "a" * 40) if repo == "acme/tool" else None)
+    wf = tmp_path / ".github" / "workflows"
+    wf.mkdir(parents=True)
+    (wf / "ci.yml").write_text(WORKFLOW, encoding="utf-8")
+    res = FindingsFixer(None).fix(tmp_path)
+    assert f"uses: acme/tool@{'a' * 40} # v2.3.1" in res.changed_files[".github/workflows/ci.yml"]
+
+
+def test_unpinned_action_without_a_resolvable_release_is_left_for_a_human_and_the_model_is_not_asked(tmp_path, monkeypatch):
+    from backend.healing import findings_fix
+    monkeypatch.setattr(findings_fix, "_latest_release", lambda repo: None)
+    wf = tmp_path / ".github" / "workflows"
+    wf.mkdir(parents=True)
+    (wf / "ci.yml").write_text(WORKFLOW, encoding="utf-8")
+    model = ScriptedModel(["```\n      - uses: acme/tool@v9\n```"])
+    res = FindingsFixer(model).fix(tmp_path)
+    assert not res.changed_files and [a.outcome for a in res.attempts] == ["manual_review"]
+
+
+def test_major_dependency_upgrade_needs_opt_in(tmp_path, monkeypatch):
+    (tmp_path / "requirements.txt").write_text("flask==0.12.2\n", encoding="utf-8")
+    monkeypatch.delenv("CODEGHOST_ALLOW_MAJOR_UPGRADES", raising=False)
+    res = FindingsFixer(None).fix(tmp_path)
+    assert not res.changed_files and res.attempts[0].outcome == "manual_review"
+    monkeypatch.setenv("CODEGHOST_ALLOW_MAJOR_UPGRADES", "1")
+    res = FindingsFixer(None).fix(tmp_path)
+    new = res.changed_files["requirements.txt"]
+    assert new.startswith("flask==") and "0.12.2" not in new
