@@ -63,10 +63,13 @@ class FixRun:
     baseline_written: str = ""
     sbom: Dict = field(default_factory=dict)                    # components / vulnerabilities in sbom.cdx.json
     tests_gate: Dict = field(default_factory=dict)              # result of --verify-tests
+    fix_diffs: List[Dict] = field(default_factory=list, repr=False)   # [{file_path, line, rule_id, diff}] of accepted fixes
     fixes: List[Dict] = field(default_factory=list)              # every verified fix with its confidence and explanation
 
     def to_dict(self) -> Dict:
-        return asdict(self)
+        d = asdict(self)
+        d.pop("fix_diffs", None)                    # in-memory only: full diffs belong in the patch, not in summary.json
+        return d
 
 
 def normalize_target(target: str) -> str:
@@ -174,6 +177,7 @@ def run_fix(
     candidates: int = 3,
     verify_tests: bool = False,
     history: bool = False,
+    line_filter: Optional[Dict[str, set]] = None,
     sbom: bool = False,
     sandbox: str = "none",
     install_deps: bool = False,
@@ -235,6 +239,8 @@ def run_fix(
             except ConfigError as exc:
                 raise PipelineError(str(exc))
         findings, suppressed, all_fps = apply_filters(repo, findings, cfg, None if update_baseline else known)
+        if line_filter is not None:                  # review mode: only findings on lines that changed
+            findings = [f for f in findings if f["line"] in line_filter.get(f["file_path"], ())]
         todo = [f for f in findings if f["severity"] in ("error", "warning")]
         errors_now = sum(1 for f in findings if f["severity"] == "error")
         log(f"{report.files_scanned} files read, {errors_now} errors, {sum(1 for f in findings if f['severity'] == 'warning')} warnings"
@@ -306,6 +312,8 @@ def run_fix(
                     [replace(a, outcome="reverted_by_tests") for a in fx.attempts if a.outcome == "accepted" and a.file_path in undone]
             changed = {**test_changed, **fixed_files}
             attempts = fx.attempts
+            run.fix_diffs = [{"file_path": a.file_path, "line": a.line, "rule_id": a.rule_id, "diff": a.diff}
+                             for a in fx.attempts if a.outcome == "accepted"]
             run.fixes = sorted(
                 ({"file_path": a.file_path, "line": a.line, "rule_id": a.rule_id, "source": a.source,
                   "confidence": a.confidence, "explanation": a.explanation, "candidates": a.candidates, "verified": a.verified}

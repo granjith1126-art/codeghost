@@ -7,8 +7,14 @@ branding:
 
 inputs:
   mode:
-    description: "report = scan and fix on the runner, upload the corrected repo and patch as an artifact (changes nothing in your repo). pr = also open a pull request with the fixes."
+    description: "report = scan and fix on the runner, upload the corrected repo and patch as an artifact (changes nothing in your repo). pr = also open a pull request with the fixes. review = for pull_request events: comment on the changed lines only, with one-click suggestions."
     default: report
+  base:
+    description: "review mode: branch the pull request is compared with (default: the pull request's base branch)."
+    default: ""
+  sarif:
+    description: "true = send the findings to GitHub code scanning (the workflow needs security-events: write)."
+    default: "false"
   path:
     description: "Folder to scan (report mode). Needs actions/checkout before this step."
     default: "."
@@ -94,11 +100,39 @@ runs:
         CG_MODEL: ${{ inputs.model }}
         CG_MAJOR: ${{ inputs.allow-major-upgrades }}
         CG_SBOM: ${{ inputs.sbom }}
+        CG_BASE: ${{ inputs.base }}
+        CG_PR: ${{ github.event.pull_request.number }}
+        CG_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        CG_BASE_REF: ${{ github.base_ref }}
         CG_HISTORY: ${{ inputs.history }}
         CG_STRICT: ${{ inputs.fail-on-findings }}
         CG_REPO: ${{ github.repository }}
         CG_OUT: ${{ runner.temp }}/codeghost-out
       run: |
+        if [ "$CG_MODE" = "review" ]; then
+          base="${CG_BASE:-origin/$CG_BASE_REF}"
+          [ -n "$CG_BASE_REF" ] && git -C "$CG_PATH" fetch --no-tags --depth=50 origin "$CG_BASE_REF" >/dev/null 2>&1 || true
+          rargs=(--base "$base" --out "$CG_OUT" --json --repo "$CG_REPO")
+          [ -n "$CG_PR" ] && rargs+=(--post --pr-number "$CG_PR" --head-sha "$CG_HEAD_SHA")
+          [ "$CG_STRICT" = "true" ] && rargs+=(--strict)
+          set +e
+          python "${{ github.action_path }}/codeghost.py" review "$(cd "$CG_PATH" && pwd)" "${rargs[@]}" > "$RUNNER_TEMP/codeghost-result.json"
+          code=$?
+          set -e
+          [ -s "$RUNNER_TEMP/codeghost-result.json" ] || exit "$code"
+          python - <<'PY'
+        import json, os
+        r = json.load(open(os.path.join(os.environ["RUNNER_TEMP"], "codeghost-result.json")))
+        with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+            fh.write(f"findings_before={r['findings']}\nfindings_fixed=0\nfindings_remaining={r['findings']}\npull_request=\n")
+        lines = ["## CodeGhost review", "", f"- Findings on the lines this change touches: **{r['findings']}** ({r['errors']} errors)",
+                 f"- With an automatic fix: **{r['with_fix']}**", f"- Inline comments posted: **{r['posted']}** (already posted before: {r['skipped_existing']})"]
+        lines += [""] + [f"- `{c['path']}:{c['line']}` {c['rule_id']}" for c in r["comments"][:50]]
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as fh:
+            fh.write("\n".join(lines) + "\n")
+        PY
+          exit "$code"
+        fi
         args=(--out "$CG_OUT" --json)
         [ "$CG_MODEL" = "none" ] && args+=(--no-model)
         [ "$CG_MAJOR" = "true" ] && args+=(--allow-major-upgrades)
@@ -149,4 +183,12 @@ runs:
           ${{ runner.temp }}/codeghost-out/codeghost-fixes.patch
           ${{ runner.temp }}/codeghost-out/report.md
           ${{ runner.temp }}/codeghost-out/report.sarif
+          ${{ runner.temp }}/codeghost-out/review.md
         if-no-files-found: ignore
+
+    - name: Send findings to GitHub code scanning
+      if: always() && inputs.sarif == 'true' && steps.run.outputs.findings_before != ''
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: ${{ runner.temp }}/codeghost-out/report.sarif
+        category: codeghost
