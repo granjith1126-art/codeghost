@@ -1,6 +1,6 @@
 import os
 
-from backend.healing import findings_fix
+from backend.healing import findings_fix, local_model
 from backend.healing.local_model import MODEL_FILES, resolve_model_path
 
 GB = 2 ** 30
@@ -27,7 +27,8 @@ def test_largest_model_that_fits_is_chosen(tmp_path, monkeypatch):
 def test_unknown_memory_never_picks_the_7b(tmp_path, monkeypatch):
     monkeypatch.delenv("CODEGHOST_MODEL_PATH", raising=False)
     d = _folder(tmp_path, *MODEL_FILES)
-    assert resolve_model_path(d, free_bytes=None).name in MODEL_FILES[1:]
+    monkeypatch.setattr(local_model, "available_memory_bytes", lambda: None)      # as on a machine where RAM cannot be read
+    assert resolve_model_path(d).name in MODEL_FILES[1:]
 
 
 def test_explicit_path_wins(tmp_path, monkeypatch):
