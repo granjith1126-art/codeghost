@@ -128,6 +128,10 @@ steps:
 - The model runs on the GitHub runner (downloaded once, cached); nothing is sent to an AI service. `model: none` uses the built-in rules only.
 - Outputs: `findings-before`, `findings-fixed`, `findings-remaining`, `pull-request`. Set `fail-on-findings: true` to make a job fail when findings remain.
 
+## How a fix is chosen and checked
+
+For each finding CodeGhost first tries a built-in rule (deterministic, confidence 0.95). If none applies, the local model is asked up to `--candidates` times (default 3) with different temperatures. Only answers that pass every check count: the file still parses, the finding is gone, nothing new appears, no unimported name is used, a division is guarded and not deleted, and Java still compiles. Two identical verified answers stop the search; otherwise the most agreed answer wins, and on a tie the smallest change. `summary.json` and `report.md` list every fix with a confidence (a heuristic 0 to 1 for which fixes to read first, not a probability) and a one-line explanation.
+
 ## Configuration, suppression and baseline
 
 Put a `.codeghost.yml` in the repository root (every key is optional):

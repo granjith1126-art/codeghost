@@ -61,6 +61,7 @@ class FixRun:
     applied_in_place: bool = False
     suppressed: Dict[str, int] = field(default_factory=dict)      # findings hidden by config, comments or the baseline
     baseline_written: str = ""
+    fixes: List[Dict] = field(default_factory=list)              # every verified fix with its confidence and explanation
 
     def to_dict(self) -> Dict:
         return asdict(self)
@@ -168,6 +169,7 @@ def run_fix(
     baseline: Optional[str] = None,
     update_baseline: bool = False,
     min_severity: Optional[str] = None,
+    candidates: int = 3,
     log: Callable[[str], None] = lambda msg: None,
 ) -> FixRun:
     """Scan ``target`` (URL, ``owner/repo`` or folder) and fix what can be fixed.
@@ -266,9 +268,13 @@ def run_fix(
                     log(f"Fixing: {checked} attempted, {accepted} fixed")
 
             log("Fixing findings")
-            fx = FindingsFixer(model, on_progress=progress).fix(base, todo)
+            fx = FindingsFixer(model, on_progress=progress, candidates=candidates).fix(base, todo)
             changed = {**test_changed, **fx.changed_files}
             attempts = fx.attempts
+            run.fixes = sorted(
+                ({"file_path": a.file_path, "line": a.line, "rule_id": a.rule_id, "source": a.source,
+                  "confidence": a.confidence, "explanation": a.explanation, "candidates": a.candidates, "verified": a.verified}
+                 for a in fx.attempts if a.outcome == "accepted"), key=lambda r: (r["confidence"], r["file_path"], r["line"]))
             # What is left is decided by re-reading every changed file, not by matching line numbers (they move as fixes land).
             from backend.healing.findings_fix import detect_file_errors
             changed_set = set(changed)
@@ -319,7 +325,12 @@ def run_fix(
             shutil.rmtree(out / "corrected-repo", ignore_errors=True)
 
         scan_dict["heal"] = {"summary": _summary_line(run)}
-        (out / "report.md").write_text(to_markdown(scan_dict), encoding="utf-8")
+        md = to_markdown(scan_dict)
+        if run.fixes:
+            md += "\n## Fixes applied (least confident first: read these first)\n\n| Confidence | File | Rule | Fixed by | What and why |\n|---|---|---|---|---|\n"
+            md += "".join(f"| {r['confidence']:.2f} | `{r['file_path']}:{r['line']}` | {r['rule_id']} | {r['source']} | {r['explanation']} |\n"
+                          for r in run.fixes)
+        (out / "report.md").write_text(md, encoding="utf-8")
         (out / "report.sarif").write_text(json.dumps(to_sarif(scan_dict), indent=1), encoding="utf-8")
         (out / "findings.json").write_text(json.dumps(findings, indent=1), encoding="utf-8")
         run.outputs.update(report=str(out / "report.md"), sarif=str(out / "report.sarif"), findings=str(out / "findings.json"))

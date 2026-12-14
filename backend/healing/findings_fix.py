@@ -68,6 +68,10 @@ class FindingAttempt:
     source: str            # "rule:<name>" | "model:<name>" | "none"
     outcome: str           # accepted | still_failing | regression | compile_error | invalid_answer | no_fix
     diff: str = ""
+    confidence: float = 0.0     # a heuristic from 0 to 1, not a probability: see _confidence()
+    explanation: str = ""       # one line: what was changed and what was checked
+    candidates: int = 0         # model answers generated for this finding
+    verified: int = 0           # how many of them passed every check
 
 
 @dataclass
@@ -117,6 +121,18 @@ def _undefined_names(source: str) -> set:
         elif isinstance(node, ast.MatchAs) and node.name:
             defined.add(node.name)
     return {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id not in defined}
+
+
+_DIVISION = re.compile(r"(//|/|%)\s*([\w.]+(?:\([^()]*\))?)")
+
+
+def _keeps_division(old_line: str, new_text: str) -> bool:
+    """A guard must wrap the division, not remove it: a division by the same divisor has to still be in the file."""
+    m = _DIVISION.search(old_line)
+    if not m:
+        return True
+    squash = lambda t: re.sub(r"\s+", "", t)
+    return squash(m.group(1) + m.group(2)) in squash(new_text)
 
 
 def _unified(rel: str, old: str, new: str) -> str:
@@ -765,7 +781,59 @@ FIX_HINTS = {
     "GO_SWALLOWED_ERROR": "Check the returned error and handle or return it instead of discarding it with `_`.",
     "JAVA_XSS_RAW_HTML": "Escape the user value before it is written into HTML.",
 }
+FIX_HINTS.update({
+    "JAVA_WEAK_CRYPTO": "Use a strong algorithm (AES-GCM, SHA-256 or better) instead of DES/MD5/SHA-1.",
+    "JAVA_INSECURE_RANDOMNESS": "Use SecureRandom instead of java.util.Random for anything security related.",
+    "JAVA_UNSAFE_YAML": "Use a SafeConstructor so YAML cannot instantiate arbitrary classes.",
+    "JAVA_XXE_INJECTION": "Disable DTDs and external entities on the XML parser.",
+    "JAVA_INSECURE_DESERIALIZATION": "Do not deserialize untrusted data; use a look-ahead filter or a data-only format.",
+    "JAVA_OPEN_REDIRECT": "Only redirect to relative paths or an allow-list of hosts.",
+    "JAVA_SSRF_URL": "Validate the URL against an allow-list of hosts before connecting.",
+    "JAVA_STRING_IDENTITY_COMPARE": "Compare strings with equals(), not ==.",
+    "JAVA_DEBUG_LOGGING": "Do not log secrets or request bodies; log an id instead.",
+    "JAVA_INFO_DISCLOSURE": "Do not send stack traces or internal messages back to the client.",
+    "JAVA_CORS_WILDCARD": "Allow only the specific origins that need access instead of *.",
+    "JAVA_HARDCODED_SECRET_CONSTANT": "Read the secret from the environment or a secret store.",
+    "JAVA_PREDICTABLE_TOKEN": "Generate tokens with SecureRandom, never from the time or a counter.",
+    "JS_DANGEROUS_EVAL": "Parse data with JSON.parse instead of eval.",
+    "JS_XSS_INNERHTML": "Use textContent so the value is never parsed as HTML.",
+    "CONFIG_DEBUG_MODE": "Turn debug mode off for anything that is deployed.",
+    "CONFIG_EXPOSED_ACTUATOR": "Expose only the health endpoint of the actuator.",
+    "CONFIG_PERMISSIVE_CORS": "Allow only the specific origins that need access.",
+    "K8S_PRIVILEGED": "Run the container unprivileged.",
+    "K8S_RUNS_AS_ROOT": "Run the container as a non-root user.",
+    "K8S_PRIVILEGE_ESCALATION": "Set allowPrivilegeEscalation to false.",
+    "K8S_HOST_NAMESPACE": "Do not share the host network, PID or IPC namespace.",
+    "COMPOSE_PRIVILEGED": "Remove privileged mode from the service.",
+    "TF_PUBLIC_BUCKET": "Make the bucket private.",
+    "TF_PUBLIC_DATABASE": "Do not make the database publicly accessible.",
+    "TF_UNENCRYPTED_STORAGE": "Turn on encryption at rest.",
+    "TF_HARDCODED_CREDENTIAL": "Take the credential from a variable or a secret store.",
+    "GHA_PERMISSIONS_WRITE_ALL": "Grant the workflow only the permissions it needs.",
+    "GHA_UNPINNED_ACTION": "Pin the action to a full commit SHA of its latest release.",
+    "DEPENDENCY_VULNERABLE": "Upgrade to the first release that fixes the vulnerability.",
+})
 RETRY_TEMPERATURES = (0.1, 0.5, 0.8)
+
+
+def _changed_lines(diff: str) -> int:
+    return sum(1 for ln in diff.split("\n") if ln[:1] in "+-" and not ln.startswith(("+++", "---")))
+
+
+def _confidence(source: str, generated: int, votes: int, compiled: bool) -> float:
+    """A rough 0-1 guide to which fixes to read first. Rules are deterministic (0.95). For the model it starts at 0.4 and grows
+    with how many independent answers agreed on the same patch; a javac-checked Java patch gets a little more. Never above 0.9."""
+    if source.startswith("rule:"):
+        return 0.95
+    base = 0.4 + 0.45 * (votes / max(1, generated))
+    return round(min(0.9, base + (0.05 if compiled else 0.0)), 2)
+
+
+def _explain(f: dict, source: str, diff: str, compiled: bool) -> str:
+    what = FIX_HINTS.get(f["rule_id"]) or f.get("message", "").split(". ")[0].rstrip(".")
+    who = "built-in rule" if source.startswith("rule:") else f"local model ({source.split(':', 1)[-1]})"
+    checks = "the finding is gone, no new finding appeared" + (", and it compiles with javac" if compiled else "")
+    return f"{what.rstrip('.')}. Fixed by a {who}; changed {_changed_lines(diff)} line(s). Checked: {checks}."
 
 
 def _model_edit(model, lines: List[str], i: int, f: dict, file_type: str, feedback: List[str], attempt: int = 0) -> Tuple[Edit, Optional[str]]:
@@ -895,11 +963,13 @@ def _match_eol(old: List[str], new: List[str]) -> List[str]:
 # --------------------------------------------------------------------------- driver
 class FindingsFixer:
     def __init__(self, model=None, max_model_tries: int = 2, max_findings: int = 200, compile_check: bool = True,
+                 candidates: int = 3,
                  on_progress: Optional[Callable[[int, int], None]] = None):
         self.on_progress = on_progress          # called with (attempts so far, patches accepted so far)
         self.compile_check = compile_check
         self._gate: Optional[JavaCompileGate] = None
         self.model = model
+        self.candidates = max(1, candidates)            # model answers to compare per finding
         self.max_model_tries = max_model_tries
         self.max_findings = max_findings
 
@@ -981,6 +1051,8 @@ class FindingsFixer:
 
         def evaluate(source: str, new_lines: List[str]):
             new_text = "\n".join(new_lines)
+            if f["rule_id"] == "UNGUARDED_DIVISION" and not _keeps_division(lines[i], new_text):
+                return "invalid_answer", None, _unified(rel, text, new_text)      # "fixing" a division by deleting it is not a fix
             if file_type == "python":
                 try:
                     ast.parse(new_text)
@@ -997,24 +1069,43 @@ class FindingsFixer:
                 return "accepted", new_text, _unified(rel, text, new_text)
             return ("regression" if worse else "still_failing"), None, _unified(rel, text, new_text)
 
+        compiled = file_type == "java" and self._gate is not None
         for source, new_lines, _ in proposals:
             outcome, new_text, diff = evaluate(source, new_lines)
             if outcome == "accepted":
-                return FindingAttempt(number, rel, f["line"], f["rule_id"], source, outcome, diff), new_text
+                return FindingAttempt(number, rel, f["line"], f["rule_id"], source, outcome, diff,
+                                      _confidence(source, 1, 1, compiled), _explain(f, source, diff, compiled), 0, 1), new_text
             last_outcome, last_source = outcome, source
-        for attempt in range(tries):
+        # The model: ask several times (different temperatures), keep only answers that pass every check, then take the
+        # answer most of them agree on; on a tie the smallest change. Two identical verified answers end the search early.
+        budget = max(self.candidates, tries) if tries else 0
+        verified: List[Tuple[str, str, str]] = []             # (patched text, diff, source)
+        generated = 0
+        for attempt in range(budget):
             new_lines, invalid = _model_edit(self.model, lines, i, f, file_type, feedback, attempt)
             source = f"model:{getattr(self.model, 'name', 'local')}"
             if invalid:
-                last_outcome, last_source = invalid, source
+                if last_outcome in ("no_fix", "invalid_answer") or invalid in ("too_large", "model_error"):
+                    last_outcome, last_source = invalid, source          # keep a more informative earlier failure
                 if invalid in ("too_large", "model_error"):
                     break
+                generated += 1
                 continue
+            generated += 1
             outcome, new_text, diff = evaluate(source, _match_eol(lines, new_lines))
             if outcome == "accepted":
-                return FindingAttempt(number, rel, f["line"], f["rule_id"], source, outcome, diff), new_text
+                verified.append((new_text, diff, source))
+                if self.candidates == 1 or [v[0] for v in verified].count(new_text) >= 2:
+                    break
+                continue
             feedback.append(f"Patch:\n{diff}\nResult: {outcome}")
             last_outcome, last_source = outcome, source
+        if verified:
+            votes: Counter = Counter(v[0] for v in verified)
+            best = min(verified, key=lambda v: (-votes[v[0]], _changed_lines(v[1])))
+            return FindingAttempt(number, rel, f["line"], f["rule_id"], best[2], "accepted", best[1],
+                                  _confidence(best[2], generated, votes[best[0]], compiled),
+                                  _explain(f, best[2], best[1], compiled), generated, len(verified)), best[0]
         if (f["rule_id"] in MANUAL_RULES or f["rule_id"] in RULE_ONLY or fixture_secret) and last_outcome == "no_fix":
             last_outcome = "manual_review"
-        return FindingAttempt(number, rel, f["line"], f["rule_id"], last_source, last_outcome), text
+        return FindingAttempt(number, rel, f["line"], f["rule_id"], last_source, last_outcome, candidates=generated), text
