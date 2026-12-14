@@ -1,0 +1,21 @@
+# Copy this file to  .github/workflows/codeghost.yml  in YOUR repository.
+# It is how you give CodeGhost permission: the `permissions:` block below is everything it can do.
+name: CodeGhost
+on:
+  workflow_dispatch:          # run it from the Actions tab when you want
+  schedule:
+    - cron: "0 3 * * 1"       # and every Monday
+
+permissions:
+  contents: write             # push a branch with the fixes (pr mode only)
+  pull-requests: write        # open the pull request (pr mode only)
+
+jobs:
+  codeghost:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: granjith1126-art/codeghost@main
+        with:
+          mode: pr            # or "report": only scan, fix on the runner and attach the corrected repo as an artifact
+          model: 1.5b         # none | 1.5b | 3b
