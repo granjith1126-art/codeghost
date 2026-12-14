@@ -675,6 +675,11 @@ def _check_json(rel_path: str, text: str, lines: List[str], errors: List[FileErr
         )
         return
 
+    if Path(rel_path).name == "package.json":
+        from backend.analysis.dependency_vulns import scan_package_json
+        for ln, entry, version in scan_package_json(lines):
+            _dependency_finding(rel_path, "json", ln, entry, version, lines, errors)
+
     for key in dup_keys[:5]:
         errors.append(
             FileErrorRecord(
@@ -731,13 +736,18 @@ def _check_toml(rel_path: str, text: str, lines: List[str], errors: List[FileErr
         )
 
 
+def _dependency_finding(rel_path: str, file_type: str, ln: int, entry, version: str, lines: List[str], errors: List[FileErrorRecord]) -> None:
+    from backend.analysis.dependency_vulns import describe
+    severe = "RCE" in entry.summary or "remote code" in entry.summary or "arbitrary code" in entry.summary
+    errors.append(FileErrorRecord(rel_path, file_type, ln, 1, "error" if severe else "warning", "security", "DEPENDENCY_VULNERABLE",
+                                  describe(entry, version), _line_snippet(lines, ln)))
+
+
 def _check_xml(rel_path: str, text: str, lines: List[str], errors: List[FileErrorRecord]) -> None:
     if rel_path.replace("\\", "/").endswith("pom.xml"):
-        from backend.analysis.dependency_vulns import scan_pom
+        from backend.analysis.dependency_vulns import describe, scan_pom
         for ln, entry, version in scan_pom(lines):
-            fix = f" Upgrade to {entry.upgrade_to}." if entry.upgrade_to else " Needs a manual upgrade."
-            errors.append(FileErrorRecord(rel_path, "xml", ln, 1, "error" if "RCE" in entry.summary or "remote code" in entry.summary else "warning", "security", "DEPENDENCY_VULNERABLE",
-                                          f"{entry.group}:{entry.artifact} {version} is vulnerable: {entry.summary}.{fix}", _line_snippet(lines, ln)))
+            _dependency_finding(rel_path, "xml", ln, entry, version, lines, errors)
     if "<!ENTITY" in text:
         errors.append(FileErrorRecord(rel_path, "xml", 1, 1, "warning", "security", "XML_ENTITY_DECLARATION", "XML document contains custom ENTITY declarations (potential XXE hazard)."))
         return
@@ -1025,6 +1035,13 @@ def detect_file_errors(
     errors: List[FileErrorRecord] = []
     text = _check_universal_text(rel_path, file_type, raw, errors)
     lines = text.splitlines()
+
+    base = Path(rel_path).name.lower()
+    if base.endswith(".txt") and (base.startswith("requirements") or base.startswith("constraints")
+                                  or "requirements" in [x.lower() for x in Path(rel_path).parts[:-1]]):
+        from backend.analysis.dependency_vulns import scan_requirements
+        for ln, entry, version in scan_requirements(lines):
+            _dependency_finding(rel_path, file_type, ln, entry, version, lines, errors)
 
     if file_type == "python":
         _check_python(rel_path, text, lines, errors)

@@ -383,3 +383,45 @@ def test_version_comparison():
     jd = TABLE[("com.fasterxml.jackson.core", "jackson-databind")]
     assert is_affected(jd, "2.9.9") and is_affected(jd, "2.9.10") and not is_affected(jd, "2.9.10.8") and not is_affected(jd, "2.13.0")
     assert not is_affected(jd, "garbage")
+
+
+REQS = """# web app
+Django==2.2.10
+requests==2.25.0
+PyYAML==5.3.1  # config
+Pillow==9.0.0
+flask>=1.0
+urllib3==2.0.4
+-r other.txt
+"""
+
+PKG = '''{
+  "name": "demo",
+  "dependencies": {
+    "lodash": "^4.17.15",
+    "express": "4.17.1",
+    "jquery": "~1.12.4",
+    "react": "^18.2.0"
+  },
+  "devDependencies": {
+    "minimist": "1.2.0"
+  }
+}
+'''
+
+
+def test_python_and_npm_dependencies(tmp_path):
+    (tmp_path / "requirements.txt").write_text(REQS)
+    (tmp_path / "package.json").write_text(PKG)
+    assert _scan(tmp_path, "requirements.txt", REQS) == ["DEPENDENCY_VULNERABLE"] * 4      # not >= ranges, not fixed pins
+    assert _scan(tmp_path, "package.json", PKG) == ["DEPENDENCY_VULNERABLE"] * 4
+    res = FindingsFixer(model=None).fix(tmp_path)
+    req, pkg = res.changed_files["requirements.txt"], res.changed_files["package.json"]
+    assert "requests==2.31.0" in req and "PyYAML==5.4.1  # config" in req
+    assert "Django==2.2.10" in req and "Pillow==9.0.0" in req            # major change / no drop-in: left for a human
+    assert '"lodash": "^4.17.21"' in pkg and '"express": "4.19.2"' in pkg and '"minimist": "1.2.6"' in pkg
+    assert '"jquery": "~1.12.4"' in pkg                                    # 1.x -> 3.x is a major change
+    assert sorted({a.outcome for a in res.attempts}) == ["accepted", "manual_review"]
+    assert res.fixed == 5
+    import json
+    json.loads(pkg)

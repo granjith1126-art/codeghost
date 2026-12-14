@@ -1,6 +1,7 @@
 """Download CodeGhost's built-in code model once; afterwards everything runs offline.
 
     python scripts/download_model.py               # 1.5B, ~1.1 GB, runs on any laptop CPU
+    python scripts/download_model.py --size 3b     # 3B, ~2.1 GB, better fixes, needs ~4 GB RAM
     python scripts/download_model.py --size 7b     # 7B, ~4.7 GB, much better fixes, needs ~8 GB RAM
 
 Weights come from the official Qwen GGUF releases on Hugging Face (Apache-2.0).
@@ -19,6 +20,7 @@ from backend.healing.local_model import DEFAULT_MODEL_DIR  # noqa: E402
 
 MODELS = {
     "1.5b": ("Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF", "qwen2.5-coder-1.5b-instruct-q4_k_m.gguf"),
+    "3b": ("Qwen/Qwen2.5-Coder-3B-Instruct-GGUF", "qwen2.5-coder-3b-instruct-q4_k_m.gguf"),
     "7b": ("Qwen/Qwen2.5-Coder-7B-Instruct-GGUF", "qwen2.5-coder-7b-instruct-q4_k_m.gguf"),
 }
 

@@ -4,7 +4,7 @@ import Diff from './Diff'
 import { ErrorNote, Spinner } from './ui'
 
 const OUTCOME: Record<string, string> = {
-  accepted: 'text-lime', still_failing: 'text-mid', regression: 'text-high-2', invalid_answer: 'text-faint',
+  accepted: 'text-lime', manual_review: 'text-mid', still_failing: 'text-mid', regression: 'text-high-2', invalid_answer: 'text-faint',
 }
 
 export default function HealPanel({ scanId, initial, focusFunction }: { scanId: string; initial: Heal | null; focusFunction?: string }) {
@@ -52,6 +52,19 @@ export default function HealPanel({ scanId, initial, focusFunction }: { scanId: 
               </span>
               <span className="text-sm text-faint">{heal.model ? `Model: ${heal.model}` : 'Model weights not installed: rule-based fixes only'}</span>
             </div>
+            {heal.findings_total ? (
+              <p className="m-0 text-sm text-dim">
+                {heal.findings_fixed ?? 0} of {heal.findings_total} detected errors fixed
+                {heal.compile_checked ? ', each Java patch checked with the compiler' : ''}.
+                {' '}Items marked "manual review" (for example risky dependency upgrades) need a human decision.
+              </p>
+            ) : null}
+            {heal.build_error ? (
+              <details className="rounded-xl border border-line bg-ink-2 px-4 py-3 text-sm text-dim">
+                <summary className="cursor-pointer font-semibold text-mid">The project's own build failed: show the log</summary>
+                <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap font-mono text-xs text-fg-2">{heal.build_error}</pre>
+              </details>
+            ) : null}
             {attempts.length > 0 && (
               <ol className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
                 {attempts.map((a) => (

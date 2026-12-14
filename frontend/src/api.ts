@@ -79,6 +79,10 @@ export type Heal = {
   remaining_failures?: string[]
   attempts?: HealAttempt[]
   diff?: string
+  findings_total?: number
+  findings_fixed?: number
+  compile_checked?: boolean
+  build_error?: string
 }
 
 export type Scan = {

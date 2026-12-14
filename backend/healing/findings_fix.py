@@ -43,6 +43,11 @@ def detect_file_errors(rel: str, raw: bytes):
 
 IGNORE = shutil.ignore_patterns(".git", "node_modules", "target", ".venv", "venv", "__pycache__", "build", "dist")
 SKIP_FILE_TYPES = {"markdown", "text", "binary"}
+
+
+def _is_requirements(rel: str) -> bool:
+    name = Path(rel).name.lower()
+    return name.endswith(".txt") and name.startswith(("requirements", "constraints"))
 MESSAGE_CONTEXT = re.compile(r"\b(throw\s+new|println|printf|log(?:ger)?\.|print\s*\(|console\.|raise\s)", re.I)
 STRING_LITERAL = re.compile(r'"(?:[^"\\]|\\.)*"' + r"|'(?:[^'\\]|\\.)*'")
 
@@ -399,8 +404,14 @@ def _fix_dependency(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
     m = re.search(r"Upgrade to (\S+?)\.(?:\s|$)", f["message"])
     if not m:
         return None
-    new = re.sub(r"(<version>)\s*[^<$][^<]*(</version>)", lambda g: g.group(1) + m.group(1) + g.group(2), lines[i], count=1)
-    return lines[:i] + [new] + lines[i + 1:] if new != lines[i] else None
+    new_version, line = m.group(1), lines[i]
+    if f["file_path"].replace("\\", "/").endswith("package.json"):
+        new = re.sub(r'(:\s*"[\^~=v]*)\d+\.\d+\.\d+[^"]*(")', lambda g: g.group(1) + new_version + g.group(2), line, count=1)
+    elif f["file_path"].lower().endswith(".txt"):
+        new = re.sub(r"(===?\s*)[0-9][^\s;#,]*", lambda g: g.group(1) + new_version, line, count=1)
+    else:
+        new = re.sub(r"(<version>)\s*[^<$][^<]*(</version>)", lambda g: g.group(1) + new_version + g.group(2), line, count=1)
+    return lines[:i] + [new] + lines[i + 1:] if new != line else None
 
 
 # findings that are reported but need a human decision, so no automatic patch and no model guess
@@ -597,7 +608,7 @@ class FindingsFixer:
     # one file: fix findings bottom-to-top, re-scanning after every accepted patch
     def _fix_file(self, work: Path, repo: Path, rel: str, result: FindingsFixResult) -> None:
         path = work / rel
-        if not path.is_file() or classify_file_type(rel) in SKIP_FILE_TYPES:
+        if not path.is_file() or (classify_file_type(rel) in SKIP_FILE_TYPES and not _is_requirements(rel)):
             return
         original = path.read_bytes()
         try:
