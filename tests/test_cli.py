@@ -137,3 +137,28 @@ def test_pull_request_pushes_a_branch_and_calls_the_api(tmp_path):
     assert pr[0] == "POST" and pr[1] == "/repos/acme/proj/pulls" and pr[2]["head"] == "codeghost/fixes" and pr[2]["base"] == "main"
     pushed = subprocess.run(["git", "-C", str(origin), "show", "codeghost/fixes:app.py"], capture_output=True, text=True).stdout
     assert FAKE_KEY not in pushed and "except Exception:" in pushed
+
+
+# ---- false positives found by running CodeGhost on its own repository
+def test_pathlib_joins_and_string_formatting_are_not_divisions(tmp_path):
+    from backend.analysis.universal_scanner import detect_file_errors
+    code = ('from pathlib import Path\nROOT = Path(".")\np = ROOT / "frontend" / "dist"\nq = ROOT / name\n'
+            'msg = "%s items" % count\nok = total / len(items)\nbad = total / count\n')
+    errs = [e for e in detect_file_errors("a.py", code.encode())[2] if e.rule_id == "UNGUARDED_DIVISION"]
+    assert sorted(e.line for e in errs) == [6, 7]          # only the real divisions by len(...) and a count
+
+
+def test_a_regex_that_describes_secrets_is_not_a_secret(tmp_path):
+    from backend.analysis.universal_scanner import detect_file_errors
+    line = '    ("X", re.compile(r"(?:mysql://|redis://)[^/\\s:@]+:[^@\\s]+@"), "db uri"),\n'
+    assert not [e for e in detect_file_errors("scanner.py", line.encode())[2] if e.rule_id.startswith("SECRET_")]
+
+
+def test_fake_secrets_in_tests_are_reported_but_not_rewritten(tmp_path):
+    t = tmp_path / "tests"
+    t.mkdir()
+    (t / "test_x.py").write_text('KEY = "%s"\n' % FAKE_KEY, encoding="utf-8")
+    out = tmp_path / "out"
+    assert cli.main(["fix", str(tmp_path), "--out", str(out), "--no-model", "--quiet"]) == 0
+    assert (t / "test_x.py").read_text(encoding="utf-8") == 'KEY = "%s"\n' % FAKE_KEY
+    assert not (out / "codeghost-fixes.patch").exists()

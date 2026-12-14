@@ -17,6 +17,7 @@ patch is rolled back. Nothing here calls an external API.
 from __future__ import annotations
 
 import difflib
+import ast
 import hashlib
 import os
 import re
@@ -28,7 +29,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
-from backend.analysis.universal_scanner import SECRET_PATTERNS, classify_file_type, detect_file_errors as _detect
+from backend.analysis.universal_scanner import SECRET_PATTERNS, _is_test_path, classify_file_type, detect_file_errors as _detect
 from backend.ingestion.ast_parser import ASTParserManager
 
 _MGR: Optional[ASTParserManager] = None
@@ -898,12 +899,20 @@ class FindingsFixer:
             proposals.append((f"rule:{name}", _match_eol(lines, edit), None))
         feedback: List[str] = []
         tries = self.max_model_tries if self.model is not None else 0
-        if f["rule_id"] in MANUAL_RULES or f["rule_id"] in RULE_ONLY:
+        fixture_secret = f["rule_id"].startswith("SECRET_") and _is_test_path(rel)       # fake keys in tests are data, not leaks
+        if fixture_secret:
+            proposals.clear()
+        if f["rule_id"] in MANUAL_RULES or f["rule_id"] in RULE_ONLY or fixture_secret:
             tries = 0          # needs a human decision; never let the model guess
         last_outcome, last_source = "no_fix", "none"
 
         def evaluate(source: str, new_lines: List[str]):
             new_text = "\n".join(new_lines)
+            if file_type == "python":
+                try:
+                    ast.parse(new_text)
+                except (SyntaxError, ValueError):
+                    return "invalid_answer", None, _unified(rel, text, new_text)      # a fix must never break the file
             after = Counter(e.rule_id for e in detect_file_errors(rel, new_text.encode("utf-8"))[2]
                             if e.severity in ("error", "warning"))
             worse = [r for r in after if after[r] > counts.get(r, 0)]
@@ -931,6 +940,6 @@ class FindingsFixer:
                 return FindingAttempt(number, rel, f["line"], f["rule_id"], source, outcome, diff), new_text
             feedback.append(f"Patch:\n{diff}\nResult: {outcome}")
             last_outcome, last_source = outcome, source
-        if (f["rule_id"] in MANUAL_RULES or f["rule_id"] in RULE_ONLY) and last_outcome == "no_fix":
+        if (f["rule_id"] in MANUAL_RULES or f["rule_id"] in RULE_ONLY or fixture_secret) and last_outcome == "no_fix":
             last_outcome = "manual_review"
         return FindingAttempt(number, rel, f["line"], f["rule_id"], last_source, last_outcome), text
