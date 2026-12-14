@@ -61,6 +61,7 @@ class FixRun:
     applied_in_place: bool = False
     suppressed: Dict[str, int] = field(default_factory=dict)      # findings hidden by config, comments or the baseline
     baseline_written: str = ""
+    sbom: Dict = field(default_factory=dict)                    # components / vulnerabilities in sbom.cdx.json
     tests_gate: Dict = field(default_factory=dict)              # result of --verify-tests
     fixes: List[Dict] = field(default_factory=list)              # every verified fix with its confidence and explanation
 
@@ -172,6 +173,7 @@ def run_fix(
     min_severity: Optional[str] = None,
     candidates: int = 3,
     verify_tests: bool = False,
+    sbom: bool = False,
     sandbox: str = "none",
     install_deps: bool = False,
     log: Callable[[str], None] = lambda msg: None,
@@ -342,6 +344,11 @@ def run_fix(
                 (out / stale).unlink(missing_ok=True)
             shutil.rmtree(out / "corrected-repo", ignore_errors=True)
 
+        if sbom:
+            from backend.sbom import write_sbom
+            run.sbom = write_sbom(repo, out / "sbom.cdx.json", name, commit)
+            run.outputs["sbom"] = run.sbom["path"]
+            log(f"SBOM: {run.sbom['components']} components, {run.sbom['vulnerabilities']} with known vulnerabilities")
         scan_dict["heal"] = {"summary": _summary_line(run)}
         md = to_markdown(scan_dict)
         if run.fixes:
@@ -390,7 +397,7 @@ def human_summary(run: FixRun) -> str:
         lines.append(f"  Note: {run.model_note}")
     if run.model:
         lines.append(f"  Local model: {run.model}")
-    for key, label in (("folder", "Corrected repository"), ("zip", "Corrected zip"), ("patch", "Patch (git apply)"),
+    for key, label in (("sbom", "SBOM (CycloneDX)"), ("folder", "Corrected repository"), ("zip", "Corrected zip"), ("patch", "Patch (git apply)"),
                        ("report", "Report"), ("summary", "Summary JSON")):
         if key in run.outputs:
             lines.append(f"  {label}: {run.outputs[key]}")

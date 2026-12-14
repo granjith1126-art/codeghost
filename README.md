@@ -154,6 +154,21 @@ baseline: .codeghost-baseline.json
 - **Inline:** `# codeghost:ignore RULE_ID` (or `// codeghost:ignore`) on the flagged line or the line above hides it. `codeghost:ignore-file` in the first 5 lines skips the file.
 - **Baseline:** `python codeghost.py scan . --update-baseline` records every current finding. Later runs show only new ones. A finding is remembered by its file, rule and line text, not its line number, so moving code does not bring it back.
 
+## Vulnerable dependencies: offline OSV database, lockfiles, SBOM
+
+By default CodeGhost knows a small built-in table of dangerous library versions. Run `python codeghost.py update-db` once
+(about a minute; `--ecosystems PyPI npm` for a subset) to download the open [OSV](https://osv.dev) database of PyPI, npm, Maven,
+Go and crates.io advisories into `~/.codeghost/osv.sqlite`. After that scanning is fully offline and checks every
+`requirements.txt`, `package.json`, `pom.xml` and `go.mod` against all known advisories.
+
+- Lockfiles are read too (`package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `poetry.lock`, `Pipfile.lock`, `Cargo.lock`,
+  `go.sum`), so vulnerable *transitive* packages are reported (`DEPENDENCY_VULNERABLE_LOCKED`; a lockfile has to be regenerated
+  by your package manager, so these are listed for a human with the command to run).
+- Manifest pins are bumped automatically to the lowest version that clears **every** advisory (CodeGhost climbs until no
+  advisory still matches). Major-version jumps need `--allow-major-upgrades`.
+- `--sbom` writes `sbom.cdx.json`, a CycloneDX 1.5 bill of materials with the known vulnerabilities attached.
+- In the GitHub Action: `vuln-db: true` and `sbom: true`.
+
 ## How it works
 
 ```

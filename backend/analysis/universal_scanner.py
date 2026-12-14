@@ -305,6 +305,9 @@ def _is_test_path(rel_path: str) -> bool:
     )
 
 
+LOCKFILE_NAMES = {"package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "poetry.lock", "pipfile.lock", "cargo.lock", "go.sum"}
+
+
 def _line_snippet(lines: Sequence[str], line_no: int) -> str:
     if 1 <= line_no <= len(lines):
         return lines[line_no - 1].strip()[:180]
@@ -864,11 +867,19 @@ def _check_toml(rel_path: str, text: str, lines: List[str], errors: List[FileErr
         )
 
 
-def _dependency_finding(rel_path: str, file_type: str, ln: int, entry, version: str, lines: List[str], errors: List[FileErrorRecord]) -> None:
-    from backend.analysis.dependency_vulns import describe
-    severe = "RCE" in entry.summary or "remote code" in entry.summary or "arbitrary code" in entry.summary
-    errors.append(FileErrorRecord(rel_path, file_type, ln, 1, "error" if severe else "warning", "security", "DEPENDENCY_VULNERABLE",
-                                  describe(entry, version), _line_snippet(lines, ln)))
+def _dependency_finding(rel_path: str, file_type: str, ln: int, entry, version: str, lines: List[str], errors: List[FileErrorRecord],
+                        locked_dep=None) -> None:
+    from backend.analysis.dependency_vulns import _label, describe, locked_hint
+    severe = (entry.summary.startswith(("CRITICAL", "HIGH")) or "RCE" in entry.summary or "remote code" in entry.summary
+              or "arbitrary code" in entry.summary)
+    if locked_dep is not None:        # a resolved package in a lockfile: only regenerating the lockfile can change it
+        fixed = f" Fixed in {entry.fixed_in}." if entry.fixed_in else " No fixed version is known yet."
+        msg = f"{_label(entry)} {version} is vulnerable: {entry.summary}.{fixed} Update it in the lockfile: {locked_hint(locked_dep)}."
+        rule = "DEPENDENCY_VULNERABLE_LOCKED"
+    else:
+        msg, rule = describe(entry, version), "DEPENDENCY_VULNERABLE"
+    errors.append(FileErrorRecord(rel_path, file_type, ln, 1, "error" if severe else "warning", "security", rule, msg,
+                                  _line_snippet(lines, ln)))
 
 
 def _check_xml(rel_path: str, text: str, lines: List[str], errors: List[FileErrorRecord]) -> None:
@@ -1180,6 +1191,12 @@ def detect_file_errors(
         from backend.analysis.dependency_vulns import scan_requirements
         for ln, entry, version in scan_requirements(lines):
             _dependency_finding(rel_path, file_type, ln, entry, version, lines, errors)
+
+    if base in LOCKFILE_NAMES or base == "go.mod":
+        from backend.analysis.dependency_vulns import parse_go_mod, parse_lockfile, scan_deps
+        deps = parse_go_mod(text) if base == "go.mod" else parse_lockfile(base, text)
+        for ln, entry, version, dep in scan_deps(deps):
+            _dependency_finding(rel_path, file_type, ln, entry, version, lines, errors, locked_dep=dep if dep.locked else None)
 
     if file_type == "python":
         _check_python(rel_path, text, lines, errors)

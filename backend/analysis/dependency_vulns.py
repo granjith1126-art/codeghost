@@ -8,6 +8,8 @@ reported but never applied automatically.
 
 from __future__ import annotations
 
+import functools
+import json
 import os
 import re
 from dataclasses import dataclass
@@ -21,6 +23,7 @@ class VulnerableDependency:
     fixed_in: str                 # versions below this are affected
     summary: str
     upgrade_to: Optional[str]     # safe drop-in upgrade, or None when it needs code changes
+    ids: Tuple[str, ...] = ()     # advisory ids (GHSA-..., CVE-...) when the entry comes from the OSV database
 
 
 _ENTRIES = [
@@ -96,6 +99,53 @@ for _eco, _rows in (("pypi", _PYPI), ("npm", _NPM)):
         TABLE[(_eco, _name)] = VulnerableDependency(_eco, _name, _fixed, _summary, _upgrade)
 
 
+_OSV_ECO = {"pypi": "PyPI", "npm": "npm", "maven": "Maven", "go": "Go", "cargo": "crates.io"}
+
+
+def find_vulnerability(kind: str, name: str, version: str) -> Optional[VulnerableDependency]:
+    """Is ``name`` ``version`` known to be vulnerable? ``kind`` is pypi | npm | maven (name is group:artifact) | go | cargo.
+
+    Uses the OSV database when ``python codeghost.py update-db`` has been run, then the small built-in table."""
+    from backend.analysis import osv
+    eco = _OSV_ECO[kind]
+    db = osv.get_db()
+    if db is not None and db.has(eco):
+        matches = db.query(eco, name, version)
+        if matches:
+            fixes = [m.fixed for m in matches if m.fixed]
+            fixed = max(fixes, key=functools.cmp_to_key(lambda a, b: osv.compare(eco, a, b))) if fixes else None
+            fixed_for_upgrade = None                # some advisory has no known fix: no safe drop-in exists
+            if all(m.fixed for m in matches):
+                # the fixed version of one advisory can still be inside the range of another: climb until clean
+                target = fixed
+                for _ in range(8):
+                    again = db.query(eco, name, target)
+                    if not again:
+                        fixed_for_upgrade = fixed = target
+                        break
+                    if not all(m.fixed for m in again):
+                        break
+                    target = max((m.fixed for m in again),
+                                 key=functools.cmp_to_key(lambda a, b: osv.compare(eco, a, b)))
+            first = matches[0]
+            ids = tuple(dict.fromkeys(i for m in matches for i in [m.id] + [a for a in m.aliases if a.startswith("CVE-")]))
+            sev = next((m.severity for m in sorted(matches, key=lambda m: ("CRITICAL", "HIGH", "MODERATE", "MEDIUM", "LOW", "").index(m.severity)
+                                                   if m.severity in ("CRITICAL", "HIGH", "MODERATE", "MEDIUM", "LOW") else 5)), "")
+            more = f" (+{len(matches) - 1} more advisories)" if len(matches) > 1 else ""
+            summary = f"{sev + ' ' if sev else ''}{first.id}{' (' + first.aliases[0] + ')' if first.aliases else ''}: {first.summary}{more}"
+            group, artifact = name.split(":", 1) if kind == "maven" and ":" in name else (kind, name)
+            return VulnerableDependency(group, artifact, fixed or "", summary, fixed_for_upgrade, ids)
+    if kind == "pypi":
+        entry = TABLE.get(("pypi", re.sub(r"[-_.]+", "-", name).lower()))
+    elif kind == "npm":
+        entry = TABLE.get(("npm", name))
+    elif kind == "maven" and ":" in name:
+        entry = TABLE.get(tuple(name.split(":", 1)))
+    else:
+        entry = None
+    return entry if entry and is_affected(entry, version) else None
+
+
 def version_tuple(version: str) -> Tuple[int, ...]:
     """``4.1.36.Final`` -> (4, 1, 36); ``2.9.9`` -> (2, 9, 9). Qualifiers are ignored."""
     nums = []
@@ -132,8 +182,8 @@ def scan_pom(lines: List[str]) -> List[Tuple[int, VulnerableDependency, str]]:
         if "</dependency>" in line and block is not None:
             g, a, v = block.get("groupId"), block.get("artifactId"), block.get("version")
             if g and a and v and not v[1].startswith("${"):
-                entry = TABLE.get((g[1], a[1]))
-                if entry and is_affected(entry, v[1]):
+                entry = find_vulnerability("maven", f"{g[1]}:{a[1]}", v[1])
+                if entry:
                     found.append((v[0], entry, v[1]))
             block = None
     return found
@@ -159,7 +209,7 @@ def safe_upgrade(entry: VulnerableDependency, version: str) -> Optional[str]:
 
 
 def _label(entry: VulnerableDependency) -> str:
-    return entry.artifact if entry.group in ("pypi", "npm") else f"{entry.group}:{entry.artifact}"
+    return entry.artifact if entry.group in ("pypi", "npm", "go", "cargo") else f"{entry.group}:{entry.artifact}"
 
 
 def describe(entry: VulnerableDependency, version: str) -> str:
@@ -181,8 +231,8 @@ def scan_requirements(lines: List[str]) -> List[Tuple[int, VulnerableDependency,
         m = _REQ.match(line)
         if not m:
             continue
-        entry = TABLE.get(("pypi", re.sub(r"[-_.]+", "-", m.group(1)).lower()))
-        if entry and is_affected(entry, m.group(2)):
+        entry = find_vulnerability("pypi", m.group(1), m.group(2))
+        if entry:
             found.append((number, entry, m.group(2)))
     return found
 
@@ -197,7 +247,142 @@ def scan_package_json(lines: List[str]) -> List[Tuple[int, VulnerableDependency,
         m = _NPM_LINE.match(line)
         if not m:
             continue
-        entry = TABLE.get(("npm", m.group(1)))
-        if entry and is_affected(entry, m.group(3)):
+        entry = find_vulnerability("npm", m.group(1), m.group(3))
+        if entry:
             found.append((number, entry, m.group(3)))
     return found
+
+
+# ------------------------------------------------------------------------------------------------ lockfiles, go.mod
+@dataclass(frozen=True)
+class Dep:
+    kind: str            # pypi | npm | maven | go | cargo
+    name: str
+    version: str
+    line: int
+    source: str          # file the dependency was read from
+    locked: bool         # from a lockfile (resolved, often transitive) rather than a manifest
+
+
+LOCKFILES = {"package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "poetry.lock", "pipfile.lock",
+             "cargo.lock", "go.sum"}
+_BLOCK_NAME = re.compile(r'^name\s*=\s*"([^"]+)"')
+_BLOCK_VER = re.compile(r'^version\s*=\s*"([^"]+)"')
+
+
+def _find_line(lines: List[str], needle: str, start: int = 0) -> int:
+    for i in range(start, len(lines)):
+        if needle in lines[i]:
+            return i + 1
+    return 1
+
+
+def parse_lockfile(base: str, text: str) -> List[Dep]:
+    """Packages pinned in a lockfile. ``base`` is the lowercase file name."""
+    lines = text.splitlines()
+    out: List[Dep] = []
+    if base in ("package-lock.json", "npm-shrinkwrap.json"):
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError:
+            return []
+        for key, info in (data.get("packages") or {}).items():
+            if key and isinstance(info, dict) and info.get("version") and "node_modules/" in key:
+                name = key.rsplit("node_modules/", 1)[1]
+                out.append(Dep("npm", name, info["version"], _find_line(lines, f'"{key}"'), base, True))
+
+        def walk(deps: Dict) -> None:                      # lockfile v1
+            for name, info in (deps or {}).items():
+                if isinstance(info, dict) and info.get("version"):
+                    out.append(Dep("npm", name, info["version"], _find_line(lines, f'"{name}"'), base, True))
+                    walk(info.get("dependencies") or {})
+        if not data.get("packages"):
+            walk(data.get("dependencies") or {})
+    elif base == "pipfile.lock":
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError:
+            return []
+        for section in ("default", "develop"):
+            for name, info in (data.get(section) or {}).items():
+                ver = str((info or {}).get("version", "")).lstrip("=")
+                if ver:
+                    out.append(Dep("pypi", name, ver, _find_line(lines, f'"{name}"'), base, True))
+    elif base in ("poetry.lock", "cargo.lock"):
+        kind = "pypi" if base == "poetry.lock" else "cargo"
+        name = None
+        for i, line in enumerate(lines, 1):
+            if line.strip() == "[[package]]":
+                name = None
+                continue
+            m = _BLOCK_NAME.match(line)
+            if m:
+                name = m.group(1)
+                continue
+            m = _BLOCK_VER.match(line)
+            if m and name:
+                out.append(Dep(kind, name, m.group(1), i, base, True))
+                name = None
+    elif base == "yarn.lock":
+        name = None
+        for i, line in enumerate(lines, 1):
+            if line and not line.startswith((" ", "#")) and line.rstrip().endswith(":"):
+                m = re.match(r'^"?(@?[^@\s",]+)@', line)
+                name = m.group(1) if m else None
+            elif name:
+                m = re.match(r'^\s+version:?\s+"?([^"\s]+)"?', line)
+                if m:
+                    out.append(Dep("npm", name, m.group(1), i, base, True))
+                    name = None
+    elif base == "pnpm-lock.yaml":
+        for i, line in enumerate(lines, 1):
+            m = re.match(r"^\s{2}'?/?(@?[^@\s']+)@(\d[^:'(\s]*)", line)
+            if m:
+                out.append(Dep("npm", m.group(1), m.group(2), i, base, True))
+    elif base == "go.sum":
+        seen = set()
+        for i, line in enumerate(lines, 1):
+            parts = line.split()
+            if len(parts) >= 2 and not parts[1].endswith("/go.mod") and (parts[0], parts[1]) not in seen:
+                seen.add((parts[0], parts[1]))
+                out.append(Dep("go", parts[0], parts[1].lstrip("v"), i, base, True))
+    return out
+
+
+_GO_REQ = re.compile(r"^\s*(?:require\s+)?([A-Za-z0-9][\w.\-/~]*\.[\w.\-/~]+)\s+v(\d[^\s/]*)")
+
+
+def parse_go_mod(text: str) -> List[Dep]:
+    out: List[Dep] = []
+    in_block = False
+    for i, line in enumerate(text.splitlines(), 1):
+        stripped = line.strip()
+        if stripped.startswith("require ("):
+            in_block = True
+            continue
+        if in_block and stripped == ")":
+            in_block = False
+            continue
+        if in_block or stripped.startswith("require "):
+            m = _GO_REQ.match(line)
+            if m:
+                out.append(Dep("go", m.group(1), m.group(2), i, "go.mod", False))
+    return out
+
+
+def scan_deps(deps: List[Dep]) -> List[Tuple[int, VulnerableDependency, str, Dep]]:
+    seen = set()
+    found = []
+    for d in deps:
+        if (d.kind, d.name, d.version) in seen:
+            continue
+        seen.add((d.kind, d.name, d.version))
+        entry = find_vulnerability(d.kind, d.name, d.version)
+        if entry:
+            found.append((d.line, entry, d.version, d))
+    return found
+
+
+def locked_hint(dep: Dep) -> str:
+    return {"npm": f"npm update {dep.name} (or yarn upgrade {dep.name})", "pypi": f"poetry update {dep.name} (or pipenv update {dep.name})",
+            "cargo": f"cargo update -p {dep.name}", "go": f"go get {dep.name}@latest"}.get(dep.kind, "update it in the lockfile")
