@@ -154,6 +154,33 @@ baseline: .codeghost-baseline.json
 - **Inline:** `# codeghost:ignore RULE_ID` (or `// codeghost:ignore`) on the flagged line or the line above hides it. `codeghost:ignore-file` in the first 5 lines skips the file.
 - **Baseline:** `python codeghost.py scan . --update-baseline` records every current finding. Later runs show only new ones. A finding is remembered by its file, rule and line text, not its line number, so moving code does not bring it back.
 
+## Review a pull request (only what the change introduced)
+
+```bash
+python codeghost.py review . --base origin/main              # list findings on the changed lines only
+python codeghost.py review . --base origin/main --post --pr-number 12   # comment on the pull request (needs GITHUB_TOKEN)
+```
+
+Findings on lines you did not touch are ignored, so an old codebase does not drown the review. Where a verified fix replaces one
+line, the comment carries a GitHub *suggestion* block (one click to accept). A comment that was already posted by an earlier run is
+not repeated, and at most `--max-comments` (50) are sent. `--strict` exits with 10 when an error-level finding is on a changed line.
+
+In a workflow (the job needs `pull-requests: write`; add `security-events: write` and `sarif: true` to also fill the code-scanning tab):
+
+```yaml
+on: pull_request
+permissions: { contents: read, pull-requests: write }
+jobs:
+  codeghost:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: granjith1126-art/codeghost@main
+        with: { mode: review }
+```
+
+Pull requests from forks get a read-only token: the review is then in the job summary and the uploaded `review.md` instead.
+
 ## Language and framework rules (with automatic fixes)
 
 Besides Python, Java and Rust, CodeGhost has rules for JavaScript/TypeScript (Node and Express), Go, C/C++, Django and Spring.

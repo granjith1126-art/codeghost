@@ -69,6 +69,22 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--no-model", action="store_true", help=argparse.SUPPRESS)      # scanning never loads the model; accepted so one command line works for both
     scan.add_argument("--strict", action="store_true", help=f"exit with {EXIT_PARTIAL} if any error-level finding exists")
 
+    rev = sub.add_parser("review", help="pull-request review: report only what lines changed since --base introduced (optionally post it to the PR)")
+    rev.add_argument("target", nargs="?", default=".", help="the git checkout (default: current folder)")
+    rev.add_argument("--base", required=True, help="branch or commit the change is compared with, e.g. origin/main")
+    rev.add_argument("--out", help="where to write review.md, review.json and report.sarif")
+    rev.add_argument("--min-severity", choices=["info", "warning", "error"], help="hide findings below this level")
+    rev.add_argument("--no-fixes", action="store_true", help="do not compute suggested fixes")
+    rev.add_argument("--max-comments", type=int, default=50, help="most inline comments to post (default 50)")
+    rev.add_argument("--post", action="store_true", help="post the review to the pull request (needs --pr-number and a token)")
+    rev.add_argument("--pr-number", type=int, help="pull request number (default: $CODEGHOST_PR_NUMBER)")
+    rev.add_argument("--repo", help="owner/name on GitHub (default: $GITHUB_REPOSITORY or the origin remote)")
+    rev.add_argument("--head-sha", help="commit the comments belong to (default: the PR head, $CODEGHOST_HEAD_SHA)")
+    rev.add_argument("--token", help="GitHub token (or set GITHUB_TOKEN); never printed")
+    rev.add_argument("--strict", action="store_true", help=f"exit with {EXIT_PARTIAL} if an error-level finding sits on a changed line")
+    rev.add_argument("--json", action="store_true", help="print one JSON object to stdout")
+    rev.add_argument("--quiet", action="store_true")
+
     serve = sub.add_parser("serve", help="start the website (only when you ask for it)")
     serve.add_argument("--host", default=os.environ.get("HOST", "127.0.0.1"))
     serve.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8000")))
@@ -176,6 +192,49 @@ def cmd_setup(args: argparse.Namespace) -> int:
     return subprocess.run([sys.executable, str(ROOT / "scripts" / "download_model.py"), "--size", args.size]).returncode
 
 
+def cmd_review(args: argparse.Namespace) -> int:
+    from backend import review as rv
+
+    def log(msg: str) -> None:
+        if not args.quiet:
+            print(msg, file=sys.stderr, flush=True)
+
+    try:
+        res = rv.review_repo(args.target, args.base, args.out, min_severity=args.min_severity, with_fixes=not args.no_fixes,
+                             max_comments=args.max_comments, log=log)
+        if args.post:
+            token = args.token or os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+            pr = args.pr_number or int(os.environ.get("CODEGHOST_PR_NUMBER") or 0)
+            if not token or not pr:
+                print("codeghost: --post needs a token (GITHUB_TOKEN) and --pr-number.", file=sys.stderr)
+                return 2
+            try:
+                slug = rv.repo_slug(Path(args.target).resolve(), args.repo)
+                rv.post_review(res, slug, pr, token, args.head_sha or os.environ.get("CODEGHOST_HEAD_SHA"), args.max_comments, log)
+            except (rv.ReviewError, OSError) as exc:      # e.g. a fork's read-only token: the findings are still in the report
+                print(f"codeghost: could not post the review: {exc}", file=sys.stderr)
+    except rv.ReviewError as exc:
+        print(f"codeghost: {exc}", file=sys.stderr)
+        return 1
+    except Exception as exc:                      # PipelineError and friends
+        print(f"codeghost: {exc}", file=sys.stderr)
+        return 1
+    if args.json:
+        print(json.dumps({"base": res.base, "findings": res.findings, "errors": res.errors, "with_fix": res.with_fix,
+                          "posted": res.posted, "skipped_existing": res.skipped_existing, "outputs": res.outputs,
+                          "comments": [{"path": c.path, "line": c.line, "severity": c.severity, "rule_id": c.rule_id,
+                                        "suggestion": c.suggestion} for c in res.comments]}, indent=2))
+    else:
+        print(res.summary)
+        for c in res.comments[:20]:
+            print(f"  {c.severity:7} {c.path}:{c.line} {c.rule_id}{'  (suggested fix)' if c.suggestion else ''}")
+        if res.posted:
+            print(f"Posted {res.posted} comment(s) on the pull request.")
+        for label, path in res.outputs.items():
+            print(f"  {label}: {path}")
+    return EXIT_PARTIAL if args.strict and res.errors else 0
+
+
 def cmd_update_db(args: argparse.Namespace) -> int:
     from backend.analysis import osv
     path = Path(args.db) if args.db else osv.default_db_path()
@@ -251,6 +310,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         return cmd_serve(args)
     if args.command == "setup":
         return cmd_setup(args)
+    if args.command == "review":
+        return cmd_review(args)
     if args.command == "update-db":
         return cmd_update_db(args)
     if args.command == "doctor":

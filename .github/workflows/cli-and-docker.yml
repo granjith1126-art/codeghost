@@ -14,6 +14,25 @@ jobs:
       - run: python -m pytest tests/test_cli.py -q
       - name: Fix a public repository end to end
         run: python codeghost.py fix OWASP/NodeGoat --no-model --out out --quiet && test -f out/summary.json
+  review-action:            # review mode of the Action: only the lines changed by the last commit are reported
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2 }
+      - name: Add a file with a problem on top of the checked-out commit
+        run: |
+          git config user.email ci@example.com; git config user.name ci
+          printf 'const a = eval(input);\n' > review_sample.js
+          git add review_sample.js && git commit -qm "sample change"
+      - uses: ./
+        id: cg
+        with:
+          mode: review
+          base: HEAD~1
+          model: none
+      - run: |
+          echo "findings on changed lines: ${{ steps.cg.outputs.findings-before }}"
+          test "${{ steps.cg.outputs.findings-before }}" = "1"
   vuln-db:                  # real download of the OSV database (not reachable from the dev sandbox, so verified here)
     runs-on: ubuntu-latest
     steps:
