@@ -7,17 +7,19 @@
 from __future__ import annotations
 
 import asyncio
+import collections
 import os
+import time
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from backend.api.scan_service import ScanError, ScanService, load_benchmark
+from backend.api.scan_service import LOOPBACK_HOSTS, MAX_REPO_MB, ScanError, ScanService, load_benchmark, test_execution_allowed
 
 app = FastAPI(title="CodeGhost", version="2.0")
 app.add_middleware(
@@ -27,6 +29,45 @@ app.add_middleware(
     allow_headers=["*"],
 )
 service: Optional[ScanService] = None
+
+# ------------------------------------------------------------------ hosting safeguards
+RATE_SCANS_PER_HOUR = int(os.environ.get("CODEGHOST_RATE_LIMIT", "30"))        # scans + heals per client per hour, 0 = off
+TRUST_PROXY = os.environ.get("CODEGHOST_TRUST_PROXY") == "1"                   # behind nginx/Cloudflare: use X-Forwarded-For
+MULTI_USER = os.environ.get("HOST", "127.0.0.1") not in LOOPBACK_HOSTS
+_hits: "collections.defaultdict[str, collections.deque]" = collections.defaultdict(collections.deque)
+CSP = ("default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; "
+       "img-src 'self' data:; connect-src 'self' ws: wss:; frame-ancestors 'self'")
+
+
+def client_ip(request: Request) -> str:
+    if TRUST_PROXY:
+        forwarded = request.headers.get("x-forwarded-for", "")
+        if forwarded:
+            return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def rate_limit(request: Request) -> None:
+    """Sliding one-hour window per client for the expensive endpoints (clone + scan, heal)."""
+    if RATE_SCANS_PER_HOUR <= 0:
+        return
+    now, q = time.time(), _hits[client_ip(request)]
+    while q and q[0] < now - 3600:
+        q.popleft()
+    if len(q) >= RATE_SCANS_PER_HOUR:
+        raise HTTPException(429, f"Rate limit reached ({RATE_SCANS_PER_HOUR} scans or fixes per hour). Try again later.")
+    q.append(now)
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    if not request.url.path.startswith("/api/"):
+        response.headers.setdefault("Content-Security-Policy", CSP)
+    return response
 
 
 def svc() -> ScanService:
@@ -42,7 +83,9 @@ class ScanRequest(BaseModel):
 
 @app.get("/api/health")
 def health():
-    return {"ok": True}
+    """Liveness for load balancers, plus the switches that change behaviour on a hosted server."""
+    return {"ok": True, "test_execution": test_execution_allowed(), "max_repo_mb": MAX_REPO_MB,
+            "rate_limit_per_hour": RATE_SCANS_PER_HOUR, "multi_user": MULTI_USER}
 
 
 @app.get("/api/benchmark")
@@ -51,7 +94,8 @@ def benchmark():
 
 
 @app.post("/api/scans", status_code=202)
-def create_scan(req: ScanRequest):
+def create_scan(req: ScanRequest, request: Request):
+    rate_limit(request)
     try:
         return svc().start(req.repo_url).public(with_results=False)
     except ScanError as exc:
@@ -60,6 +104,8 @@ def create_scan(req: ScanRequest):
 
 @app.get("/api/scans")
 def list_scans():
+    if MULTI_USER and os.environ.get("CODEGHOST_SHOW_RECENT") != "1":       # on a shared server, other people's scans stay private
+        return []
     return [s.public(with_results=False) for s in svc().list()[:20]]
 
 
@@ -149,7 +195,8 @@ def list_scan_files(
 
 
 @app.post("/api/scans/{scan_id}/heal", status_code=202)
-def start_heal(scan_id: str):
+def start_heal(scan_id: str, request: Request):
+    rate_limit(request)
     try:
         return svc().start_heal(scan_id)
     except KeyError:
@@ -164,6 +211,65 @@ def get_heal(scan_id: str):
         return svc().get(scan_id).heal or {"status": "not_started"}
     except KeyError:
         raise HTTPException(404, "scan not found")
+
+
+def _done_scan(scan_id: str) -> dict:
+    try:
+        scan = svc().get(scan_id)
+    except KeyError:
+        raise HTTPException(404, "scan not found")
+    if scan.status != "done":
+        raise HTTPException(409, "the scan has not finished yet")
+    return scan.public()
+
+
+@app.get("/api/scans/{scan_id}/report.sarif")
+def report_sarif(scan_id: str):
+    """SARIF 2.1.0: upload to GitHub code scanning or open in VS Code's SARIF viewer."""
+    from backend.api.report import to_sarif
+    import json as _json
+    return PlainTextResponse(_json.dumps(to_sarif(_done_scan(scan_id)), indent=1), media_type="application/sarif+json",
+                             headers={"Content-Disposition": 'attachment; filename="codeghost.sarif"'})
+
+
+@app.get("/api/scans/{scan_id}/report.md")
+def report_markdown(scan_id: str):
+    from backend.api.report import to_markdown
+    return PlainTextResponse(to_markdown(_done_scan(scan_id)), media_type="text/markdown; charset=utf-8",
+                             headers={"Content-Disposition": 'attachment; filename="codeghost-report.md"'})
+
+
+def _fix_dir(scan_id: str) -> Path:
+    s = svc()
+    try:
+        s.get(scan_id)
+    except KeyError:
+        raise HTTPException(404, "scan not found")
+    d = s.data_dir / "fixed" / scan_id
+    if not (d / "files.json").is_file():
+        raise HTTPException(404, "no verified fix to download yet: run the heal step first")
+    return d
+
+
+@app.get("/api/scans/{scan_id}/heal/patch")
+def download_patch(scan_id: str):
+    """Unified diff of every verified fix: ``git apply codeghost-fixes.patch`` in a checkout of the repository."""
+    d = _fix_dir(scan_id)
+    return PlainTextResponse((d / "codeghost-fixes.patch").read_text(encoding="utf-8"), media_type="text/x-diff",
+                             headers={"Content-Disposition": 'attachment; filename="codeghost-fixes.patch"'})
+
+
+@app.get("/api/scans/{scan_id}/heal/download")
+def download_fixed_repo(scan_id: str):
+    """The whole repository with the verified fixes applied, as a zip (one top-level folder)."""
+    from backend.api.export import load_fix_meta, write_fixed_zip
+    d = _fix_dir(scan_id)
+    scan = svc().get(scan_id)
+    name = scan.name.replace("/", "__") + "-fixed"
+    dest = d / f"{name}.zip"
+    rev, changed = load_fix_meta(d)
+    write_fixed_zip(svc().clone_dir(scan), changed, dest, scan.name.split("/")[-1], rev)
+    return FileResponse(dest, media_type="application/zip", filename=f"{name}.zip")
 
 
 @app.websocket("/api/scans/{scan_id}/ws")

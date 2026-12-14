@@ -83,6 +83,7 @@ export type Heal = {
   findings_fixed?: number
   compile_checked?: boolean
   build_error?: string
+  files_changed?: number
 }
 
 export type Scan = {
@@ -125,8 +126,12 @@ export type FunctionDetail = FunctionRisk & {
   head_sha: string | null
 }
 
+// Set VITE_API_BASE=https://api.example.com at build time when the backend is hosted separately from the frontend.
+export const API_BASE: string = ((import.meta.env.VITE_API_BASE as string | undefined) ?? '').replace(/\/$/, '')
+export const apiUrl = (path: string): string => API_BASE + path
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...init })
+  const res = await fetch(apiUrl(path), { headers: { 'Content-Type': 'application/json' }, ...init })
   if (!res.ok) {
     let detail = res.statusText
     try { detail = (await res.json()).detail ?? detail } catch { /* not json */ }
@@ -221,10 +226,11 @@ export const api: typeof liveApi = DEMO ? (demoApi as unknown as typeof liveApi)
 
 export function watchScan(id: string, onUpdate: (s: Pick<Scan, 'status' | 'progress' | 'message'>) => void): () => void {
   if (DEMO) { api.scan(id).then(onUpdate); return () => {} }
-  const proto = location.protocol === 'https:' ? 'wss' : 'ws'
+  const base = API_BASE || location.origin
+  const wsBase = base.replace(/^http/, 'ws')
   let closed = false
   let poll: number | undefined
-  const ws = new WebSocket(`${proto}://${location.host}/api/scans/${id}/ws`)
+  const ws = new WebSocket(`${wsBase}/api/scans/${id}/ws`)
   ws.onmessage = (e) => onUpdate(JSON.parse(e.data))
   ws.onerror = () => {
     // Fallback to polling when WebSockets are blocked (proxies, some hosts).

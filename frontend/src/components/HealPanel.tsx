@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { DEMO, api, type Heal } from '../api'
+import { DEMO, api, apiUrl, type Heal } from '../api'
 import Diff from './Diff'
 import { ErrorNote, Spinner } from './ui'
 
@@ -77,6 +77,16 @@ export default function HealPanel({ scanId, initial, focusFunction }: { scanId: 
                 ))}
               </ol>
             )}
+            {heal.diff && !DEMO ? (
+              <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-card px-4 py-3 text-sm">
+                <span className="text-fg-2">{heal.files_changed ?? 'Some'} file(s) corrected. Put the fixes in your own repository:</span>
+                <a href={apiUrl(`/api/scans/${scanId}/heal/download`)} className="rounded-lg bg-lime px-3.5 py-2 font-bold text-ink hover:bg-lime-2">Download corrected repo (.zip)</a>
+                <a href={apiUrl(`/api/scans/${scanId}/heal/patch`)} className="rounded-lg border border-line px-3.5 py-2 font-semibold text-fg-2 hover:text-fg">Download patch</a>
+                <span className="basis-full text-xs text-faint">
+                  Unzip over your project, or run <code className="font-mono">git apply codeghost-fixes.patch</code> in your checkout, review the diff, then commit and push.
+                </span>
+              </div>
+            ) : null}
             {heal.diff ? (
               <div className="overflow-hidden rounded-xl border border-line bg-ink-2"><Diff text={heal.diff} /></div>
             ) : heal.status !== 'already_passing' && <p className="m-0 text-dim">No verified fix yet.</p>}

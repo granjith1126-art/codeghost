@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { api, watchScan, type FunctionRisk, type Scan } from '../api'
+import { DEMO, api, apiUrl, watchScan, type FunctionRisk, type Scan } from '../api'
 import { Card, ErrorNote, RiskBadge, Spinner, pct, riskTone, timeAgo } from '../components/ui'
 import Shell from '../components/Shell'
 import HealPanel from '../components/HealPanel'
@@ -153,6 +153,12 @@ export default function Overview() {
             Detected errors across all files <span className="text-base font-normal text-faint">({filteredErrors.length})</span>
           </h2>
           <div className="flex flex-wrap items-center gap-2">
+            {!DEMO && scan && (
+              <>
+                <a href={apiUrl(`/api/scans/${scan.id}/report.md`)} className="rounded-lg border border-line px-3 py-2 text-sm font-semibold text-fg-2 hover:text-fg">Report (.md)</a>
+                <a href={apiUrl(`/api/scans/${scan.id}/report.sarif`)} className="rounded-lg border border-line px-3 py-2 text-sm font-semibold text-fg-2 hover:text-fg" title="For GitHub code scanning and VS Code">SARIF</a>
+              </>
+            )}
             <input
               value={errQuery}
               onChange={(e) => setErrQuery(e.target.value)}

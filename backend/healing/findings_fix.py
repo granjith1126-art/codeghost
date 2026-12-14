@@ -414,8 +414,35 @@ def _fix_dependency(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
     return lines[:i] + [new] + lines[i + 1:] if new != line else None
 
 
+def _flip(pattern: str, repl: str):
+    """Rule that rewrites one setting on the flagged line (e.g. ``privileged: true`` -> ``privileged: false``)."""
+    def fix(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
+        new = re.sub(pattern, repl, lines[i], count=1)
+        return lines[:i] + [new] + lines[i + 1:] if new != lines[i] else None
+    return fix
+
+
+IAC_FLIPS: Dict[str, Callable] = {
+    "K8S_PRIVILEGED": _flip(r"(privileged\s*:\s*)true", r"\1false"),
+    "K8S_PRIVILEGE_ESCALATION": _flip(r"(allowPrivilegeEscalation\s*:\s*)true", r"\1false"),
+    "K8S_HOST_NAMESPACE": _flip(r"(host(?:Network|PID|IPC)\s*:\s*)true", r"\1false"),
+    "K8S_RUNS_AS_ROOT": _flip(r"(runAsNonRoot\s*:\s*)false", r"\1true"),
+    "COMPOSE_PRIVILEGED": _flip(r"(privileged\s*:\s*)true", r"\1false"),
+    "GHA_PERMISSIONS_WRITE_ALL": _flip(r"(permissions\s*:\s*)write-all", r"\1read-all"),
+    "TF_PUBLIC_BUCKET": _flip(r'(acl\s*=\s*)"public-read(?:-write)?"', r'\1"private"'),
+    "TF_PUBLIC_DATABASE": _flip(r"(publicly_accessible\s*=\s*)true", r"\1false"),
+    "TF_UNENCRYPTED_STORAGE": _flip(r"((?:storage_)?encrypted\s*=\s*)false", r"\1true"),
+    "TF_HARDCODED_CREDENTIAL": _flip(r'((?:access_key|secret_key|password|token)\s*=\s*)"[^"]*"', r"\1var.REPLACE_WITH_SECRET"),
+}
+
+
 # findings that are reported but need a human decision, so no automatic patch and no model guess
-MANUAL_RULES = {"JAVA_MISSING_AUTH", "DEPENDENCY_VULNERABLE"}
+MANUAL_RULES = {
+    "JAVA_MISSING_AUTH", "DEPENDENCY_VULNERABLE",
+    # deployment/CI settings where a wrong guess is worse than a reported finding
+    "GHA_PWN_REQUEST", "GHA_SCRIPT_INJECTION", "GHA_UNPINNED_ACTION", "GHA_CURL_PIPE_SHELL",
+    "K8S_UNPINNED_IMAGE", "K8S_HOSTPATH_VOLUME", "COMPOSE_HOST_NETWORK", "COMPOSE_DOCKER_SOCKET", "TF_OPEN_TO_WORLD",
+}
 
 
 RULES: Dict[str, Callable[[List[str], int, dict, str], Edit]] = {
@@ -440,6 +467,7 @@ RULES: Dict[str, Callable[[List[str], int, dict, str], Edit]] = {
     "JAVA_DEBUG_LOGGING": _fix_debug_logging,
     "JAVA_CORS_WILDCARD": _fix_cors_wildcard,
     "DEPENDENCY_VULNERABLE": _fix_dependency,
+    **IAC_FLIPS,
 }
 
 
