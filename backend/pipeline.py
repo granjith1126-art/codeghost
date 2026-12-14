@@ -21,6 +21,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
+from backend.config import DEFAULT_BASELINE, ConfigError, apply_filters, load_baseline, load_config, write_baseline
 from backend.analysis.universal_scanner import scan_repository_all_files
 from backend.api.export import build_patch, save_fix, write_fixed_zip
 from backend.api.report import to_markdown, to_sarif
@@ -58,6 +59,8 @@ class FixRun:
     outputs: Dict[str, str] = field(default_factory=dict)
     seconds: float = 0.0
     applied_in_place: bool = False
+    suppressed: Dict[str, int] = field(default_factory=dict)      # findings hidden by config, comments or the baseline
+    baseline_written: str = ""
 
     def to_dict(self) -> Dict:
         return asdict(self)
@@ -162,6 +165,9 @@ def run_fix(
     ref: Optional[str] = None,
     write_tree: bool = True,
     max_attempts: int = 6,
+    baseline: Optional[str] = None,
+    update_baseline: bool = False,
+    min_severity: Optional[str] = None,
     log: Callable[[str], None] = lambda msg: None,
 ) -> FixRun:
     """Scan ``target`` (URL, ``owner/repo`` or folder) and fix what can be fixed.
@@ -172,6 +178,7 @@ def run_fix(
     own code*, so it is off by default.
     """
     started = time.time()
+    scan_only = scan_only or update_baseline          # writing a baseline records findings, it does not change code
     token = token or os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
     resolved = normalize_target(target)
     is_local = Path(resolved).is_dir()
@@ -190,17 +197,40 @@ def run_fix(
         log("Reading every file")
         report = scan_repository_all_files(repo, skip_polyglot_languages=set())
         findings = [asdict(e) for e in report.errors]
+        try:
+            cfg = load_config(repo)
+        except ConfigError as exc:
+            raise PipelineError(str(exc))
+        if min_severity:
+            cfg.min_severity = min_severity
+        baseline_ref = baseline or cfg.baseline or (DEFAULT_BASELINE if (repo / DEFAULT_BASELINE).is_file() else None)
+        known: set = set()
+        if baseline_ref:
+            bp = Path(baseline_ref)
+            try:
+                known = load_baseline(bp if bp.is_absolute() or (baseline and bp.is_file()) else repo / baseline_ref)
+            except ConfigError as exc:
+                raise PipelineError(str(exc))
+        findings, suppressed, all_fps = apply_filters(repo, findings, cfg, None if update_baseline else known)
         todo = [f for f in findings if f["severity"] in ("error", "warning")]
-        log(f"{report.files_scanned} files read, {report.error_count} errors, {report.warning_count} warnings")
+        errors_now = sum(1 for f in findings if f["severity"] == "error")
+        log(f"{report.files_scanned} files read, {errors_now} errors, {sum(1 for f in findings if f['severity'] == 'warning')} warnings"
+            + (f" ({sum(suppressed.values())} hidden by config/baseline)" if suppressed else ""))
 
         scan_dict = {
             "name": name, "repo_url": resolved if "://" in resolved else "", "head_sha": commit,
             "summary": {"total_files_scanned": report.files_scanned}, "file_errors": findings, "heal": {},
         }
         run = FixRun(target=resolved, name=name, commit=commit, language=language, files_scanned=report.files_scanned,
-                     findings_before=len(todo), errors_before=report.error_count, findings_fixed=0,
+                     findings_before=len(todo), errors_before=errors_now, findings_fixed=0,
                      findings_remaining=len(todo), files_changed=0)
 
+        run.suppressed = suppressed
+        if update_baseline:
+            dest = Path(baseline) if baseline else (Path(resolved) / DEFAULT_BASELINE if is_local else out / DEFAULT_BASELINE)
+            n = write_baseline(dest, all_fps)
+            run.baseline_written = str(dest)
+            log(f"Baseline written: {n} known finding(s) in {dest}")
         changed: Dict[str, str] = {}
         attempts = []
         if not scan_only and (todo or run_tests):
@@ -323,6 +353,10 @@ def _summary_line(run: FixRun) -> str:
 def human_summary(run: FixRun) -> str:
     lines = [f"CodeGhost: {run.name} @ {run.commit[:10]}  ({run.files_scanned} files read, {run.seconds}s)",
              f"  {_summary_line(run)}"]
+    if run.suppressed:
+        lines.append("  Hidden: " + ", ".join(f"{v} by {k.replace('_', ' ')}" for k, v in run.suppressed.items()))
+    if run.baseline_written:
+        lines.append(f"  Baseline written: {run.baseline_written}")
     if run.model_note:
         lines.append(f"  Note: {run.model_note}")
     if run.model:
