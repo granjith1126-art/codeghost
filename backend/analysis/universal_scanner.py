@@ -14,7 +14,10 @@ import json
 import logging
 import os
 import re
-import tomllib
+try:                                  # tomllib is Python 3.11+; 3.10 uses the tomli backport
+    import tomllib
+except ModuleNotFoundError:           # pragma: no cover - exercised on Python 3.10
+    import tomli as tomllib
 import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass, field

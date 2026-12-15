@@ -69,7 +69,10 @@ def syntax_check(root: Path, rel: str) -> Tuple[str, str]:
             return f"failed: {exc}", "xml"
     if ft == "toml":
         try:
-            import tomllib
+            try:
+                import tomllib
+            except ModuleNotFoundError:
+                import tomli as tomllib
             tomllib.loads(text)
             return "ok", "toml"
         except Exception as exc:                                   # noqa: BLE001
