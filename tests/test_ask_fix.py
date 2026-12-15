@@ -3,9 +3,9 @@ from pathlib import Path
 
 import pytest
 
-from backend.ask_cli import make_asker
-from backend.healing.findings_fix import FindingsFixer, classify_file_type, detect_file_errors
-from backend.pipeline import run_fix
+from codeghost_core.ask_cli import make_asker
+from codeghost_core.healing.findings_fix import FindingsFixer, classify_file_type, detect_file_errors
+from codeghost_core.pipeline import run_fix
 
 TF = '''resource "aws_security_group_rule" "ssh" {
   type        = "ingress"
@@ -32,7 +32,7 @@ def repo(tmp_path):
 
 
 def _use_model(monkeypatch):
-    import backend.healing.local_model as lm
+    import codeghost_core.healing.local_model as lm
     monkeypatch.setattr(lm, "load_shared_model", lambda *a, **k: _Model())
 
 
@@ -91,7 +91,7 @@ def test_terminal_asker_answers():
     answers = iter(["x", "e", "bad name", "e", "TOKEN_X", "a"])
     out = []
     ask = make_asker(read=lambda prompt: next(answers), write=out.append)
-    from backend.healing.findings_fix import Proposal
+    from codeghost_core.healing.findings_fix import Proposal
     p = Proposal("a.py", 3, "SECRET_JWT", "msg", "snip", "accepted", "--- a\n+++ b\n-x\n+y\n", "new", "rule:x", 0.9, "why", "g", True)
     assert ask(p) == ("env", "TOKEN_X")          # an invalid answer and an invalid name are asked again
     assert ask(p) == ("yes", None)               # "a": this and every later fix is applied
@@ -112,8 +112,8 @@ from fastapi.testclient import TestClient  # noqa: E402
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("CODEGHOST_ALLOW_LOCAL", "1")
     monkeypatch.setenv("CODEGHOST_MAX_HEALS", "1")
-    from backend.api import app as app_module
-    from backend.api.scan_service import ScanService
+    from codeghost_core.api import app as app_module
+    from codeghost_core.api.scan_service import ScanService
     app_module.service = ScanService(data_dir=tmp_path / "web")
     yield TestClient(app_module.app)
     app_module.service = None

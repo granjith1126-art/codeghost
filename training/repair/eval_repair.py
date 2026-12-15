@@ -26,8 +26,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from backend.healing.local_model import LlamaCppModel  # noqa: E402
-from backend.healing.patcher import extract_function  # noqa: E402
+from codeghost_core.healing.local_model import LlamaCppModel  # noqa: E402
+from codeghost_core.healing.patcher import extract_function  # noqa: E402
 from training.repair.build_repair_dataset import _semantic_dump  # noqa: E402
 
 

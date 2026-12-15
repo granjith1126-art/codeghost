@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "benchmarks" / "false_negatives"))
 
-from backend.analysis.universal_scanner import scan_repository_all_files  # noqa: E402
+from codeghost_core.analysis.universal_scanner import scan_repository_all_files  # noqa: E402
 import cases_python  # noqa: E402
 import cases_other  # noqa: E402
 import cases_heldout  # noqa: E402

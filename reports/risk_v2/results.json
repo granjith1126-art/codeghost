@@ -609,7 +609,7 @@
     "test_positives": 754
   },
   "final_model": {
-    "path": "backend/data/models/risk_v2.joblib",
+    "path": "codeghost_core/data/models/risk_v2.joblib",
     "rows": 216137,
     "top_features": {
       "file_authors_365d": 0.07755445295782888,

@@ -2,8 +2,8 @@
 
 import numpy as np
 import pytest
-from backend.risk.baseline_model import BaselineRiskModel, map_probability_to_score
-from backend.risk.schemas import RiskCategory, RiskExample, RiskThresholds
+from codeghost_core.risk.baseline_model import BaselineRiskModel, map_probability_to_score
+from codeghost_core.risk.schemas import RiskCategory, RiskExample, RiskThresholds
 
 
 def test_probability_to_score_mapping():

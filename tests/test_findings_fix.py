@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from backend.healing.findings_fix import FindingsFixer, env_name
-from backend.healing.local_model import ScriptedModel
+from codeghost_core.healing.findings_fix import FindingsFixer, env_name
+from codeghost_core.healing.local_model import ScriptedModel
 
 JAVA = '''package demo;
 
@@ -197,7 +197,7 @@ public class Web {
 
 
 def _scan(tmp_path, name, text):
-    from backend.analysis.universal_scanner import detect_file_errors
+    from codeghost_core.analysis.universal_scanner import detect_file_errors
     return [e.rule_id for e in detect_file_errors(name, text.encode())[2] if e.severity in ("error", "warning")]
 
 
@@ -379,7 +379,7 @@ def test_vulnerable_dependencies_are_found_and_safe_bumps_applied(tmp_path):
 
 
 def test_version_comparison():
-    from backend.analysis.dependency_vulns import TABLE, is_affected, version_tuple
+    from codeghost_core.analysis.dependency_vulns import TABLE, is_affected, version_tuple
     assert version_tuple("4.1.36.Final") == (4, 1, 36) and version_tuple("2.9.10.8") == (2, 9, 10, 8)
     jd = TABLE[("com.fasterxml.jackson.core", "jackson-databind")]
     assert is_affected(jd, "2.9.9") and is_affected(jd, "2.9.10") and not is_affected(jd, "2.9.10.8") and not is_affected(jd, "2.13.0")
@@ -511,7 +511,7 @@ WORKFLOW = "on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n     
 
 
 def test_unpinned_action_is_pinned_to_the_latest_release_commit(tmp_path, monkeypatch):
-    from backend.healing import findings_fix
+    from codeghost_core.healing import findings_fix
     monkeypatch.setattr(findings_fix, "_latest_release", lambda repo: ("v2.3.1", "a" * 40) if repo == "acme/tool" else None)
     wf = tmp_path / ".github" / "workflows"
     wf.mkdir(parents=True)
@@ -521,7 +521,7 @@ def test_unpinned_action_is_pinned_to_the_latest_release_commit(tmp_path, monkey
 
 
 def test_unpinned_action_without_a_resolvable_release_is_left_for_a_human_and_the_model_is_not_asked(tmp_path, monkeypatch):
-    from backend.healing import findings_fix
+    from codeghost_core.healing import findings_fix
     monkeypatch.setattr(findings_fix, "_latest_release", lambda repo: None)
     wf = tmp_path / ".github" / "workflows"
     wf.mkdir(parents=True)
@@ -544,7 +544,7 @@ def test_major_dependency_upgrade_needs_opt_in(tmp_path, monkeypatch):
 
 # ---- found by reading the verified patches two real models produced on aiohttp (reports/validation/model-comparison.md) ----
 def test_model_patch_may_not_delete_neighbouring_statements():
-    from backend.healing.findings_fix import stays_local
+    from codeghost_core.healing.findings_fix import stays_local
     old = ["def test():", "    def ctx():", "        raise RuntimeError('x')", "        print('dead')", "", "    app = make()", "    app.run()"]
     # the finding is the dead print (line 4): deleting it is fine ...
     assert stays_local(old, old[:3] + old[4:], 4, "UNREACHABLE_CODE")
@@ -554,7 +554,7 @@ def test_model_patch_may_not_delete_neighbouring_statements():
 
 
 def test_model_patch_rewriting_only_the_finding_statement_or_adding_an_import_is_allowed():
-    from backend.healing.findings_fix import stays_local
+    from codeghost_core.healing.findings_fix import stays_local
     old = ["def avg(xs):", "    return sum(xs) / len(xs)", "", "x = 1"]
     assert stays_local(old, ["def avg(xs):", "    return sum(xs) / len(xs) if xs else 0", "", "x = 1"], 2, "UNGUARDED_DIVISION")
     assert stays_local(old, ["import math", "def avg(xs):", "    return sum(xs) / len(xs)", "", "x = 1"], 2, "UNGUARDED_DIVISION")
@@ -562,7 +562,7 @@ def test_model_patch_rewriting_only_the_finding_statement_or_adding_an_import_is
 
 
 def test_yield_after_raise_is_not_unreachable_and_tests_may_divide_by_zero_and_dockerignore_is_not_a_dockerfile():
-    from backend.analysis.universal_scanner import classify_file_type, detect_file_errors
+    from codeghost_core.analysis.universal_scanner import classify_file_type, detect_file_errors
     gen = b"async def f():\n    raise RuntimeError('x')\n    yield\n"
     assert not [e for e in detect_file_errors("tests/a.py", gen)[2] if e.rule_id == "UNREACHABLE_CODE"]
     assert [e for e in detect_file_errors("a.py", b"def f():\n    return 1\n    print(2)\n")[2] if e.rule_id == "UNREACHABLE_CODE"]
@@ -572,7 +572,7 @@ def test_yield_after_raise_is_not_unreachable_and_tests_may_divide_by_zero_and_d
 
 
 def test_secret_fix_puts_import_os_after_shebang_docstring_and_future_import(tmp_path):
-    from backend.healing.findings_fix import _add_python_import
+    from codeghost_core.healing.findings_fix import _add_python_import
     out = _add_python_import(['#!/usr/bin/env python3', '"""Doc', 'more"""', 'from __future__ import annotations', 'import sys', 'x = 1'])
     assert out[:5] == ['#!/usr/bin/env python3', '"""Doc', 'more"""', 'from __future__ import annotations', 'import os']
     assert _add_python_import(['#!/usr/bin/env python3', 'x = 1'])[:2] == ['#!/usr/bin/env python3', 'import os']

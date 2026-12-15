@@ -9,7 +9,7 @@ Protocol (so that the reported numbers are not tuned on the projects they are re
   3. the best candidate by a rule written down before running is locked;
   4. the locked model and the reference (the v2 logistic regression) are scored on the test half, each test project
      predicted by a model trained on all the OTHER projects, so it has never seen that project.
-Writes ``reports/risk_v3/results.json`` and the final models ``backend/data/models/risk_v3_{function,file}.joblib``.
+Writes ``reports/risk_v3/results.json`` and the final models ``codeghost_core/data/models/risk_v3_{function,file}.joblib``.
 """
 from __future__ import annotations
 
@@ -29,10 +29,10 @@ from sklearn.metrics import brier_score_loss, roc_auc_score
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from backend.risk.features_v3 import CONTEXT_FEATURES, DEFECT_FEATURES, DEVELOPER_FEATURES, GRAPH_FEATURES  # noqa: E402
-from backend.risk.snapshot_dataset import ALL_FEATURES, MODEL_FEATURES  # noqa: E402
-from backend.risk.v2_model import baseline_scores, evaluate_scores, recall_at_effort, temporal_split  # noqa: E402
-from backend.risk.v3_model import (  # noqa: E402
+from codeghost_core.risk.features_v3 import CONTEXT_FEATURES, DEFECT_FEATURES, DEVELOPER_FEATURES, GRAPH_FEATURES  # noqa: E402
+from codeghost_core.risk.snapshot_dataset import ALL_FEATURES, MODEL_FEATURES  # noqa: E402
+from codeghost_core.risk.v2_model import baseline_scores, evaluate_scores, recall_at_effort, temporal_split  # noqa: E402
+from codeghost_core.risk.v3_model import (  # noqa: E402
     FILE_BASE, FILE_FEATURES, FUNCTION_BASE, FUNCTION_FEATURES, RiskModelV3, Spec, add_percentiles,
     expected_calibration_error, file_dataset, fit_calibrator, fit_spec, spec_columns,
 )
@@ -85,7 +85,7 @@ def metrics(te, score, raw=None):
     return r
 
 
-PRED_DIR = ROOT / "backend" / "data" / "risk_v3_preds"
+PRED_DIR = ROOT / "codeghost_core" / "data" / "risk_v3_preds"
 
 
 def _trim():
@@ -153,7 +153,7 @@ def paired(a, b, key, seed=0):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--cache", type=Path, default=ROOT / "backend" / "data" / "risk_v3")
+    ap.add_argument("--cache", type=Path, default=ROOT / "codeghost_core" / "data" / "risk_v3")
     ap.add_argument("--out", type=Path, default=ROOT / "reports" / "risk_v3")
     ap.add_argument("--quick", action="store_true", help="skip the ablations")
     ap.add_argument("--resume", action="store_true", help="reuse the development results already in results.json")
@@ -271,8 +271,8 @@ def main():
 
     # 6) final models: all projects
     fm = RiskModelV3.train(df, locked, "function")
-    fm.save(ROOT / "backend" / "data" / "models" / "risk_v3_function.joblib")
-    RiskModelV3.train(fdf, ftree, "file").save(ROOT / "backend" / "data" / "models" / "risk_v3_file.joblib")
+    fm.save(ROOT / "codeghost_core" / "data" / "models" / "risk_v3_function.joblib")
+    RiskModelV3.train(fdf, ftree, "file").save(ROOT / "codeghost_core" / "data" / "models" / "risk_v3_file.joblib")
     results["importance"] = dict(list(fm.importance.items())[:15])
     save()
     log.info("done")

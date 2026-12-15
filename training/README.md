@@ -25,7 +25,7 @@ Validate pipeline configuration and dataset formatting on CPU without downloadin
 
 ```bash
 # 1. Prepare chat dataset from risk splits
-python training/prepare_dataset.py --input-dir backend/data/processed/risk_splits --output-dir training/data
+python training/prepare_dataset.py --input-dir codeghost_core/data/processed/risk_splits --output-dir training/data
 
 # 2. Run dry-run validation
 python training/train_lora.py --dry-run
@@ -54,6 +54,6 @@ Checkpoints will be saved to `training/checkpoints/qwen_lora/`.
 ### 3. Evaluate & Compare Against Baseline
 ```bash
 python training/evaluate.py \
-  --baseline-model backend/data/models/baseline_rf.joblib \
+  --baseline-model codeghost_core/data/models/baseline_rf.joblib \
   --adapter-path training/checkpoints/qwen_lora
 ```

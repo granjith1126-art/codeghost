@@ -3,8 +3,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from backend.risk.features_v3 import called_names, file_import_edges, module_imports
-from backend.risk.v3_model import (
+from codeghost_core.risk.features_v3 import called_names, file_import_edges, module_imports
+from codeghost_core.risk.v3_model import (
     FUNCTION_BASE, RiskModelV3, Spec, add_percentiles, expected_calibration_error, monotone_vector,
 )
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from backend.analysis.universal_scanner import classify_file_type, detect_file_errors, scan_repository_all_files
+from codeghost_core.analysis.universal_scanner import classify_file_type, detect_file_errors, scan_repository_all_files
 
 
 def _rule_ids(errors):

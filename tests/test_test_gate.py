@@ -2,8 +2,8 @@ import json
 import sys
 from pathlib import Path
 
-from backend import cli
-from backend.healing.test_gate import (docker_command, gate_changes, parse_go_json, parse_junit_files,
+from codeghost_core import cli
+from codeghost_core.healing.test_gate import (docker_command, gate_changes, parse_go_json, parse_junit_files,
                                        detect_suite)
 
 SAFE = "def total(xs):\n    try:\n        return sum(xs)\n    except:\n        return 0\n"

@@ -45,7 +45,7 @@ def scan_all(files):
     """Run the whole scan pipeline (line rules, taint analysis, language rules) on neutral copies, one file per case."""
     import shutil
     import tempfile
-    from backend.pipeline import run_fix
+    from codeghost_core.pipeline import run_fix
     work = Path(tempfile.mkdtemp(prefix="cg_ext_"))
     src, out = work / "src", work / "out"
     src.mkdir()

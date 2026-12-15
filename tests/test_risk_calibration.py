@@ -2,9 +2,9 @@
 
 import numpy as np
 import pytest
-from backend.risk.baseline_model import BaselineRiskModel
-from backend.risk.evaluator import RiskEvaluator, find_optimal_threshold
-from backend.risk.schemas import RiskCategory, RiskExample
+from codeghost_core.risk.baseline_model import BaselineRiskModel
+from codeghost_core.risk.evaluator import RiskEvaluator, find_optimal_threshold
+from codeghost_core.risk.schemas import RiskCategory, RiskExample
 
 
 def test_find_optimal_threshold_f1():

@@ -5,7 +5,7 @@
 Mines each repository's full history, builds leakage-free snapshot datasets,
 and evaluates with (1) a chronological backtest and (2) leave-one-repo-out.
 Writes ``reports/risk_v2/README.md``, ``results.json`` and two charts, and
-saves the final model to ``backend/data/models/risk_v2.joblib``.
+saves the final model to ``codeghost_core/data/models/risk_v2.joblib``.
 """
 
 from __future__ import annotations
@@ -26,9 +26,9 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from backend.risk.history_miner import mine_change_events  # noqa: E402
-from backend.risk.snapshot_dataset import SnapshotDatasetBuilder, add_relative_features  # noqa: E402
-from backend.risk.v2_model import (  # noqa: E402
+from codeghost_core.risk.history_miner import mine_change_events  # noqa: E402
+from codeghost_core.risk.snapshot_dataset import SnapshotDatasetBuilder, add_relative_features  # noqa: E402
+from codeghost_core.risk.v2_model import (  # noqa: E402
     DEFAULT_KIND,
     FEATURE_SETS,
     RiskModelV2,
@@ -89,8 +89,8 @@ def main() -> int:
     ap.add_argument("--repos-dir", type=Path, required=True, help="folder with one full clone per repo")
     ap.add_argument("--repos", nargs="*", default=DEFAULT_REPOS)
     ap.add_argument("--out", type=Path, default=ROOT / "reports" / "risk_v2")
-    ap.add_argument("--cache", type=Path, default=ROOT / "backend" / "data" / "risk_v2")
-    ap.add_argument("--model-path", type=Path, default=ROOT / "backend" / "data" / "models" / "risk_v2.joblib")
+    ap.add_argument("--cache", type=Path, default=ROOT / "codeghost_core" / "data" / "risk_v2")
+    ap.add_argument("--model-path", type=Path, default=ROOT / "codeghost_core" / "data" / "models" / "risk_v2.joblib")
     ap.add_argument("--horizon-days", type=float, default=180)
     ap.add_argument("--step-days", type=float, default=90)
     args = ap.parse_args()

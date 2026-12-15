@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from backend import cli
-from backend.analysis.universal_scanner import detect_file_errors
+from codeghost_core import cli
+from codeghost_core.analysis.universal_scanner import detect_file_errors
 
 
 def rules(name, text):

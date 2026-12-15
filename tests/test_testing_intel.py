@@ -3,9 +3,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from backend.analysis.codegraph import build_graph
-from backend.testing import flaky as fl
-from backend.testing import select as sl
+from codeghost_core.analysis.codegraph import build_graph
+from codeghost_core.testing import flaky as fl
+from codeghost_core.testing import select as sl
 
 
 def write(root: Path, files: dict):
@@ -174,8 +174,8 @@ def test_changed_symbols_names_the_innermost_definition_and_gives_up_on_module_l
 
 
 def test_support_files_in_a_tests_folder_are_not_suggested_as_tests(tmp_path):
-    from backend.analysis.codegraph import build_graph
-    from backend.testing.select import select_tests
+    from codeghost_core.analysis.codegraph import build_graph
+    from codeghost_core.testing.select import select_tests
     (tmp_path / "pkg").mkdir()
     (tmp_path / "pkg" / "__init__.py").write_text("", encoding="utf-8")
     (tmp_path / "pkg" / "core.py").write_text("def f():\n    return 1\n", encoding="utf-8")
@@ -189,8 +189,8 @@ def test_support_files_in_a_tests_folder_are_not_suggested_as_tests(tmp_path):
 
 def test_a_module_name_that_matches_two_files_selects_tests_for_both(tmp_path):
     """`import flask` with src/flask/__init__.py AND a tests/.../flask.py helper was resolved to nothing, hiding every such test."""
-    from backend.analysis.codegraph import build_graph
-    from backend.testing.select import select_tests
+    from codeghost_core.analysis.codegraph import build_graph
+    from codeghost_core.testing.select import select_tests
     (tmp_path / "src" / "flask").mkdir(parents=True)
     (tmp_path / "src" / "flask" / "__init__.py").write_text("from .app import App\n", encoding="utf-8")
     (tmp_path / "src" / "flask" / "app.py").write_text("class App:\n    pass\n", encoding="utf-8")
@@ -202,8 +202,8 @@ def test_a_module_name_that_matches_two_files_selects_tests_for_both(tmp_path):
 
 
 def test_tests_outside_the_configured_testpaths_are_not_suggested(tmp_path):
-    from backend.analysis.codegraph import build_graph
-    from backend.testing.select import select_tests
+    from codeghost_core.analysis.codegraph import build_graph
+    from codeghost_core.testing.select import select_tests
     (tmp_path / "pkg").mkdir()
     (tmp_path / "pkg" / "__init__.py").write_text("", encoding="utf-8")
     (tmp_path / "pkg" / "core.py").write_text("def f():\n    return 1\n", encoding="utf-8")

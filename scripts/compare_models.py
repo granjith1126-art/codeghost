@@ -84,7 +84,7 @@ class CachingModel:
 
 # ------------------------------------------------------------------------------------------------ worker (one model, one process)
 def worker(args: argparse.Namespace) -> int:
-    from backend.healing.findings_fix import FindingsFixer
+    from codeghost_core.healing.findings_fix import FindingsFixer
 
     findings = json.loads(Path(args.findings).read_text(encoding="utf-8"))
     model = None
@@ -94,7 +94,7 @@ def worker(args: argparse.Namespace) -> int:
         os.environ["CODEGHOST_MODEL_PATH"] = str(Path(args.model).resolve())
         t = time.time()
         try:
-            from backend.healing.local_model import load_shared_model
+            from codeghost_core.healing.local_model import load_shared_model
             model = load_shared_model()
             load_seconds = time.time() - t
         except Exception as exc:                      # a missing llama-cpp or file is a result, not a crash
@@ -141,7 +141,7 @@ def worker(args: argparse.Namespace) -> int:
 
 # ------------------------------------------------------------------------------------------------ orchestrator
 def take_snapshot(target: str, dest: Path, ref: Optional[str]) -> str:
-    from backend.healing.findings_fix import IGNORE
+    from codeghost_core.healing.findings_fix import IGNORE
     p = Path(target)
     if p.is_dir():
         shutil.copytree(p, dest, ignore=IGNORE)
@@ -277,7 +277,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         if snap.exists():
             shutil.rmtree(snap)
         sha = take_snapshot(a.target, snap, a.ref)
-        from backend.analysis.universal_scanner import scan_repository_all_files
+        from codeghost_core.analysis.universal_scanner import scan_repository_all_files
         scan = scan_repository_all_files(snap)
         findings = [e.__dict__ for e in scan.errors if e.severity in ("error", "warning")]
         (out / "findings.json").write_text(json.dumps(findings), encoding="utf-8")
@@ -316,7 +316,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     gates: Dict[str, Dict] = {}
     if a.verify_tests:
         print("WARNING: --verify-tests runs the repository's own test suite on this machine.", file=sys.stderr)
-        from backend.healing.test_gate import gate_changes
+        from codeghost_core.healing.test_gate import gate_changes
         for r in runs:
             _, gate = gate_changes(snap, dict(r["changed_files"]))
             gates[r["label"]] = gate.to_dict()

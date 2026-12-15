@@ -1,10 +1,10 @@
 """Unit tests for CodeGhost Automated Fix Generation & Test Sandbox (Milestone 6)."""
 
 import pytest
-from backend.autofix.generator import FixGenerator
-from backend.autofix.sandbox import TestSandbox
-from backend.autofix.schemas import FixCandidate, FixStrategy, VerifiedFix
-from backend.reasoning.schemas import HistoricalPrecedent, RiskCategory, RiskExplanation
+from codeghost_core.autofix.generator import FixGenerator
+from codeghost_core.autofix.sandbox import TestSandbox
+from codeghost_core.autofix.schemas import FixCandidate, FixStrategy, VerifiedFix
+from codeghost_core.reasoning.schemas import HistoricalPrecedent, RiskCategory, RiskExplanation
 
 
 @pytest.fixture

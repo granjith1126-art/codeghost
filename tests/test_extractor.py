@@ -5,8 +5,8 @@ from pathlib import Path
 import git
 import pytest
 
-from backend.ingestion.extractor import RepositoryExtractor
-from backend.models.schemas import CodeUnit, CodeUnitType
+from codeghost_core.ingestion.extractor import RepositoryExtractor
+from codeghost_core.models.schemas import CodeUnit, CodeUnitType
 
 
 def test_extractor_end_to_end(tmp_path: Path):

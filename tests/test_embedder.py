@@ -1,9 +1,9 @@
 """Unit tests for embedder models and code representation builder."""
 
 import pytest
-from backend.models.schemas import BugFixPair
-from backend.retrieval.embedder import MockEmbedder, RepresentationBuilder
-from backend.retrieval.schemas import RepresentationType
+from codeghost_core.models.schemas import BugFixPair
+from codeghost_core.retrieval.embedder import MockEmbedder, RepresentationBuilder
+from codeghost_core.retrieval.schemas import RepresentationType
 
 
 @pytest.fixture

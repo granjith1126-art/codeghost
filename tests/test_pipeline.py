@@ -4,7 +4,7 @@ from pathlib import Path
 import git
 import pytest
 
-from backend.main import main
+from codeghost_core.main import main
 
 
 def test_cli_execution_on_local_repo(tmp_path: Path):

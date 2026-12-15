@@ -7,11 +7,11 @@
 
 import pytest
 
-from backend.models.schemas import CodeUnit
-from backend.risk.dataset_builder import RiskDatasetBuilder, find_label_conflicts
-from backend.risk.features import CodeRiskFeatureExtractor
-from backend.risk.history_index import HistoricalBugIndex
-from backend.risk.schemas import RiskExample
+from codeghost_core.models.schemas import CodeUnit
+from codeghost_core.risk.dataset_builder import RiskDatasetBuilder, find_label_conflicts
+from codeghost_core.risk.features import CodeRiskFeatureExtractor
+from codeghost_core.risk.history_index import HistoricalBugIndex
+from codeghost_core.risk.schemas import RiskExample
 
 BUGGY = "def parse(s):\n    host, _, port = s.partition(':')\n    return host, int(port)\n"
 

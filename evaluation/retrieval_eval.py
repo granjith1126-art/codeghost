@@ -9,11 +9,11 @@ from typing import Dict, List, Optional, Set, Tuple
 
 from rank_bm25 import BM25Plus
 
-from backend.models.schemas import BugFixPair
-from backend.retrieval.embedder import BaseEmbedder, FastEmbedEmbedder, RepresentationBuilder
-from backend.retrieval.retriever import FunctionRetriever
-from backend.retrieval.schemas import EvaluationResult, RepresentationType, RetrievalQuery, RetrievedMatch
-from backend.retrieval.vector_store import BaseVectorStore, QdrantVectorStore
+from codeghost_core.models.schemas import BugFixPair
+from codeghost_core.retrieval.embedder import BaseEmbedder, FastEmbedEmbedder, RepresentationBuilder
+from codeghost_core.retrieval.retriever import FunctionRetriever
+from codeghost_core.retrieval.schemas import EvaluationResult, RepresentationType, RetrievalQuery, RetrievedMatch
+from codeghost_core.retrieval.vector_store import BaseVectorStore, QdrantVectorStore
 
 logger = logging.getLogger(__name__)
 
@@ -229,7 +229,7 @@ def run_representation_experiment(
     """
     Run experiments comparing Lexical vs Embedding across Representations A, B, and C.
     """
-    from backend.retrieval.indexer import BugFixIndexer
+    from codeghost_core.retrieval.indexer import BugFixIndexer
 
     # Load dataset
     pairs: List[BugFixPair] = []

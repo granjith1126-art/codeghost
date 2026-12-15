@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from backend.api.selection import apply_diff, select_fixes
+from codeghost_core.api.selection import apply_diff, select_fixes
 
 fastapi = pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
@@ -76,8 +76,8 @@ def git(repo, *args):
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("CODEGHOST_ALLOW_LOCAL", "1")
     monkeypatch.setenv("CODEGHOST_MAX_HEALS", "1")
-    from backend.api import app as app_module
-    from backend.api.scan_service import ScanService
+    from codeghost_core.api import app as app_module
+    from codeghost_core.api.scan_service import ScanService
     app_module.service = ScanService(data_dir=tmp_path / "web")
     yield TestClient(app_module.app)
     app_module.service = None
@@ -94,7 +94,7 @@ def wait(client, scan_id, key, done, timeout=120):
 
 
 def test_accepting_and_rejecting_fixes_one_by_one(client, tmp_path, monkeypatch):
-    monkeypatch.setattr("backend.healing.local_model.load_shared_model", lambda *a, **k: (_ for _ in ()).throw(FileNotFoundError("no model")))
+    monkeypatch.setattr("codeghost_core.healing.local_model.load_shared_model", lambda *a, **k: (_ for _ in ()).throw(FileNotFoundError("no model")))
     repo = tmp_path / "r"
     repo.mkdir()
     git(repo, "init", "-q", "-b", "main")

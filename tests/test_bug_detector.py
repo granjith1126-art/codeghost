@@ -1,8 +1,8 @@
 """Tests for the heuristic BugDetector."""
 
 import pytest
-from backend.history.bug_detector import BugDetector
-from backend.models.schemas import BugFixClassification
+from codeghost_core.history.bug_detector import BugDetector
+from codeghost_core.models.schemas import BugFixClassification
 
 
 @pytest.fixture

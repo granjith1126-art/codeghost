@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from backend import cli
-from backend.config import ConfigError, apply_filters, fingerprint, load_config
+from codeghost_core import cli
+from codeghost_core.config import ConfigError, apply_filters, fingerprint, load_config
 
 BAD = "import pickle\n\ndef load(b):\n    return pickle.loads(b)\n"
 

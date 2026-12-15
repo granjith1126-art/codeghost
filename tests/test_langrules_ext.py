@@ -1,10 +1,10 @@
-"""Rules from backend/analysis/langrules_ext.py: each has a case that must be found and a look-alike that must stay quiet."""
+"""Rules from codeghost_core/analysis/langrules_ext.py: each has a case that must be found and a look-alike that must stay quiet."""
 from pathlib import Path
 
 import pytest
 
-from backend import cli
-from backend.analysis.universal_scanner import detect_file_errors
+from codeghost_core import cli
+from codeghost_core.analysis.universal_scanner import detect_file_errors
 
 
 def found(name, text):
@@ -121,7 +121,7 @@ def test_eval_of_code_literal_is_not_rewritten_to_json_parse(tmp_path):
 
 # ---- unsafe YAML loading (found missing while measuring rules on real projects) ----
 def _yaml_fix(tmp_path, code):
-    from backend.healing.findings_fix import FindingsFixer
+    from codeghost_core.healing.findings_fix import FindingsFixer
     (tmp_path / "a.py").write_text(code)
     res = FindingsFixer(None).fix(tmp_path)
     return res.changed_files.get("a.py")

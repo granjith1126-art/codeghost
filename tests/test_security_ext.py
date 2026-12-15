@@ -1,5 +1,5 @@
-from backend.analysis import security_ext as sx
-from backend.analysis.universal_scanner import detect_file_errors
+from codeghost_core.analysis import security_ext as sx
+from codeghost_core.analysis.universal_scanner import detect_file_errors
 
 
 def rules(name, text):
@@ -167,6 +167,6 @@ app.put('/items/:id', async (req, res) => { if (!req.user) return res.sendStatus
 
 
 def test_all_new_rules_are_manual_and_have_hints():
-    from backend.healing import langfix
+    from codeghost_core.healing import langfix
     for rule in sx.MANUAL:
         assert rule in langfix.MANUAL and rule in langfix.HINTS and rule not in langfix.RULES

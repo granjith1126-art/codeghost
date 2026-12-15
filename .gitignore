@@ -46,10 +46,10 @@ htmlcov/
 .nox/
 
 # Raw repository storage and data artifacts
-backend/data/raw/
+codeghost_core/data/raw/
 data/raw/
-backend/data/qdrant/
-backend/data/patches/*.patch
+codeghost_core/data/qdrant/
+codeghost_core/data/patches/*.patch
 *.jsonl
 
 # Environment variables
@@ -57,11 +57,11 @@ backend/data/patches/*.patch
 
 
 # Risk model v2 dataset cache (rebuilt by scripts/run_risk_benchmark.py)
-backend/data/risk_v2/
+codeghost_core/data/risk_v2/
 
 # Built-in model weights (download with scripts/download_model.py)
 models/
 
 # Risk model v3 dataset and prediction caches (rebuilt by scripts/build_risk_dataset.py / run_risk_v3.py)
-backend/data/risk_v3/
-backend/data/risk_v3_preds/
+codeghost_core/data/risk_v3/
+codeghost_core/data/risk_v3_preds/

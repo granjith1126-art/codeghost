@@ -153,10 +153,10 @@ python codeghost.py fix /tmp/BenchmarkJava --out /tmp/bj-out --no-model --quiet 
 
 ## Bug-risk prediction: evidence, including a negative result
 
-CodeGhost ranks functions and files by how likely they are to get a bug fix in the next 180 days (`backend/risk/`). The default
+CodeGhost ranks functions and files by how likely they are to get a bug fix in the next 180 days (`codeghost_core/risk/`). The default
 model is a logistic regression on code metrics and change history. In the 2.0 work I tried a stronger one: LightGBM, developer
 history (ownership, newcomers, change size), past defect density, an import/call graph with risk spreading to neighbours,
-calibration and per-function explanations (`backend/risk/features_v3.py`, `v3_model.py`).
+calibration and per-function explanations (`codeghost_core/risk/features_v3.py`, `v3_model.py`).
 
 I tested it on **38 Python projects (1.4 million function snapshots)**. The projects were split in half at random. Models were
 compared on the first half only, one was locked by a rule written down beforehand, and it was then scored once on the other 19
@@ -212,13 +212,13 @@ pip install -r requirements.txt
 # Web app (http://127.0.0.1:8000), optional
 # (or: python codeghost.py serve)
 cd frontend && npm install && npm run build && cd ..
-python -m backend.api
+python -m codeghost_core.api
 
 # CLI on a local clone (full history needed: git clone without --depth)
-python -m backend.main --mode score  path/to/repo                       # riskiest functions today
-python -m backend.main --mode review path/to/repo --base origin/main    # functions changed by your branch
-python -m backend.main --mode heal   path/to/project                    # show verified fixes
-python -m backend.main --mode heal   path/to/project --in-place         # apply them
+python -m codeghost_core.main --mode score  path/to/repo                       # riskiest functions today
+python -m codeghost_core.main --mode review path/to/repo --base origin/main    # functions changed by your branch
+python -m codeghost_core.main --mode heal   path/to/project                    # show verified fixes
+python -m codeghost_core.main --mode heal   path/to/project --in-place         # apply them
 ```
 
 ### PR review bot
@@ -351,7 +351,7 @@ the rest go to the local model or to you.
 
 A table or column name cannot be a query parameter, so such queries are reported but never rewritten.
 
-**Added in roadmap phase 2** (`backend/analysis/langrules_ext.py`; each rule has a positive and a look-alike test in `tests/test_langrules_ext.py`).
+**Added in roadmap phase 2** (`codeghost_core/analysis/langrules_ext.py`; each rule has a positive and a look-alike test in `tests/test_langrules_ext.py`).
 These are pattern and block checks, not compilers, so expect some false positives; the Python async checks use the real `ast`.
 
 | Area | Found | Fixed automatically |
@@ -576,12 +576,12 @@ git history ──► history_miner ──► function change & bug-fix events
 
 | Path | What |
 |---|---|
-| `backend/risk/history_miner.py` | One-pass `git log -p` mining of function-level changes and bug fixes |
-| `backend/risk/snapshot_dataset.py` | Leakage-free snapshot dataset (process, history and code features) |
-| `backend/risk/v2_model.py` | Models, effort-aware metrics, chronological and cross-project protocols |
-| `backend/risk/scoring.py`, `pr_review.py` | Scoring today's code and pull requests |
-| `backend/healing/` | Test runner, localization, rules, local model, repair loop |
-| `backend/api/`, `frontend/` | FastAPI service and React + Tailwind UI |
+| `codeghost_core/risk/history_miner.py` | One-pass `git log -p` mining of function-level changes and bug fixes |
+| `codeghost_core/risk/snapshot_dataset.py` | Leakage-free snapshot dataset (process, history and code features) |
+| `codeghost_core/risk/v2_model.py` | Models, effort-aware metrics, chronological and cross-project protocols |
+| `codeghost_core/risk/scoring.py`, `pr_review.py` | Scoring today's code and pull requests |
+| `codeghost_core/healing/` | Test runner, localization, rules, local model, repair loop |
+| `codeghost_core/api/`, `frontend/` | FastAPI service and React + Tailwind UI |
 | `scripts/run_risk_benchmark.py` | Reproduces every number above |
 | `training/repair/` | Repair dataset builder, Colab fine-tuning, offline eval |
 

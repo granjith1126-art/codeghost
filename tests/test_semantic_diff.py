@@ -1,7 +1,7 @@
 """Unit tests for ASTSemanticDiffAnalyzer (Milestone 9)."""
 
 import pytest
-from backend.history.semantic_diff import ASTSemanticDiffAnalyzer, SemanticDiffResult
+from codeghost_core.history.semantic_diff import ASTSemanticDiffAnalyzer, SemanticDiffResult
 
 
 @pytest.fixture
@@ -77,7 +77,7 @@ def test_semantic_change_in_go(analyzer):
 def test_history_extractor_filters_non_semantic(tmp_path):
     """Test HistoryExtractor filtering out non-semantic docstring fix commits."""
     import git
-    from backend.history.extractor import HistoryExtractor
+    from codeghost_core.history.extractor import HistoryExtractor
 
     repo_dir = tmp_path / "repo"
     repo_dir.mkdir()

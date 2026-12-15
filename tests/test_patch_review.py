@@ -1,4 +1,4 @@
-from backend.healing.patch_review import review_python_patch as review
+from codeghost_core.healing.patch_review import review_python_patch as review
 
 
 def codes(old, new):

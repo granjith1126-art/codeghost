@@ -45,9 +45,9 @@ def test_a_model_that_answers_garbage_is_counted_as_invalid_not_fixed(tmp_path, 
         def generate(self, prompt, max_tokens=768, temperature=0.2):
             return "this is not code"
 
-    import backend.healing.local_model as lm
+    import codeghost_core.healing.local_model as lm
     monkeypatch.setattr(lm, "load_shared_model", lambda: Garbage())
-    from backend.analysis.universal_scanner import scan_repository_all_files
+    from codeghost_core.analysis.universal_scanner import scan_repository_all_files
     findings = [e.__dict__ for e in scan_repository_all_files(snap).errors if e.severity in ("error", "warning")]
     (tmp_path / "f.json").write_text(json.dumps(findings))
     ns = argparse.Namespace(findings=str(tmp_path / "f.json"), model=str(tmp_path / "x.gguf"), snapshot=str(snap), label="fake",
@@ -92,9 +92,9 @@ def test_a_stopped_run_resumes_from_stored_answers_and_reports_generation_time(t
             time.sleep(0.05)
             return "this is not code"
 
-    import backend.healing.local_model as lm
+    import codeghost_core.healing.local_model as lm
     monkeypatch.setattr(lm, "load_shared_model", lambda: Slow())
-    from backend.analysis.universal_scanner import scan_repository_all_files
+    from codeghost_core.analysis.universal_scanner import scan_repository_all_files
     findings = [e.__dict__ for e in scan_repository_all_files(snap).errors if e.severity in ("error", "warning")]
     (tmp_path / "f.json").write_text(json.dumps(findings))
 

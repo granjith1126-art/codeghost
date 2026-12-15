@@ -1,9 +1,9 @@
 """Unit tests for CodeRiskFeatureExtractor and AST complexity computation."""
 
 import pytest
-from backend.retrieval.schemas import RetrievedMatch
-from backend.risk.features import CodeRiskFeatureExtractor, FEATURE_NAMES
-from backend.risk.schemas import RiskExample
+from codeghost_core.retrieval.schemas import RetrievedMatch
+from codeghost_core.risk.features import CodeRiskFeatureExtractor, FEATURE_NAMES
+from codeghost_core.risk.schemas import RiskExample
 
 
 def test_code_ast_features_extraction():

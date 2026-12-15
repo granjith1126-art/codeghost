@@ -12,9 +12,9 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from backend.risk.baseline_model import map_probability_to_score
-from backend.risk.llm_scorer import MockLLMScorer
-from backend.risk.schemas import RiskCategory, RiskExample, RiskThresholds
+from codeghost_core.risk.baseline_model import map_probability_to_score
+from codeghost_core.risk.llm_scorer import MockLLMScorer
+from codeghost_core.risk.schemas import RiskCategory, RiskExample, RiskThresholds
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger(__name__)
@@ -111,7 +111,7 @@ def prepare_chat_dataset(
 
 def main():
     parser = argparse.ArgumentParser(description="Prepare chat instruction dataset for Qwen LoRA training")
-    parser.add_argument("--input-dir", default="backend/data/processed/risk_splits", help="Input directory containing risk splits")
+    parser.add_argument("--input-dir", default="codeghost_core/data/processed/risk_splits", help="Input directory containing risk splits")
     parser.add_argument("--output-dir", default="training/data", help="Output directory for formatted SFT datasets")
     args = parser.parse_args()
 

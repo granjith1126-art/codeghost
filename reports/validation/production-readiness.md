@@ -13,7 +13,7 @@ Updated after the post-benchmark sprint (2026-12-15). Test suite: 474 passed, 2 
 | **`fix --pr` and Action `pr` mode against GitHub** | **CLI: yes. Action: mostly** | Real PR created on a disposable repo, rerun returns the same PR, a foreign branch is never overwritten. The real Action run exposed and fixed a bug (the workflow token reports no permissions). Not run: first-time PR creation by the Action with the repository setting on, and the fork path (`github-action.md`) |
 | **Test selection as a merge gate** | `--focus`: **No**; candidate list or `--top 25`: yes but nearly the whole suite on coupled projects | Mutation benchmark on Click and Flask |
 | **Install from the wheel (Linux and Windows, Python 3.10 and 3.12)** | **Yes** | CI job `install-matrix` builds the wheel, installs it into a fresh venv and runs the installed command on a vulnerable sample project; the Windows job found and fixed a real bug (below) |
-| **PyPI release / hosted service** | **Not yet; needs your decision** | Install evidence now exists (`release-preparation.md`), but the local model engine on Windows is untested and the package installs as a top-level `backend` module. No tag or release was created; no hosted service is planned |
+| **PyPI release / hosted service** | **Not yet; needs your decision** | Install evidence now exists (`release-preparation.md`), but the local model engine on Windows is untested (the package now installs as `codeghost_core`, no longer as a top-level `backend` module). No tag or release was created; no hosted service is planned |
 
 ## Evidence by area
 

@@ -1,8 +1,8 @@
 import json
 from pathlib import Path
 
-from backend import cli
-from backend.analysis.codegraph import build_graph
+from codeghost_core import cli
+from codeghost_core.analysis.codegraph import build_graph
 
 
 def tree(tmp_path, files):

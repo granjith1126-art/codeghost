@@ -53,7 +53,7 @@ def load_expected(benchmark: Path) -> Dict[str, Dict]:
 
 
 def scan(testcode: Path, out: Path) -> List[dict]:
-    from backend.pipeline import run_fix
+    from codeghost_core.pipeline import run_fix
     run_fix(str(testcode), str(out), scan_only=True, write_tree=False, use_model=False)
     data = json.loads((out / "findings.json").read_text(encoding="utf-8"))
     return data["findings"] if isinstance(data, dict) else data
@@ -115,7 +115,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         with tempfile.TemporaryDirectory() as tmp:
             findings = scan(args.benchmark, Path(tmp))
     result = score(expected, findings)
-    from backend.cli import _version
+    from codeghost_core.cli import _version
     sha = subprocess.run(["git", "-C", str(args.benchmark), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     meta = {"version": _version(), "seconds": time.time() - started, "benchmark_commit": sha}
     args.out.mkdir(parents=True, exist_ok=True)
