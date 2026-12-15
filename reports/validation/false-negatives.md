@@ -89,8 +89,7 @@
 Reading the table:
 
 - **Before the fixes: 78.3% recall (108/138) and 96.6% specificity.** Python was the weakest of the big groups (32/47). Several common checks did not exist at all.
-- **After:** 87.7% on the same cases. **That increase was tuned on these cases, so it is the optimistic number.** The held-out set is the better estimate of what the fixes do on new code: 89.7% (35/39, CI 76–96), 92.3% (36/39) when two hits under rule ids the class map did not list are counted
-  (`C_UNBOUNDED_SCANF`; and one more is a miss). With 39 cases the interval is wide.
+- **After:** 87.7% on the same cases. **That increase was tuned on these cases, so it is the optimistic number.** The held-out set is the better estimate of what the fixes do on new code: 89.7% (35/39, CI 76–96), or 92.3% (36/39) when one hit under a rule id the class map did not list (`C_UNBOUNDED_SCANF`) is counted. With 39 cases the interval is wide.
 - Specificity: 57/58 on the main set (the remaining false alarm is the allow-listed table name, which the scanner reports as a warning on SQL built by concatenation; I labelled it "arguable"), 10/10 on the held-out set (only 10 cases, CI 72–100).
 
 ## What was missed, and why (main set, after the fixes: 17 of 138)
@@ -122,7 +121,7 @@ the SQL rule no longer misses an f-string containing a single quote (a regular-e
 a Java `new ProcessBuilder("ping", "-c", "1", host)` (program and separate arguments, no shell) is no longer reported as command injection (the benchmark's one real false alarm).
 The new rules for weak hash, weak random, TLS and CORS are marked "needs a person's decision" for the fixer, so the local model never rewrites them on its own.
 
-**Cost of the new rules on real code.** Scanned against the 17 repositories of the false-positive study, the new rules report 13 more findings:
+**Cost of the new rules on real code.** Scanned against the 17 repositories of the false-positive study, the new rules report 10 more findings:
 3 Flask `debug=True` servers in `awesome-compose` samples (correct but examples), 5 `sha1` uses (WebSocket handshake, HTTP digest authentication and Flask's session-signing default,
 all mandated by a protocol: four are reported as info and one, in aiohttp's digest-auth code, as a warning) and 2 `ssl.CERT_NONE`/`check_hostname = False` lines in aiohttp's connector (the library implementing the user's own opt-out).
 By my reading none of the 7 weak-hash and TLS findings is a bug to fix. The new rules therefore trade recall for noise; this is why the weak-hash rule is mostly info, and why none of them is auto-fixed.
