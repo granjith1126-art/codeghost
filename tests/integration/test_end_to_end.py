@@ -12,13 +12,13 @@ from pathlib import Path
 import git
 import pytest
 
-from backend.autofix.generator import FixGenerator
-from backend.autofix.sandbox import TestSandbox
-from backend.history.extractor import HistoryExtractor
-from backend.pr.creator import PRCreator
-from backend.reasoning.explainer import ReasoningEngine
-from backend.risk.baseline_model import BaselineRiskModel
-from backend.risk.schemas import RiskCategory, RiskPrediction
+from codeghost_core.autofix.generator import FixGenerator
+from codeghost_core.autofix.sandbox import TestSandbox
+from codeghost_core.history.extractor import HistoryExtractor
+from codeghost_core.pr.creator import PRCreator
+from codeghost_core.reasoning.explainer import ReasoningEngine
+from codeghost_core.risk.baseline_model import BaselineRiskModel
+from codeghost_core.risk.schemas import RiskCategory, RiskPrediction
 
 
 @pytest.fixture

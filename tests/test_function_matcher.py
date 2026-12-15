@@ -1,8 +1,8 @@
 """Tests for FunctionMatcher: AST-aware diff mapping to functions and classes."""
 
 import pytest
-from backend.history.function_matcher import FunctionMatcher
-from backend.models.schemas import (
+from codeghost_core.history.function_matcher import FunctionMatcher
+from codeghost_core.models.schemas import (
     BugDetectionEvidence,
     BugFixClassification,
     CommitFileDiff,

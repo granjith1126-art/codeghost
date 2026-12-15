@@ -78,10 +78,10 @@ model that runs on this machine.
 | Path | What |
 |---|---|
 | `codeghost.py` | the command line (`fix`, `scan`, `doctor`, `setup`, `serve`) |
-| `backend/pipeline.py` | headless scan + fix + export, importable: `from backend.pipeline import run_fix` |
-| `backend/analysis/` | scanner for every file type, dependency and CI/Kubernetes/Terraform rules |
-| `backend/healing/` | rule fixes, local-model fallback, verification |
-| `backend/api/`, `frontend/` | the optional website (only for `serve`) |
+| `codeghost_core/pipeline.py` | headless scan + fix + export, importable: `from codeghost_core.pipeline import run_fix` |
+| `codeghost_core/analysis/` | scanner for every file type, dependency and CI/Kubernetes/Terraform rules |
+| `codeghost_core/healing/` | rule fixes, local-model fallback, verification |
+| `codeghost_core/api/`, `frontend/` | the optional website (only for `serve`) |
 
 Run the tests with `python -m pytest tests -q`.
 - `python scripts/compare_models.py <repo> --models A.gguf B.gguf --out compare-out` compares repair models on one snapshot (reads the repo; `--verify-tests` RUNS its tests, so ask first). Report `compare.md` and say that "verified" is not "correct".

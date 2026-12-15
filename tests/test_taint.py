@@ -1,7 +1,7 @@
 import ast
 
-from backend.analysis.taint import find_taint_flows, is_constant_expr
-from backend.analysis.universal_scanner import detect_file_errors
+from codeghost_core.analysis.taint import find_taint_flows, is_constant_expr
+from codeghost_core.analysis.universal_scanner import detect_file_errors
 
 
 def flows(code):

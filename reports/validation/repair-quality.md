@@ -20,7 +20,7 @@ labels. Raw verdicts: `model-comparison/review-verdicts.csv`.
 Reading: the earlier "1 of 13" mostly measured the scanner and the missing gates. Only 2 of the 13 patches targeted a real finding; one of those was correct. The
 model also had no way to know a test raised on purpose, because it only saw five lines.
 
-## 2. What changed (all in `backend/healing/`)
+## 2. What changed (all in `codeghost_core/healing/`)
 
 | Change | Closes |
 |---|---|

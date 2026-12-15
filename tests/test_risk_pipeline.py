@@ -4,14 +4,14 @@ Function -> Vector Retrieval -> Feature Extraction -> Model Prediction -> Risk S
 
 import numpy as np
 import pytest
-from backend.models.schemas import CodeUnit, CodeUnitType
-from backend.retrieval.embedder import MockEmbedder
-from backend.retrieval.retriever import FunctionRetriever
-from backend.retrieval.vector_store import QdrantVectorStore
-from backend.risk.baseline_model import BaselineRiskModel
-from backend.risk.evaluator import RiskEvaluator
-from backend.risk.features import CodeRiskFeatureExtractor
-from backend.risk.schemas import RiskCategory, RiskExample, RiskThresholds
+from codeghost_core.models.schemas import CodeUnit, CodeUnitType
+from codeghost_core.retrieval.embedder import MockEmbedder
+from codeghost_core.retrieval.retriever import FunctionRetriever
+from codeghost_core.retrieval.vector_store import QdrantVectorStore
+from codeghost_core.risk.baseline_model import BaselineRiskModel
+from codeghost_core.risk.evaluator import RiskEvaluator
+from codeghost_core.risk.features import CodeRiskFeatureExtractor
+from codeghost_core.risk.schemas import RiskCategory, RiskExample, RiskThresholds
 
 
 @pytest.fixture

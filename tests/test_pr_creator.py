@@ -3,11 +3,11 @@
 import os
 import tempfile
 import pytest
-from backend.autofix.schemas import FixCandidate, FixStrategy, SandboxExecutionResult, VerifiedFix
-from backend.pr.creator import PRCreator
-from backend.pr.formatter import PRFormatter
-from backend.pr.schemas import PRDraft, PRResult
-from backend.reasoning.schemas import HistoricalPrecedent, RiskCategory, RiskExplanation
+from codeghost_core.autofix.schemas import FixCandidate, FixStrategy, SandboxExecutionResult, VerifiedFix
+from codeghost_core.pr.creator import PRCreator
+from codeghost_core.pr.formatter import PRFormatter
+from codeghost_core.pr.schemas import PRDraft, PRResult
+from codeghost_core.reasoning.schemas import HistoricalPrecedent, RiskCategory, RiskExplanation
 
 
 @pytest.fixture

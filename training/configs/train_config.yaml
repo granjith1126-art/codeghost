@@ -1,6 +1,6 @@
 # SFT Training Hyperparameters for Qwen2.5-Coder-7B LoRA
 base_model_id: "Qwen/Qwen2.5-Coder-7B-Instruct"
-dataset_dir: "backend/data/processed/risk_splits"
+dataset_dir: "codeghost_core/data/processed/risk_splits"
 output_dir: "training/checkpoints/qwen_lora"
 max_seq_length: 2048
 learning_rate: 2.0e-4

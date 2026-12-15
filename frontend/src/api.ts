@@ -200,7 +200,7 @@ type DemoData = {
 }
 let demoData: Promise<DemoData> | null = null
 const demo = (): Promise<DemoData> => (demoData ??= fetch('./data.json').then((r) => r.json() as Promise<DemoData>))
-const LIVE_ONLY = 'This in-chat demo shows real results for the repositories listed below. Run CodeGhost locally (python -m backend.api) to scan any repository.'
+const LIVE_ONLY = 'This in-chat demo shows real results for the repositories listed below. Run CodeGhost locally (python -m codeghost_core.api) to scan any repository.'
 
 const demoApi = {
   startScan: async (repo_url: string): Promise<Scan> => {
@@ -230,7 +230,7 @@ const demoApi = {
     if (!f) throw new Error('This demo includes full details for the 40 riskiest functions of each repository. Run CodeGhost locally for every function.')
     return f
   },
-  startHeal: async (): Promise<Heal> => { throw new Error('Self-healing runs the project\'s test suite, so it needs the live app: python -m backend.api') },
+  startHeal: async (): Promise<Heal> => { throw new Error('Self-healing runs the project\'s test suite, so it needs the live app: python -m codeghost_core.api') },
   heal: async (): Promise<Heal> => ({ status: 'not_started' }),
   fixes: async (): Promise<{ fixes: Fix[]; open: OpenFinding[] }> => ({ fixes: [], open: [] }),
   propose: async (): Promise<ProposeResult> => ({ has_edit: false, outcome: 'no_fix', guidance: '', asks_name: false, model: null, fix: null }),

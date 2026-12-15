@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from backend import monitor as mon
+from codeghost_core import monitor as mon
 
 
 def finding(file="a.py", rule="R1", sev="warning", line=1, snippet="x = eval(y)", msg="bad"):

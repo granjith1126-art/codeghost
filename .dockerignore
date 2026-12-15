@@ -3,7 +3,7 @@
 *.gguf
 .git
 .venv
-backend/data/web
+codeghost_core/data/web
 frontend/dist
 frontend/dist-demo
 frontend/node_modules

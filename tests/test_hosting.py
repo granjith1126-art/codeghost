@@ -3,8 +3,8 @@ import time
 
 import pytest
 
-from backend.api import app as app_module
-from backend.api import scan_service as ss
+from codeghost_core.api import app as app_module
+from codeghost_core.api import scan_service as ss
 
 
 def test_test_execution_is_off_on_public_binds(monkeypatch):

@@ -39,7 +39,7 @@ def run_training(
 
     base_model_id = override_model_id or train_cfg.get("base_model_id", "Qwen/Qwen2.5-Coder-7B-Instruct")
     num_epochs = override_epochs or train_cfg.get("num_train_epochs", 3)
-    dataset_dir = Path(train_cfg.get("dataset_dir", "backend/data/processed/risk_splits"))
+    dataset_dir = Path(train_cfg.get("dataset_dir", "codeghost_core/data/processed/risk_splits"))
     output_dir = Path(train_cfg.get("output_dir", "training/checkpoints/qwen_lora"))
 
     logger.info("=== CodeGhost Qwen LoRA Training Configuration ===")

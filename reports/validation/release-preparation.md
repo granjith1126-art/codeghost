@@ -35,17 +35,19 @@ failures were tests, not product: files written with `write_text` get CRLF on Wi
 
 ## Package contents and dependencies
 
-- Wheel: 110 files, 1.26 MB uncompressed (401 kB); contains `backend/*`, the two risk models (`risk_v2.joblib`, `baseline_model.joblib`); no model weights, no tests, no secrets-like files
-  (the only name matches are `backend/analysis/secrets.py` and `tests/test_secrets.py` in the sdist).
+- Wheel: 110 files, 1.26 MB uncompressed (401 kB); contains `codeghost_core/*`, the two risk models (`risk_v2.joblib`, `baseline_model.joblib`); no model weights, no tests, no secrets-like files
+  (the only name matches are `codeghost_core/analysis/secrets.py` and `tests/test_secrets.py` in the sdist).
 - sdist: 191 files, 489 kB, no file above 5 MB. Includes tests, benchmarks, docs and reports; the benchmark cases are part of the sdist.
 - Declared dependencies in `pyproject.toml` match `requirements-cli.txt` exactly. Optional extras: `model`, `web`, `research`, `dev`.
-- **Known packaging weakness:** the package installs a top-level module named `backend`, which can collide with any other project that uses that name; renaming it to `codeghost_backend`
-  (or moving it under `codeghost/`) should happen before a PyPI upload. Not done in this sprint (large, risky rename, unrelated to the findings above).
+- **Package namespace:** the package used to install as a top-level module named `backend`, which could collide with any other project. It is now `codeghost_core`
+  (directory renamed, imports, entry points, Dockerfiles, workflows and scripts updated; 477 tests pass; a clean wheel install exposes only `codeghost_core` and `backend` is no longer importable).
+  The rename broke one thing the tests caught: a pickled model stores the module path of its classes, so `risk_v2.joblib` failed to load (`No module named 'backend.risk.v2_model'`) and the
+  API's risk scoring silently fell back to nothing. The shipped models were re-saved under the new name and a test now guards against the old path. Old self-made model files
+  (for example `risk_v3_*.joblib` trained before the rename) must be retrained.
 - The root `codeghost.py` (used as `python codeghost.py ...` in AGENTS.md) is not in the wheel; the installed equivalent is the `codeghost` command.
 - Dependencies were not audited for vulnerabilities (no network access to the advisory database from the build environment).
 
 ## Release decision
 
-Evidence supports tagging `v1.0.0` as a **source release** with the limitations in `production-readiness.md`. It does not by itself support a PyPI upload
-(rename the top-level `backend` package, and validate the model engine install on Windows first). **No tag was pushed.** To tag after you approve:
+Evidence supports tagging `v1.0.0` as a **source release** with the limitations in `production-readiness.md`. A PyPI upload still needs the model-engine install validated on Windows. **No tag was pushed.** To tag after you approve:
 `git tag -a v1.0.0 -m "CodeGhost 1.0.0" && git push origin v1.0.0` (run from your machine; the sandbox's credentials cannot push tags).

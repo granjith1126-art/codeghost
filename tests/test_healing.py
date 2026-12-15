@@ -4,11 +4,11 @@ from pathlib import Path
 
 import pytest
 
-from backend.healing.local_model import ScriptedModel
-from backend.healing.loop import HealingLoop, _test_source
-from backend.healing.patcher import extract_function, looks_like_cheating
-from backend.healing.rules import _insert_import
-from backend.healing.runner import run_tests
+from codeghost_core.healing.local_model import ScriptedModel
+from codeghost_core.healing.loop import HealingLoop, _test_source
+from codeghost_core.healing.patcher import extract_function, looks_like_cheating
+from codeghost_core.healing.rules import _insert_import
+from codeghost_core.healing.runner import run_tests
 
 CALC = '''"""Tiny module with two bugs."""
 

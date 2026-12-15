@@ -4,7 +4,7 @@ from pathlib import Path
 import git
 import pytest
 
-from backend.history.commit_miner import CommitMiner
+from codeghost_core.history.commit_miner import CommitMiner
 
 
 @pytest.fixture

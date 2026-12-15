@@ -5,7 +5,7 @@ from pathlib import Path
 import git
 import pytest
 
-from backend.ingestion.repo import RepositoryManager, RepoContext
+from codeghost_core.ingestion.repo import RepositoryManager, RepoContext
 
 
 def test_extract_repo_name():

@@ -15,8 +15,8 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from backend.healing.findings_fix import MANUAL_RULES, abstain_reason, stays_local          # noqa: E402
-from backend.healing.patch_review import review_python_patch                                  # noqa: E402
+from codeghost_core.healing.findings_fix import MANUAL_RULES, abstain_reason, stays_local          # noqa: E402
+from codeghost_core.healing.patch_review import review_python_patch                                  # noqa: E402
 
 
 def main(argv):

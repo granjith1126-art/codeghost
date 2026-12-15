@@ -1,8 +1,8 @@
 """Tests for multi-language AST parser."""
 
 import pytest
-from backend.ingestion.ast_parser import ASTParserManager
-from backend.models.schemas import CodeUnitType
+from codeghost_core.ingestion.ast_parser import ASTParserManager
+from codeghost_core.models.schemas import CodeUnitType
 
 
 @pytest.fixture

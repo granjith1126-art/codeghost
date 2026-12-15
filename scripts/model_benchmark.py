@@ -19,9 +19,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from backend.analysis.universal_scanner import detect_file_errors  # noqa: E402
-from backend.healing.findings_fix import FindingsFixer  # noqa: E402
-from backend.healing.local_model import DEFAULT_MODEL_DIR, MODEL_FILES, LlamaCppModel  # noqa: E402
+from codeghost_core.analysis.universal_scanner import detect_file_errors  # noqa: E402
+from codeghost_core.healing.findings_fix import FindingsFixer  # noqa: E402
+from codeghost_core.healing.local_model import DEFAULT_MODEL_DIR, MODEL_FILES, LlamaCppModel  # noqa: E402
 
 CASES = {
     "UNGUARDED_DIVISION": ("stats.py", "def average(values):\n    total = sum(values)\n    return total / len(values)\n"),

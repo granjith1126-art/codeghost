@@ -13,8 +13,8 @@ ROOT = Path(__file__).resolve().parent.parent
 def test_pyproject_exposes_the_commands_and_ships_the_package():
     data = tomllib.loads((ROOT / "pyproject.toml").read_text())
     assert data["project"]["name"] == "codeghost"
-    assert data["project"]["scripts"] == {"codeghost": "backend.cli:main", "codeghost-hook": "backend.hook:main"}
-    assert "backend.data*" in data["tool"]["setuptools"]["packages"]["find"]["exclude"]
+    assert data["project"]["scripts"] == {"codeghost": "codeghost_core.cli:main", "codeghost-hook": "codeghost_core.hook:main"}
+    assert "codeghost_core.data*" in data["tool"]["setuptools"]["packages"]["find"]["exclude"]
     # the lean install must match requirements-cli.txt so a pip install behaves like the checkout
     wanted = {l.split(">=")[0].strip() for l in (ROOT / "requirements-cli.txt").read_text().splitlines() if l and not l.startswith("#")}
     have = {d.split(">=")[0] for d in data["project"]["dependencies"]}
@@ -27,7 +27,7 @@ def test_hook_manifest_points_at_an_installed_command():
 
 
 def test_hook_blocks_an_error_and_passes_clean_files(tmp_path, monkeypatch, capsys):
-    from backend.hook import main
+    from codeghost_core.hook import main
     key = "AKIA" + "IOSFODNN7EXAMPLE"
     (tmp_path / "bad.py").write_text(f'KEY = "{key}"\n')
     (tmp_path / "ok.py").write_text("x = 1\n")
@@ -43,10 +43,10 @@ def test_hook_blocks_an_error_and_passes_clean_files(tmp_path, monkeypatch, caps
 
 def test_model_folder_falls_back_to_the_home_folder_without_a_checkout(monkeypatch, tmp_path):
     import importlib
-    from backend.healing import local_model
+    from codeghost_core.healing import local_model
     monkeypatch.delenv("CODEGHOST_MODEL_DIR", raising=False)
     assert local_model._default_model_dir() == ROOT / "models"        # source checkout
-    monkeypatch.setattr(local_model, "__file__", str(tmp_path / "site" / "backend" / "healing" / "local_model.py"))
+    monkeypatch.setattr(local_model, "__file__", str(tmp_path / "site" / "codeghost_core" / "healing" / "local_model.py"))
     monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
     assert local_model._default_model_dir() == tmp_path / "home" / ".codeghost" / "models"
     monkeypatch.setenv("CODEGHOST_MODEL_DIR", str(tmp_path / "m"))
@@ -57,3 +57,14 @@ def test_model_folder_falls_back_to_the_home_folder_without_a_checkout(monkeypat
 def test_version_flag():
     r = subprocess.run([sys.executable, str(ROOT / "codeghost.py"), "--version"], capture_output=True, text=True, env={**os.environ})
     assert r.returncode == 0 and r.stdout.startswith("codeghost ")
+
+
+def test_shipped_models_do_not_reference_the_old_package_name():
+    """A pickle stores the module path of its classes, so a renamed package breaks old model files (found while renaming `backend`)."""
+    import glob
+    import pickletools
+    for path in glob.glob("codeghost_core/data/models/*.joblib"):
+        if path.endswith(("risk_v3_file.joblib", "risk_v3_function.joblib")):
+            continue                          # untracked research artefacts, not shipped
+        raw = open(path, "rb").read()
+        assert b"backend.risk" not in raw and b"backend.models" not in raw, path

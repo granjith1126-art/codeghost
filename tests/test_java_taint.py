@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from backend.analysis import java_taint as jt
-from backend.analysis.universal_scanner import scan_repository_all_files
+from codeghost_core.analysis import java_taint as jt
+from codeghost_core.analysis.universal_scanner import scan_repository_all_files
 
 HEAD = "import javax.servlet.http.*;\nimport java.sql.*;\npublic class T extends HttpServlet {\n  public void doPost(HttpServletRequest request, HttpServletResponse response) throws Exception {\n"
 TAIL = "\n  }\n}\n"

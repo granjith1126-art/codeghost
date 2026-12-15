@@ -1,9 +1,9 @@
 import subprocess
 from pathlib import Path
 
-from backend import cli
-from backend.analysis import secrets
-from backend.analysis.universal_scanner import detect_file_errors
+from codeghost_core import cli
+from codeghost_core.analysis import secrets
+from codeghost_core.analysis.universal_scanner import detect_file_errors
 
 
 def scan(name, text):

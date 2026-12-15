@@ -24,8 +24,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from backend.analysis.codegraph import build_graph          # noqa: E402
-from backend.testing.select import changed_symbols, is_test_file, select_tests   # noqa: E402
+from codeghost_core.analysis.codegraph import build_graph          # noqa: E402
+from codeghost_core.testing.select import changed_symbols, is_test_file, select_tests   # noqa: E402
 
 
 def git(repo: Path, *args: str) -> str:

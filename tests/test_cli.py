@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from backend import cli
-from backend.pipeline import PipelineError, normalize_target
+from codeghost_core import cli
+from codeghost_core.pipeline import PipelineError, normalize_target
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -113,8 +113,8 @@ def test_command_line_never_starts_a_server():
 
 
 def test_pull_request_pushes_a_branch_and_calls_the_api(tmp_path):
-    from backend.pipeline import run_fix
-    from backend.pr_publish import publish_pull_request
+    from codeghost_core.pipeline import run_fix
+    from codeghost_core.pr_publish import publish_pull_request
 
     origin = tmp_path / "origin.git"
     subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
@@ -128,7 +128,7 @@ def test_pull_request_pushes_a_branch_and_calls_the_api(tmp_path):
     def fake_api(method, path, token, body=None):
         calls.append((method, path, body))
         if method == "GET" and "/branches/" in path:
-            from backend.pr_publish import PublishError
+            from codeghost_core.pr_publish import PublishError
             raise PublishError("GitHub API GET -> 404")                  # the branch does not exist yet
         if method == "GET":
             return {"default_branch": "main", "permissions": {"push": True}, "clone_url": str(origin)}
@@ -144,7 +144,7 @@ def test_pull_request_pushes_a_branch_and_calls_the_api(tmp_path):
 
 # ---- false positives found by running CodeGhost on its own repository
 def test_pathlib_joins_and_string_formatting_are_not_divisions(tmp_path):
-    from backend.analysis.universal_scanner import detect_file_errors
+    from codeghost_core.analysis.universal_scanner import detect_file_errors
     code = ('from pathlib import Path\nROOT = Path(".")\np = ROOT / "frontend" / "dist"\nq = ROOT / name\n'
             'msg = "%s items" % count\nok = total / len(items)\nbad = total / count\n')
     errs = [e for e in detect_file_errors("a.py", code.encode())[2] if e.rule_id == "UNGUARDED_DIVISION"]
@@ -152,7 +152,7 @@ def test_pathlib_joins_and_string_formatting_are_not_divisions(tmp_path):
 
 
 def test_a_regex_that_describes_secrets_is_not_a_secret(tmp_path):
-    from backend.analysis.universal_scanner import detect_file_errors
+    from codeghost_core.analysis.universal_scanner import detect_file_errors
     line = '    ("X", re.compile(r"(?:mysql://|redis://)[^/\\s:@]+:[^@\\s]+@"), "db uri"),\n'
     assert not [e for e in detect_file_errors("scanner.py", line.encode())[2] if e.rule_id.startswith("SECRET_")]
 
@@ -179,21 +179,21 @@ def test_summary_and_report_list_each_fix_with_confidence_and_explanation(tmp_pa
 
 
 def test_pr_requested_but_not_opened_exits_nonzero_and_nothing_to_publish_does_not(tmp_path, monkeypatch, capsys):
-    from backend import cli
+    from codeghost_core import cli
     (tmp_path / "a.py").write_text("import yaml\ndef f(s):\n    return yaml.load(s)\n", encoding="utf-8")
     for var in ("GITHUB_TOKEN", "GH_TOKEN"):
         monkeypatch.delenv(var, raising=False)
     out = tmp_path / "o1"
     code = cli.main(["fix", str(tmp_path), "--pr", "--no-model", "--quiet", "--out", str(out)])
     assert code == 1 and "token is required" in capsys.readouterr().err        # a --pr that did not happen must not look green
-    from backend import pr_publish
+    from codeghost_core import pr_publish
     monkeypatch.setattr(pr_publish, "publish_pull_request", lambda *a, **k: (_ for _ in ()).throw(pr_publish.NothingToPublish("There are no fixes to publish.")))
     code = cli.main(["fix", str(tmp_path), "--pr", "--no-model", "--quiet", "--out", str(tmp_path / "o2")])
     assert code == 0 and "no pull request opened" in capsys.readouterr().err   # nothing to fix: no PR and no failure
 
 
 def _pr_setup(tmp_path):
-    from backend.pipeline import run_fix
+    from codeghost_core.pipeline import run_fix
     origin = tmp_path / "origin.git"
     subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
     seed = _project(tmp_path, True)
@@ -205,7 +205,7 @@ def _pr_setup(tmp_path):
 
 
 def test_a_branch_that_is_not_codeghosts_is_never_overwritten(tmp_path):
-    from backend.pr_publish import publish_pull_request
+    from codeghost_core.pr_publish import publish_pull_request
     origin, run = _pr_setup(tmp_path)
     calls = []
 
@@ -225,7 +225,7 @@ def test_a_branch_that_is_not_codeghosts_is_never_overwritten(tmp_path):
 
 
 def test_a_rerun_updates_codeghosts_branch_and_returns_the_open_pull_request(tmp_path):
-    from backend.pr_publish import PublishError, publish_pull_request
+    from codeghost_core.pr_publish import PublishError, publish_pull_request
     origin, run = _pr_setup(tmp_path)
 
     def api(method, path, token, body=None):
@@ -241,7 +241,7 @@ def test_a_rerun_updates_codeghosts_branch_and_returns_the_open_pull_request(tmp
 
 
 def test_repo_name_never_contains_a_path_separator_or_drive(tmp_path):
-    from backend.pipeline import _repo_name
+    from codeghost_core.pipeline import _repo_name
     cases = {
         "https://github.com/me/my-project": "my-project",
         "https://github.com/me/my-project.git": "my-project",
@@ -268,14 +268,14 @@ def _hook_refusing_pushes(bare):
 
 def test_a_workflow_token_that_reports_no_permissions_still_pushes_directly(tmp_path):
     """Seen in a real GitHub Actions run: the workflow token's repository lookup reports every permission as false."""
-    from backend.pr_publish import publish_pull_request
+    from codeghost_core.pr_publish import publish_pull_request
     origin, run = _pr_setup(tmp_path)
     calls = []
 
     def api(method, path, token, body=None):
         calls.append((method, path))
         if method == "GET" and "/branches/" in path:
-            from backend.pr_publish import PublishError
+            from codeghost_core.pr_publish import PublishError
             raise PublishError("404")
         if method == "GET":
             return {"default_branch": "main", "clone_url": str(origin),
@@ -288,7 +288,7 @@ def test_a_workflow_token_that_reports_no_permissions_still_pushes_directly(tmp_
 
 
 def test_a_refused_push_falls_back_to_a_fork_and_a_reader_is_sent_to_a_fork_at_once(tmp_path):
-    from backend.pr_publish import PublishError, publish_pull_request
+    from codeghost_core.pr_publish import PublishError, publish_pull_request
     for reported, label in (({"pull": True, "push": False}, "known reader"), ({}, "unknown, push refused")):
         base = tmp_path / label.replace(" ", "-").replace(",", "")
         base.mkdir()
@@ -318,7 +318,7 @@ def test_a_refused_push_falls_back_to_a_fork_and_a_reader_is_sent_to_a_fork_at_o
 
 
 def test_the_repository_setting_error_names_the_setting_and_a_rerun_still_finds_the_open_pull_request(tmp_path):
-    from backend.pr_publish import PublishError, publish_pull_request
+    from codeghost_core.pr_publish import PublishError, publish_pull_request
     origin, run = _pr_setup(tmp_path)
     refused = PublishError('GitHub API POST /repos/acme/proj/pulls -> 403: {"message":"GitHub Actions is not permitted to create or approve pull requests."}')
 

@@ -17,9 +17,9 @@ sys.path.insert(0, str(ROOT))
 
 import pandas as pd  # noqa: E402
 
-from backend.risk.features_v3 import add_v3_features  # noqa: E402
-from backend.risk.history_miner import mine_change_events  # noqa: E402
-from backend.risk.snapshot_dataset import SnapshotDatasetBuilder  # noqa: E402
+from codeghost_core.risk.features_v3 import add_v3_features  # noqa: E402
+from codeghost_core.risk.history_miner import mine_change_events  # noqa: E402
+from codeghost_core.risk.snapshot_dataset import SnapshotDatasetBuilder  # noqa: E402
 
 log = logging.getLogger("build")
 
@@ -44,7 +44,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--repos-dir", type=Path, required=True)
     ap.add_argument("--names", nargs="+", required=True, help="owner/name; the clone is <repos-dir>/<name>")
-    ap.add_argument("--cache", type=Path, default=ROOT / "backend" / "data" / "risk_v3")
+    ap.add_argument("--cache", type=Path, default=ROOT / "codeghost_core" / "data" / "risk_v3")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     args.cache.mkdir(parents=True, exist_ok=True)

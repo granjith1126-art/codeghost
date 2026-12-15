@@ -1,7 +1,7 @@
 """Unit tests for QdrantVectorStore in-memory functionality and filtering."""
 
 import pytest
-from backend.retrieval.vector_store import QdrantVectorStore
+from codeghost_core.retrieval.vector_store import QdrantVectorStore
 
 
 @pytest.fixture

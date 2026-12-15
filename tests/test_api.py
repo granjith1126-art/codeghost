@@ -13,8 +13,8 @@ from tests.test_risk_v2 import repo  # noqa: E402,F401  (fixture)
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("CODEGHOST_ALLOW_LOCAL", "1")
-    from backend.api import app as app_module
-    from backend.api.scan_service import ScanService
+    from codeghost_core.api import app as app_module
+    from codeghost_core.api.scan_service import ScanService
 
     app_module.service = ScanService(data_dir=tmp_path / "web")
     yield TestClient(app_module.app)

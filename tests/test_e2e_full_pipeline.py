@@ -7,14 +7,14 @@ explainability, automated fix generation, sandbox testing, and GitHub PR draftin
 import os
 import tempfile
 import pytest
-from backend.autofix.generator import FixGenerator
-from backend.autofix.sandbox import TestSandbox
-from backend.main import main
-from backend.pr.creator import PRCreator
-from backend.reasoning.explainer import ReasoningEngine
-from backend.retrieval.schemas import RetrievedMatch
-from backend.risk.baseline_model import BaselineRiskModel
-from backend.risk.schemas import RiskCategory, RiskPrediction
+from codeghost_core.autofix.generator import FixGenerator
+from codeghost_core.autofix.sandbox import TestSandbox
+from codeghost_core.main import main
+from codeghost_core.pr.creator import PRCreator
+from codeghost_core.reasoning.explainer import ReasoningEngine
+from codeghost_core.retrieval.schemas import RetrievedMatch
+from codeghost_core.risk.baseline_model import BaselineRiskModel
+from codeghost_core.risk.schemas import RiskCategory, RiskPrediction
 
 
 @pytest.fixture

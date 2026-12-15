@@ -14,8 +14,8 @@ SRC = 'API_PASSWORD = "hunter2hunter2xyz"\nSALT_SECRET = "abcdefghijklmnop123456
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("CODEGHOST_ALLOW_LOCAL", "1")
     monkeypatch.setenv("CODEGHOST_MAX_HEALS", "1")
-    from backend.api import app as app_module
-    from backend.api.scan_service import ScanService
+    from codeghost_core.api import app as app_module
+    from codeghost_core.api.scan_service import ScanService
     app_module.service = ScanService(data_dir=tmp_path / "web")
     yield TestClient(app_module.app)
     app_module.service = None

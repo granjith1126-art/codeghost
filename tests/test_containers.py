@@ -3,7 +3,7 @@ import io
 import sqlite3
 import zipfile
 
-from backend.analysis.universal_scanner import scan_repository_all_files
+from codeghost_core.analysis.universal_scanner import scan_repository_all_files
 
 
 def _aws():

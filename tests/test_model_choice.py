@@ -1,7 +1,7 @@
 import os
 
-from backend.healing import findings_fix, local_model
-from backend.healing.local_model import MODEL_FILES, resolve_model_path
+from codeghost_core.healing import findings_fix, local_model
+from codeghost_core.healing.local_model import MODEL_FILES, resolve_model_path
 
 GB = 2 ** 30
 

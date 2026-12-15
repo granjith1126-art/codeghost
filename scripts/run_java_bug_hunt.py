@@ -8,7 +8,7 @@ Requires:
     - A JDK (21, matching the project's pom.xml) on PATH.
     - The built-in local model downloaded (see scripts/download_model.py), or
       results will only reflect what an empty rule layer can do for Java,
-      which today is nothing (see backend/healing/rules.py) -- every bug will
+      which today is nothing (see codeghost_core/healing/rules.py) -- every bug will
       show as "not_healed" with a clear "no model" note instead of silently
       looking like a 0% fix rate from a working pipeline.
 
@@ -33,8 +33,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from backend.healing.local_model import load_default_model
-from backend.healing.loop import HealingLoop
+from codeghost_core.healing.local_model import load_default_model
+from codeghost_core.healing.loop import HealingLoop
 
 BUG_DIR_RE = re.compile(r"bug(\d+)$")
 

@@ -15,7 +15,7 @@ Or `docker compose up --build`. GitHub Actions builds the image and checks `/api
 (`.github/workflows/cli-and-docker.yml`). The `WITH_JAVA` and `WITH_MODEL` build variants are not built in CI.
 
 Without Docker: `pip install -r requirements-web.txt`, `cd frontend && npm ci && npm run build`, then
-`HOST=0.0.0.0 PORT=8000 python -m backend.api` behind a reverse proxy with HTTPS.
+`HOST=0.0.0.0 PORT=8000 python -m codeghost_core.api` behind a reverse proxy with HTTPS.
 
 ## What will go wrong, and what is already handled
 
@@ -76,7 +76,7 @@ Without Docker: `pip install -r requirements-web.txt`, `cd frontend && npm ci &&
 | Variable | Default | Meaning |
 |---|---|---|
 | `HOST` / `PORT` | `127.0.0.1` / `8000` | Bind address. Anything but loopback switches on the public-server defaults. |
-| `CODEGHOST_DATA_DIR` | `backend/data/web` | Scans, clones, fixes. Mount a volume here. |
+| `CODEGHOST_DATA_DIR` | `codeghost_core/data/web` | Scans, clones, fixes. Mount a volume here. |
 | `CODEGHOST_MODEL_DIR` / `CODEGHOST_MODEL_PATH` | `models/` | Folder / exact file of the GGUF model. |
 | `CODEGHOST_ALLOW_TEST_EXECUTION` | on for loopback, off otherwise | Run a repo's own tests during heal. |
 | `CODEGHOST_RATE_LIMIT` | `30` | Scans + heals per client per hour (`0` disables). |

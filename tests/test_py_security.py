@@ -1,5 +1,5 @@
 """Python security rules added after the false-negative benchmark. Each rule has a vulnerable and a safe form."""
-from backend.analysis.universal_scanner import detect_file_errors
+from codeghost_core.analysis.universal_scanner import detect_file_errors
 
 
 def rules(code, name="app.py"):
@@ -56,7 +56,7 @@ def test_marshal_and_sql_with_quotes_inside_and_sql_built_in_a_variable():
 
 def test_the_new_rules_are_quiet_in_tests_and_manual_for_the_fixer():
     assert not ids("import requests\nrequests.get('https://x', verify=False)\n", "tests/test_a.py") & {"PY_TLS_VERIFY_OFF"}
-    from backend.healing.findings_fix import MANUAL_RULES
+    from codeghost_core.healing.findings_fix import MANUAL_RULES
     assert {"PY_WEAK_HASH", "PY_WEAK_RANDOM", "PY_TLS_VERIFY_OFF"} <= MANUAL_RULES
 
 
@@ -68,7 +68,7 @@ def test_java_processbuilder_with_separate_arguments_is_not_shell_injection():
 
 
 def test_debug_true_fix_in_a_python_run_call(tmp_path):
-    from backend.healing import findings_fix
+    from codeghost_core.healing import findings_fix
     (tmp_path / "a.py").write_text("from flask import Flask\napp = Flask(__name__)\napp.run(host='0.0.0.0', debug=True)\n", encoding="utf-8")
     res = findings_fix.FindingsFixer(None, compile_check=False).fix(
         tmp_path, [{"file_path": "a.py", "line": 3, "rule_id": "CONFIG_DEBUG_MODE", "message": "m", "severity": "warning"}])

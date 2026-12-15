@@ -68,9 +68,9 @@ def main() -> int:
         print("invalid oracles:", bad)
         return 1 if bad else 0
 
-    from backend.healing import findings_fix
+    from codeghost_core.healing import findings_fix
     from compare_models import BudgetExceeded, CachingModel
-    from backend.healing.local_model import LlamaCppModel
+    from codeghost_core.healing.local_model import LlamaCppModel
 
     findings_fix._rule_edit = lambda *args, **kw: (None, None)        # measure the model, not the rules
     out = Path(a.out)

@@ -1,9 +1,9 @@
 """Unit tests for RiskDatasetBuilder and temporal splitting."""
 
 import pytest
-from backend.models.schemas import BugFixPair
-from backend.risk.dataset_builder import RiskDatasetBuilder, parse_iso_timestamp
-from backend.risk.schemas import RiskExample
+from codeghost_core.models.schemas import BugFixPair
+from codeghost_core.risk.dataset_builder import RiskDatasetBuilder, parse_iso_timestamp
+from codeghost_core.risk.schemas import RiskExample
 
 
 def test_parse_iso_timestamp():

@@ -4,12 +4,12 @@ import json
 from pathlib import Path
 import pytest
 
-from backend.models.schemas import BugFixPair, CodeUnit, CodeUnitType
-from backend.retrieval.embedder import MockEmbedder
-from backend.retrieval.indexer import BugFixIndexer
-from backend.retrieval.retriever import FunctionRetriever
-from backend.retrieval.schemas import RepresentationType, RetrievalQuery
-from backend.retrieval.vector_store import QdrantVectorStore
+from codeghost_core.models.schemas import BugFixPair, CodeUnit, CodeUnitType
+from codeghost_core.retrieval.embedder import MockEmbedder
+from codeghost_core.retrieval.indexer import BugFixIndexer
+from codeghost_core.retrieval.retriever import FunctionRetriever
+from codeghost_core.retrieval.schemas import RepresentationType, RetrievalQuery
+from codeghost_core.retrieval.vector_store import QdrantVectorStore
 from evaluation.retrieval_eval import BM25LexicalBaseline
 
 
@@ -153,7 +153,7 @@ def test_bm25_baseline(mock_dataset):
 def test_real_bge_embedding_and_retrieval(mock_dataset):
     """Integration test with the real BAAI/bge-base-en-v1.5 model."""
     dataset_file, _ = mock_dataset
-    from backend.retrieval.embedder import FastEmbedEmbedder
+    from codeghost_core.retrieval.embedder import FastEmbedEmbedder
 
     bge_embedder = FastEmbedEmbedder(model_name="BAAI/bge-base-en-v1.5")
     assert bge_embedder.dimension == 768

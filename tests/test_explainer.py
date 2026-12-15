@@ -1,10 +1,10 @@
 """Unit tests for CodeGhost Reasoning & Explainability (Milestone 5)."""
 
 import pytest
-from backend.reasoning.explainer import ReasoningEngine
-from backend.reasoning.schemas import ComplexityFactor, HistoricalPrecedent, RiskExplanation
-from backend.retrieval.schemas import RetrievedMatch
-from backend.risk.schemas import RiskCategory, RiskPrediction
+from codeghost_core.reasoning.explainer import ReasoningEngine
+from codeghost_core.reasoning.schemas import ComplexityFactor, HistoricalPrecedent, RiskExplanation
+from codeghost_core.retrieval.schemas import RetrievedMatch
+from codeghost_core.risk.schemas import RiskCategory, RiskPrediction
 
 
 @pytest.fixture

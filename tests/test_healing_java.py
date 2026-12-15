@@ -13,11 +13,11 @@ from pathlib import Path
 
 import pytest
 
-from backend.healing.java_runner import _parse_surefire_report
-from backend.healing.languages import detect_language, is_product_file
-from backend.healing.local_model import ScriptedModel
-from backend.healing.loop import HealingLoop, _test_source_java
-from backend.healing.polyglot import (
+from codeghost_core.healing.java_runner import _parse_surefire_report
+from codeghost_core.healing.languages import detect_language, is_product_file
+from codeghost_core.healing.local_model import ScriptedModel
+from codeghost_core.healing.loop import HealingLoop, _test_source_java
+from codeghost_core.healing.polyglot import (
     build_prompt_java,
     called_method_names,
     extract_function_spans,
@@ -26,7 +26,7 @@ from backend.healing.polyglot import (
     looks_like_cheating_java,
     splice_java,
 )
-from backend.healing.runner import TestFailure
+from codeghost_core.healing.runner import TestFailure
 
 GREETER = '''package com.amigoscode.bughunt.easy.bug01;
 
@@ -158,7 +158,7 @@ def test_splice_and_extract_round_trip(java_project):
     spans = extract_function_spans("java", GREETER)
     suspect_span = next(s for s in spans if s.qualname == "Greeter.greet")
 
-    from backend.healing.polyglot import PolyglotSuspect
+    from codeghost_core.healing.polyglot import PolyglotSuspect
     suspect = PolyglotSuspect("Greeter.java", suspect_span, "test", 1.0)
 
     answer = (
@@ -195,7 +195,7 @@ def test_looks_like_cheating_java_detects_swallowed_exception():
 def test_build_prompt_java_mentions_method_and_traceback():
     spans = extract_function_spans("java", GREETER)
     span = next(s for s in spans if s.qualname == "Greeter.greet")
-    from backend.healing.polyglot import PolyglotSuspect
+    from codeghost_core.healing.polyglot import PolyglotSuspect
     suspect = PolyglotSuspect("Greeter.java", span, "on failing stack", 1.0)
     failure = TestFailure("T::t", "NullPointerException", "msg", "trace here")
     prompt = build_prompt_java(suspect, failure)
@@ -229,8 +229,8 @@ def test_healing_loop_java_end_to_end_with_scripted_model(java_project, monkeypa
     Maven runner (real `mvn test` needs Maven Central, unavailable in this
     sandbox) so the localize -> model -> splice -> accept wiring itself is
     verified without a network dependency."""
-    from backend.healing import java_runner
-    from backend.healing.runner import TestRun
+    from codeghost_core.healing import java_runner
+    from codeghost_core.healing.runner import TestRun
 
     calls = {"n": 0}
 
@@ -260,7 +260,7 @@ def test_healing_loop_java_end_to_end_with_scripted_model(java_project, monkeypa
         )
 
     monkeypatch.setattr(java_runner, "run_java_tests", fake_run_java_tests)
-    monkeypatch.setattr("backend.healing.loop.run_java_tests", fake_run_java_tests)
+    monkeypatch.setattr("codeghost_core.healing.loop.run_java_tests", fake_run_java_tests)
 
     model = ScriptedModel([
         "```java\n"
@@ -282,7 +282,7 @@ def test_healing_loop_java_end_to_end_with_scripted_model(java_project, monkeypa
 def test_timeout_kills_the_whole_process_tree(tmp_path):
     """A child that spawns a long-running grandchild must not keep the run hanging after the timeout."""
     import sys, time
-    from backend.healing.runner import run_with_tree_kill
+    from codeghost_core.healing.runner import run_with_tree_kill
     script = tmp_path / "spawn.py"
     script.write_text("import subprocess, sys, time\nsubprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\ntime.sleep(60)\n")
     t0 = time.time()
@@ -292,8 +292,8 @@ def test_timeout_kills_the_whole_process_tree(tmp_path):
 
 
 def test_same_named_methods_in_other_packages_are_not_suspects(tmp_path):
-    from backend.healing.polyglot import localize_java
-    from backend.healing.runner import TestFailure
+    from codeghost_core.healing.polyglot import localize_java
+    from codeghost_core.healing.runner import TestFailure
     for pkg, body in (("app.one", "return a + b;"), ("app.two", "return a - b;")):
         d = tmp_path / "src/main/java" / pkg.replace(".", "/")
         d.mkdir(parents=True)

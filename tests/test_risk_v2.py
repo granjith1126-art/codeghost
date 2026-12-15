@@ -8,14 +8,14 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from backend.risk.history_miner import (
+from codeghost_core.risk.history_miner import (
     extract_function_spans,
     functions_touching,
     is_product_python_file,
     mine_change_events,
 )
-from backend.risk.snapshot_dataset import DAY, SnapshotDatasetBuilder, add_relative_features, snapshot_times
-from backend.risk.v2_model import RiskModelV2, recall_at_effort, temporal_split
+from codeghost_core.risk.snapshot_dataset import DAY, SnapshotDatasetBuilder, add_relative_features, snapshot_times
+from codeghost_core.risk.v2_model import RiskModelV2, recall_at_effort, temporal_split
 
 T0 = 1_600_000_000  # 2020-09-13
 
@@ -131,7 +131,7 @@ def test_model_trains_and_explains():
     rng = np.random.default_rng(0)
     n = 600
     df = pd.DataFrame({"repo": ["r"] * n, "snapshot_epoch": np.repeat(np.arange(6), 100).astype(float)})
-    from backend.risk.snapshot_dataset import ALL_FEATURES
+    from codeghost_core.risk.snapshot_dataset import ALL_FEATURES
     for f in ALL_FEATURES:
         df[f] = rng.poisson(2, n).astype(float)
     df["fn_fixes_total"] = rng.poisson(1, n).astype(float)
@@ -146,7 +146,7 @@ def test_model_trains_and_explains():
 
 
 def test_pr_review_scores_only_changed_functions(repo):
-    from backend.risk.pr_review import COMMENT_MARKER, changed_line_ranges, render_markdown, review_change
+    from codeghost_core.risk.pr_review import COMMENT_MARKER, changed_line_ranges, render_markdown, review_change
 
     base = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
     _commit(repo, {"pkg/net.py": V3.replace("return x\n", "return x + 0\n")}, "tweak stable", T0 + 900 * int(DAY))

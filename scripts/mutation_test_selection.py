@@ -28,8 +28,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from backend.analysis.codegraph import build_graph          # noqa: E402
-from backend.testing.select import select_tests, is_test_file   # noqa: E402
+from codeghost_core.analysis.codegraph import build_graph          # noqa: E402
+from codeghost_core.testing.select import select_tests, is_test_file   # noqa: E402
 
 CMP_SWAP = {ast.Eq: ast.NotEq, ast.NotEq: ast.Eq, ast.Lt: ast.GtE, ast.GtE: ast.Lt, ast.Gt: ast.LtE, ast.LtE: ast.Gt,
             ast.Is: ast.IsNot, ast.IsNot: ast.Is, ast.In: ast.NotIn, ast.NotIn: ast.In}

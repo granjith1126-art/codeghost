@@ -14,11 +14,11 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from backend.risk.baseline_model import BaselineRiskModel
-from backend.risk.dataset_builder import RiskDatasetBuilder
-from backend.risk.evaluator import RiskEvaluator
-from backend.risk.llm_scorer import MockLLMScorer, QwenLLMScorer
-from backend.risk.schemas import RiskEvaluationMetrics, RiskExample
+from codeghost_core.risk.baseline_model import BaselineRiskModel
+from codeghost_core.risk.dataset_builder import RiskDatasetBuilder
+from codeghost_core.risk.evaluator import RiskEvaluator
+from codeghost_core.risk.llm_scorer import MockLLMScorer, QwenLLMScorer
+from codeghost_core.risk.schemas import RiskEvaluationMetrics, RiskExample
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger(__name__)
@@ -88,8 +88,8 @@ def compare_models(
 
 def main():
     parser = argparse.ArgumentParser(description="Evaluate and compare Classical Baseline vs Qwen LLM")
-    parser.add_argument("--baseline-model", default="backend/data/models/baseline_rf.joblib", help="Path to saved baseline model")
-    parser.add_argument("--splits-dir", default="backend/data/processed/risk_splits", help="Directory containing test.jsonl")
+    parser.add_argument("--baseline-model", default="codeghost_core/data/models/baseline_rf.joblib", help="Path to saved baseline model")
+    parser.add_argument("--splits-dir", default="codeghost_core/data/processed/risk_splits", help="Directory containing test.jsonl")
     parser.add_argument("--adapter-path", default="training/checkpoints/qwen_lora", help="Path to fine-tuned LoRA adapter")
     parser.add_argument("--use-mock", action="store_true", default=True, help="Use mock LLM for testing without GPU")
     args = parser.parse_args()

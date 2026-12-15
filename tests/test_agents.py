@@ -2,12 +2,12 @@ import json
 import subprocess
 from pathlib import Path
 
-from backend import cli
-from backend.agents.investigator import Investigator
-from backend.agents.reviewer import review
-from backend.agents.verifier import syntax_check, verify_patch
-from backend.analysis.codegraph import build_graph
-from backend.healing.findings_fix import FindingsFixer
+from codeghost_core import cli
+from codeghost_core.agents.investigator import Investigator
+from codeghost_core.agents.reviewer import review
+from codeghost_core.agents.verifier import syntax_check, verify_patch
+from codeghost_core.analysis.codegraph import build_graph
+from codeghost_core.healing.findings_fix import FindingsFixer
 
 
 def _f(line=2, rule="X"):

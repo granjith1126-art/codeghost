@@ -88,7 +88,7 @@ export default function HealPanel({ scanId, initial, focusFunction }: { scanId: 
       </div>
       <div className="flex flex-col gap-4 px-6 py-5">
         {error && <ErrorNote message={error} />}
-        {DEMO && <p className="m-0 text-dim">Self-healing runs the project's own test suite, so it needs the live app on your machine: <code className="font-mono text-fg-2">python -m backend.api</code>.</p>}
+        {DEMO && <p className="m-0 text-dim">Self-healing runs the project's own test suite, so it needs the live app on your machine: <code className="font-mono text-fg-2">python -m codeghost_core.api</code>.</p>}
         {!DEMO && (!heal || heal.status === 'not_started') ? <p className="m-0 text-dim">Not run yet.</p> : null}
         {heal?.status === 'running' && <Spinner label={heal.message ?? 'Healing…'} />}
         {heal?.status === 'error' && <ErrorNote message={heal.message ?? 'Healing failed'} />}

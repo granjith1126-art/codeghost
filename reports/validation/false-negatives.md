@@ -114,7 +114,7 @@ Held-out misses (4): `.html(msg)` (jQuery) and a string `setTimeout("...")` (no 
 
 ## What was changed because of the misses
 
-New file `backend/analysis/py_security.py` (AST rules that follow import aliases) and two small fixes. All have tests in `tests/test_py_security.py`:
+New file `codeghost_core/analysis/py_security.py` (AST rules that follow import aliases) and two small fixes. All have tests in `tests/test_py_security.py`:
 `os.system`/`os.popen` with a built command, `shell=True` through an aliased `subprocess`; `hashlib.md5/sha1` (warning only near password, token or secret code, otherwise info; `usedforsecurity=False` is respected);
 `verify=False`, `check_hostname = False`, `CERT_NONE`; `random.*` used for tokens and passwords; Flask `debug=True`; wildcard CORS with and without credentials; `marshal.load(s)`;
 the SQL rule no longer misses an f-string containing a single quote (a regular-expression bug) and now follows a SQL string built in a variable and executed on the next lines;

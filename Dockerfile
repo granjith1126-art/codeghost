@@ -34,7 +34,7 @@ RUN if [ "$WITH_MODEL" = "1" ]; then \
       pip install llama-cpp-python huggingface_hub --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu \
       && python -c "from huggingface_hub import hf_hub_download as d; d('Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF','qwen2.5-coder-1.5b-instruct-q4_k_m.gguf',local_dir='/models')"; \
     fi
-COPY backend ./backend
+COPY codeghost_core ./codeghost_core
 COPY scripts ./scripts
 COPY reports/risk_v2 ./reports/risk_v2
 COPY --from=frontend /app/frontend/dist ./frontend/dist
@@ -44,4 +44,4 @@ VOLUME ["/data"]
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health')"
 # one worker on purpose: scan and heal state live in this process's memory
-CMD ["python", "-m", "backend.api"]
+CMD ["python", "-m", "codeghost_core.api"]

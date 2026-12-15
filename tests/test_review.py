@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from backend import cli, review
+from codeghost_core import cli, review
 
 
 def git(repo, *args):

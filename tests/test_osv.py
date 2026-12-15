@@ -4,11 +4,11 @@ from pathlib import Path
 
 import pytest
 
-from backend import cli
-from backend.analysis import osv
-from backend.analysis.dependency_vulns import find_vulnerability, parse_go_mod, parse_lockfile
-from backend.analysis.universal_scanner import detect_file_errors
-from backend.sbom import build_sbom, purl
+from codeghost_core import cli
+from codeghost_core.analysis import osv
+from codeghost_core.analysis.dependency_vulns import find_vulnerability, parse_go_mod, parse_lockfile
+from codeghost_core.analysis.universal_scanner import detect_file_errors
+from codeghost_core.sbom import build_sbom, purl
 
 
 def adv(adv_id, eco, name, events, severity="HIGH", summary="bad thing", versions=None, aliases=None, **extra):

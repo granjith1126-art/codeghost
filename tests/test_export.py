@@ -1,7 +1,7 @@
 import subprocess
 import zipfile
 
-from backend.api.export import build_patch, load_fix, save_fix, write_fixed_zip
+from codeghost_core.api.export import build_patch, load_fix, save_fix, write_fixed_zip
 
 
 def _git(cwd, *args):
@@ -51,7 +51,7 @@ def test_zip_has_whole_repo_with_fixes_and_no_git_dir(tmp_path):
 
 
 def test_sarif_and_markdown_reports():
-    from backend.api.report import to_markdown, to_sarif
+    from codeghost_core.api.report import to_markdown, to_sarif
     scan = {"name": "o/r", "repo_url": "https://github.com/o/r.git", "head_sha": "a" * 40, "summary": {"total_files_scanned": 3},
             "file_errors": [
                 {"file_path": "a/b.py", "file_type": "python", "line": 4, "column": 2, "severity": "error", "category": "security",
@@ -87,7 +87,7 @@ def test_windows_checkout_with_crlf_still_yields_a_patch_for_the_committed_lf_fi
     subprocess.run(["git", "-c", "core.autocrlf=false", "apply", str(tmp_path / "f" / "codeghost-fixes.patch")], cwd=out, check=True)
     assert (out / "a.py").read_bytes() == b"x = 1\ny = os.environ['S']\n"
     dest = tmp_path / "o.zip"
-    from backend.api.export import load_fix_meta
+    from codeghost_core.api.export import load_fix_meta
     rev2, files = load_fix_meta(tmp_path / "f")
     write_fixed_zip(repo, files, dest, "w", rev2)
     assert zipfile.ZipFile(dest).read("w/a.py") == b"x = 1\ny = os.environ['S']\n"

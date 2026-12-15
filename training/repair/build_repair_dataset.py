@@ -29,10 +29,10 @@ from typing import Dict, List, Optional
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from backend.healing.local_model import SYSTEM_PROMPT  # noqa: E402
-from backend.history.bug_detector import BugDetector  # noqa: E402
-from backend.models.schemas import BugFixClassification  # noqa: E402
-from backend.risk.history_miner import (  # noqa: E402
+from codeghost_core.healing.local_model import SYSTEM_PROMPT  # noqa: E402
+from codeghost_core.history.bug_detector import BugDetector  # noqa: E402
+from codeghost_core.models.schemas import BugFixClassification  # noqa: E402
+from codeghost_core.risk.history_miner import (  # noqa: E402
     GitBlobReader,
     _iter_commit_patches,
     extract_function_spans,

@@ -3,7 +3,7 @@
 from pathlib import Path
 import pytest
 
-from backend.ingestion.language import LanguageDetector
+from codeghost_core.ingestion.language import LanguageDetector
 
 
 @pytest.fixture

@@ -1,8 +1,8 @@
 """Unit tests for LLM Scorer (Prompt generation, JSON parsing, validation, MockLLMScorer)."""
 
 import pytest
-from backend.retrieval.schemas import RetrievedMatch
-from backend.risk.llm_scorer import MockLLMScorer
+from codeghost_core.retrieval.schemas import RetrievedMatch
+from codeghost_core.risk.llm_scorer import MockLLMScorer
 
 
 def test_mock_llm_prompt_building():
