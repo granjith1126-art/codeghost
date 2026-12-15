@@ -89,6 +89,39 @@ jobs:
           echo "before=${{ steps.cg.outputs.findings-before }} fixed=${{ steps.cg.outputs.findings-fixed }} remaining=${{ steps.cg.outputs.findings-remaining }}"
           test "${{ steps.cg.outputs.findings-before }}" = "2"
           if [ "${{ matrix.model }}" != "none" ]; then test "${{ steps.cg.outputs.findings-fixed }}" -ge 1; fi
+  monitor-action:           # monitor mode twice in one job: the history must travel through actions/cache between the two runs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make a small project
+        run: |
+          mkdir -p "$RUNNER_TEMP/sample"
+          printf 'import pickle\n\ndef load(b):\n    return pickle.loads(b)\n' > "$RUNNER_TEMP/sample/app.py"
+      - name: Monitor, first run
+        uses: ./
+        with:
+          mode: monitor
+          path: ${{ runner.temp }}/sample
+      - name: Add a new problem
+        run: printf 'import yaml\n\ndef cfg(s):\n    return yaml.load(s)\n' > "$RUNNER_TEMP/sample/new.py"
+      - name: Monitor, second run (must see the first run's history and fail on the new finding)
+        id: second
+        continue-on-error: true
+        uses: ./
+        with:
+          mode: monitor
+          path: ${{ runner.temp }}/sample
+          fail-on-new: warning
+      - name: Check that the history was restored
+        run: |
+          python - <<'PY'
+          import json, os
+          r = json.load(open(os.path.join(os.environ["RUNNER_TEMP"], "codeghost-out", "monitor.json")))
+          print(r["snapshot"], "first_run:", r["first_run"], "new:", len(r["new"]))
+          assert r["first_run"] is False, "history was not restored from the cache"
+          assert any(f["file_path"] == "new.py" for f in r["new"]), "the new finding was not reported as new"
+          PY
+          test "${{ steps.second.outcome }}" = "failure"      # --fail-on-new warning must have failed the step
   package:                  # pip install from a built wheel, the pre-commit hook and the command line image
     runs-on: ubuntu-latest
     steps:
