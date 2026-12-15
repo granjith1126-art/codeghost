@@ -90,6 +90,17 @@ def publish_pull_request(run: FixRun, token: Optional[str], branch: str = "codeg
             except PublishError:
                 time.sleep(2)
 
+    head_repo = f"{owner}/{name}" if can_push else fork["full_name"]
+    try:                                       # never overwrite somebody else's branch: only a branch CodeGhost itself made may be updated
+        existing = api("GET", f"/repos/{head_repo}/branches/{branch}", token)
+        message = ((existing.get("commit") or {}).get("commit") or {}).get("message", "")
+        if not message.startswith("CodeGhost:"):
+            branch = f"{branch}-{int(time.time())}"
+            head_ref = branch if can_push else f"{fork['owner']['login']}:{branch}"
+            log(f"A branch with that name already exists and is not CodeGhost's; using {branch} instead")
+    except PublishError:
+        pass                                   # 404: the branch does not exist yet
+
     with tempfile.TemporaryDirectory(prefix="codeghost_pr_") as tmp:
         work = Path(tmp) / "repo"
         try:
@@ -109,8 +120,16 @@ def publish_pull_request(run: FixRun, token: Optional[str], branch: str = "codeg
         except subprocess.CalledProcessError as exc:
             raise PublishError((exc.stderr or str(exc)).strip()[-300:])
 
-    pr = api("POST", f"/repos/{owner}/{name}/pulls", token, {
-        "title": "CodeGhost: fix detected errors", "head": head_ref, "base": base_branch,
-        "body": pull_request_body(run), "maintainer_can_modify": True,
-    })
+    try:
+        pr = api("POST", f"/repos/{owner}/{name}/pulls", token, {
+            "title": "CodeGhost: fix detected errors", "head": head_ref, "base": base_branch,
+            "body": pull_request_body(run), "maintainer_can_modify": True,
+        })
+    except PublishError as exc:
+        if "422" in str(exc) and "already exists" in str(exc).lower():          # a re-run updated the branch of an open pull request
+            found = api("GET", f"/repos/{owner}/{name}/pulls?state=open&head={head_ref if ':' in head_ref else owner + ':' + head_ref}", token)
+            if isinstance(found, list) and found:
+                log("An open pull request for this branch already exists; its branch was updated")
+                return found[0]["html_url"]
+        raise
     return pr["html_url"]

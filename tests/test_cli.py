@@ -127,6 +127,9 @@ def test_pull_request_pushes_a_branch_and_calls_the_api(tmp_path):
 
     def fake_api(method, path, token, body=None):
         calls.append((method, path, body))
+        if method == "GET" and "/branches/" in path:
+            from backend.pr_publish import PublishError
+            raise PublishError("GitHub API GET -> 404")                  # the branch does not exist yet
         if method == "GET":
             return {"default_branch": "main", "permissions": {"push": True}, "clone_url": str(origin)}
         return {"html_url": "https://github.com/acme/proj/pull/7"}
@@ -187,3 +190,51 @@ def test_pr_requested_but_not_opened_exits_nonzero_and_nothing_to_publish_does_n
     monkeypatch.setattr(pr_publish, "publish_pull_request", lambda *a, **k: (_ for _ in ()).throw(pr_publish.NothingToPublish("There are no fixes to publish.")))
     code = cli.main(["fix", str(tmp_path), "--pr", "--no-model", "--quiet", "--out", str(tmp_path / "o2")])
     assert code == 0 and "no pull request opened" in capsys.readouterr().err   # nothing to fix: no PR and no failure
+
+
+def _pr_setup(tmp_path):
+    from backend.pipeline import run_fix
+    origin = tmp_path / "origin.git"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
+    seed = _project(tmp_path, True)
+    subprocess.run(["git", "-C", str(seed), "branch", "-M", "main"], check=True)
+    subprocess.run(["git", "-C", str(seed), "push", "-q", str(origin), "main"], check=True)
+    run = run_fix(str(seed), str(tmp_path / "out"), use_model=False)
+    run.target = "https://github.com/acme/proj"
+    return origin, run
+
+
+def test_a_branch_that_is_not_codeghosts_is_never_overwritten(tmp_path):
+    from backend.pr_publish import publish_pull_request
+    origin, run = _pr_setup(tmp_path)
+    calls = []
+
+    def api(method, path, token, body=None):
+        calls.append((method, path, body))
+        if method == "GET" and "/branches/" in path:
+            return {"commit": {"commit": {"message": "someone's own work"}}}
+        if method == "GET":
+            return {"default_branch": "main", "permissions": {"push": True}, "clone_url": str(origin)}
+        return {"html_url": "https://github.com/acme/proj/pull/8"}
+
+    publish_pull_request(run, token="t", branch="codeghost/fixes", api=api)
+    head = calls[-1][2]["head"]
+    assert head.startswith("codeghost/fixes-") and head != "codeghost/fixes"
+    branches = subprocess.run(["git", "-C", str(origin), "branch", "--list"], capture_output=True, text=True).stdout
+    assert "codeghost/fixes-" in branches and "codeghost/fixes\n" not in branches
+
+
+def test_a_rerun_updates_codeghosts_branch_and_returns_the_open_pull_request(tmp_path):
+    from backend.pr_publish import PublishError, publish_pull_request
+    origin, run = _pr_setup(tmp_path)
+
+    def api(method, path, token, body=None):
+        if method == "GET" and "/branches/" in path:
+            return {"commit": {"commit": {"message": "CodeGhost: fix detected errors"}}}
+        if method == "GET" and "/pulls" in path:
+            return [{"html_url": "https://github.com/acme/proj/pull/3"}]
+        if method == "GET":
+            return {"default_branch": "main", "permissions": {"push": True}, "clone_url": str(origin)}
+        raise PublishError("GitHub API POST /repos/acme/proj/pulls -> 422: A pull request already exists for acme:codeghost/fixes.")
+
+    assert publish_pull_request(run, token="t", branch="codeghost/fixes", api=api).endswith("/pull/3")
