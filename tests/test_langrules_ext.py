@@ -1,0 +1,122 @@
+"""Rules from backend/analysis/langrules_ext.py: each has a case that must be found and a look-alike that must stay quiet."""
+from pathlib import Path
+
+import pytest
+
+from backend import cli
+from backend.analysis.universal_scanner import detect_file_errors
+
+
+def found(name, text):
+    return sorted({e.rule_id for e in detect_file_errors(name, text.encode())[2]})
+
+
+def fixed(tmp_path, name, text):
+    repo = tmp_path / "repo"
+    (repo / Path(name).parent).mkdir(parents=True, exist_ok=True)
+    (repo / name).write_text(text)
+    out = tmp_path / "out"
+    cli.main(["fix", str(repo), "--out", str(out), "--no-model", "--quiet"])
+    p = out / "corrected-repo" / name
+    return p.read_text() if p.exists() else text
+
+
+# (rule, file, bad code, safe look-alike)
+CASES = [
+    ("PHP_SQL_INJECTION", "a.php", "<?php\n$r = mysqli_query($c, \"SELECT * FROM u WHERE id=\" . $_GET['id']);\n",
+     "<?php\n$s = $pdo->prepare('SELECT * FROM u WHERE id = ?');\n$s->execute([$id]);\n"),
+    ("PHP_XSS", "a.php", "<?php\necho $_GET['name'];\n", "<?php\necho htmlspecialchars($_GET['name'], ENT_QUOTES, 'UTF-8');\n"),
+    ("PHP_COMMAND_INJECTION", "a.php", "<?php\nsystem('ping ' . $_GET['h']);\n", "<?php\nsystem('ping ' . escapeshellarg($_GET['h']));\n"),
+    ("PHP_FILE_INCLUSION", "a.php", "<?php\ninclude($_GET['page']);\n", "<?php\ninclude 'header.php';\n"),
+    ("PHP_EVAL", "a.php", "<?php\neval($code);\n", "<?php\n$evaluate = 1;\n"),
+    ("PHP_UNSERIALIZE", "a.php", "<?php\n$x = unserialize($_COOKIE['d']);\n", "<?php\n$x = unserialize($s, ['allowed_classes' => false]);\n"),
+    ("PHP_WEAK_PASSWORD_HASH", "a.php", "<?php\n$h = md5($password);\n", "<?php\n$h = md5_file($path);\n"),
+    ("PHP_WEAK_RANDOM", "a.php", "<?php\n$token = mt_rand(1000, 9999);\n", "<?php\n$dice = mt_rand(1, 6);\n"),
+    ("PHP_DISPLAY_ERRORS", "a.php", "<?php\nini_set('display_errors', 1);\n", "<?php\nini_set('display_errors', 0);\n"),
+    ("PHP_EXTRACT_REQUEST", "a.php", "<?php\nextract($_POST);\n", "<?php\nextract($row);\n"),
+    ("PHP_LOOSE_HASH_COMPARE", "a.php", "<?php\nif (md5($p) == $stored) { ok(); }\n", "<?php\nif (md5($p) === $stored) { ok(); }\n"),
+    ("PHP_UNSAFE_UPLOAD", "a.php", "<?php\nmove_uploaded_file($_FILES['f']['tmp_name'], 'up/' . $_FILES['f']['name']);\n",
+     "<?php\n$n = basename($_FILES['f']['name']);\nmove_uploaded_file($_FILES['f']['tmp_name'], 'up/' . uniqid() . $n);\n"),
+    ("GO_LOOP_VAR_CAPTURE", "a.go", "package main\nfunc f() {\n\tfor _, v := range xs {\n\t\tgo func() {\n\t\t\tuse(v)\n\t\t}()\n\t}\n}\n",
+     "package main\nfunc f() {\n\tfor _, v := range xs {\n\t\tgo func(v int) {\n\t\t\tuse(v)\n\t\t}(v)\n\t}\n}\n"),
+    ("GO_SERVER_NO_TIMEOUT", "a.go", "package main\nfunc main() {\n\thttp.ListenAndServe(\":80\", nil)\n}\n",
+     "package main\nfunc main() {\n\tsrv := &http.Server{Addr: \":80\", ReadHeaderTimeout: time.Second}\n\tsrv.ListenAndServe()\n}\n"),
+    ("GO_IGNORED_ERROR", "a.go", "package main\nfunc f() {\n\tresp, _ := http.Get(u)\n\tuse(resp)\n}\n", "package main\nfunc f() {\n\tresp, err := http.Get(u)\n\tuse(resp, err)\n}\n"),
+    ("C_ALLOC_OVERFLOW", "a.c", "#include <stdlib.h>\nint *f(int n) {\n    int *p = malloc(n * sizeof(int));\n    if (!p) return 0;\n    return p;\n}\n",
+     "#include <stdlib.h>\nint *f(int n) {\n    int *p = calloc(n, sizeof(int));\n    if (!p) return 0;\n    return p;\n}\n"),
+    ("C_UNCHECKED_ALLOC", "a.c", "#include <stdlib.h>\nvoid f(void) {\n    char *p = malloc(10);\n    p[0] = 1;\n}\n",
+     "#include <stdlib.h>\nvoid f(void) {\n    char *p = malloc(10);\n    if (p == NULL) return;\n    p[0] = 1;\n}\n"),
+    ("C_USE_AFTER_FREE", "a.c", "#include <stdlib.h>\nvoid f(char *p) {\n    free(p);\n    p[0] = 1;\n}\n", "#include <stdlib.h>\nvoid f(char *p) {\n    free(p);\n    p = NULL;\n}\n"),
+    ("C_DOUBLE_FREE", "a.c", "#include <stdlib.h>\nvoid f(char *p) {\n    free(p);\n    free(p);\n}\n", "#include <stdlib.h>\nvoid f(char *p) {\n    free(p);\n    p = NULL;\n    free(p);\n}\n"),
+    ("C_SIZEOF_POINTER", "a.c", "#include <string.h>\nvoid f(char *dst, const char *src) {\n    memcpy(dst, src, sizeof(dst));\n}\n",
+     "#include <string.h>\nvoid f(const char *src) {\n    char dst[16];\n    memcpy(dst, src, sizeof(dst));\n}\n"),
+    ("C_COMMAND_INJECTION", "a.c", "#include <stdlib.h>\nvoid f(char *cmd) {\n    system(cmd);\n}\n", "#include <stdlib.h>\nvoid f(void) {\n    system(\"ls\");\n}\n"),
+    ("RUST_STATIC_MUT", "a.rs", "static mut COUNT: u32 = 0;\n", "static COUNT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);\n"),
+    ("RUST_TRANSMUTE", "a.rs", "fn f() -> u32 { unsafe { std::mem::transmute(1.0f32) } }\n", "fn f() -> u32 { 1.0f32.to_bits() }\n"),
+    ("RUST_INSECURE_TLS", "a.rs", "fn f() { let c = Client::builder().danger_accept_invalid_certs(true).build(); }\n",
+     "fn f() { let c = Client::builder().danger_accept_invalid_certs(false).build(); }\n"),
+    ("RUST_SQL_FORMAT", "a.rs", "fn f(db: &Db, n: &str) { db.query(&format!(\"SELECT * FROM t WHERE n = '{}'\", n)); }\n", "fn f(db: &Db, n: &str) { db.query(\"SELECT * FROM t WHERE n = $1\", &[&n]); }\n"),
+    ("TS_TYPE_CHECK_OFF", "a.ts", "// @ts-ignore\nfoo(1);\n", "// @ts-expect-error legacy API\nfoo(1);\n"),
+    ("TS_UNVALIDATED_JSON", "a.ts", "const a = JSON.parse(s) as Config;\n", "const a: unknown = JSON.parse(s);\n"),
+    ("TS_NON_NULL_ASSERTION", "a.ts", "const v = document.getElementById('a')!.value;\n", "const v = document.getElementById('a')?.value;\nconst ok = a !== b;\n"),
+    ("JS_EVAL", "a.js", "const r = eval(userCode);\n", "const r = JSON.parse(text);\n"),
+    ("REACT_DANGEROUS_HTML", "a.tsx", "const A = () => <div dangerouslySetInnerHTML={{ __html: html }} />;\n",
+     "const A = () => <div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(html) }} />;\n"),
+    ("PY_BLOCKING_IN_ASYNC", "a.py", "import time\nasync def f():\n    time.sleep(1)\n", "import time\ndef f():\n    time.sleep(1)\n"),
+    ("PY_MISSING_AWAIT", "a.py", "import asyncio\nasync def f():\n    asyncio.sleep(1)\n", "import asyncio\nasync def f():\n    await asyncio.sleep(1)\n"),
+    ("PY_TASK_NOT_KEPT", "a.py", "import asyncio\nasync def g(): pass\nasync def f():\n    asyncio.create_task(g())\n",
+     "import asyncio\nasync def g(): pass\nasync def f():\n    t = asyncio.create_task(g())\n    await t\n"),
+    ("SPRING_QUERY_CONCAT", "A.java", "import org.springframework.stereotype.Repository;\nclass A { void f(String n) { em.createQuery(\"SELECT u FROM User u WHERE u.name = '\" + n + \"'\"); } }\n",
+     "import org.springframework.stereotype.Repository;\nclass A { void f(String n) { em.createQuery(\"SELECT u FROM User u WHERE u.name = :n\"); } }\n"),
+]
+
+
+@pytest.mark.parametrize("rule,name,bad,good", CASES, ids=[c[0] for c in CASES])
+def test_rule_found_and_look_alike_quiet(rule, name, bad, good):
+    assert rule in found(name, bad)
+    assert rule not in found(name, good)
+
+
+FIXES = [
+    ("PHP_XSS", "a.php", "<?php\necho $_GET['name'];\n", "echo htmlspecialchars($_GET['name'], ENT_QUOTES, 'UTF-8');"),
+    ("PHP_UNSERIALIZE", "a.php", "<?php\n$x = unserialize($_COOKIE['d']);\n", "unserialize($_COOKIE['d'], ['allowed_classes' => false])"),
+    ("PHP_WEAK_RANDOM", "a.php", "<?php\n$token = mt_rand(1000, 9999);\n", "random_int(1000, 9999)"),
+    ("PHP_DISPLAY_ERRORS", "a.php", "<?php\nini_set('display_errors', 1);\n", "ini_set('display_errors', 0)"),
+    ("PHP_LOOSE_HASH_COMPARE", "a.php", "<?php\nif (md5($p) == $stored) { ok(); }\n", "md5($p) === $stored"),
+    ("PHP_COMMAND_INJECTION", "a.php", "<?php\nsystem('ping ' . $_GET['h']);\n", "escapeshellarg($_GET['h'])"),
+    ("GO_LOOP_VAR_CAPTURE", "a.go", "package main\nfunc f() {\n\tfor _, v := range xs {\n\t\tgo func() {\n\t\t\tuse(v)\n\t\t}()\n\t}\n}\n", "\t\tv := v\n\t\tgo func() {"),
+    ("C_ALLOC_OVERFLOW", "a.c", "#include <stdlib.h>\nint *f(int n) {\n    int *p = malloc(n * sizeof(int));\n    if (!p) return 0;\n    return p;\n}\n", "calloc(n, sizeof(int))"),
+    ("RUST_INSECURE_TLS", "a.rs", "fn f() { let c = Client::builder().danger_accept_invalid_certs(true).build(); }\n", "danger_accept_invalid_certs(false)"),
+    ("PY_BLOCKING_IN_ASYNC", "a.py", "import time\nasync def f():\n    time.sleep(1)\n", "await asyncio.sleep(1)"),
+    ("PY_MISSING_AWAIT", "a.py", "import asyncio\nasync def f():\n    asyncio.sleep(1)\n", "    await asyncio.sleep(1)"),
+]
+
+
+@pytest.mark.parametrize("rule,name,bad,expect", FIXES, ids=[c[0] for c in FIXES])
+def test_fix_is_applied_and_verified(tmp_path, rule, name, bad, expect):
+    out = fixed(tmp_path, name, bad)
+    assert expect in out
+    assert rule not in found(name, out)
+
+
+def test_async_fix_adds_import(tmp_path):
+    out = fixed(tmp_path, "a.py", "import time\nasync def f():\n    time.sleep(1)\n")
+    assert "import asyncio" in out and compile(out, "a.py", "exec")
+
+
+def test_sync_function_with_sleep_is_not_flagged():
+    assert "PY_BLOCKING_IN_ASYNC" not in found("a.py", "import time\ndef f():\n    time.sleep(1)\n")
+    nested = "import time\nasync def f():\n    def g():\n        time.sleep(1)\n    return g\n"
+    assert "PY_BLOCKING_IN_ASYNC" not in found("a.py", nested)
+
+
+def test_manual_rules_are_never_rewritten_automatically(tmp_path):
+    text = "<?php\n$r = mysqli_query($c, \"SELECT * FROM u WHERE id=\" . $_GET['id']);\n"
+    assert fixed(tmp_path, "a.php", text) == text
+
+
+def test_eval_of_code_literal_is_not_rewritten_to_json_parse(tmp_path):
+    code = "var crypto = eval(\"require('crypto')\");\n"
+    assert fixed(tmp_path, "a.js", code) == code
+    data = "var x = eval('[1, 2, 3]');\n"
+    assert "JSON.parse('[1, 2, 3]')" in fixed(tmp_path / "d", "a.js", data)

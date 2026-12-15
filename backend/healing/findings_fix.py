@@ -513,6 +513,9 @@ def _fix_js_eval(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
     line = lines[i]
     if re.search(r"\bnew\s+Function\b|\bFunction\s*\(", line) or not re.search(r"(?<![\w.])eval\s*\(", line):
         return None
+    lit = re.search(r"(?<![\w.])eval\s*\(\s*([\"'`])(.*?)\1\s*\)", line)
+    if lit and not re.match(r"\s*(?:[\[{\"'\-0-9]|true\b|false\b|null\b)", lit.group(2)):
+        return None          # a string literal that is code (eval("require('x')")), not data: JSON.parse would break it
     new = re.sub(r"(?<![\w.])eval\s*\(", "JSON.parse(", line, count=1)
     return lines[:i] + [new] + lines[i + 1:]
 
