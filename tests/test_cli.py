@@ -258,3 +258,60 @@ def test_repo_name_never_contains_a_path_separator_or_drive(tmp_path):
         assert got == want, (given, got)
         assert "/" not in got and "\\" not in got and ":" not in got
         assert (tmp_path / got).parent == tmp_path        # joining can never escape the temporary folder
+
+
+def _hook_refusing_pushes(bare):
+    hook = bare / "hooks" / "pre-receive"
+    hook.write_text("#!/bin/sh\necho 'remote: Permission to acme/proj denied (403)' >&2\nexit 1\n")
+    hook.chmod(0o755)
+
+
+def test_a_workflow_token_that_reports_no_permissions_still_pushes_directly(tmp_path):
+    """Seen in a real GitHub Actions run: the workflow token's repository lookup reports every permission as false."""
+    from backend.pr_publish import publish_pull_request
+    origin, run = _pr_setup(tmp_path)
+    calls = []
+
+    def api(method, path, token, body=None):
+        calls.append((method, path))
+        if method == "GET" and "/branches/" in path:
+            from backend.pr_publish import PublishError
+            raise PublishError("404")
+        if method == "GET":
+            return {"default_branch": "main", "clone_url": str(origin),
+                    "permissions": {"admin": False, "maintain": False, "push": False, "triage": False, "pull": False}}
+        return {"html_url": "https://github.com/acme/proj/pull/4"}
+
+    assert publish_pull_request(run, token="t", branch="codeghost/fixes", api=api).endswith("/pull/4")
+    assert not any(path.endswith("/forks") for _m, path in calls)
+    assert "codeghost/fixes" in subprocess.run(["git", "-C", str(origin), "branch", "--list"], capture_output=True, text=True).stdout
+
+
+def test_a_refused_push_falls_back_to_a_fork_and_a_reader_is_sent_to_a_fork_at_once(tmp_path):
+    from backend.pr_publish import PublishError, publish_pull_request
+    for reported, label in (({"pull": True, "push": False}, "known reader"), ({}, "unknown, push refused")):
+        base = tmp_path / label.replace(" ", "-").replace(",", "")
+        base.mkdir()
+        origin, run = _pr_setup(base)
+        fork = base / "fork.git"
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(fork)], check=True)
+        if not reported:
+            _hook_refusing_pushes(origin)          # the upstream refuses writes; the fork accepts them
+        calls = []
+
+        def api(method, path, token, body=None, origin=origin, fork=fork, reported=reported, calls=calls):
+            calls.append((method, path, body))
+            if method == "GET" and "/branches/" in path:
+                raise PublishError("404")
+            if method == "POST" and path.endswith("/forks"):
+                return {"full_name": "me/proj", "clone_url": str(fork), "owner": {"login": "me"}}
+            if method == "GET" and path == "/repos/me/proj":
+                return {"default_branch": "main"}
+            if method == "GET":
+                return {"default_branch": "main", "clone_url": str(origin), "permissions": reported}
+            return {"html_url": "https://github.com/acme/proj/pull/5"}
+
+        assert publish_pull_request(run, token="t", branch="codeghost/fixes", api=api).endswith("/pull/5"), label
+        assert any(p.endswith("/forks") for _m, p, _b in calls), label
+        assert calls[-1][2]["head"] == "me:codeghost/fixes", label
+        assert "codeghost/fixes" in subprocess.run(["git", "-C", str(fork), "branch", "--list"], capture_output=True, text=True).stdout, label

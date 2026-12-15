@@ -76,9 +76,15 @@ def publish_pull_request(run: FixRun, token: Optional[str], branch: str = "codeg
 
     info = api("GET", f"/repos/{owner}/{name}", token)
     base_branch = info.get("default_branch", "main")
-    can_push = bool((info.get("permissions") or {}).get("push"))
+    perms = info.get("permissions") or {}
+    # A user token reports what it may do. The token GitHub gives a workflow run reports every permission as false even
+    # though it can push (seen in a real run), so "nothing is true" is no information: try pushing, and fork only if that is refused.
+    can_push = bool(perms.get("push")) or not any(perms.values())
     clone_url, head_ref = info["clone_url"], branch
-    if not can_push:
+    fork = None
+
+    def use_fork() -> None:
+        nonlocal clone_url, head_ref, fork
         log("No push access: forking the repository")
         fork = api("POST", f"/repos/{owner}/{name}/forks", token, {})
         clone_url = fork["clone_url"]
@@ -90,16 +96,27 @@ def publish_pull_request(run: FixRun, token: Optional[str], branch: str = "codeg
             except PublishError:
                 time.sleep(2)
 
-    head_repo = f"{owner}/{name}" if can_push else fork["full_name"]
-    try:                                       # never overwrite somebody else's branch: only a branch CodeGhost itself made may be updated
-        existing = api("GET", f"/repos/{head_repo}/branches/{branch}", token)
+    if not can_push:
+        use_fork()
+
+    def free_branch(head_repo: str) -> str:
+        """Never overwrite somebody else's branch: only a branch CodeGhost itself made may be updated."""
+        try:
+            existing = api("GET", f"/repos/{head_repo}/branches/{branch}", token)
+        except PublishError:
+            return branch                        # 404: the branch does not exist yet
         message = ((existing.get("commit") or {}).get("commit") or {}).get("message", "")
-        if not message.startswith("CodeGhost:"):
-            branch = f"{branch}-{int(time.time())}"
-            head_ref = branch if can_push else f"{fork['owner']['login']}:{branch}"
-            log(f"A branch with that name already exists and is not CodeGhost's; using {branch} instead")
-    except PublishError:
-        pass                                   # 404: the branch does not exist yet
+        if message.startswith("CodeGhost:"):
+            return branch
+        other = f"{branch}-{int(time.time())}"
+        log(f"A branch with that name already exists and is not CodeGhost's; using {other} instead")
+        return other
+
+    def head_for(branch_name: str) -> str:
+        return f"{fork['owner']['login']}:{branch_name}" if fork else branch_name
+
+    branch = free_branch(fork["full_name"] if fork else f"{owner}/{name}")
+    head_ref = head_for(branch)
 
     with tempfile.TemporaryDirectory(prefix="codeghost_pr_") as tmp:
         work = Path(tmp) / "repo"
@@ -116,7 +133,20 @@ def publish_pull_request(run: FixRun, token: Optional[str], branch: str = "codeg
             _git("add", "-A", cwd=work)
             _git(*GIT_IDENT, "commit", "--quiet", "-m", "CodeGhost: fix detected errors", cwd=work)
             log(f"Pushing branch {branch}")
-            _git("push", "--quiet", "--force", clone_url, f"{branch}:{branch}", cwd=work, token=token)
+            try:
+                _git("push", "--quiet", "--force", clone_url, f"{branch}:{branch}", cwd=work, token=token)
+            except subprocess.CalledProcessError as exc:
+                refused = any(w in (exc.stderr or "").lower() for w in ("403", "denied", "not permitted", "permission", "authentication", "forbidden"))
+                if fork is not None or not refused:
+                    raise
+                use_fork()                       # the push was refused: this token cannot write here, so use a fork
+                new_branch = free_branch(fork["full_name"])
+                if new_branch != branch:
+                    _git("branch", "-m", new_branch, cwd=work)
+                    branch = new_branch
+                head_ref = head_for(branch)
+                log(f"Pushing branch {branch}")
+                _git("push", "--quiet", "--force", clone_url, f"{branch}:{branch}", cwd=work, token=token)
         except subprocess.CalledProcessError as exc:
             raise PublishError((exc.stderr or str(exc)).strip()[-300:])
 
