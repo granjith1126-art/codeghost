@@ -1054,7 +1054,14 @@ def _model_edit_statement(model, lines: List[str], i: int, f: dict, feedback: Li
     block = m.group(1).rstrip("\n").split("\n")
     imports = [ln.strip() for ln in block if re.match(r"(?:import|from)\s+[\w.]+(?:\s+import\s+[\w., ]+|(?:\s+as\s+\w+)?)\s*$", ln.strip())]
     body = [ln for ln in block if ln.strip() not in imports]
-    if ctx and body and re.match(r"\s*(?:async\s+def|def|@)\s*", body[0]) and any(re.match(r"\s*(?:async\s+)?def\s+", ln) for ln in body[:3]):
+    while body and not body[0].strip():
+        body.pop(0)                                                       # blank lines left where the import was
+    whole_reply = bool(ctx and body and any(re.match(r"\s*(?:async\s+)?def\s+", ln) for ln in body[:3]))
+    if not whole_reply and body and stmt and body[0][:len(body[0]) - len(body[0].lstrip())] != stmt[0][:len(stmt[0]) - len(stmt[0].lstrip())]:
+        import textwrap                                                   # the model lost or changed the indentation: put the block at the statement's
+        want = stmt[0][:len(stmt[0]) - len(stmt[0].lstrip())]
+        body = [(want + ln) if ln.strip() else ln for ln in textwrap.dedent("\n".join(body)).split("\n")]
+    if whole_reply:
         whole = lines[:ctx[0] - 1] + body + lines[ctx[1]:]                 # the model returned the whole function: take it, the boundary check judges it
         for imp in imports:
             if imp not in [ln.strip() for ln in whole]:

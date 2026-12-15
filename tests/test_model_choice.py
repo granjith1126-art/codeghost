@@ -201,3 +201,14 @@ def test_a_guard_that_parenthesises_the_divisor_still_counts_as_keeping_the_divi
     assert keep("    return i % n", "def f(i, n):\n    return i % n if n else 0\n")
     assert not keep("    return sum(xs) / len(xs)", "def f(xs):\n    return 0\n")
     assert not keep("    return a / b", "def f(a, b):\n    return a * b\n")
+
+
+def test_a_whole_function_reply_with_an_import_and_a_dedented_statement_reply_are_both_usable(tmp_path):
+    code = "def parse(text):\n    return eval(text)\n"
+    whole = _Say("```python\nimport ast\n\ndef parse(text):\n    return ast.literal_eval(text)\n```")
+    res = _run(tmp_path, "a.py", code, "DANGEROUS_EVAL_EXEC", 2, whole)
+    assert "ast.literal_eval(text)" in res.changed_files["a.py"] and "import ast" in res.changed_files["a.py"]
+    code2 = "def to_int(s):\n    try:\n        return int(s)\n    except:\n        return 0\n"
+    flat = _Say("```python\ntry:\n    return int(s)\nexcept Exception:\n    return 0\n```")
+    res = _run(tmp_path, "b.py", code2, "BARE_EXCEPT", 4, flat)
+    assert "except Exception" in res.changed_files["b.py"]
