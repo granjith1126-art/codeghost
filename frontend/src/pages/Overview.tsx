@@ -4,6 +4,7 @@ import { DEMO, api, apiUrl, watchScan, type FunctionRisk, type Scan } from '../a
 import { Card, ErrorNote, RiskBadge, Spinner, pct, riskTone, timeAgo } from '../components/ui'
 import Shell from '../components/Shell'
 import HealPanel from '../components/HealPanel'
+import SecurityIntelPanel from '../components/SecurityIntelPanel'
 
 const STAGE_LABELS: Record<string, string> = { queued: 'Queued', cloning: 'Cloning', mining: 'Mining history', scoring: 'Scoring', done: 'Done' }
 
@@ -146,6 +147,8 @@ export default function Overview() {
           </div>
         </Card>
       )}
+
+      <SecurityIntelPanel scanId={scan.id} errors={allErrors} />
 
       <section id="errors" className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">

@@ -20,6 +20,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Dict, FrozenSet, List, Optional, Set, Tuple
 
+from codeghost_core.engine.cfg import parse_predicate_guards
+
 Labels = FrozenSet[str]          # "S12" = a source read at line 12, "P0" = the function's first parameter
 EMPTY: Labels = frozenset()
 
@@ -194,9 +196,21 @@ class _Analyzer:
         elif isinstance(target, ast.Subscript) and isinstance(target.value, ast.Name):
             env[target.value.id] = env.get(target.value.id, EMPTY) | labels       # d[k] = tainted taints d
 
+    def _always_exits(self, body: List[ast.stmt]) -> bool:
+        return bool(body) and isinstance(body[-1], (ast.Return, ast.Raise, ast.Break, ast.Continue))
+
+    def _clear_guard_vars(self, env: Dict[str, Labels], guards, *, keep_negated: bool) -> None:
+        for g in guards:
+            if g.negated == keep_negated:
+                base = g.var_name.split(".")[0]
+                if base in env:
+                    env[base] = EMPTY
+
     def run(self, body: List[ast.stmt], env: Dict[str, Labels], summ: Summary, depth: int = 0) -> None:
         for st in body:
             self.statement(st, env, summ, depth)
+            if isinstance(st, (ast.Return, ast.Raise, ast.Break, ast.Continue)):
+                break
 
     def statement(self, st: ast.stmt, env: Dict[str, Labels], summ: Summary, depth: int) -> None:
         if isinstance(st, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
@@ -230,10 +244,25 @@ class _Analyzer:
             self.run(st.orelse, env, summ, depth + 1)
         elif isinstance(st, ast.If):
             a, b = dict(env), dict(env)
+            try:
+                guards = parse_predicate_guards(ast.unparse(st.test), st.lineno)
+            except Exception:
+                guards = []
+            self._clear_guard_vars(a, guards, keep_negated=False)
+            self._clear_guard_vars(b, guards, keep_negated=True)
             self.run(st.body, a, summ, depth + 1)
             self.run(st.orelse, b, summ, depth + 1)
-            for k in set(a) | set(b):
-                env[k] = a.get(k, EMPTY) | b.get(k, EMPTY)
+            then_exits = self._always_exits(st.body)
+            else_exits = self._always_exits(st.orelse)
+            if then_exits and not else_exits:
+                for k in b:
+                    env[k] = b[k]
+            elif else_exits and not then_exits:
+                for k in a:
+                    env[k] = a[k]
+            elif not then_exits and not else_exits:
+                for k in set(a) | set(b):
+                    env[k] = a.get(k, EMPTY) | b.get(k, EMPTY)
         elif isinstance(st, (ast.With, ast.AsyncWith)):
             for item in st.items:
                 if item.optional_vars is not None:

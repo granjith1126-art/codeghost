@@ -155,6 +155,15 @@ def build_parser() -> argparse.ArgumentParser:
     gr.add_argument("--json", action="store_true", help="print one JSON object to stdout")
     gr.add_argument("--quiet", action="store_true")
 
+    intl = sub.add_parser("intel", help="repository intelligence: languages, support tiers, dependencies, frameworks, entry points, auth and trust boundaries")
+    intl.add_argument("target", help="GitHub link, owner/repo or folder")
+    intl.add_argument("--out", help="write the full repository intelligence profile as JSON to this file")
+    intl.add_argument("--max-files", type=int, default=10000, help="maximum source/manifest files to inspect (default: 10000)")
+    intl.add_argument("--token", help="GitHub token for private repositories (or set GITHUB_TOKEN)")
+    intl.add_argument("--ref", help="branch, tag or commit")
+    intl.add_argument("--json", action="store_true", help="print one JSON object to stdout")
+    intl.add_argument("--quiet", action="store_true")
+
     serve = sub.add_parser("serve", help="start the website (only when you ask for it)")
     serve.add_argument("--host", default=os.environ.get("HOST", "127.0.0.1"))
     serve.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8000")))
@@ -455,6 +464,50 @@ def cmd_graph(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_intel(args: argparse.Namespace) -> int:
+    import json as _json
+    import tempfile
+    from codeghost_core.intelligence import build_repository_profile
+    from codeghost_core.pipeline import PipelineError, normalize_target, prepare_workdir
+
+    with tempfile.TemporaryDirectory(prefix="codeghost-intel-") as tmp:
+        work = Path(tmp) / "repo"
+        try:
+            target = normalize_target(args.target)
+            if Path(target).is_dir() and not args.ref:
+                work = Path(target)
+            else:
+                prepare_workdir(target, work, token=args.token or os.environ.get("GITHUB_TOKEN"), ref=args.ref)
+        except PipelineError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        profile = build_repository_profile(work, max_files=max(1, int(args.max_files)))
+        out = profile.to_dict()
+        if args.out:
+            out_path = Path(args.out)
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            out_path.write_text(_json.dumps(out, indent=2), encoding="utf-8")
+            out["profile_file"] = str(out_path.resolve())
+    if args.json:
+        print(_json.dumps(out, indent=1))
+        return 0
+    print(f"Repository intelligence ({out['repo_name']}): {out['files_total']} files scanned "
+          f"({out['files_excluded_generated']} generated/vendored excluded), "
+          f"{len(out['languages'])} languages, {len(out['dependencies'])} dependencies, "
+          f"{len(out['frameworks'])} frameworks, {len(out['entry_points'])} entry points, "
+          f"{len(out['auth_boundaries'])} auth boundaries, {len(out['trust_boundaries'])} trust boundaries, "
+          f"{len(out['infra_assets'])} infra assets")
+    for lang in out.get("languages", [])[:10]:
+        print(f"  {lang['language']:<12} {lang['files']:>4} files   support={lang['support_tier']}")
+    if out.get("frameworks"):
+        print("Frameworks: " + ", ".join(f"{f['framework']} ({f['category']})" for f in out["frameworks"][:10]))
+    if out.get("trust_boundaries"):
+        print("Trust boundaries: " + ", ".join(tb["boundary_type"] for tb in out["trust_boundaries"][:10]))
+    if "profile_file" in out:
+        print(f"\nprofile written to {out['profile_file']}")
+    return 0
+
+
 def cmd_serve(args: argparse.Namespace) -> int:
     if not (ROOT / "frontend" / "dist").exists():
         print("The website is not built yet. Run:  cd frontend && npm install && npm run build   then try again.\n"
@@ -609,6 +662,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         return cmd_investigate(args)
     if args.command == "graph":
         return cmd_graph(args)
+    if args.command == "intel":
+        return cmd_intel(args)
     if args.command == "tests":
         return cmd_tests(args)
     if args.command == "monitor":

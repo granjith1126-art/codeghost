@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import ast
 import re
-from typing import Callable, Dict, List
+from typing import Callable, Dict, List, Optional, Set, Tuple
+
+from codeghost_core.analysis import secrets as _secrets
 
 Emit = Callable[..., None]
 
@@ -64,12 +66,80 @@ def _dynamic_string(node: ast.AST) -> bool:
     return False
 
 
+_JWT_NONE_RE = re.compile(r"^none$", re.I)
+_HTML_TAG_RE = re.compile(r"<[A-Za-z][^>]*>")
+_HTML_ESCAPERS = {"html.escape", "escape", "markupsafe.escape", "bleach.clean", "cgi.escape", "django.utils.html.escape"}
+_SESSION_COOKIE_RE = re.compile(r"session|sid|token|jwt|auth|csrf", re.I)
+
+
+def _py_bool(node: Optional[ast.AST]) -> Optional[bool]:
+    if isinstance(node, ast.Constant) and isinstance(node.value, bool):
+        return node.value
+    return None
+
+
+def _py_str_const(node: Optional[ast.AST], consts: Dict[str, str]) -> Optional[str]:
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.Name) and node.id in consts:
+        return consts[node.id]
+    return None
+
+
+def _py_has_html_escape(node: ast.AST, al: Dict[str, str], vars_map: Optional[Dict[str, ast.AST]] = None, depth: int = 0) -> bool:
+    if depth > 4:
+        return False
+    if isinstance(node, ast.Name) and vars_map and node.id in vars_map:
+        return _py_has_html_escape(vars_map[node.id], al, vars_map, depth + 1)
+    if isinstance(node, ast.Call):
+        fn_name = _resolve(node.func, al)
+        short = fn_name.rsplit(".", 1)[-1]
+        if fn_name in _HTML_ESCAPERS or short in ("escape", "html_escape", "clean"):
+            return True
+    if isinstance(node, ast.Constant):
+        return True
+    if isinstance(node, ast.JoinedStr):
+        return all(isinstance(v, ast.Constant) or (isinstance(v, ast.FormattedValue) and _py_has_html_escape(v.value, al, vars_map, depth + 1)) for v in node.values)
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        return _py_has_html_escape(node.left, al, vars_map, depth + 1) and _py_has_html_escape(node.right, al, vars_map, depth + 1)
+    return False
+
+
+def _py_dynamic_html(node: ast.AST, al: Dict[str, str], vars_map: Dict[str, ast.AST]) -> Optional[str]:
+    """Return concrete evidence when ``node`` dynamically builds HTML without escaping."""
+    if _py_has_html_escape(node, al):
+        return None
+    if isinstance(node, ast.Name) and node.id in vars_map:
+        sub = vars_map[node.id]
+        if sub is not node:
+            res = _py_dynamic_html(sub, al, {})
+            if res:
+                return f"via '{node.id}': {res}"
+    const_text = " ".join(n.value for n in ast.walk(node) if isinstance(n, ast.Constant) and isinstance(n.value, str))
+    if not _HTML_TAG_RE.search(const_text):
+        return None
+    if isinstance(node, ast.JoinedStr) and any(isinstance(v, ast.FormattedValue) and not _py_has_html_escape(v.value, al) for v in node.values):
+        return "unescaped f-string HTML interpolation"
+    if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Mod, ast.Add)):
+        return "unescaped HTML string formatting/concatenation"
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "format":
+        return "unescaped HTML .format() interpolation"
+    return None
+
+
 def check_python_security(text: str, lines: List[str], emit: Emit) -> None:
     try:
         tree = ast.parse(text)
     except (SyntaxError, ValueError):
         return
     al = _aliases(tree)
+    emitted: Set[Tuple[str, int]] = set()
+
+    def send(rule: str, severity: str, category: str, message: str, ln: int) -> None:
+        if (rule, ln) not in emitted:
+            emitted.add((rule, ln))
+            emit(rule, severity, category, message, ln)
+
     funcs: Dict[int, str] = {}
     for fn in ast.walk(tree):
         if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -77,10 +147,17 @@ def check_python_security(text: str, lines: List[str], emit: Emit) -> None:
                 if hasattr(n, "lineno"):
                     funcs[n.lineno] = fn.name
     assigned: Dict[int, str] = {}
+    str_consts: Dict[str, str] = {}
+    var_exprs: Dict[str, ast.AST] = {}
     for n in ast.walk(tree):
         if isinstance(n, (ast.Assign, ast.AnnAssign)):
             targets = n.targets if isinstance(n, ast.Assign) else [n.target]
             names = " ".join(_dotted(t) for t in targets)
+            for t in targets:
+                if isinstance(t, ast.Name) and n.value is not None:
+                    var_exprs[t.id] = n.value
+                    if isinstance(n.value, ast.Constant) and isinstance(n.value.value, str):
+                        str_consts[t.id] = n.value.value
             for sub in ast.walk(n):
                 if hasattr(sub, "lineno"):
                     assigned.setdefault(sub.lineno, names)
@@ -94,12 +171,13 @@ def check_python_security(text: str, lines: List[str], emit: Emit) -> None:
 
             # --- operating-system commands that always run through a shell
             if name in ("os.system", "os.popen") and node.args and not is_const(node.args[0]):
-                emit("SUBPROCESS_SHELL_TRUE", "error", "security", f"'{name}()' runs its argument in a shell; a value inside it can inject commands (CWE-78). Use subprocess.run([...]) with a list.", line)
+                send("SUBPROCESS_SHELL_TRUE", "error", "security", f"'{name}()' runs its argument in a shell; a value inside it can inject commands (CWE-78). Use subprocess.run([...]) with a list.", line)
             # --- subprocess through an alias: sp.call("..." + x, shell=True)
             if name.startswith("subprocess.") and _dotted(node.func).split(".")[0] != "subprocess":
                 sh = kw.get("shell")
-                if isinstance(sh, ast.Constant) and sh.value is True:
-                    emit("SUBPROCESS_SHELL_TRUE", "error", "security", f"'{name}(..., shell=True)' enables shell command injection.", line)
+                arg0 = node.args[0] if node.args else kw.get("args")
+                if isinstance(sh, ast.Constant) and sh.value is True and (arg0 is None or not _is_const(arg0)):
+                    send("SUBPROCESS_SHELL_TRUE", "error", "security", f"'{name}(..., shell=True)' enables shell command injection.", line)
 
             # --- weak hashes
             if name in ("hashlib.md5", "hashlib.sha1") or (name == "hashlib.new" and node.args and isinstance(node.args[0], ast.Constant)
@@ -107,43 +185,111 @@ def check_python_security(text: str, lines: List[str], emit: Emit) -> None:
                 uf = kw.get("usedforsecurity")
                 if not (isinstance(uf, ast.Constant) and uf.value is False):
                     sev = "warning" if SECRET_CONTEXT.search(ctx) else "info"
-                    emit("PY_WEAK_HASH", sev, "security", f"'{name}' is a broken hash for security use (CWE-327). Use sha256 or better, and a password hasher (bcrypt/argon2/scrypt) for passwords.", line)
+                    send("PY_WEAK_HASH", sev, "security", f"'{name}' is a broken hash for security use (CWE-327). Use sha256 or better, and a password hasher (bcrypt/argon2/scrypt) for passwords.", line)
 
             # --- TLS verification off
-            if kw.get("verify") is not None and isinstance(kw["verify"], ast.Constant) and kw["verify"].value is False:
-                emit("PY_TLS_VERIFY_OFF", "warning", "security", "TLS certificate verification is switched off (verify=False), so any server can impersonate the real one (CWE-295).", line)
+            if kw.get("verify") is not None and isinstance(kw["verify"], ast.Constant) and kw["verify"].value is False and not name.endswith(".decode"):
+                send("PY_TLS_VERIFY_OFF", "warning", "security", "TLS certificate verification is switched off (verify=False), so any server can impersonate the real one (CWE-295).", line)
             if name in ("ssl._create_unverified_context",):
-                emit("PY_TLS_VERIFY_OFF", "warning", "security", "ssl._create_unverified_context() disables certificate checks (CWE-295).", line)
+                send("PY_TLS_VERIFY_OFF", "warning", "security", "ssl._create_unverified_context() disables certificate checks (CWE-295).", line)
 
             # --- predictable randomness for secrets
             parts = name.split(".")
             if len(parts) == 2 and al.get(parts[0], parts[0]) == "random" and parts[1] in RANDOM_FUNCS and parts[1] != "shuffle":
                 fn_name = funcs.get(line, "")
                 if TOKEN_NAME.search(fn_name) or TOKEN_NAME.search(assigned.get(line, "")):
-                    emit("PY_WEAK_RANDOM", "warning", "security", "The random module is predictable; use the secrets module for tokens, passwords and keys (CWE-338).", line)
+                    send("PY_WEAK_RANDOM", "warning", "security", "The random module is predictable; use the secrets module for tokens, passwords and keys (CWE-338).", line)
 
             # --- web app switches
             if parts[-1] == "run" and isinstance(kw.get("debug"), ast.Constant) and kw["debug"].value is True:
-                emit("CONFIG_DEBUG_MODE", "warning", "security", "The development server runs with debug=True; its debugger allows code execution (CWE-489).", line)
+                send("CONFIG_DEBUG_MODE", "warning", "security", "The development server runs with debug=True; its debugger allows code execution (CWE-489).", line)
             if parts[-1] in ("CORS", "CORSMiddleware", "add_middleware") or name.endswith("CORS"):
                 origins = kw.get("origins", kw.get("allow_origins"))
                 star = isinstance(origins, ast.Constant) and origins.value == "*" or (isinstance(origins, (ast.List, ast.Tuple)) and any(isinstance(e, ast.Constant) and e.value == "*" for e in origins.elts))
                 creds = kw.get("supports_credentials", kw.get("allow_credentials"))
                 if star:
                     both = isinstance(creds, ast.Constant) and creds.value is True
-                    emit("CONFIG_PERMISSIVE_CORS", "error" if both else "warning", "security",
+                    send("CONFIG_PERMISSIVE_CORS", "error" if both else "warning", "security",
                          "Every origin may call this API" + (" with the user's credentials" if both else "") + " (CWE-942).", line)
             if name in ("marshal.load", "marshal.loads"):
-                emit("UNSAFE_DESERIALIZATION", "warning", "security", f"'{name}()' on untrusted input can crash or corrupt the interpreter (CWE-502).", line)
+                send("UNSAFE_DESERIALIZATION", "warning", "security", f"'{name}()' on untrusted input can crash or corrupt the interpreter (CWE-502).", line)
+
+            # --- Jinja2 autoescape disabled or omitted (XSS)
+            short = parts[-1]
+            if name == "jinja2.Environment" or short == "Environment" and "jinja2" in text:
+                ae = kw.get("autoescape")
+                if ae is None:
+                    send("TAINT_XSS", "warning", "security", "Jinja2 Environment omits autoescape=True/select_autoescape(), leaving HTML templates unescaped (CWE-79).", line)
+                elif _py_bool(ae) is False:
+                    send("TAINT_XSS", "warning", "security", "Jinja2 Environment explicitly disables autoescape=False (CWE-79).", ae.lineno)
+            if (name == "jinja2.Template" or short == "Template" and "jinja2" in text) and _py_bool(kw.get("autoescape")) is False:
+                send("TAINT_XSS", "warning", "security", "Jinja2 Template explicitly disables autoescape (CWE-79).", line)
+
+            # --- Flask/Django HTTP response with raw formatted HTML
+            if short in ("make_response", "Response", "HttpResponse", "HTMLResponse") and node.args:
+                ct = _py_str_const(kw.get("content_type") or kw.get("mimetype"), str_consts) or ""
+                if "json" not in ct.lower() and "text/plain" not in ct.lower():
+                    ev = _py_dynamic_html(node.args[0], al, var_exprs)
+                    if ev:
+                        send("TAINT_XSS", "error", "security", f"Dynamic unescaped HTML passed to {short}() ({ev}) (CWE-79).", line)
+
+            # --- Markup / mark_safe multi-line or expression check
+            if name in ("markupsafe.Markup", "flask.Markup", "Markup", "django.utils.safestring.mark_safe", "mark_safe") and node.args:
+                if not _py_has_html_escape(node.args[0], al, var_exprs):
+                    send("DJANGO_MARK_SAFE", "warning", "security", f"'{short}()' disables HTML escaping on a dynamic expression (CWE-79).", line)
+
+            # --- JWT hardcoded secret & unverified decode / none algorithm / ignored exp
+            if ("jwt" in name.lower() or al.get(parts[0], "") == "jwt") and short in ("encode", "decode"):
+                key_node = kw.get("key") or (node.args[1] if len(node.args) >= 2 else None)
+                key_lit = _py_str_const(key_node, str_consts)
+                if key_lit and len(key_lit) >= 3 and "BEGIN PUBLIC KEY" not in key_lit and not _secrets.PLACEHOLDER.search(key_lit):
+                    send("SECRET_JWT", "error", "security", f"Hardcoded JWT signing secret passed to {name}() ({_secrets.redact(key_lit)}) (CWE-798).", line)
+                if short == "decode":
+                    if _py_bool(kw.get("verify")) is False:
+                        send("JS_JWT_NONE_ALG", "error", "security", "jwt.decode(..., verify=False) accepts forged/unverified tokens (CWE-347).", line)
+                    opts = kw.get("options")
+                    if isinstance(opts, ast.Dict):
+                        for k_n, v_n in zip(opts.keys, opts.values):
+                            if isinstance(k_n, ast.Constant) and isinstance(k_n.value, str) and _py_bool(v_n) is False:
+                                if k_n.value in ("verify_signature", "verify_exp"):
+                                    send("JS_JWT_NONE_ALG", "error", "security", f"jwt.decode() sets '{k_n.value}': False, bypassing verification (CWE-347).", line)
+                    algs = kw.get("algorithms") or (node.args[2] if len(node.args) >= 3 else None)
+                    if isinstance(algs, (ast.List, ast.Tuple, ast.Set)) and any(isinstance(e, ast.Constant) and isinstance(e.value, str) and _JWT_NONE_RE.match(e.value) for e in algs.elts):
+                        send("JS_JWT_NONE_ALG", "error", "security", "JWT decode permits 'none' algorithm, allowing unsigned tokens (CWE-347).", line)
+
+            # --- Python Flask/Django/FastAPI set_cookie flags
+            if short == "set_cookie":
+                sec_v = _py_bool(kw.get("secure"))
+                http_v = _py_bool(kw.get("httponly"))
+                cname = _py_str_const(kw.get("key") or (node.args[0] if node.args else None), str_consts) or ""
+                samesite = _py_str_const(kw.get("samesite"), str_consts) or ""
+                if sec_v is False or http_v is False:
+                    send("DJANGO_INSECURE_COOKIE", "warning", "security", "Cookie sets secure=False or httponly=False (CWE-614/1004).", line)
+                elif samesite.lower() == "none" and sec_v is not True:
+                    send("DJANGO_INSECURE_COOKIE", "warning", "security", "Cookie with SameSite=None must also set secure=True (CWE-614).", line)
+                elif _SESSION_COOKIE_RE.search(cname) and ("secure" not in kw or "httponly" not in kw):
+                    send("DJANGO_INSECURE_COOKIE", "warning", "security", f"Sensitive cookie '{cname}' is set without explicit secure=True and httponly=True flags (CWE-614/1004).", line)
 
         elif isinstance(node, ast.Assign):
             # --- ssl context switches
             for t in node.targets:
                 d = _dotted(t)
                 if d.endswith(".check_hostname") and isinstance(node.value, ast.Constant) and node.value.value is False:
-                    emit("PY_TLS_VERIFY_OFF", "warning", "security", "check_hostname = False accepts a certificate issued for another host (CWE-295).", node.lineno)
+                    send("PY_TLS_VERIFY_OFF", "warning", "security", "check_hostname = False accepts a certificate issued for another host (CWE-295).", node.lineno)
                 if d.endswith(".verify_mode") and _dotted(node.value).endswith("CERT_NONE"):
-                    emit("PY_TLS_VERIFY_OFF", "warning", "security", "verify_mode = CERT_NONE switches certificate validation off (CWE-295).", node.lineno)
+                    send("PY_TLS_VERIFY_OFF", "warning", "security", "verify_mode = CERT_NONE switches certificate validation off (CWE-295).", node.lineno)
+                if isinstance(t, ast.Subscript) and isinstance(t.slice, ast.Constant) and str(t.slice.value).lower() == "access-control-allow-origin":
+                    val = _py_str_const(node.value, str_consts)
+                    if val == "*":
+                        send("CONFIG_PERMISSIVE_CORS", "warning", "security", "Access-Control-Allow-Origin set to wildcard '*' (CWE-942).", node.lineno)
+
+        elif isinstance(node, ast.Return) and node.value is not None:
+            # --- Returning formatted HTML from a handler function
+            fn_nm = funcs.get(node.lineno, "")
+            if fn_nm and ("@app." in text or "@router." in text or "flask" in text or "django" in text or "fastapi" in text):
+                ev = _py_dynamic_html(node.value, al, var_exprs)
+                if ev:
+                    send("TAINT_XSS", "warning", "security", f"Handler returns unescaped HTML ({ev}) (CWE-79).", node.lineno)
 
 
 def is_const(node: ast.AST) -> bool:
