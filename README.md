@@ -389,6 +389,31 @@ What this is and is not: the "agents" are rules plus the optional local model, n
 (`--verify-tests` stays opt-in). On DVWA, pygoat and WebGoat the status counts equal the fixer's own summary (15/48/15, 76/37/15,
 66/15/48 fixed/manual/unfixed, rules only). The reviewer vetoed **none** of those patches, so its veto is only shown by unit tests, not by real data.
 
+## Testing intelligence: which tests a change can affect, flaky tests, untested code
+
+```bash
+python codeghost.py tests <repo> --base origin/main            # tests that import, or are named after, the files changed since origin/main
+python codeghost.py tests <repo> --files src/db.py src/api.py   # same, for files you name
+python codeghost.py tests <repo> --untested                     # source files no test reaches, most depended-on first
+python codeghost.py tests <repo> --flaky                        # test files with patterns that tend to make tests flaky
+python codeghost.py tests <repo> --base origin/main --rerun 10  # RUNS the selected tests 10 times; reports tests whose result changed
+```
+
+* **Selection** uses the code graph above: a test is a candidate when it imports a changed file directly or through other files (`import`), or is
+  named after it (`test_x.py`, `x.test.ts`, `x_test.go`, `XTest.java`; `name`). It prints a ready command (`pytest <files>`, `jest --findRelatedTests`,
+  `go test <dirs>`, `mvn -Dtest=...`) and does not run it. Tests that reach code through reflection, plugins or dynamic imports are invisible, so keep
+  running the full suite before a release.
+* **Flaky patterns** are a static check of test files only: real sleeps, unseeded randomness, wall-clock reads, calls to remote servers, fixed `/tmp` paths,
+  process-wide state changes, `retry`/`flaky` markers, `.only`. A hit is a *risk*, not proof that a test is flaky.
+* **`--rerun N`** is the only part that executes anything: it runs the tests N times on a throwaway copy (pytest and Go give per-test results) and lists tests that
+  passed in some runs and failed in others. It runs the repository's code, so it is opt-in; add `--sandbox docker` (and `--install-deps`) to keep it off your machine.
+
+Measured on the last 60 commits of three projects, using today's graph (so renamed files are not followed): Flask, 27 commits touching source: every one got at least one
+candidate test and the median commit selected 35% of the 48 test files; Requests, 22 commits, 47% of 15; Click, 29 commits, **95% of 59**, because nearly everything
+there imports one core module, so selection saves little. In the commits that also edited tests, the selection contained 98%, 100% and 96% of the test files the author
+edited. That last number is a proxy (authors edit the tests they think matter), not a measure of failures the selection would have missed; no failure-detection rate has
+been measured. Test generation is not part of CodeGhost: `--untested` only tells you where tests are missing.
+
 ## Secrets: formats, entropy and git history
 
 - Known formats (AWS, GitHub, GitLab, Slack, Stripe, npm, PyPI, Hugging Face, JWT, webhooks, private keys, database URLs...)

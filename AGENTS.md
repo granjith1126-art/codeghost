@@ -59,6 +59,7 @@ model that runs on this machine.
   - `python codeghost.py review <repo> --base <ref>` reports only what a change introduced (pull-request mode).
   - `python codeghost.py graph <repo> [--impact FILE] [--cycles] [--rank] [--out graph.json]` builds the import/call graph (blast radius of a file, import cycles, findings ranked by how many files depend on them).
   - `python codeghost.py investigate <repo> --out agent-out [--no-model] [--max-cases N]` runs Predict, Investigate, Repair, Review, Verify and writes `cases.json`, `agent-report.md` and `agent-approved.patch` without touching the repository; report the cases with status `manual`, `needs_review` or `unfixed` to the user.
+  - `python codeghost.py tests <repo> [--base REF | --files F...] [--untested] [--flaky]` lists the tests a change can affect, untested files and flaky-test patterns (reads files only). `--rerun N` EXECUTES the repository's tests N times, so ask the user first.
   - `python codeghost.py update-db` refreshes the offline vulnerability database.
   - Installed with pip, the same commands are `codeghost ...`; `codeghost-hook` is the pre-commit hook.
 - Exit codes: `0` finished, `1` failed (message on stderr), `2` bad arguments, `10` finished but findings remain (`--strict`).
