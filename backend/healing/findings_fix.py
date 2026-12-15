@@ -902,6 +902,58 @@ def _explain(f: dict, source: str, diff: str, compiled: bool) -> str:
     return f"{what.rstrip('.')}. Fixed by a {who}; changed {_changed_lines(diff)} line(s). Checked: {checks}."
 
 
+def _edit_span(source: str, line: int, rule_id: str) -> Optional[Tuple[int, int]]:
+    """(first, last) 1-based lines a fix for the finding on ``line`` may change: its statement, and for UNREACHABLE_CODE the rest
+    of the block it sits in. ``None`` when the file does not parse (no locality check is possible)."""
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError):
+        return None
+    best = None
+    for node in ast.walk(tree):
+        if isinstance(node, ast.stmt) and node.lineno <= line <= getattr(node, "end_lineno", node.lineno):
+            if best is None or (node.end_lineno - node.lineno) < (best.end_lineno - best.lineno):
+                best = node
+    if best is None:
+        return None
+    first, last = best.lineno, best.end_lineno
+    if rule_id == "UNREACHABLE_CODE":
+        for parent in ast.walk(tree):
+            for field in ("body", "orelse", "finalbody"):
+                block = getattr(parent, field, None)
+                if isinstance(block, list) and best in block:
+                    last = max(last, block[-1].end_lineno)
+    return first, last
+
+
+def stays_local(old_lines: List[str], new_lines: List[str], line: int, rule_id: str) -> bool:
+    """A model's patch may rewrite the statement it was asked about (and, for dead code, the dead block) and add imports.
+    Removing or changing any other original line (a neighbouring assignment, a `raise`, a test's set-up) is how a patch makes
+    the finding vanish by breaking the code, so it is refused."""
+    old_lines, new_lines = list(old_lines), list(new_lines)
+    for seq in (old_lines, new_lines):
+        while seq and not seq[-1].strip():
+            seq.pop()                                                     # a trimmed or added blank end of file is not an edit
+    span = _edit_span("\n".join(old_lines), line, rule_id)
+    if span is None:
+        return True
+    import difflib
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, old_lines, new_lines, autojunk=False).get_opcodes():
+        if tag == "equal":
+            continue
+        first, last = i1 + 1, max(i2, i1 + 1)                          # original lines i1+1..i2 (an insertion sits between lines)
+        inside = span[0] <= first and last <= span[1] + (1 if tag == "insert" else 0)
+        if inside:
+            continue
+        added = new_lines[j1:j2]
+        if all(not o.strip() for o in old_lines[i1:i2]) and all(not a.strip() for a in added):
+            continue                                                      # blank lines (a trimmed end of file) carry no code
+        if tag == "insert" and all(re.match(r"\s*(?:import|from)\s+\S+", a) or not a.strip() for a in added):
+            continue                                                      # a new import elsewhere in the file is legitimate
+        return False
+    return True
+
+
 def _model_edit(model, lines: List[str], i: int, f: dict, file_type: str, feedback: List[str], attempt: int = 0) -> Tuple[Edit, Optional[str]]:
     """Ask the local model to rewrite a few lines around the finding. Returns (new_lines, invalid_reason)."""
     lo, hi = max(0, i - 2), min(len(lines), i + 3)
@@ -1249,6 +1301,8 @@ class FindingsFixer:
                     ast.parse(new_text)
                 except (SyntaxError, ValueError):
                     return "invalid_answer", None, _unified(rel, text, new_text)      # a fix must never break the file
+                if source.startswith("model:") and not stays_local(lines, new_lines, f["line"], f["rule_id"]):
+                    return "invalid_answer", None, _unified(rel, text, new_text)      # ...nor delete or change code the finding is not about
                 if _undefined_names(new_text) - _undefined_names(text):
                     return "invalid_answer", None, _unified(rel, text, new_text)      # ...or use a name it never imported
             after = Counter(e.rule_id for e in detect_file_errors(rel, new_text.encode("utf-8"))[2]

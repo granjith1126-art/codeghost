@@ -539,3 +539,32 @@ def test_major_dependency_upgrade_needs_opt_in(tmp_path, monkeypatch):
     res = FindingsFixer(None).fix(tmp_path)
     new = res.changed_files["requirements.txt"]
     assert new.startswith("flask==") and "0.12.2" not in new
+
+
+# ---- found by reading the verified patches two real models produced on aiohttp (reports/validation/model-comparison.md) ----
+def test_model_patch_may_not_delete_neighbouring_statements():
+    from backend.healing.findings_fix import stays_local
+    old = ["def test():", "    def ctx():", "        raise RuntimeError('x')", "        print('dead')", "", "    app = make()", "    app.run()"]
+    # the finding is the dead print (line 4): deleting it is fine ...
+    assert stays_local(old, old[:3] + old[4:], 4, "UNREACHABLE_CODE")
+    # ... deleting the raise before it (what a 1.5B model did) or the unrelated `app = make()` outside the block (what a 3B model did) is not
+    assert not stays_local(old, old[:2] + old[3:], 4, "UNREACHABLE_CODE")
+    assert not stays_local(old, old[:4] + old[5:5] + old[6:], 4, "UNREACHABLE_CODE")
+
+
+def test_model_patch_rewriting_only_the_finding_statement_or_adding_an_import_is_allowed():
+    from backend.healing.findings_fix import stays_local
+    old = ["def avg(xs):", "    return sum(xs) / len(xs)", "", "x = 1"]
+    assert stays_local(old, ["def avg(xs):", "    return sum(xs) / len(xs) if xs else 0", "", "x = 1"], 2, "UNGUARDED_DIVISION")
+    assert stays_local(old, ["import math", "def avg(xs):", "    return sum(xs) / len(xs)", "", "x = 1"], 2, "UNGUARDED_DIVISION")
+    assert not stays_local(old, ["def avg(xs):", "    return sum(xs) / len(xs)", "", "x = 2"], 2, "UNGUARDED_DIVISION")
+
+
+def test_yield_after_raise_is_not_unreachable_and_tests_may_divide_by_zero_and_dockerignore_is_not_a_dockerfile():
+    from backend.analysis.universal_scanner import classify_file_type, detect_file_errors
+    gen = b"async def f():\n    raise RuntimeError('x')\n    yield\n"
+    assert not [e for e in detect_file_errors("tests/a.py", gen)[2] if e.rule_id == "UNREACHABLE_CODE"]
+    assert [e for e in detect_file_errors("a.py", b"def f():\n    return 1\n    print(2)\n")[2] if e.rule_id == "UNREACHABLE_CODE"]
+    assert not [e for e in detect_file_errors("tests/test_a.py", b"def test():\n    1 / 0\n")[2] if e.rule_id == "LITERAL_ZERO_DIVISION"]
+    assert [e for e in detect_file_errors("a.py", b"def f():\n    return 1 / 0\n")[2] if e.rule_id == "LITERAL_ZERO_DIVISION"]
+    assert classify_file_type("tools/testing/Dockerfile.dockerignore") != "dockerfile" and classify_file_type("Dockerfile.dev") == "dockerfile"

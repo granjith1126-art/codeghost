@@ -214,7 +214,7 @@ def classify_file_type(rel_path: str) -> str:
     name_low = p.name.lower()
     suffix = p.suffix.lower()
 
-    if name_low == "dockerfile" or name_low.startswith("dockerfile.") or suffix == ".dockerfile":
+    if suffix != ".dockerignore" and (name_low == "dockerfile" or name_low.startswith("dockerfile.") or suffix == ".dockerfile"):
         return "dockerfile"
     if name_low == "makefile" or suffix == ".mk":
         return "makefile"
@@ -484,7 +484,7 @@ def _check_python(rel_path: str, text: str, lines: List[str], errors: List[FileE
             is_zero_literal = isinstance(rhs, ast.Constant) and isinstance(rhs.value, (int, float)) and rhs.value == 0
             is_nonzero_const = isinstance(rhs, ast.Constant) and isinstance(rhs.value, (int, float)) and rhs.value != 0
             in_zero_try = any(s <= node.lineno <= e for s, e in zero_try_spans)
-            if is_zero_literal and not in_zero_try:
+            if is_zero_literal and not in_zero_try and not _is_test_path(rel_path):       # tests divide by zero on purpose
                 errors.append(
                     FileErrorRecord(
                         rel_path, "python", node.lineno, node.col_offset + 1, "error", "runtime", "LITERAL_ZERO_DIVISION",
@@ -591,6 +591,8 @@ def _check_unreachable_statements(
 ) -> None:
     terminated = False
     for stmt in stmts:
+        if terminated and isinstance(stmt, ast.Expr) and isinstance(stmt.value, (ast.Yield, ast.YieldFrom)):
+            continue                      # "raise/return, then yield" is the idiom for an empty or failing generator, not dead code
         if terminated:
             errors.append(
                 FileErrorRecord(
