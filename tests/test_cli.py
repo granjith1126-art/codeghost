@@ -173,3 +173,17 @@ def test_summary_and_report_list_each_fix_with_confidence_and_explanation(tmp_pa
     s = json.loads((out / "summary.json").read_text())
     assert s["fixes"][0]["confidence"] == 0.95 and "Checked" in s["fixes"][0]["explanation"]
     assert "Fixes applied" in (out / "report.md").read_text()
+
+
+def test_pr_requested_but_not_opened_exits_nonzero_and_nothing_to_publish_does_not(tmp_path, monkeypatch, capsys):
+    from backend import cli
+    (tmp_path / "a.py").write_text("import yaml\ndef f(s):\n    return yaml.load(s)\n", encoding="utf-8")
+    for var in ("GITHUB_TOKEN", "GH_TOKEN"):
+        monkeypatch.delenv(var, raising=False)
+    out = tmp_path / "o1"
+    code = cli.main(["fix", str(tmp_path), "--pr", "--no-model", "--quiet", "--out", str(out)])
+    assert code == 1 and "token is required" in capsys.readouterr().err        # a --pr that did not happen must not look green
+    from backend import pr_publish
+    monkeypatch.setattr(pr_publish, "publish_pull_request", lambda *a, **k: (_ for _ in ()).throw(pr_publish.NothingToPublish("There are no fixes to publish.")))
+    code = cli.main(["fix", str(tmp_path), "--pr", "--no-model", "--quiet", "--out", str(tmp_path / "o2")])
+    assert code == 0 and "no pull request opened" in capsys.readouterr().err   # nothing to fix: no PR and no failure

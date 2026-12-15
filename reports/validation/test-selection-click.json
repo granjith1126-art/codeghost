@@ -1,0 +1,2098 @@
+{
+ "mutants": [
+  {
+   "file": "src/click/core.py",
+   "kind": "compare",
+   "symbol": "get_default",
+   "line": 3812,
+   "full": {
+    "status": "fail",
+    "seconds": 4.63,
+    "failed": [
+     "tests/test_defaults.py",
+     "tests/test_options.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 43,
+    "status": "fail",
+    "seconds": 4.49,
+    "failed": [
+     "tests/test_defaults.py",
+     "tests/test_options.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 2,
+    "status": "fail",
+    "seconds": 1.01,
+    "failed": [
+     "tests/test_defaults.py",
+     "tests/test_options.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 25,
+    "status": "fail",
+    "seconds": 3.88,
+    "failed": [
+     "tests/test_defaults.py",
+     "tests/test_options.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.48,
+    "failed": [
+     "tests/test_defaults.py",
+     "tests/test_options.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/click/shell_completion.py",
+   "kind": "return",
+   "symbol": "source",
+   "line": 429,
+   "full": {
+    "status": "fail",
+    "seconds": 4.55,
+    "failed": [
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 43,
+    "status": "fail",
+    "seconds": 4.06,
+    "failed": [
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 8,
+    "status": "fail",
+    "seconds": 1.53,
+    "failed": [
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 25,
+    "status": "fail",
+    "seconds": 3.86,
+    "failed": [
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.81,
+    "failed": [
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/click/core.py",
+   "kind": "compare",
+   "symbol": "__init__",
+   "line": 480,
+   "full": {
+    "status": "fail",
+    "seconds": 5.35,
+    "failed": [
+     "tests/test_abort_interrupt.py",
+     "tests/test_arguments.py",
+     "tests/test_basic.py",
+     "tests/test_chain.py",
+     "tests/test_command_decorators.py",
+     "tests/test_commands.py",
+     "tests/test_context.py",
+     "tests/test_custom_classes.py",
+     "tests/test_defaults.py",
+     "tests/test_deprecations.py",
+     "tests/test_formatting.py",
+     "tests/test_info_dict.py",
+     "tests/test_normalization.py",
+     "tests/test_options.py",
+     "tests/test_parser.py",
+     "tests/test_shell_completion.py",
+     "tests/test_stream_lifecycle.py",
+     "tests/test_termui.py",
+     "tests/test_testing.py",
+     "tests/test_types/test_Path.py",
+     "tests/test_utils/test_confirm.py",
+     "tests/test_utils/test_echo.py",
+     "tests/test_utils/test_open_file.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 43,
+    "status": "fail",
+    "seconds": 4.99,
+    "failed": [
+     "tests/test_abort_interrupt.py",
+     "tests/test_arguments.py",
+     "tests/test_basic.py",
+     "tests/test_chain.py",
+     "tests/test_command_decorators.py",
+     "tests/test_commands.py",
+     "tests/test_context.py",
+     "tests/test_custom_classes.py",
+     "tests/test_defaults.py",
+     "tests/test_deprecations.py",
+     "tests/test_formatting.py",
+     "tests/test_info_dict.py",
+     "tests/test_normalization.py",
+     "tests/test_options.py",
+     "tests/test_parser.py",
+     "tests/test_shell_completion.py",
+     "tests/test_stream_lifecycle.py",
+     "tests/test_termui.py",
+     "tests/test_testing.py",
+     "tests/test_types/test_Path.py",
+     "tests/test_utils/test_confirm.py",
+     "tests/test_utils/test_echo.py",
+     "tests/test_utils/test_open_file.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 8,
+    "status": "fail",
+    "seconds": 1.94,
+    "failed": [
+     "tests/test_abort_interrupt.py",
+     "tests/test_basic.py",
+     "tests/test_commands.py",
+     "tests/test_context.py",
+     "tests/test_options.py",
+     "tests/test_termui.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 25,
+    "status": "fail",
+    "seconds": 4.03,
+    "failed": [
+     "tests/test_abort_interrupt.py",
+     "tests/test_arguments.py",
+     "tests/test_basic.py",
+     "tests/test_chain.py",
+     "tests/test_command_decorators.py",
+     "tests/test_commands.py",
+     "tests/test_context.py",
+     "tests/test_custom_classes.py",
+     "tests/test_defaults.py",
+     "tests/test_deprecations.py",
+     "tests/test_formatting.py",
+     "tests/test_info_dict.py",
+     "tests/test_normalization.py",
+     "tests/test_options.py",
+     "tests/test_parser.py",
+     "tests/test_shell_completion.py",
+     "tests/test_stream_lifecycle.py",
+     "tests/test_termui.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 2.02,
+    "failed": [
+     "tests/test_abort_interrupt.py",
+     "tests/test_basic.py",
+     "tests/test_commands.py",
+     "tests/test_context.py",
+     "tests/test_defaults.py",
+     "tests/test_deprecations.py",
+     "tests/test_options.py",
+     "tests/test_termui.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/click/termui.py",
+   "kind": "bool",
+   "symbol": "confirm",
+   "line": 334,
+   "full": {
+    "status": "fail",
+    "seconds": 4.49,
+    "failed": [
+     "tests/test_termui.py",
+     "tests/test_utils/test_confirm.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 43,
+    "status": "fail",
+    "seconds": 4.68,
+    "failed": [
+     "tests/test_termui.py",
+     "tests/test_utils/test_confirm.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 4,
+    "status": "fail",
+    "seconds": 0.7,
+    "failed": [
+     "tests/test_termui.py",
+     "tests/test_utils/test_confirm.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 25,
+    "status": "fail",
+    "seconds": 3.7,
+    "failed": [
+     "tests/test_termui.py",
+     "tests/test_utils/test_confirm.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.02,
+    "failed": [
+     "tests/test_termui.py",
+     "tests/test_utils/test_confirm.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/click/utils.py",
+   "kind": "bool",
+   "symbol": "__init__",
+   "line": 138,
+   "full": {
+    "status": "pass",
+    "seconds": 4.66,
+    "failed": [],
+    "rc": 0
+   }
+  },
+  {
+   "file": "src/click/testing.py",
+   "kind": "compare",
+   "symbol": "isolation",
+   "line": 607,
+   "full": {
+    "status": "fail",
+    "seconds": 4.66,
+    "failed": [
+     "tests/test_arguments.py",
+     "tests/test_compat.py",
+     "tests/test_context.py",
+     "tests/test_options.py",
+     "tests/test_shell_completion.py",
+     "tests/test_stream_lifecycle.py",
+     "tests/test_termui.py",
+     "tests/test_testing.py",
+     "tests/test_utils/test_echo.py",
+     "tests/test_utils/test_prompt.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 4,
+    "status": "fail",
+    "seconds": 2.73,
+    "failed": [
+     "tests/test_arguments.py",
+     "tests/test_options.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 2,
+    "status": "fail",
+    "seconds": 1.61,
+    "failed": [
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 4,
+    "status": "fail",
+    "seconds": 2.85,
+    "failed": [
+     "tests/test_arguments.py",
+     "tests/test_options.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 4,
+    "status": "fail",
+    "seconds": 2.61,
+    "failed": [
+     "tests/test_arguments.py",
+     "tests/test_options.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/click/_termui_impl.py",
+   "kind": "compare",
+   "symbol": "format_progress_line",
+   "line": 227,
+   "full": {
+    "status": "fail",
+    "seconds": 4.57,
+    "failed": [
+     "tests/test_termui.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 43,
+    "status": "fail",
+    "seconds": 4.05,
+    "failed": [
+     "tests/test_termui.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 1,
+    "status": "fail",
+    "seconds": 0.57,
+    "failed": [
+     "tests/test_termui.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 25,
+    "status": "fail",
+    "seconds": 3.63,
+    "failed": [
+     "tests/test_termui.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.14,
+    "failed": [
+     "tests/test_termui.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/click/testing.py",
+   "kind": "bool",
+   "symbol": "__init__",
+   "line": 393,
+   "full": {
+    "status": "fail",
+    "seconds": 4.67,
+    "failed": [
+     "tests/test_arguments.py",
+     "tests/test_chain.py",
+     "tests/test_testing.py",
+     "tests/test_utils/test_open_file.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 4,
+    "status": "fail",
+    "seconds": 2.82,
+    "failed": [
+     "tests/test_arguments.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 2,
+    "status": "fail",
+    "seconds": 0.96,
+    "failed": [
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 4,
+    "status": "fail",
+    "seconds": 2.74,
+    "failed": [
+     "tests/test_arguments.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 4,
+    "status": "fail",
+    "seconds": 2.46,
+    "failed": [
+     "tests/test_arguments.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/click/core.py",
+   "kind": "return",
+   "symbol": "get_command",
+   "line": 2386,
+   "full": {
+    "status": "fail",
+    "seconds": 4.56,
+    "failed": [
+     "tests/test_arguments.py",
+     "tests/test_basic.py",
+     "tests/test_chain.py",
+     "tests/test_command_decorators.py",
+     "tests/test_commands.py",
+     "tests/test_context.py",
+     "tests/test_defaults.py",
+     "tests/test_formatting.py",
+     "tests/test_info_dict.py",
+     "tests/test_normalization.py",
+     "tests/test_options.py",
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 43,
+    "status": "fail",
+    "seconds": 4.75,
+    "failed": [
+     "tests/test_arguments.py",
+     "tests/test_basic.py",
+     "tests/test_chain.py",
+     "tests/test_command_decorators.py",
+     "tests/test_commands.py",
+     "tests/test_context.py",
+     "tests/test_defaults.py",
+     "tests/test_formatting.py",
+     "tests/test_info_dict.py",
+     "tests/test_normalization.py",
+     "tests/test_options.py",
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 1,
+    "status": "fail",
+    "seconds": 0.31,
+    "failed": [
+     "tests/test_commands.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 25,
+    "status": "fail",
+    "seconds": 3.94,
+    "failed": [
+     "tests/test_arguments.py",
+     "tests/test_basic.py",
+     "tests/test_chain.py",
+     "tests/test_command_decorators.py",
+     "tests/test_commands.py",
+     "tests/test_context.py",
+     "tests/test_defaults.py",
+     "tests/test_formatting.py",
+     "tests/test_info_dict.py",
+     "tests/test_normalization.py",
+     "tests/test_options.py",
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 0.81,
+    "failed": [
+     "tests/test_arguments.py",
+     "tests/test_basic.py",
+     "tests/test_chain.py",
+     "tests/test_command_decorators.py",
+     "tests/test_commands.py",
+     "tests/test_context.py",
+     "tests/test_defaults.py",
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/click/core.py",
+   "kind": "return",
+   "symbol": "shell_complete",
+   "line": 1899,
+   "full": {
+    "status": "fail",
+    "seconds": 4.85,
+    "failed": [
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 43,
+    "status": "fail",
+    "seconds": 4.63,
+    "failed": [
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 1,
+    "status": "fail",
+    "seconds": 0.27,
+    "failed": [
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 25,
+    "status": "fail",
+    "seconds": 3.98,
+    "failed": [
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 0.92,
+    "failed": [
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/click/core.py",
+   "kind": "return",
+   "symbol": "make_metavar",
+   "line": 4311,
+   "full": {
+    "status": "fail",
+    "seconds": 4.58,
+    "failed": [
+     "tests/test_arguments.py",
+     "tests/test_basic.py",
+     "tests/test_commands.py",
+     "tests/test_formatting.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 43,
+    "status": "fail",
+    "seconds": 4.32,
+    "failed": [
+     "tests/test_arguments.py",
+     "tests/test_basic.py",
+     "tests/test_commands.py",
+     "tests/test_formatting.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 4,
+    "status": "pass",
+    "seconds": 0.37,
+    "failed": [],
+    "rc": 0
+   },
+   "top25": {
+    "n": 25,
+    "status": "fail",
+    "seconds": 3.9,
+    "failed": [
+     "tests/test_arguments.py",
+     "tests/test_basic.py",
+     "tests/test_commands.py",
+     "tests/test_formatting.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 0.83,
+    "failed": [
+     "tests/test_arguments.py",
+     "tests/test_basic.py",
+     "tests/test_commands.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/click/utils.py",
+   "kind": "compare",
+   "symbol": "echo",
+   "line": 282,
+   "full": {
+    "status": "fail",
+    "seconds": 5.04,
+    "failed": [
+     "tests/test_abort_interrupt.py",
+     "tests/test_arguments.py",
+     "tests/test_basic.py",
+     "tests/test_chain.py",
+     "tests/test_command_decorators.py",
+     "tests/test_commands.py",
+     "tests/test_context.py",
+     "tests/test_defaults.py",
+     "tests/test_formatting.py",
+     "tests/test_imports.py",
+     "tests/test_normalization.py",
+     "tests/test_options.py",
+     "tests/test_shell_completion.py",
+     "tests/test_stream_lifecycle.py",
+     "tests/test_termui.py",
+     "tests/test_testing.py",
+     "tests/test_utils/test_confirm.py",
+     "tests/test_utils/test_echo.py",
+     "tests/test_utils/test_echo_via_pager.py",
+     "tests/test_utils/test_open_file.py",
+     "tests/test_utils/test_prompt.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 43,
+    "status": "fail",
+    "seconds": 4.87,
+    "failed": [
+     "tests/test_abort_interrupt.py",
+     "tests/test_arguments.py",
+     "tests/test_basic.py",
+     "tests/test_chain.py",
+     "tests/test_command_decorators.py",
+     "tests/test_commands.py",
+     "tests/test_context.py",
+     "tests/test_defaults.py",
+     "tests/test_formatting.py",
+     "tests/test_imports.py",
+     "tests/test_normalization.py",
+     "tests/test_options.py",
+     "tests/test_shell_completion.py",
+     "tests/test_stream_lifecycle.py",
+     "tests/test_termui.py",
+     "tests/test_testing.py",
+     "tests/test_utils/test_confirm.py",
+     "tests/test_utils/test_echo.py",
+     "tests/test_utils/test_echo_via_pager.py",
+     "tests/test_utils/test_open_file.py",
+     "tests/test_utils/test_prompt.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 20,
+    "status": "fail",
+    "seconds": 3.8,
+    "failed": [
+     "tests/test_abort_interrupt.py",
+     "tests/test_arguments.py",
+     "tests/test_basic.py",
+     "tests/test_chain.py",
+     "tests/test_command_decorators.py",
+     "tests/test_commands.py",
+     "tests/test_context.py",
+     "tests/test_defaults.py",
+     "tests/test_formatting.py",
+     "tests/test_imports.py",
+     "tests/test_normalization.py",
+     "tests/test_options.py",
+     "tests/test_stream_lifecycle.py",
+     "tests/test_termui.py",
+     "tests/test_testing.py",
+     "tests/test_utils/test_confirm.py",
+     "tests/test_utils/test_echo.py",
+     "tests/test_utils/test_echo_via_pager.py",
+     "tests/test_utils/test_open_file.py",
+     "tests/test_utils/test_prompt.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 25,
+    "status": "fail",
+    "seconds": 4.28,
+    "failed": [
+     "tests/test_abort_interrupt.py",
+     "tests/test_arguments.py",
+     "tests/test_basic.py",
+     "tests/test_chain.py",
+     "tests/test_command_decorators.py",
+     "tests/test_commands.py",
+     "tests/test_context.py",
+     "tests/test_defaults.py",
+     "tests/test_formatting.py",
+     "tests/test_imports.py",
+     "tests/test_normalization.py",
+     "tests/test_options.py",
+     "tests/test_stream_lifecycle.py",
+     "tests/test_termui.py",
+     "tests/test_testing.py",
+     "tests/test_utils/test_confirm.py",
+     "tests/test_utils/test_echo.py",
+     "tests/test_utils/test_echo_via_pager.py",
+     "tests/test_utils/test_open_file.py",
+     "tests/test_utils/test_prompt.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 0.96,
+    "failed": [
+     "tests/test_abort_interrupt.py",
+     "tests/test_arguments.py",
+     "tests/test_basic.py",
+     "tests/test_chain.py",
+     "tests/test_command_decorators.py",
+     "tests/test_commands.py",
+     "tests/test_context.py",
+     "tests/test_defaults.py",
+     "tests/test_testing.py",
+     "tests/test_utils/test_echo.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/click/_compat.py",
+   "kind": "return",
+   "symbol": "get_text_stderr",
+   "line": 358,
+   "full": {
+    "status": "fail",
+    "seconds": 4.54,
+    "failed": [
+     "tests/test_arguments.py",
+     "tests/test_basic.py",
+     "tests/test_commands.py",
+     "tests/test_options.py",
+     "tests/test_stream_lifecycle.py",
+     "tests/test_testing.py",
+     "tests/test_utils/test_echo.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 43,
+    "status": "fail",
+    "seconds": 4.32,
+    "failed": [
+     "tests/test_arguments.py",
+     "tests/test_basic.py",
+     "tests/test_commands.py",
+     "tests/test_options.py",
+     "tests/test_stream_lifecycle.py",
+     "tests/test_testing.py",
+     "tests/test_utils/test_echo.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 8,
+    "status": "fail",
+    "seconds": 1.01,
+    "failed": [
+     "tests/test_utils/test_echo.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 25,
+    "status": "fail",
+    "seconds": 4.24,
+    "failed": [
+     "tests/test_arguments.py",
+     "tests/test_basic.py",
+     "tests/test_commands.py",
+     "tests/test_options.py",
+     "tests/test_stream_lifecycle.py",
+     "tests/test_testing.py",
+     "tests/test_utils/test_echo.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.1,
+    "failed": [
+     "tests/test_utils/test_echo.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/click/decorators.py",
+   "kind": "compare",
+   "symbol": "decorator",
+   "line": 232,
+   "full": {
+    "status": "pass",
+    "seconds": 4.3,
+    "failed": [],
+    "rc": 0
+   }
+  },
+  {
+   "file": "src/click/types.py",
+   "kind": "boolop",
+   "symbol": "convert",
+   "line": 645,
+   "full": {
+    "status": "fail",
+    "seconds": 4.52,
+    "failed": [
+     "tests/test_commands.py",
+     "tests/test_options.py",
+     "tests/test_types/test_FloatRange.py",
+     "tests/test_types/test_IntRange.py",
+     "tests/test_utils/test_prompt.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 43,
+    "status": "fail",
+    "seconds": 4.25,
+    "failed": [
+     "tests/test_commands.py",
+     "tests/test_options.py",
+     "tests/test_types/test_FloatRange.py",
+     "tests/test_types/test_IntRange.py",
+     "tests/test_utils/test_prompt.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 11,
+    "status": "fail",
+    "seconds": 1.47,
+    "failed": [
+     "tests/test_options.py",
+     "tests/test_types/test_FloatRange.py",
+     "tests/test_types/test_IntRange.py",
+     "tests/test_utils/test_prompt.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 25,
+    "status": "fail",
+    "seconds": 2.12,
+    "failed": [
+     "tests/test_commands.py",
+     "tests/test_options.py",
+     "tests/test_types/test_FloatRange.py",
+     "tests/test_types/test_IntRange.py",
+     "tests/test_utils/test_prompt.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.45,
+    "failed": [
+     "tests/test_options.py",
+     "tests/test_types/test_FloatRange.py",
+     "tests/test_types/test_IntRange.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/click/core.py",
+   "kind": "bool",
+   "symbol": "Command",
+   "line": 1055,
+   "full": {
+    "status": "fail",
+    "seconds": 4.49,
+    "failed": [
+     "tests/test_commands.py",
+     "tests/test_info_dict.py",
+     "tests/test_normalization.py",
+     "tests/test_options.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 43,
+    "status": "fail",
+    "seconds": 4.41,
+    "failed": [
+     "tests/test_commands.py",
+     "tests/test_info_dict.py",
+     "tests/test_normalization.py",
+     "tests/test_options.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 16,
+    "status": "fail",
+    "seconds": 1.37,
+    "failed": [
+     "tests/test_commands.py",
+     "tests/test_info_dict.py",
+     "tests/test_options.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 25,
+    "status": "fail",
+    "seconds": 3.82,
+    "failed": [
+     "tests/test_commands.py",
+     "tests/test_info_dict.py",
+     "tests/test_normalization.py",
+     "tests/test_options.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 0.84,
+    "failed": [
+     "tests/test_commands.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/click/core.py",
+   "kind": "return",
+   "symbol": "get_help_spec",
+   "line": 2965,
+   "full": {
+    "status": "pass",
+    "seconds": 4.4,
+    "failed": [],
+    "rc": 0
+   }
+  },
+  {
+   "file": "src/click/core.py",
+   "kind": "boolop",
+   "symbol": "_handle_parse_result",
+   "line": 3386,
+   "full": {
+    "status": "pass",
+    "seconds": 4.47,
+    "failed": [],
+    "rc": 0
+   }
+  },
+  {
+   "file": "src/click/termui.py",
+   "kind": "bool",
+   "symbol": "prompt",
+   "line": 164,
+   "full": {
+    "status": "pass",
+    "seconds": 4.45,
+    "failed": [],
+    "rc": 0
+   }
+  },
+  {
+   "file": "src/click/shell_completion.py",
+   "kind": "return",
+   "symbol": "_resolve_incomplete",
+   "line": 785,
+   "full": {
+    "status": "fail",
+    "seconds": 4.42,
+    "failed": [
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 43,
+    "status": "fail",
+    "seconds": 4.55,
+    "failed": [
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 2,
+    "status": "fail",
+    "seconds": 0.28,
+    "failed": [
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 25,
+    "status": "fail",
+    "seconds": 3.42,
+    "failed": [
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 0.73,
+    "failed": [
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/click/shell_completion.py",
+   "kind": "return",
+   "symbol": "get_completion_args",
+   "line": 441,
+   "full": {
+    "status": "fail",
+    "seconds": 4.58,
+    "failed": [
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 43,
+    "status": "fail",
+    "seconds": 4.51,
+    "failed": [
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 2,
+    "status": "fail",
+    "seconds": 0.27,
+    "failed": [
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 25,
+    "status": "fail",
+    "seconds": 3.85,
+    "failed": [
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 0.75,
+    "failed": [
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/click/_termui_impl.py",
+   "kind": "compare",
+   "symbol": "_pager_contextmanager",
+   "line": 482,
+   "full": {
+    "status": "fail",
+    "seconds": 4.0,
+    "failed": [
+     "tests/test_termui.py",
+     "tests/test_utils/test_echo_via_pager.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 43,
+    "status": "fail",
+    "seconds": 4.13,
+    "failed": [
+     "tests/test_termui.py",
+     "tests/test_utils/test_echo_via_pager.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 1,
+    "status": "fail",
+    "seconds": 0.52,
+    "failed": [
+     "tests/test_termui.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 25,
+    "status": "fail",
+    "seconds": 3.67,
+    "failed": [
+     "tests/test_termui.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 0.96,
+    "failed": [
+     "tests/test_termui.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/click/core.py",
+   "kind": "compare",
+   "symbol": "__init__",
+   "line": 458,
+   "full": {
+    "status": "fail",
+    "seconds": 4.5,
+    "failed": [
+     "tests/test_chain.py",
+     "tests/test_commands.py",
+     "tests/test_info_dict.py",
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 43,
+    "status": "fail",
+    "seconds": 4.32,
+    "failed": [
+     "tests/test_chain.py",
+     "tests/test_commands.py",
+     "tests/test_info_dict.py",
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 8,
+    "status": "fail",
+    "seconds": 1.46,
+    "failed": [
+     "tests/test_commands.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 25,
+    "status": "fail",
+    "seconds": 3.62,
+    "failed": [
+     "tests/test_chain.py",
+     "tests/test_commands.py",
+     "tests/test_info_dict.py",
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.59,
+    "failed": [
+     "tests/test_commands.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/click/core.py",
+   "kind": "boolop",
+   "symbol": "process_value",
+   "line": 3186,
+   "full": {
+    "status": "fail",
+    "seconds": 4.42,
+    "failed": [
+     "tests/test_arguments.py",
+     "tests/test_options.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 43,
+    "status": "fail",
+    "seconds": 4.56,
+    "failed": [
+     "tests/test_arguments.py",
+     "tests/test_options.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 3,
+    "status": "fail",
+    "seconds": 1.2,
+    "failed": [
+     "tests/test_arguments.py",
+     "tests/test_options.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 25,
+    "status": "fail",
+    "seconds": 3.2,
+    "failed": [
+     "tests/test_arguments.py",
+     "tests/test_options.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.28,
+    "failed": [
+     "tests/test_arguments.py",
+     "tests/test_options.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/click/core.py",
+   "kind": "compare",
+   "symbol": "_validate",
+   "line": 3754,
+   "full": {
+    "status": "pass",
+    "seconds": 4.45,
+    "failed": [],
+    "rc": 0
+   }
+  },
+  {
+   "file": "src/click/core.py",
+   "kind": "binop",
+   "symbol": "format_commands",
+   "line": 2418,
+   "full": {
+    "status": "fail",
+    "seconds": 4.56,
+    "failed": [
+     "tests/test_commands.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 43,
+    "status": "fail",
+    "seconds": 4.42,
+    "failed": [
+     "tests/test_commands.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 4,
+    "status": "pass",
+    "seconds": 0.4,
+    "failed": [],
+    "rc": 0
+   },
+   "top25": {
+    "n": 25,
+    "status": "fail",
+    "seconds": 3.64,
+    "failed": [
+     "tests/test_commands.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 0.91,
+    "failed": [
+     "tests/test_commands.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/click/core.py",
+   "kind": "compare",
+   "symbol": "_default_map_has",
+   "line": 785,
+   "full": {
+    "status": "fail",
+    "seconds": 4.96,
+    "failed": [
+     "tests/test_abort_interrupt.py",
+     "tests/test_arguments.py",
+     "tests/test_basic.py",
+     "tests/test_chain.py",
+     "tests/test_command_decorators.py",
+     "tests/test_commands.py",
+     "tests/test_context.py",
+     "tests/test_custom_classes.py",
+     "tests/test_defaults.py",
+     "tests/test_deprecations.py",
+     "tests/test_formatting.py",
+     "tests/test_normalization.py",
+     "tests/test_options.py",
+     "tests/test_parser.py",
+     "tests/test_shell_completion.py",
+     "tests/test_stream_lifecycle.py",
+     "tests/test_termui.py",
+     "tests/test_testing.py",
+     "tests/test_types/test_Path.py",
+     "tests/test_utils/test_confirm.py",
+     "tests/test_utils/test_echo.py",
+     "tests/test_utils/test_open_file.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 43,
+    "status": "fail",
+    "seconds": 4.85,
+    "failed": [
+     "tests/test_abort_interrupt.py",
+     "tests/test_arguments.py",
+     "tests/test_basic.py",
+     "tests/test_chain.py",
+     "tests/test_command_decorators.py",
+     "tests/test_commands.py",
+     "tests/test_context.py",
+     "tests/test_custom_classes.py",
+     "tests/test_defaults.py",
+     "tests/test_deprecations.py",
+     "tests/test_formatting.py",
+     "tests/test_normalization.py",
+     "tests/test_options.py",
+     "tests/test_parser.py",
+     "tests/test_shell_completion.py",
+     "tests/test_stream_lifecycle.py",
+     "tests/test_termui.py",
+     "tests/test_testing.py",
+     "tests/test_types/test_Path.py",
+     "tests/test_utils/test_confirm.py",
+     "tests/test_utils/test_echo.py",
+     "tests/test_utils/test_open_file.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 4,
+    "status": "fail",
+    "seconds": 0.35,
+    "failed": [
+     "tests/test_context.py",
+     "tests/test_defaults.py",
+     "tests/test_deprecations.py",
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 25,
+    "status": "fail",
+    "seconds": 4.35,
+    "failed": [
+     "tests/test_abort_interrupt.py",
+     "tests/test_arguments.py",
+     "tests/test_basic.py",
+     "tests/test_chain.py",
+     "tests/test_command_decorators.py",
+     "tests/test_commands.py",
+     "tests/test_context.py",
+     "tests/test_custom_classes.py",
+     "tests/test_defaults.py",
+     "tests/test_deprecations.py",
+     "tests/test_formatting.py",
+     "tests/test_normalization.py",
+     "tests/test_options.py",
+     "tests/test_parser.py",
+     "tests/test_shell_completion.py",
+     "tests/test_stream_lifecycle.py",
+     "tests/test_termui.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 0.9,
+    "failed": [
+     "tests/test_abort_interrupt.py",
+     "tests/test_arguments.py",
+     "tests/test_basic.py",
+     "tests/test_chain.py",
+     "tests/test_command_decorators.py",
+     "tests/test_commands.py",
+     "tests/test_context.py",
+     "tests/test_defaults.py",
+     "tests/test_deprecations.py",
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/click/_compat.py",
+   "kind": "compare",
+   "symbol": "open_stream",
+   "line": 439,
+   "full": {
+    "status": "pass",
+    "seconds": 4.39,
+    "failed": [],
+    "rc": 0
+   }
+  },
+  {
+   "file": "src/click/utils.py",
+   "kind": "return",
+   "symbol": "make_str",
+   "line": 53,
+   "full": {
+    "status": "pass",
+    "seconds": 4.25,
+    "failed": [],
+    "rc": 0
+   }
+  },
+  {
+   "file": "src/click/core.py",
+   "kind": "boolop",
+   "symbol": "_build_opt_tables",
+   "line": 1473,
+   "full": {
+    "status": "pass",
+    "seconds": 4.71,
+    "failed": [],
+    "rc": 0
+   }
+  },
+  {
+   "file": "src/click/decorators.py",
+   "kind": "compare",
+   "symbol": "new_func",
+   "line": 82,
+   "full": {
+    "status": "fail",
+    "seconds": 4.33,
+    "failed": [
+     "tests/test_context.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 43,
+    "status": "fail",
+    "seconds": 4.77,
+    "failed": [
+     "tests/test_context.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 1,
+    "status": "fail",
+    "seconds": 0.22,
+    "failed": [
+     "tests/test_context.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 25,
+    "status": "fail",
+    "seconds": 3.69,
+    "failed": [
+     "tests/test_context.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 0.85,
+    "failed": [
+     "tests/test_context.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/click/core.py",
+   "kind": "boolop",
+   "symbol": "decorator",
+   "line": 2369,
+   "full": {
+    "status": "fail",
+    "seconds": 4.61,
+    "failed": [
+     "tests/test_chain.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 43,
+    "status": "fail",
+    "seconds": 4.6,
+    "failed": [
+     "tests/test_chain.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 3,
+    "status": "pass",
+    "seconds": 1.17,
+    "failed": [],
+    "rc": 0
+   },
+   "top25": {
+    "n": 25,
+    "status": "fail",
+    "seconds": 3.44,
+    "failed": [
+     "tests/test_chain.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.41,
+    "failed": [
+     "tests/test_chain.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/click/shell_completion.py",
+   "kind": "return",
+   "symbol": "source",
+   "line": 344,
+   "full": {
+    "status": "fail",
+    "seconds": 4.74,
+    "failed": [
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 43,
+    "status": "fail",
+    "seconds": 4.56,
+    "failed": [
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 8,
+    "status": "fail",
+    "seconds": 1.57,
+    "failed": [
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 25,
+    "status": "fail",
+    "seconds": 3.73,
+    "failed": [
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.79,
+    "failed": [
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/click/_compat.py",
+   "kind": "return",
+   "symbol": "__repr__",
+   "line": 488,
+   "full": {
+    "status": "pass",
+    "seconds": 4.6,
+    "failed": [],
+    "rc": 0
+   }
+  },
+  {
+   "file": "src/click/_winconsole.py",
+   "kind": "return",
+   "symbol": "_get_text_stdout",
+   "line": 239,
+   "full": {
+    "status": "pass",
+    "seconds": 4.58,
+    "failed": [],
+    "rc": 0
+   }
+  },
+  {
+   "file": "src/click/core.py",
+   "kind": "bool",
+   "symbol": "__init__",
+   "line": 3555,
+   "full": {
+    "status": "fail",
+    "seconds": 5.04,
+    "failed": [
+     "tests/test_arguments.py",
+     "tests/test_basic.py",
+     "tests/test_chain.py",
+     "tests/test_commands.py",
+     "tests/test_context.py",
+     "tests/test_custom_classes.py",
+     "tests/test_defaults.py",
+     "tests/test_deprecations.py",
+     "tests/test_info_dict.py",
+     "tests/test_normalization.py",
+     "tests/test_options.py",
+     "tests/test_shell_completion.py",
+     "tests/test_stream_lifecycle.py",
+     "tests/test_termui.py",
+     "tests/test_testing.py",
+     "tests/test_utils/test_confirm.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 43,
+    "status": "fail",
+    "seconds": 5.05,
+    "failed": [
+     "tests/test_arguments.py",
+     "tests/test_basic.py",
+     "tests/test_chain.py",
+     "tests/test_commands.py",
+     "tests/test_context.py",
+     "tests/test_custom_classes.py",
+     "tests/test_defaults.py",
+     "tests/test_deprecations.py",
+     "tests/test_info_dict.py",
+     "tests/test_normalization.py",
+     "tests/test_options.py",
+     "tests/test_shell_completion.py",
+     "tests/test_stream_lifecycle.py",
+     "tests/test_termui.py",
+     "tests/test_testing.py",
+     "tests/test_utils/test_confirm.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 8,
+    "status": "fail",
+    "seconds": 2.02,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_commands.py",
+     "tests/test_context.py",
+     "tests/test_options.py",
+     "tests/test_termui.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 25,
+    "status": "fail",
+    "seconds": 4.14,
+    "failed": [
+     "tests/test_arguments.py",
+     "tests/test_basic.py",
+     "tests/test_chain.py",
+     "tests/test_commands.py",
+     "tests/test_context.py",
+     "tests/test_custom_classes.py",
+     "tests/test_defaults.py",
+     "tests/test_deprecations.py",
+     "tests/test_info_dict.py",
+     "tests/test_normalization.py",
+     "tests/test_options.py",
+     "tests/test_shell_completion.py",
+     "tests/test_stream_lifecycle.py",
+     "tests/test_termui.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 2.01,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_commands.py",
+     "tests/test_context.py",
+     "tests/test_defaults.py",
+     "tests/test_deprecations.py",
+     "tests/test_options.py",
+     "tests/test_termui.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/click/core.py",
+   "kind": "bool",
+   "symbol": "__init__",
+   "line": 2794,
+   "full": {
+    "status": "fail",
+    "seconds": 4.81,
+    "failed": [
+     "tests/test_arguments.py",
+     "tests/test_basic.py",
+     "tests/test_chain.py",
+     "tests/test_command_decorators.py",
+     "tests/test_commands.py",
+     "tests/test_context.py",
+     "tests/test_custom_classes.py",
+     "tests/test_defaults.py",
+     "tests/test_deprecations.py",
+     "tests/test_normalization.py",
+     "tests/test_options.py",
+     "tests/test_stream_lifecycle.py",
+     "tests/test_termui.py",
+     "tests/test_testing.py",
+     "tests/test_types/test_Path.py",
+     "tests/test_utils/test_open_file.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 43,
+    "status": "fail",
+    "seconds": 4.82,
+    "failed": [
+     "tests/test_arguments.py",
+     "tests/test_basic.py",
+     "tests/test_chain.py",
+     "tests/test_command_decorators.py",
+     "tests/test_commands.py",
+     "tests/test_context.py",
+     "tests/test_custom_classes.py",
+     "tests/test_defaults.py",
+     "tests/test_deprecations.py",
+     "tests/test_normalization.py",
+     "tests/test_options.py",
+     "tests/test_stream_lifecycle.py",
+     "tests/test_termui.py",
+     "tests/test_testing.py",
+     "tests/test_types/test_Path.py",
+     "tests/test_utils/test_open_file.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 8,
+    "status": "fail",
+    "seconds": 1.98,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_commands.py",
+     "tests/test_context.py",
+     "tests/test_options.py",
+     "tests/test_termui.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 25,
+    "status": "fail",
+    "seconds": 4.19,
+    "failed": [
+     "tests/test_arguments.py",
+     "tests/test_basic.py",
+     "tests/test_chain.py",
+     "tests/test_command_decorators.py",
+     "tests/test_commands.py",
+     "tests/test_context.py",
+     "tests/test_custom_classes.py",
+     "tests/test_defaults.py",
+     "tests/test_deprecations.py",
+     "tests/test_normalization.py",
+     "tests/test_options.py",
+     "tests/test_stream_lifecycle.py",
+     "tests/test_termui.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.96,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_commands.py",
+     "tests/test_context.py",
+     "tests/test_defaults.py",
+     "tests/test_deprecations.py",
+     "tests/test_options.py",
+     "tests/test_termui.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/click/core.py",
+   "kind": "bool",
+   "symbol": "__init__",
+   "line": 3550,
+   "full": {
+    "status": "fail",
+    "seconds": 4.77,
+    "failed": [
+     "tests/test_options.py",
+     "tests/test_stream_lifecycle.py",
+     "tests/test_termui.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 43,
+    "status": "fail",
+    "seconds": 4.72,
+    "failed": [
+     "tests/test_options.py",
+     "tests/test_stream_lifecycle.py",
+     "tests/test_termui.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 8,
+    "status": "fail",
+    "seconds": 1.79,
+    "failed": [
+     "tests/test_options.py",
+     "tests/test_termui.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 25,
+    "status": "fail",
+    "seconds": 4.0,
+    "failed": [
+     "tests/test_options.py",
+     "tests/test_stream_lifecycle.py",
+     "tests/test_termui.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.56,
+    "failed": [
+     "tests/test_options.py",
+     "tests/test_termui.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/click/shell_completion.py",
+   "kind": "return",
+   "symbol": "shell_complete",
+   "line": 49,
+   "full": {
+    "status": "fail",
+    "seconds": 4.67,
+    "failed": [
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 43,
+    "status": "fail",
+    "seconds": 4.68,
+    "failed": [
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 1,
+    "status": "fail",
+    "seconds": 0.26,
+    "failed": [
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 25,
+    "status": "fail",
+    "seconds": 3.78,
+    "failed": [
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 0.96,
+    "failed": [
+     "tests/test_shell_completion.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/click/core.py",
+   "kind": "return",
+   "symbol": "prompt_for_value",
+   "line": 4088,
+   "full": {
+    "status": "fail",
+    "seconds": 4.51,
+    "failed": [
+     "tests/test_abort_interrupt.py",
+     "tests/test_options.py",
+     "tests/test_stream_lifecycle.py",
+     "tests/test_termui.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 43,
+    "status": "fail",
+    "seconds": 4.87,
+    "failed": [
+     "tests/test_abort_interrupt.py",
+     "tests/test_options.py",
+     "tests/test_stream_lifecycle.py",
+     "tests/test_termui.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 4,
+    "status": "pass",
+    "seconds": 0.39,
+    "failed": [],
+    "rc": 0
+   },
+   "top25": {
+    "n": 25,
+    "status": "fail",
+    "seconds": 4.06,
+    "failed": [
+     "tests/test_abort_interrupt.py",
+     "tests/test_options.py",
+     "tests/test_stream_lifecycle.py",
+     "tests/test_termui.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 0.93,
+    "failed": [
+     "tests/test_abort_interrupt.py"
+    ],
+    "rc": 1
+   }
+  }
+ ],
+ "baseline": {
+  "status": "pass",
+  "seconds": 4.41,
+  "failed": [],
+  "rc": 0
+ }
+}
