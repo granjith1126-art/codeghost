@@ -568,3 +568,11 @@ def test_yield_after_raise_is_not_unreachable_and_tests_may_divide_by_zero_and_d
     assert not [e for e in detect_file_errors("tests/test_a.py", b"def test():\n    1 / 0\n")[2] if e.rule_id == "LITERAL_ZERO_DIVISION"]
     assert [e for e in detect_file_errors("a.py", b"def f():\n    return 1 / 0\n")[2] if e.rule_id == "LITERAL_ZERO_DIVISION"]
     assert classify_file_type("tools/testing/Dockerfile.dockerignore") != "dockerfile" and classify_file_type("Dockerfile.dev") == "dockerfile"
+
+
+def test_secret_fix_puts_import_os_after_shebang_docstring_and_future_import(tmp_path):
+    from backend.healing.findings_fix import _add_python_import
+    out = _add_python_import(['#!/usr/bin/env python3', '"""Doc', 'more"""', 'from __future__ import annotations', 'import sys', 'x = 1'])
+    assert out[:5] == ['#!/usr/bin/env python3', '"""Doc', 'more"""', 'from __future__ import annotations', 'import os']
+    assert _add_python_import(['#!/usr/bin/env python3', 'x = 1'])[:2] == ['#!/usr/bin/env python3', 'import os']
+    assert _add_python_import(['import os', 'x = 1']) == ['import os', 'x = 1']
