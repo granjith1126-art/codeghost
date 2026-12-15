@@ -117,3 +117,31 @@ def test_eval_of_code_literal_is_not_rewritten_to_json_parse(tmp_path):
     assert fixed(tmp_path, "a.js", code) == code
     data = "var x = eval('[1, 2, 3]');\n"
     assert "JSON.parse('[1, 2, 3]')" in fixed(tmp_path / "d", "a.js", data)
+
+
+# ---- unsafe YAML loading (found missing while measuring rules on real projects) ----
+def _yaml_fix(tmp_path, code):
+    from backend.healing.findings_fix import FindingsFixer
+    (tmp_path / "a.py").write_text(code)
+    res = FindingsFixer(None).fix(tmp_path)
+    return res.changed_files.get("a.py")
+
+
+@pytest.mark.parametrize("code,fixed", [
+    ("import yaml\ndef f(s):\n    return yaml.load(s)\n", "yaml.safe_load(s)"),
+    ("import yaml\nx = yaml.load(open('a'), Loader=yaml.Loader)\n", "yaml.safe_load(open('a'))"),
+    ("import yaml\nx = yaml.unsafe_load(s)\n", "yaml.safe_load(s)"),
+    ("import yaml\nx = list(yaml.load_all(s, Loader=yaml.FullLoader))\n", "yaml.safe_load_all(s)"),
+])
+def test_unsafe_yaml_load_is_found_and_fixed(tmp_path, code, fixed):
+    assert [e.rule_id for e in detect_file_errors("a.py", code.encode())[2]] == ["UNSAFE_DESERIALIZATION"]
+    assert fixed in _yaml_fix(tmp_path, code)
+
+
+@pytest.mark.parametrize("code", [
+    "import yaml\nx = yaml.safe_load(s)\n",
+    "import yaml\nx = yaml.load(s, Loader=yaml.SafeLoader)\n",
+    "import yaml\nx = yaml.load(s, yaml.CSafeLoader)\n",
+])
+def test_safe_yaml_is_left_alone(code):
+    assert detect_file_errors("a.py", code.encode())[2] == []

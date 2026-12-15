@@ -523,6 +523,16 @@ def _check_python(rel_path: str, text: str, lines: List[str], errors: List[FileE
                         _line_snippet(lines, node.lineno),
                     )
                 )
+            elif call_name in ("yaml.load", "yaml.unsafe_load", "yaml.load_all", "yaml.unsafe_load_all") and not any(
+                    "Safe" in (ast.unparse(v) if v is not None else "")
+                    for v in [kw.value for kw in node.keywords if kw.arg == "Loader"] + list(node.args[1:2])):
+                errors.append(
+                    FileErrorRecord(
+                        rel_path, "python", node.lineno, node.col_offset + 1, "warning", "security", "UNSAFE_DESERIALIZATION",
+                        f"'{call_name}()' without SafeLoader can build arbitrary Python objects from untrusted YAML (CWE-502); use yaml.safe_load.",
+                        _line_snippet(lines, node.lineno),
+                    )
+                )
             elif call_name.startswith("subprocess.") and any(
                 kw.arg == "shell" and isinstance(kw.value, ast.Constant) and kw.value.value is True
                 for kw in node.keywords

@@ -120,7 +120,27 @@ def _fix_py_await(lines, i, f, ft) -> Edit:
     return _replace(lines, i, line[:col] + "await " + line[col:])
 
 
+def _fix_yaml_load(lines, i, f, ft) -> Edit:
+    """yaml.load(x) / yaml.load(x, Loader=yaml.Loader) / yaml.unsafe_load(x) -> yaml.safe_load(x). Other lines (pickle) are left to the model."""
+    line = lines[i]
+    m = re.search(r"\byaml\.(load|unsafe_load|load_all|unsafe_load_all)\s*\(", line)
+    if not m:
+        return None
+    close = match_paren(line, m.end() - 1)
+    if close < 0:
+        return None
+    args = [a.strip() for a in split_args(line[m.end():close])]
+    args = [a for a in args if not re.match(r"Loader\s*=", a)]
+    if len(args) > 1 and not re.match(r"\w+\s*=", args[1]):
+        args = args[:1]                                     # a positional Loader
+    if len(args) != 1 or not args[0]:
+        return None
+    name = "safe_load_all" if m.group(1).endswith("_all") else "safe_load"
+    return _replace(lines, i, line[:m.start()] + f"yaml.{name}({args[0]})" + line[close + 1:])
+
+
 RULES: Dict[str, Callable] = {
+    "UNSAFE_DESERIALIZATION": _fix_yaml_load,
     "PHP_XSS": _fix_php_xss,
     "PHP_UNSERIALIZE": _fix_php_unserialize,
     "PHP_WEAK_RANDOM": _fix_php_random,
