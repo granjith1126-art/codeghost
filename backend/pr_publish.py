@@ -150,16 +150,22 @@ def publish_pull_request(run: FixRun, token: Optional[str], branch: str = "codeg
         except subprocess.CalledProcessError as exc:
             raise PublishError((exc.stderr or str(exc)).strip()[-300:])
 
+    lookup = f"/repos/{owner}/{name}/pulls?state=open&head={head_ref if ':' in head_ref else owner + ':' + head_ref}"
+    try:                                       # a re-run only updated the branch of a pull request that is already open
+        found = api("GET", lookup, token)
+    except PublishError:
+        found = []
+    if isinstance(found, list) and found:
+        log("An open pull request for this branch already exists; its branch was updated")
+        return found[0]["html_url"]
     try:
         pr = api("POST", f"/repos/{owner}/{name}/pulls", token, {
             "title": "CodeGhost: fix detected errors", "head": head_ref, "base": base_branch,
             "body": pull_request_body(run), "maintainer_can_modify": True,
         })
     except PublishError as exc:
-        if "422" in str(exc) and "already exists" in str(exc).lower():          # a re-run updated the branch of an open pull request
-            found = api("GET", f"/repos/{owner}/{name}/pulls?state=open&head={head_ref if ':' in head_ref else owner + ':' + head_ref}", token)
-            if isinstance(found, list) and found:
-                log("An open pull request for this branch already exists; its branch was updated")
-                return found[0]["html_url"]
+        if "not permitted to create or approve pull requests" in str(exc):
+            raise PublishError(str(exc) + "  The branch " + branch + " was pushed. Turn on Settings > Actions > General > Workflow permissions > "
+                               "\"Allow GitHub Actions to create and approve pull requests\", or pass a personal access token as the action's token input.")
         raise
     return pr["html_url"]
