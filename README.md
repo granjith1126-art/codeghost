@@ -368,6 +368,27 @@ edges are reliable where the language names the file (relative imports, `#includ
 paths, Rust `mod`), function-to-function edges are a best effort and are marked `low` confidence when the only evidence is that
 the function name is unique in the repository. Nothing is executed. A real language server or compiler would be more exact.
 
+## Investigate, repair, review, verify (`investigate`)
+
+```bash
+python codeghost.py investigate <repo-or-link> --out agent-out [--no-model] [--max-cases 30]
+```
+
+For each finding the pipeline does five steps and writes the result to `agent-out/`:
+
+1. **Predict**: findings are ranked by severity x number of files that depend on the file (the code graph above).
+2. **Investigate**: for the top cases it records evidence: is the file reachable from an entry point (route, `main`, PHP page, CLI), do tests exist for it, when was it last changed, how exposed is it.
+3. **Repair**: the normal rule fixes, with the local model as fallback (`--no-model` for rules only).
+4. **Review**: a second pass over every proposed patch. It rejects a patch that adds a suppression comment, `eval`/`exec`, `verify=False`, `shell=True`, `chmod 777`, a hard-coded secret or a swallowed exception, or that deletes a function. It asks a human when the patch is large, far from the finding, drops a guard, or changes a signature.
+5. **Verify**: the combined patch is applied to a fresh copy, every changed file is syntax-checked (Python, JSON, YAML, XML, TOML, PHP, JS, Go, shell) and the repository is re-scanned for new findings.
+
+Outputs: `cases.json` (one entry per finding: status, evidence, advice), `agent-report.md`, `agent-approved.patch`. Nothing is applied to your
+repository, committed, pushed or turned into a pull request. Run `fix --ask` if you want to approve findings that need a decision one by one.
+
+What this is and is not: the "agents" are rules plus the optional local model, not separate AI models, and nothing here runs your tests
+(`--verify-tests` stays opt-in). On DVWA, pygoat and WebGoat the status counts equal the fixer's own summary (15/48/15, 76/37/15,
+66/15/48 fixed/manual/unfixed, rules only). The reviewer vetoed **none** of those patches, so its veto is only shown by unit tests, not by real data.
+
 ## Secrets: formats, entropy and git history
 
 - Known formats (AWS, GitHub, GitLab, Slack, Stripe, npm, PyPI, Hugging Face, JWT, webhooks, private keys, database URLs...)

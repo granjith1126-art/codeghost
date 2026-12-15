@@ -100,6 +100,18 @@ def build_parser() -> argparse.ArgumentParser:
     rev.add_argument("--json", action="store_true", help="print one JSON object to stdout")
     rev.add_argument("--quiet", action="store_true")
 
+    ag = sub.add_parser("investigate", help="Predict -> Investigate -> Repair -> Review -> Verify: case files with evidence, a reviewed patch, nothing applied or pushed")
+    ag.add_argument("target", help="GitHub link, owner/repo or folder")
+    ag.add_argument("--out", default="codeghost-agents", help="output folder (default codeghost-agents)")
+    ag.add_argument("--max-cases", type=int, default=30, help="how many top-ranked findings get a full case file (default 30)")
+    ag.add_argument("--no-model", action="store_true", help="rules only, do not load the local model")
+    ag.add_argument("--model-path", help="use this .gguf model file")
+    ag.add_argument("--candidates", type=int, default=3)
+    ag.add_argument("--token", help="GitHub token for private repositories (or set GITHUB_TOKEN)")
+    ag.add_argument("--ref", help="branch, tag or commit")
+    ag.add_argument("--json", action="store_true", help="print the case summary as JSON to stdout")
+    ag.add_argument("--quiet", action="store_true")
+
     gr = sub.add_parser("graph", help="code graph: what imports what, what calls what, blast radius of a file, import cycles, findings ranked by impact")
     gr.add_argument("target", help="GitHub link, owner/repo or folder")
     gr.add_argument("--out", help="write the whole graph as JSON to this file")
@@ -190,6 +202,36 @@ def cmd_fix(args: argparse.Namespace, scan_only: bool = False) -> int:
         left = run.findings_remaining if not scan_only else run.errors_before
         if left:
             return EXIT_PARTIAL
+    return 0
+
+
+def cmd_investigate(args: argparse.Namespace) -> int:
+    import json as _json
+    from backend.agents.orchestrator import STATUS_TEXT, run_agents
+    from backend.pipeline import PipelineError
+
+    if getattr(args, "model_path", None):
+        os.environ["CODEGHOST_MODEL_PATH"] = str(Path(args.model_path).resolve())
+
+    def log(msg: str) -> None:
+        if not args.quiet:
+            print(msg, file=sys.stderr, flush=True)
+
+    try:
+        res = run_agents(args.target, args.out, max_cases=args.max_cases, use_model=not args.no_model, token=args.token or os.environ.get("GITHUB_TOKEN"),
+                         ref=args.ref, candidates=args.candidates, log=log)
+    except PipelineError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    if args.json:
+        print(_json.dumps(res, indent=1))
+        return 0
+    print(f"{res['findings']} findings investigated in {res['seconds']} s")
+    for k, text in STATUS_TEXT.items():
+        print(f"  {res['by_status'][k]:>5}  {text}")
+    v = res["verification"]
+    print(f"patch applies to a fresh copy: {'yes' if v.get('applied') else 'NO'}; findings in changed files {v.get('findings_before', 0)} -> {v.get('findings_after', 0)}")
+    print(f"report: {Path(args.out) / 'agent-report.md'}\npatch for you to review and apply: {Path(args.out) / 'agent-approved.patch'}\nnothing was applied, pushed or opened as a pull request")
     return 0
 
 
@@ -400,6 +442,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         return cmd_fix(args)
     if args.command == "scan":
         return cmd_fix(args, scan_only=True)
+    if args.command == "investigate":
+        return cmd_investigate(args)
     if args.command == "graph":
         return cmd_graph(args)
     if args.command == "serve":

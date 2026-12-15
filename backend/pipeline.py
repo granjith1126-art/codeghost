@@ -67,9 +67,11 @@ class FixRun:
     tests_gate: Dict = field(default_factory=dict)              # result of --verify-tests
     fix_diffs: List[Dict] = field(default_factory=list, repr=False)   # [{file_path, line, rule_id, diff}] of accepted fixes
     fixes: List[Dict] = field(default_factory=list)              # every verified fix with its confidence and explanation
+    reviews: List[Dict] = field(default_factory=list, repr=False)     # reviewer verdicts (investigate command), in memory only
 
     def to_dict(self) -> Dict:
         d = asdict(self)
+        d.pop("reviews", None)
         d.pop("fix_diffs", None)                    # in-memory only: full diffs belong in the patch, not in summary.json
         return d
 
@@ -184,6 +186,7 @@ def run_fix(
     sandbox: str = "none",
     install_deps: bool = False,
     ask: Optional[Callable] = None,
+    reviewer: Optional[Callable] = None,
     log: Callable[[str], None] = lambda msg: None,
 ) -> FixRun:
     """Scan ``target`` (URL, ``owner/repo`` or folder) and fix what can be fixed.
@@ -298,8 +301,9 @@ def run_fix(
                     log(f"Fixing: {checked} attempted, {accepted} fixed")
 
             log("Fixing findings")
-            fixer = FindingsFixer(model, on_progress=progress, candidates=candidates)
+            fixer = FindingsFixer(model, on_progress=progress, candidates=candidates, reviewer=reviewer)
             fx = fixer.fix(base, todo)
+            run.reviews = fixer.review_log
             fixed_files = fx.changed_files
             if verify_tests and fixed_files:
                 from backend.healing.test_gate import gate_changes
