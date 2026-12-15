@@ -414,6 +414,24 @@ there imports one core module, so selection saves little. In the commits that al
 edited. That last number is a proxy (authors edit the tests they think matter), not a measure of failures the selection would have missed; no failure-detection rate has
 been measured. Test generation is not part of CodeGhost: `--untested` only tells you where tests are missing.
 
+## Exposure checks: Dockerfile, OpenAPI and missing authorization
+
+These look at how a service is exposed rather than at one dangerous call. They are heuristics that read the file in front of them, so each finding says what was or was
+not seen. A login check done by a gateway, a router-level dependency or a middleware registered in another file is invisible, and none of them has an automatic fix; each goes to
+the "needs your decision" list (`fix --ask`, or the web panel).
+
+| Where | What is reported |
+|---|---|
+| Dockerfile | final image runs as root, base image with no tag, `ADD` of a URL without a checksum, a literal secret in `ENV`/`ARG`, `.env`/keys/`.pem` copied in, `curl \| sh`, port 22 exposed (plus the earlier `:latest` and `chmod 777` checks) |
+| OpenAPI / Swagger (`.yaml`, `.json`) | no security scheme defined, write operations with no security or `security: []` (public-looking paths such as login are skipped), plain-`http` servers, API key in the query string, basic auth, OAuth implicit flow |
+| Python (Flask, FastAPI) | POST/PUT/PATCH/DELETE or admin-looking route with no auth decorator, dependency or user check (CWE-862); record looked up by an id from the URL with nothing tying it to the signed-in user (CWE-639) |
+| JavaScript/TypeScript (Express) | POST/PUT/PATCH/DELETE route with no auth middleware and a handler that never looks at the user |
+
+Checked on four deliberately vulnerable or real projects (counts of new findings, not accuracy): DVWA 7 (its OpenAPI file has write operations with no security requirement, and the
+container runs as root), pygoat 53 (27 routes with no auth check, mostly in lab apps that are *about* broken authentication, 25 Dockerfiles that run as root, 1 secret in an `ENV`), juice-shop 3, WebGoat 0.
+No false-positive rate has been measured. Not covered: scanning a built container image for vulnerable OS packages (that needs a registry and a vulnerability feed
+this tool does not download), Django URL-conf permissions, and Spring beyond the earlier rules. Dependency vulnerabilities and the CycloneDX SBOM already exist (see "Vulnerable dependencies" below).
+
 ## Secrets: formats, entropy and git history
 
 - Known formats (AWS, GitHub, GitLab, Slack, Stripe, npm, PyPI, Hugging Face, JWT, webhooks, private keys, database URLs...)

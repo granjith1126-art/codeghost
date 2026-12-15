@@ -489,3 +489,9 @@ from backend.healing import langfix_ext as _ext  # noqa: E402
 RULES.update(_ext.RULES)
 MANUAL |= _ext.MANUAL
 HINTS.update(_ext.HINTS)
+
+# rules added in backend/analysis/security_ext.py (Dockerfile, OpenAPI, missing authorization): all need a human decision
+from backend.analysis import security_ext as _sec  # noqa: E402
+
+MANUAL |= _sec.MANUAL
+HINTS.update(_sec.HINTS)

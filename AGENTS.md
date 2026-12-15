@@ -62,6 +62,7 @@ model that runs on this machine.
   - `python codeghost.py tests <repo> [--base REF | --files F...] [--untested] [--flaky]` lists the tests a change can affect, untested files and flaky-test patterns (reads files only). `--rerun N` EXECUTES the repository's tests N times, so ask the user first.
   - `python codeghost.py update-db` refreshes the offline vulnerability database.
   - Installed with pip, the same commands are `codeghost ...`; `codeghost-hook` is the pre-commit hook.
+- New rule families (Dockerfile, OpenAPI, missing authorization) are heuristics and always land in `manual_review`; tell the user what was and was not seen.
 - Exit codes: `0` finished, `1` failed (message on stderr), `2` bad arguments, `10` finished but findings remain (`--strict`).
 - Fixes by the small model can still be wrong. Always show the user the diff; do not claim the code is "verified correct",
   only that the specific findings no longer appear.
