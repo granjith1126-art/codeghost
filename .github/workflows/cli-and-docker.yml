@@ -103,7 +103,7 @@ jobs:
           mode: monitor
           path: ${{ runner.temp }}/sample
       - name: Add a new problem
-        run: printf 'import yaml\n\ndef cfg(s):\n    return yaml.load(s)\n' > "$RUNNER_TEMP/sample/new.py"
+        run: printf 'import yaml\nimport pickle\n\ndef cfg(s):\n    return yaml.load(s)\n\ndef raw(x):\n    return pickle.loads(x)\n' > "$RUNNER_TEMP/sample/new.py"
       - name: Monitor, second run (must see the first run's history and fail on the new finding)
         id: second
         continue-on-error: true
