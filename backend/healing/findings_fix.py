@@ -1020,8 +1020,8 @@ def _model_edit_statement(model, lines: List[str], i: int, f: dict, feedback: Li
         f"The flagged statement (lines {first}-{last}):\n```python\n" + "\n".join(stmt) + "\n```\n\n"
         + (f"How to fix it: {FIX_HINTS[f['rule_id']]}\n\n" if f["rule_id"] in FIX_HINTS else "")
         + "Reply with ONLY the replacement for the flagged statement, in one fenced code block. Do not repeat any other line. "
-        "Keep its indentation and keep the behaviour the same except for the flaw. If it needs a standard-library import, put the "
-        "`import` line first in the block."
+        "Keep its indentation and keep the behaviour the same except for the flaw. Do not add type annotations, rename anything or change "
+        "other lines. If it needs a standard-library import, put the `import` line first in the block."
     )
     if feedback:
         prompt += "\n\nEarlier attempts did not work:\n" + "\n".join(feedback[-2:])
@@ -1035,12 +1035,19 @@ def _model_edit_statement(model, lines: List[str], i: int, f: dict, feedback: Li
     block = m.group(1).rstrip("\n").split("\n")
     imports = [ln.strip() for ln in block if re.match(r"(?:import|from)\s+[\w.]+(?:\s+import\s+[\w., ]+|(?:\s+as\s+\w+)?)\s*$", ln.strip())]
     body = [ln for ln in block if ln.strip() not in imports]
+    if ctx and body and re.match(r"\s*(?:async\s+def|def|@)\s*", body[0]) and any(re.match(r"\s*(?:async\s+)?def\s+", ln) for ln in body[:3]):
+        whole = lines[:ctx[0] - 1] + body + lines[ctx[1]:]                 # the model returned the whole function: take it, the boundary check judges it
+        for imp in imports:
+            if imp not in [ln.strip() for ln in whole]:
+                whole = _insert_python_import(whole, imp)
+        return whole, None
     before, after = lines[:first - 1], lines[last:]
     k = max((n for n in range(min(6, len(before), len(body) - 1), 0, -1) if body[:n] == before[len(before) - n:]), default=0)
     body = body[k:]                                                      # the model echoed lines that precede the statement: drop the echo
     k = max((n for n in range(min(6, len(after), len(body) - 1), 0, -1) if body[len(body) - n:] == after[:n]), default=0)
     body = body[:len(body) - k] if k else body                          # ...or lines that follow it
     if not body or body == stmt or len(body) > 3 * len(stmt) + 4:
+        feedback.append("Your reply must contain only the replacement for the flagged statement, nothing else.")
         return None, "invalid_answer"
     new_lines = lines[:first - 1] + body + lines[last:]
     for imp in imports:
