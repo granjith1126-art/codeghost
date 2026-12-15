@@ -713,7 +713,7 @@ def _check_tree_sitter_code(
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "quality", "EMPTY_CATCH_BLOCK", "Empty catch block silently discards exception.", _line_snippet(lines, idx)))
             if re.search(r'==\s*"[^"]*"|"[^"]*"\s*==', line):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "runtime", "JAVA_STRING_IDENTITY_COMPARE", "String compared with '==' instead of '.equals()'.", _line_snippet(lines, idx)))
-            if ("Runtime.getRuntime().exec(" in line or "new ProcessBuilder(" in line) and not _JAVA_LITERAL_ARGS.search(line) \
+            if ("Runtime.getRuntime().exec(" in line or "new ProcessBuilder(" in line) and not _JAVA_LITERAL_ARGS.search(line) and not _JAVA_ARGV_FORM.search(line) \
                     and not guarded("JAVA_COMMAND_EXEC", idx):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_COMMAND_EXEC", "Direct OS command execution via Runtime.exec()/ProcessBuilder risks command injection (CWE-78).", _line_snippet(lines, idx)))
             if re.search(r"(?:^|[^/])/\s*0(?![.0-9xobA-Za-z_])", line):
@@ -1217,6 +1217,7 @@ def _java_annotations_above(lines: List[str], idx: int) -> str:
     return "\n".join(out)
 
 _JAVA_METHOD_SIG = re.compile(r"^\s*(?:public|private|protected)\b[^=;]*\(")
+_JAVA_ARGV_FORM = re.compile(r'new\s+ProcessBuilder\s*\(\s*"(?!(?:sh|bash|zsh|dash|cmd|cmd\.exe|powershell|pwsh)")[^"]+"\s*,')       # program + separate arguments: no shell parses the values
 _JAVA_LITERAL_ARGS = re.compile(r'(?:\.exec|new\s+ProcessBuilder)\s*\(\s*"[^"]*"(?:\s*,\s*"[^"]*")*\s*\)')
 _JAVA_GUARDS = {
     "JAVA_COMMAND_EXEC": re.compile(r"(?:allow|white|permit)\w*\s*\.contains\(", re.I),
@@ -1247,6 +1248,7 @@ CONTEXT_SENSITIVE_RULES = {
     "PY_ROUTE_NO_AUTH", "JS_ROUTE_NO_AUTH", "PY_IDOR_RISK", "GO_SERVER_NO_TIMEOUT", "DOCKER_RUN_AS_ROOT", "DOCKER_FROM_UNPINNED",
     "DOCKER_COPY_SECRETS", "DOCKER_PIPE_TO_SHELL", "OPENAPI_NO_AUTH_DEFINED", "OPENAPI_OPERATION_NO_AUTH", "OPENAPI_HTTP_SERVER",
     "OPENAPI_OAUTH_IMPLICIT", "OPENAPI_API_KEY_IN_QUERY", "OPENAPI_BASIC_AUTH",
+    "PY_WEAK_HASH", "PY_WEAK_RANDOM", "PY_TLS_VERIFY_OFF",
 }
 EXAMPLE_DIR_NAMES = {
     "docs_src", "doc_src", "docs", "doc", "examples", "example", "samples", "sample", "demo", "demos", "tutorial", "tutorials",
@@ -1300,6 +1302,8 @@ def detect_file_errors(
         langrules.check_django(rel_path, text, lines, _emit)
         if not _is_test_path(rel_path):
             langrules.check_python_sql(text, lines, _emit)
+            from backend.analysis import py_security
+            py_security.check_python_security(text, lines, _emit)
             from backend.analysis import langrules_ext
             langrules_ext.check_py_async(text, lines, _emit)
             from backend.analysis import security_ext
