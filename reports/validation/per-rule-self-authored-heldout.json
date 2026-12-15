@@ -1,0 +1,252 @@
+{
+ "per_class": {
+  "ci_injection": {
+   "TP": 1,
+   "recall": 1.0
+  },
+  "code_injection": {
+   "TP": 1,
+   "FN": 1,
+   "TN": 1,
+   "recall": 0.5,
+   "specificity": 1.0
+  },
+  "command_injection": {
+   "TP": 6,
+   "TN": 2,
+   "recall": 1.0,
+   "specificity": 1.0
+  },
+  "container_root": {
+   "TP": 2,
+   "TN": 1,
+   "recall": 1.0,
+   "specificity": 1.0
+  },
+  "debug_enabled": {
+   "TP": 1,
+   "recall": 1.0
+  },
+  "deserialization": {
+   "TP": 3,
+   "recall": 1.0
+  },
+  "iac_public_exposure": {
+   "TP": 1,
+   "recall": 1.0
+  },
+  "image_unpinned": {
+   "TP": 1,
+   "recall": 1.0
+  },
+  "path_traversal": {
+   "TP": 2,
+   "recall": 1.0
+  },
+  "sql_injection": {
+   "TP": 5,
+   "TN": 2,
+   "FN": 1,
+   "recall": 0.833,
+   "specificity": 1.0
+  },
+  "ssrf": {
+   "TP": 1,
+   "recall": 1.0
+  },
+  "tls_verification_off": {
+   "TP": 4,
+   "TN": 1,
+   "recall": 1.0,
+   "specificity": 1.0
+  },
+  "unsafe_memory": {
+   "TP": 1,
+   "FN": 1,
+   "TN": 1,
+   "recall": 0.5,
+   "specificity": 1.0
+  },
+  "weak_hash": {
+   "TP": 2,
+   "TN": 2,
+   "recall": 1.0,
+   "specificity": 1.0
+  },
+  "weak_random": {
+   "TP": 1,
+   "recall": 1.0
+  },
+  "xss": {
+   "FN": 1,
+   "TP": 2,
+   "recall": 0.667
+  },
+  "xxe": {
+   "TP": 1,
+   "recall": 1.0
+  }
+ },
+ "per_rule": {
+  "ci_injection:WORKFLOW_SCRIPT_INJECTION": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "code_injection:DANGEROUS_EVAL_EXEC": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "command_injection:GO_COMMAND_INJECTION": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "command_injection:JAVA_COMMAND_EXEC": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "command_injection:JS_COMMAND_INJECTION": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "command_injection:RUST_COMMAND_INJECTION": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "command_injection:SUBPROCESS_SHELL_TRUE": {
+   "tp": 2,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "container_root:DOCKER_RUN_AS_ROOT": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "container_root:K8S_RUNS_AS_ROOT": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "debug_enabled:CONFIG_DEBUG_MODE": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "deserialization:JAVA_INSECURE_DESERIALIZATION": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "deserialization:UNSAFE_DESERIALIZATION": {
+   "tp": 2,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "iac_public_exposure:TF_OPEN_TO_WORLD": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "image_unpinned:DOCKER_FROM_UNPINNED": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "path_traversal:PHP_FILE_INCLUSION": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "path_traversal:TAINT_PATH_TRAVERSAL": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "sql_injection:GO_SQL_INJECTION": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "sql_injection:JS_SQL_INJECTION": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "sql_injection:PHP_SQL_INJECTION": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "sql_injection:PY_SQL_FORMAT": {
+   "tp": 2,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "sql_injection:TAINT_SQL_INJECTION": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "ssrf:TAINT_SSRF": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "tls_verification_off:GO_INSECURE_TLS": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "tls_verification_off:JS_INSECURE_TLS": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "tls_verification_off:PY_TLS_VERIFY_OFF": {
+   "tp": 2,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "unsafe_memory:CPP_UNSAFE_FUNCTION": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "weak_hash:JS_WEAK_CRYPTO": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "weak_hash:PY_WEAK_HASH": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "weak_random:PY_WEAK_RANDOM": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "xss:JS_XSS_INNERHTML": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "xss:PHP_XSS": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "xxe:JAVA_XXE_INJECTION": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  }
+ }
+}

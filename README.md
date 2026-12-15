@@ -135,6 +135,8 @@ Per-category table: [`evaluation/results/owasp_benchmark.md`](evaluation/results
 
 **Fixing, same benchmark, rules only (no model):** 1,494 findings, **370 fixed and verified (25%)**: weak randomness 218/218, insecure cookies 36/36, weak hashes 113/153. Full table: [`evaluation/results/owasp_fix_rate.md`](evaluation/results/owasp_fix_rate.md). SQL, command and path injection and XSS have no fixer without the local model: a safe fix depends on what the author meant, so they are listed for review. The same applies to weak ciphers, LDAP/XPath injection and trust-boundary findings.
 
+**Independent check (Semgrep's labelled rule tests, never used while writing the rules):** 27.8% of the labelled positives CodeGhost has a rule class for were reported on the labelled line (55.7% anywhere in the right file), 13.2% of all labelled positives, with 89% specificity on the "must not report" lines. Report: [`reports/validation/external-benchmark.md`](reports/validation/external-benchmark.md). **Treat this, not the 100% above, as the realistic detection figure.**
+
 **Read these numbers with care**
 - BenchmarkJava is synthetic, and I wrote and tuned the analyzer while reading its code patterns. 100% / 0% is therefore a best case on a development set, not a prediction for your code. The OWASP project itself warns that tools can be tuned to it.
 - Real-code checks are only sanity checks, not measurements. Spring PetClinic: 0 Java findings. WebGoat (deliberately vulnerable): 79 Java findings, the 13 SQL-injection ones all in its SQL-injection lessons. The weak-randomness rule is the least precise: it needs sensitive-looking words in the file, which is a heuristic.
