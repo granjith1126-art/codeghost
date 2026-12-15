@@ -59,6 +59,41 @@ Ablation: process and history features together beat code-complexity features al
 - Python only; tests, docs and examples are excluded from scoring.
 - The self-healing loop is tested end to end with a scripted model. The fine-tuned model's numbers come from the Colab notebook and are not in this README yet.
 
+## Run it on any project
+
+CodeGhost is not tied to one repository. Give it any GitHub link, `owner/repo`, or a folder on your machine:
+
+```bash
+python codeghost.py scan  owner/repo                 # only list problems, change nothing
+python codeghost.py fix   owner/repo --out out       # fix and write the corrected repo to ./out
+python codeghost.py fix   C:\path\to\folder --out out
+```
+
+Private repository: set `GITHUB_TOKEN` or clone it first and pass the folder. Add `--no-model` for fast, rules-only fixes, or `--model-path models/<file>.gguf --candidates 3` to let a local model try the rest.
+
+**Which files are read.** CodeGhost opens every file in the repository, whatever the extension: source code, config, CI workflows, Dockerfiles, Terraform, Kubernetes, `.env`, lockfiles and dependency manifests. Text-based files are checked for errors. These are not analysed, only listed in the file inventory: binary files (images, fonts, audio and video, archives such as `.zip` and `.jar`, executables, `.class`, `.pdf`, Office files, databases, model files) and any file over 1.5 MB. Git internals and dependency or build folders (`.git`, `node_modules` and similar) are skipped. The depth of checking depends on the language: Python and Java get data-flow analysis and verified fixes, the other supported languages get rules, and a language without rules (PHP, for example) still gets the general checks for secrets, config and dependencies.
+
+## Test results on four other projects (rules only, no model)
+
+`codeghost fix <repo> --no-model` on the latest version of four public, deliberately vulnerable projects (shallow clones, December 2026). Times are from a 2-core machine with all four runs at the same time.
+
+| Project | Language | Files read | Findings | Fixed and verified | Needs a human | Not fixed | Time |
+|---|---|---:|---:|---:|---:|---:|---:|
+| [WebGoat](https://github.com/WebGoat/WebGoat) | Java | 1,652 | 129 | 66 | 15 | 48 | 114 s |
+| [OWASP Juice Shop](https://github.com/juice-shop/juice-shop) | TypeScript/JS | 1,500 | 156 | 33 | 49 | 74 | 54 s |
+| [pygoat](https://github.com/adeyosemanputra/pygoat) | Python/Django | 463 | 127 | 76 | 36 | 15 | 8 s |
+| [DVWA](https://github.com/digininja/DVWA) | PHP | 259 | 16 | 4 | 0 | 12 | 3 s |
+
+The most common findings were hard-coded credentials and JWT secrets, vulnerable dependencies (51 in pygoat), SQL injection in Java and JS, XSS through `innerHTML`, open-to-the-world Terraform rules, and TypeScript syntax errors.
+
+**What these numbers do not tell you**
+- They count findings, not correct findings. I did not check each one by hand. Many "secrets" in projects built to be vulnerable are fake test values, so treat the counts as what the tool reports, not as a precision measure.
+- "Fixed" means the finding is gone and no new one appeared (and Java still compiles). It does not prove the program still works, so read the diff, or use `--verify-tests`.
+- DVWA is PHP, which has no PHP-specific rules yet, so most of its real problems (such as SQL injection in PHP) are not found. The 16 findings are the general checks only.
+- No local model was used in these runs. The 3B and 1.5B models have not been compared yet. To compare them yourself, run the same command with `--model-path models/<3b-file>.gguf` and with the 1.5B file, and compare `findings_fixed` in each `summary.json`.
+
+Reproduce: `git clone --depth 1 <project>` then `python codeghost.py fix <folder> --out out --no-model`.
+
 ## Accuracy: OWASP BenchmarkJava (Java security rules, no model)
 
 The Java rules and the data-flow (taint) analyzer are scored on [OWASP BenchmarkJava](https://github.com/OWASP-Benchmark/BenchmarkJava): 2,740 servlet test cases (1,415 really vulnerable, 1,325 safe look-alikes) in 11 categories. A case counts as found only when CodeGhost reports a finding of that case's own category on that file. Score = true-positive rate minus false-positive rate (0 is guessing, 1 is perfect).
