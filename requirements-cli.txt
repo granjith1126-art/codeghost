@@ -15,3 +15,4 @@ pydantic>=2.10
 rich>=13.7
 # The local fix model is installed separately by `python codeghost.py setup` (llama-cpp-python + huggingface_hub)
 # so that a machine without a C++ compiler still gets the full rule-based scanner and fixer.
+tomli>=2.0; python_version < '3.11'
