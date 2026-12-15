@@ -131,10 +131,29 @@ _DIVISION = re.compile(r"(//|/|%)\s*([\w.]+(?:\([^()]*\))?)")
 
 
 def _keeps_division(old_line: str, new_text: str) -> bool:
-    """A guard must wrap the division, not remove it: a division by the same divisor has to still be in the file."""
+    """A guard must wrap the division, not remove it: a division by the same divisor has to still be in the file.
+
+    Compared on the syntax tree: the new text needs a division with the same operator whose divisor contains the old divisor, so
+    `a / len(x)` may become `a / (len(x) if x else 1)`. Falls back to a text comparison when a line cannot be parsed alone."""
     m = _DIVISION.search(old_line)
     if not m:
         return True
+    try:
+        old_tree = ast.parse(old_line.strip()) if not old_line.strip().endswith(":") else None
+        new_tree = ast.parse(new_text)
+    except (SyntaxError, ValueError):
+        old_tree = None
+        new_tree = None
+    if old_tree is not None and new_tree is not None:
+        ops = (ast.Div, ast.FloorDiv, ast.Mod)
+        old_divisors = [(type(n.op), ast.dump(n.right)) for n in ast.walk(old_tree) if isinstance(n, ast.BinOp) and isinstance(n.op, ops)]
+        if old_divisors:
+            for n in ast.walk(new_tree):
+                if isinstance(n, ast.BinOp) and isinstance(n.op, ops):
+                    inside = {ast.dump(x) for x in ast.walk(n.right)}
+                    if any(isinstance(n.op, kind) and dump in inside for kind, dump in old_divisors):
+                        return True
+            return False
     squash = lambda t: re.sub(r"\s+", "", t)
     return squash(m.group(1) + m.group(2)) in squash(new_text)
 
