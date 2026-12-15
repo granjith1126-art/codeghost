@@ -315,3 +315,28 @@ def test_a_refused_push_falls_back_to_a_fork_and_a_reader_is_sent_to_a_fork_at_o
         assert any(p.endswith("/forks") for _m, p, _b in calls), label
         assert calls[-1][2]["head"] == "me:codeghost/fixes", label
         assert "codeghost/fixes" in subprocess.run(["git", "-C", str(fork), "branch", "--list"], capture_output=True, text=True).stdout, label
+
+
+def test_the_repository_setting_error_names_the_setting_and_a_rerun_still_finds_the_open_pull_request(tmp_path):
+    from backend.pr_publish import PublishError, publish_pull_request
+    origin, run = _pr_setup(tmp_path)
+    refused = PublishError('GitHub API POST /repos/acme/proj/pulls -> 403: {"message":"GitHub Actions is not permitted to create or approve pull requests."}')
+
+    def api_factory(open_prs):
+        def api(method, path, token, body=None):
+            if method == "GET" and "/branches/" in path:
+                return {"commit": {"commit": {"message": "CodeGhost: fix detected errors"}}}
+            if method == "GET" and "/pulls" in path:
+                return open_prs
+            if method == "GET":
+                return {"default_branch": "main", "clone_url": str(origin), "permissions": {}}
+            raise refused
+        return api
+
+    try:
+        publish_pull_request(run, token="t", branch="codeghost/fixes", api=api_factory([]))
+        raise AssertionError("expected a PublishError")
+    except PublishError as exc:
+        assert "Allow GitHub Actions to create and approve pull requests" in str(exc) and "was pushed" in str(exc)
+    url = publish_pull_request(run, token="t", branch="codeghost/fixes", api=api_factory([{"html_url": "https://github.com/acme/proj/pull/9"}]))
+    assert url.endswith("/pull/9")
