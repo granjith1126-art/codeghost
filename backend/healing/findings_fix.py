@@ -786,8 +786,8 @@ MANUAL_RULES = {
     "JAVA_WEAK_CIPHER",              # a new cipher needs a new key, mode and IV: a design change, not an edit
     "JAVA_LDAP_INJECTION", "JAVA_XPATH_INJECTION", "JAVA_TRUST_BOUNDARY",   # need validation that only the author can specify
     "SECRET_PRIVATE_KEY",            # delete the file from history and rotate the key: not an edit
-    "UNREACHABLE_CODE",              # deleting dead code is a judgement (a `yield` after a `raise` makes a generator on purpose); 6 of 6 model patches were wrong
-    "LITERAL_ZERO_DIVISION",         # a literal `1 / 0` is nearly always a deliberate test of the error path; 4 of 4 model patches were wrong
+    "UNREACHABLE_CODE",              # deleting dead code is a judgement (a `yield` after a `raise` makes a generator on purpose); 7 of 7 model patches were wrong
+    "LITERAL_ZERO_DIVISION",         # a literal `1 / 0` is nearly always a deliberate test of the error path; 2 of 2 model patches were wrong
 
     # deployment/CI settings where a wrong guess is worse than a reported finding
     "GHA_PWN_REQUEST", "GHA_SCRIPT_INJECTION", "GHA_CURL_PIPE_SHELL",
