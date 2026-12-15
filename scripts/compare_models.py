@@ -41,6 +41,47 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 
+# ------------------------------------------------------------------------------------------------ resumable model calls
+class BudgetExceeded(BaseException):
+    """Raised (not an Exception subclass, so the fixer cannot swallow it) when the time budget for this invocation is used up."""
+
+
+class CachingModel:
+    """Wraps a model so every answer is stored on disk with the seconds it took.
+
+    A run that is stopped (by --budget-seconds, a crash, or a tool with a time limit) is resumed by running the same command again:
+    the fixer is deterministic, so it replays the stored answers instantly and continues with the first call it has not made yet.
+    Reported model time is the sum of the stored generation times, never the replay time.
+    """
+
+    def __init__(self, inner, cache_path: Path, deadline: Optional[float]) -> None:
+        self.inner, self.path, self.deadline = inner, cache_path, deadline
+        self.name = getattr(inner, "name", "local")
+        self.spent = 0.0                         # model-seconds of every answer returned so far (stored or fresh)
+        self.cache: Dict[str, Dict] = {}
+        if cache_path.exists():
+            for line in cache_path.read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    rec = json.loads(line)
+                    self.cache[rec["k"]] = rec
+
+    def generate(self, prompt: str, max_tokens: int = 768, temperature: float = 0.2) -> str:
+        import hashlib
+        key = hashlib.sha256(json.dumps([prompt, max_tokens, temperature]).encode()).hexdigest()
+        rec = self.cache.get(key)
+        if rec is None:
+            if self.deadline is not None and time.time() > self.deadline:
+                raise BudgetExceeded()
+            t = time.time()
+            out = self.inner.generate(prompt, max_tokens=max_tokens, temperature=temperature)
+            rec = {"k": key, "out": out, "s": time.time() - t}
+            self.cache[key] = rec
+            with open(self.path, "a", encoding="utf-8") as fh:
+                fh.write(json.dumps(rec) + "\n")
+        self.spent += rec["s"]
+        return rec["out"]
+
+
 # ------------------------------------------------------------------------------------------------ worker (one model, one process)
 def worker(args: argparse.Namespace) -> int:
     from backend.healing.findings_fix import FindingsFixer
@@ -58,21 +99,34 @@ def worker(args: argparse.Namespace) -> int:
             load_seconds = time.time() - t
         except Exception as exc:                      # a missing llama-cpp or file is a result, not a crash
             note = f"model could not be loaded: {exc}"
+    cached = None
+    if model is not None:
+        budget = getattr(args, "budget_seconds", 0)
+        deadline = time.time() + budget if budget else None
+        cached = CachingModel(model, Path(args.out).with_suffix(".calls.jsonl"), deadline)
+        model = cached
     fixer = FindingsFixer(model, candidates=args.candidates, max_findings=args.max_findings)
     original_try = fixer._try
 
     def timed(*a, **k):
         t = time.time()
+        before = cached.spent if cached else 0.0
         res = original_try(*a, **k)
-        res[0].__dict__["seconds"] = round(time.time() - t, 3)
+        # model runs: model-seconds (generation only); rules-only: wall time of the attempt
+        res[0].__dict__["seconds"] = round((cached.spent - before) if cached else (time.time() - t), 3)
         return res
 
     fixer._try = timed                                # measure each finding without touching the fixer's code
     started = time.time()
-    result = fixer.fix(Path(args.snapshot), findings)
+    try:
+        result = fixer.fix(Path(args.snapshot), findings)
+    except BudgetExceeded:
+        print(f"[{args.label}] time budget used; run the same command again to continue", file=sys.stderr)
+        return 75
     out = {
         "label": args.label, "model": getattr(model, "name", None), "model_file": args.model or None, "note": note,
-        "load_seconds": round(load_seconds, 1), "total_seconds": round(time.time() - started, 1),
+        "load_seconds": round(load_seconds, 1),
+        "total_seconds": round(cached.spent if cached else time.time() - started, 1),     # model runs: generation seconds only
         "findings_total": result.total, "findings_fixed": result.fixed, "files_changed": len(result.changed_files),
         "attempts": [{
             "file_path": a.file_path, "line": a.line, "rule_id": a.rule_id, "source": a.source, "outcome": a.outcome,
@@ -196,6 +250,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--max-findings", type=int, default=200, help="same cap for every run, so they see the same findings")
     ap.add_argument("--verify-tests", action="store_true", help="RUNS THE REPOSITORY'S TESTS to find fixes that break them")
     ap.add_argument("--timeout", type=int, default=3600, help="seconds allowed per model run")
+    ap.add_argument("--budget-seconds", type=int, default=0, help="stop starting new model calls after this many seconds per invocation and exit 75; "
+                    "run the same command again to resume (stored answers are replayed, not regenerated)")
     ap.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--snapshot", help=argparse.SUPPRESS)
     ap.add_argument("--findings", help=argparse.SUPPRESS)
@@ -213,14 +269,19 @@ def main(argv: Optional[List[str]] = None) -> int:
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     snap = out / "snapshot"
-    if snap.exists():
-        shutil.rmtree(snap)
-    sha = take_snapshot(a.target, snap, a.ref)
-
-    from backend.analysis.universal_scanner import scan_repository_all_files
-    scan = scan_repository_all_files(snap)
-    findings = [e.__dict__ for e in scan.errors if e.severity in ("error", "warning")]
-    (out / "findings.json").write_text(json.dumps(findings), encoding="utf-8")
+    meta_file = out / "snapshot.meta.json"
+    if snap.exists() and meta_file.exists():                      # resuming: the SAME snapshot and findings as the first invocation
+        sha = json.loads(meta_file.read_text())["snapshot"]
+        findings = json.loads((out / "findings.json").read_text(encoding="utf-8"))
+    else:
+        if snap.exists():
+            shutil.rmtree(snap)
+        sha = take_snapshot(a.target, snap, a.ref)
+        from backend.analysis.universal_scanner import scan_repository_all_files
+        scan = scan_repository_all_files(snap)
+        findings = [e.__dict__ for e in scan.errors if e.severity in ("error", "warning")]
+        (out / "findings.json").write_text(json.dumps(findings), encoding="utf-8")
+        meta_file.write_text(json.dumps({"snapshot": sha, "target": a.target}), encoding="utf-8")
     print(f"snapshot {sha}: {len(findings)} findings given to every run", file=sys.stderr)
 
     plan = [("rules-only", "")] + [(label_for(m), m) for m in a.models]
@@ -231,12 +292,23 @@ def main(argv: Optional[List[str]] = None) -> int:
     runs: List[Dict] = []
     for label, model in plan:
         res = out / f"{label}.run.json"
+        if res.exists():
+            print(f"{label}: finished earlier, reusing", file=sys.stderr)
+            runs.append(json.loads(res.read_text(encoding="utf-8")))
+            continue
         cmd = [sys.executable, str(Path(__file__).resolve()), "--worker", "--snapshot", str(snap), "--findings", str(out / "findings.json"),
-               "--label", label, "--model", model, "--out", str(res), "--candidates", str(a.candidates), "--max-findings", str(a.max_findings)]
+               "--label", label, "--model", model, "--out", str(res), "--candidates", str(a.candidates), "--max-findings", str(a.max_findings),
+               "--budget-seconds", str(a.budget_seconds)]
         print(f"running {label} ...", file=sys.stderr)
         try:
             subprocess.run(cmd, check=True, timeout=a.timeout)
-        except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+        except subprocess.CalledProcessError as exc:
+            if exc.returncode == 75:
+                print(f"{label} not finished yet: run the same command again to continue.", file=sys.stderr)
+                return 75
+            print(f"{label} failed: {exc}", file=sys.stderr)
+            return 1
+        except subprocess.TimeoutExpired as exc:
             print(f"{label} failed: {exc}", file=sys.stderr)
             return 1
         runs.append(json.loads(res.read_text(encoding="utf-8")))
