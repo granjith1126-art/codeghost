@@ -61,3 +61,7 @@ backend/data/risk_v2/
 
 # Built-in model weights (download with scripts/download_model.py)
 models/
+
+# Risk model v3 dataset and prediction caches (rebuilt by scripts/build_risk_dataset.py / run_risk_v3.py)
+backend/data/risk_v3/
+backend/data/risk_v3_preds/
