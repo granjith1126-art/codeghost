@@ -111,12 +111,21 @@ def check_django(rel_path: str, text: str, lines: List[str], emit: Emit) -> None
 
 
 def check_python_sql(text: str, lines: List[str], emit: Emit) -> None:
+    sql_vars: set = set()
     for idx, line in enumerate(lines, 1):
         if not _code(line):
             continue
-        m = re.search(r"\.(?:execute|executemany|raw|extra)\s*\(\s*(f[\"'][^\"']*\{|[\"'][^\"']*[\"']\s*(?:%\s*[\w(\[]|\.format\s*\(|\+\s*\w))", line)
+        m = re.search(r"\.(?:execute|executemany|raw|extra)\s*\(\s*(?:f(?:\"(?:[^\"\\]|\\.)*\{|'(?:[^'\\]|\\.)*\{)|(?:\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)*')\s*(?:%\s*[\w(\[]|\.format\s*\(|\+\s*\w))", line)
         if m and SQL_WORDS.search(line):
             emit("PY_SQL_FORMAT", "warning", "security", "SQL is built by formatting values into the string; use query parameters (CWE-89).", idx)
+            continue
+        built = re.match(r"\s*(\w+)\s*=\s*(?:f(?:\"(?:[^\"\\]|\\.)*\{|'(?:[^'\\]|\\.)*\{)|(?:\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)*')\s*(?:%\s*[\w(\[]|\.format\s*\(|\+\s*\w))", line)
+        if built and SQL_WORDS.search(line):
+            sql_vars.add(built.group(1))
+        elif sql_vars:
+            use = re.search(r"\.(?:execute|executemany)\s*\(\s*(\w+)\s*[,)]", line)
+            if use and use.group(1) in sql_vars:
+                emit("PY_SQL_FORMAT", "warning", "security", "SQL is built by formatting values into the string, then executed; use query parameters (CWE-89).", idx)
 
 
 # --------------------------------------------------------------------------------------------------------------------- Spring

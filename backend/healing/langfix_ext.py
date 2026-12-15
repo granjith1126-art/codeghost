@@ -162,10 +162,14 @@ MANUAL = {
     "C_COMMAND_INJECTION", "C_SIZEOF_POINTER", "C_UNCHECKED_ALLOC", "C_USE_AFTER_FREE", "C_DOUBLE_FREE",
     "RUST_STATIC_MUT", "RUST_UNINIT_MEMORY", "RUST_TRANSMUTE", "RUST_UNCHECKED_ACCESS", "RUST_COMMAND_INJECTION", "RUST_SQL_FORMAT",
     "TS_TYPE_CHECK_OFF", "TS_ANY_CAST", "TS_UNVALIDATED_JSON", "TS_NON_NULL_ASSERTION", "JS_DOCUMENT_WRITE",
-    "PY_TASK_NOT_KEPT", "SPRING_QUERY_CONCAT", "SPRING_NO_VALIDATION", "SPRING_ANY_HTTP_METHOD",
+    "PY_TASK_NOT_KEPT", "PY_WEAK_HASH", "PY_WEAK_RANDOM", "PY_TLS_VERIFY_OFF", "CONFIG_PERMISSIVE_CORS", "SPRING_QUERY_CONCAT", "SPRING_NO_VALIDATION", "SPRING_ANY_HTTP_METHOD",
 }
 
 HINTS = {
+    "PY_WEAK_HASH": "Use hashlib.sha256 for integrity checks; for passwords use bcrypt, argon2 or hashlib.scrypt with a salt (existing hashes need a re-hash when users next log in). If the hash is only a cache key, pass usedforsecurity=False.",
+    "PY_WEAK_RANDOM": "Use the secrets module: secrets.token_hex(16), secrets.token_urlsafe(), secrets.choice(alphabet).",
+    "PY_TLS_VERIFY_OFF": "Remove verify=False. If the server uses a private CA, pass verify='/path/to/ca.pem' (or set REQUESTS_CA_BUNDLE) instead of turning checking off.",
+    "CONFIG_PERMISSIVE_CORS": "List the origins that need access (origins=['https://app.example.com']); a wildcard with credentials is refused by browsers and risky without them.",
     "PHP_SQL_INJECTION": "Use a prepared statement: $stmt = $pdo->prepare('... WHERE id = ?'); $stmt->execute([$id]); (or mysqli bind_param). Never put variables in the SQL text.",
     "PHP_FILE_INCLUSION": "Do not include a path taken from a variable. Map a fixed list of allowed names to files: $pages = ['home' => 'home.php']; include $pages[$p] ?? 'home.php';",
     "PHP_EVAL": "Remove eval()/assert(string). Use a real function, a lookup table or a parser for the data you were evaluating.",

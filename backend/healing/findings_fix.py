@@ -441,6 +441,8 @@ def _fix_info_disclosure(lines: List[str], i: int, f: dict, file_type: str) -> E
 
 def _fix_debug_mode(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
     new = re.sub(r"(?i)^(\s*debug\s*=\s*)true", r"\1false", lines[i])
+    if new == lines[i] and file_type == "python":
+        new = re.sub(r"(\.run\s*\([^)]*\bdebug\s*=\s*)True\b", r"\1False", lines[i])          # app.run(..., debug=True)
     return lines[:i] + [new] + lines[i + 1:] if new != lines[i] else None
 
 
