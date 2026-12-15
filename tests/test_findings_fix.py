@@ -48,9 +48,10 @@ PY = 'import json\n\nTOKEN = "ghp_' + "a" * 36 + '"\n\n\ndef go():\n    return T
 
 def _repo(tmp_path: Path) -> Path:
     (tmp_path / "src").mkdir()
-    (tmp_path / "src" / "Svc.java").write_text(JAVA)
-    (tmp_path / "src" / "application.properties").write_text(PROPS)
-    (tmp_path / "tool.py").write_text(PY)
+    # bytes, so that Windows does not turn "\n" into "\r\n" while the test files are written (the fixer keeps a file's own line endings)
+    (tmp_path / "src" / "Svc.java").write_bytes(JAVA.encode("utf-8"))
+    (tmp_path / "src" / "application.properties").write_bytes(PROPS.encode("utf-8"))
+    (tmp_path / "tool.py").write_bytes(PY.encode("utf-8"))
     return tmp_path
 
 
@@ -80,7 +81,7 @@ def test_rules_fix_java_config_and_python_without_a_model(tmp_path):
 def test_original_repo_is_never_modified(tmp_path):
     repo = _repo(tmp_path)
     FindingsFixer(model=None).fix(repo)
-    assert (repo / "src" / "Svc.java").read_text() == JAVA
+    assert (repo / "src" / "Svc.java").read_bytes() == JAVA.encode("utf-8")
 
 
 def test_clean_repo_is_a_noop(tmp_path):
