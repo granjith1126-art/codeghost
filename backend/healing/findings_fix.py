@@ -1087,7 +1087,10 @@ def guidance_for(rule_id: str) -> str:
 class FindingsFixer:
     def __init__(self, model=None, max_model_tries: int = 2, max_findings: int = 200, compile_check: bool = True,
                  candidates: int = 3,
-                 on_progress: Optional[Callable[[int, int], None]] = None):
+                 on_progress: Optional[Callable[[int, int], None]] = None,
+                 reviewer: Optional[Callable] = None):
+        self.reviewer = reviewer                 # (rel, file_type, before, after, finding) -> object with .verdict, .reasons; may veto a verified fix
+        self.review_log: List[dict] = []
         self.on_progress = on_progress          # called with (attempts so far, patches accepted so far)
         self.compile_check = compile_check
         self._gate: Optional[JavaCompileGate] = None
@@ -1254,6 +1257,12 @@ class FindingsFixer:
             if after[f["rule_id"]] < counts[f["rule_id"]] and not worse:
                 if file_type == "java" and self._gate is not None and self._gate.introduces_errors(rel, text, new_text):
                     return "compile_error", None, _unified(rel, text, new_text)
+                if self.reviewer is not None:
+                    verdict = self.reviewer(rel, file_type, text, new_text, f)
+                    self.review_log.append({"file_path": rel, "line": f["line"], "rule_id": f["rule_id"], "verdict": verdict.verdict,
+                                            "reasons": list(verdict.reasons), "diff": _unified(rel, text, new_text)})
+                    if verdict.verdict != "approve":
+                        return "rejected", None, _unified(rel, text, new_text)
                 return "accepted", new_text, _unified(rel, text, new_text)
             return ("regression" if worse else "still_failing"), None, _unified(rel, text, new_text)
 
