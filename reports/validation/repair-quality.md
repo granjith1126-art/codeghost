@@ -26,7 +26,7 @@ model also had no way to know a test raised on purpose, because it only saw five
 |---|---|
 | Scanner fixes made during the previous milestone (yield after raise, literal zero division in tests, `.dockerignore`) | most of the "not a bug" findings |
 | **Abstention**: the model is not asked when the author marked the line intentional (`pragma: no cover`, `type: ignore[...]`, `noqa`, `nosec`, "intentional"), or the code is a test | "not a bug" findings the scanner still emits |
-| `UNREACHABLE_CODE` and `LITERAL_ZERO_DIVISION` are manual-review rules, never sent to the model | 10 of the 13 patches (6 + 4 in the sample) |
+| `UNREACHABLE_CODE` and `LITERAL_ZERO_DIVISION` are manual-review rules, never sent to the model | 9 of the 13 patches (7 + 2 in the sample) |
 | **Evidence**: the model sees the whole enclosing function (up to 60 lines) with the flagged statement set apart, plus the rule's recipe, and is told not to rename or remove anything | neighbouring-line deletions |
 | **Boundary**: a reply is spliced only over the flagged statement's own lines (a whole-function reply is accepted but judged by the boundary check); `stays_local` refuses edits elsewhere | unrelated changes |
 | **Independent review** (`patch_review.py`, deterministic, never sees the prompt): refuses a patch when a name the function reads is no longer defined, a function changes between plain/async/generator or loses parameters, a `raise`/`assert` disappears, a function is defined twice, or a new standard-library call does not fit its signature | regressions, API misuse, duplicates |
@@ -42,7 +42,7 @@ Rejection criteria are written out in the module docstring of `patch_review.py`,
 | Mechanism | Of the 12 wrong patches refused | Of the 1 correct patch refused |
 |---|---|---|
 | Abstention / rule now manual (model never asked) | 11 | 0 |
-| Boundary check (`stays_local`) | 11 | **1** (the correct 3B patch edits three lines; known false rejection) |
+| Boundary check (`stays_local`) | 10 | **1** (the correct 3B patch edits three lines; known false rejection) |
 | Independent reviewer alone | 6 (scope-name 4, lost-raise 3, function-kind 2, api-signature 1, duplicate-def 1; several fire together) | 0 |
 | Any mechanism | **12 of 12** | 1 of 1 |
 
