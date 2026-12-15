@@ -767,6 +767,8 @@ MANUAL_RULES = {
     "JAVA_WEAK_CIPHER",              # a new cipher needs a new key, mode and IV: a design change, not an edit
     "JAVA_LDAP_INJECTION", "JAVA_XPATH_INJECTION", "JAVA_TRUST_BOUNDARY",   # need validation that only the author can specify
     "SECRET_PRIVATE_KEY",            # delete the file from history and rotate the key: not an edit
+    "UNREACHABLE_CODE",              # deleting dead code is a judgement (a `yield` after a `raise` makes a generator on purpose); 6 of 6 model patches were wrong
+    "LITERAL_ZERO_DIVISION",         # a literal `1 / 0` is nearly always a deliberate test of the error path; 4 of 4 model patches were wrong
 
     # deployment/CI settings where a wrong guess is worse than a reported finding
     "GHA_PWN_REQUEST", "GHA_SCRIPT_INJECTION", "GHA_CURL_PIPE_SHELL",
@@ -777,6 +779,7 @@ MANUAL_RULES = {
 # fixed by a rule or not at all: the model would only guess (a version tag, a commit), so it is never asked
 RULE_ONLY = {"GHA_UNPINNED_ACTION"}
 from backend.healing import langfix as _langfix
+from backend.healing.patch_review import review_python_patch
 
 
 RULES: Dict[str, Callable[[List[str], int, dict, str], Edit]] = {
@@ -967,8 +970,108 @@ def stays_local(old_lines: List[str], new_lines: List[str], line: int, rule_id: 
     return True
 
 
-def _model_edit(model, lines: List[str], i: int, f: dict, file_type: str, feedback: List[str], attempt: int = 0) -> Tuple[Edit, Optional[str]]:
+_INTENT_MARKER = re.compile(r"pragma:\s*no\s*cover|type:\s*ignore\[|#\s*noqa|nosec|intentional|deliberate|on purpose|expected to (?:fail|raise)", re.I)
+
+
+def abstain_reason(rel: str, lines: List[str], i: int, f: dict) -> Optional[str]:
+    """Why the model is not even asked about this finding (None = it may be asked).
+
+    Found by reading 13 model patches: 11 of them were attempts to "fix" code that was not a bug, such as a test that raises on
+    purpose. A model cannot tell, and a patch that makes such a finding vanish is wrong by construction. So the model stays out when
+    the author marked the line as intentional, or when the code is a test, where wrong-looking code is often the point."""
+    near = "\n".join(lines[max(0, i - 1):i + 2])
+    if _INTENT_MARKER.search(near):
+        return "the author marked this code as intentional"
+    if _is_test_path(rel) and not f["rule_id"].startswith(("SECRET_", "DEPENDENCY_")):
+        return "test code is often wrong on purpose; a person should decide"
+    return None
+
+
+def _enclosing_lines(source: str, line: int, cap: int = 60) -> Optional[Tuple[int, int]]:
+    """(first, last) 1-based lines of the innermost function around ``line``, or None when it is longer than ``cap``."""
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError):
+        return None
+    best = None
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.lineno <= line <= node.end_lineno:
+            if best is None or node.end_lineno - node.lineno < best.end_lineno - best.lineno:
+                best = node
+    if best is None or best.end_lineno - best.lineno + 1 > cap:
+        return None
+    return best.lineno, best.end_lineno
+
+
+def _model_edit_statement(model, lines: List[str], i: int, f: dict, feedback: List[str], attempt: int) -> Tuple[Edit, Optional[str]]:
+    """Python: show the model the whole function and ask it to replace ONLY the flagged statement. The splice is limited to that
+    statement's own lines, so a patch cannot reach a neighbouring assignment by construction."""
+    span = _edit_span("\n".join(lines), f["line"], f["rule_id"])
+    if span is None:
+        return None, "invalid_answer"
+    first, last = span
+    stmt = lines[first - 1:last]
+    ctx = _enclosing_lines("\n".join(lines), f["line"])
+    context = "\n".join(lines[ctx[0] - 1:ctx[1]]) if ctx else "\n".join(lines[max(0, first - 6):last + 5])
+    prompt = (
+        f"Finding: {f['rule_id']} - {f['message']}\n\n"
+        f"Surrounding code, for context only. Other lines use the names it defines, so do not remove or rename anything:\n"
+        f"```python\n{context}\n```\n\n"
+        f"The flagged statement (lines {first}-{last}):\n```python\n" + "\n".join(stmt) + "\n```\n\n"
+        + (f"How to fix it: {FIX_HINTS[f['rule_id']]}\n\n" if f["rule_id"] in FIX_HINTS else "")
+        + "Reply with ONLY the replacement for the flagged statement, in one fenced code block. Do not repeat any other line. "
+        "Keep its indentation and keep the behaviour the same except for the flaw. If it needs a standard-library import, put the "
+        "`import` line first in the block."
+    )
+    if feedback:
+        prompt += "\n\nEarlier attempts did not work:\n" + "\n".join(feedback[-2:])
+    try:
+        answer = model.generate(prompt, max_tokens=300, temperature=RETRY_TEMPERATURES[min(attempt, len(RETRY_TEMPERATURES) - 1)])
+    except Exception:
+        return None, "model_error"
+    m = re.search(r"```[a-zA-Z]*\n(.*?)```", answer, re.S)
+    if not m:
+        return None, "invalid_answer"
+    block = m.group(1).rstrip("\n").split("\n")
+    imports = [ln.strip() for ln in block if re.match(r"(?:import|from)\s+[\w.]+(?:\s+import\s+[\w., ]+|(?:\s+as\s+\w+)?)\s*$", ln.strip())]
+    body = [ln for ln in block if ln.strip() not in imports]
+    before, after = lines[:first - 1], lines[last:]
+    k = max((n for n in range(min(6, len(before), len(body) - 1), 0, -1) if body[:n] == before[len(before) - n:]), default=0)
+    body = body[k:]                                                      # the model echoed lines that precede the statement: drop the echo
+    k = max((n for n in range(min(6, len(after), len(body) - 1), 0, -1) if body[len(body) - n:] == after[:n]), default=0)
+    body = body[:len(body) - k] if k else body                          # ...or lines that follow it
+    if not body or body == stmt or len(body) > 3 * len(stmt) + 4:
+        return None, "invalid_answer"
+    new_lines = lines[:first - 1] + body + lines[last:]
+    for imp in imports:
+        if imp not in [ln.strip() for ln in new_lines]:
+            new_lines = _insert_python_import(new_lines, imp)
+    return new_lines, None
+
+
+def _insert_python_import(lines: List[str], statement: str) -> List[str]:
+    """Insert one import statement after the shebang, encoding line, docstring and __future__ imports."""
+    at = 0
+    while at < len(lines) and (lines[at].startswith("#!") or re.match(r"#.*coding[:=]", lines[at])):
+        at += 1
+    try:
+        tree = ast.parse("\n".join(lines))
+    except (SyntaxError, ValueError):
+        tree = None
+    if tree is not None and tree.body:
+        first = tree.body[0]
+        if isinstance(first, ast.Expr) and isinstance(getattr(first, "value", None), ast.Constant) and isinstance(first.value.value, str):
+            at = max(at, first.end_lineno)
+        for node in tree.body:
+            if isinstance(node, ast.ImportFrom) and node.module == "__future__":
+                at = max(at, node.end_lineno)
+    return lines[:at] + [statement] + lines[at:]
+
+
+def _model_edit(model, lines: List[str], i: int, f: dict, file_type: str, feedback: List[str], attempt: int = 0, strict: bool = True) -> Tuple[Edit, Optional[str]]:
     """Ask the local model to rewrite a few lines around the finding. Returns (new_lines, invalid_reason)."""
+    if strict and file_type == "python":
+        return _model_edit_statement(model, lines, i, f, feedback, attempt)
     lo, hi = max(0, i - 2), min(len(lines), i + 3)
     window = "\n".join(lines[lo:hi])
     if len(window) > MAX_MODEL_WINDOW_CHARS:      # minified bundles / generated one-line files do not fit the model's context
@@ -1134,6 +1237,8 @@ GUIDANCE = {
     "JAVA_TRUST_BOUNDARY": "Validate the value before it is stored in the session. Only you know what valid means here.",
     "JAVA_MISSING_AUTH": "Decide which roles may call this endpoint and add the check.",
     "TF_OPEN_TO_WORLD": "Restrict the CIDR range to the addresses that really need access.",
+    "UNREACHABLE_CODE": "Dead code is sometimes deliberate (a `yield` after `raise` makes a function an async generator). Decide whether to delete it, or keep it and add a comment.",
+    "LITERAL_ZERO_DIVISION": "A division by a literal zero always raises. If a test expects the error it is intentional; otherwise replace it with the value the code needs.",
 }
 
 
@@ -1153,9 +1258,11 @@ class FindingsFixer:
     def __init__(self, model=None, max_model_tries: int = 2, max_findings: int = 200, compile_check: bool = True,
                  candidates: int = 3,
                  on_progress: Optional[Callable[[int, int], None]] = None,
-                 reviewer: Optional[Callable] = None):
+                 reviewer: Optional[Callable] = None, strict: bool = True):
+        self.strict = strict                     # False reproduces the behaviour measured in reports/validation/model-comparison.md ("legacy")
         self.reviewer = reviewer                 # (rel, file_type, before, after, finding) -> object with .verdict, .reasons; may veto a verified fix
         self.review_log: List[dict] = []
+        self.rejections: List[dict] = []       # patches the built-in reviewer refused, with the criterion that failed
         self.on_progress = on_progress          # called with (attempts so far, patches accepted so far)
         self.compile_check = compile_check
         self._gate: Optional[JavaCompileGate] = None
@@ -1301,7 +1408,9 @@ class FindingsFixer:
         fixture_secret = f["rule_id"].startswith("SECRET_") and _is_test_path(rel) and not allow_manual       # fake keys in tests are data, not leaks
         if fixture_secret:
             proposals.clear()
-        if (f["rule_id"] in MANUAL_RULES and not allow_manual) or f["rule_id"] in RULE_ONLY or fixture_secret:
+        abstain = abstain_reason(rel, lines, i, f) if (self.strict and not allow_manual) else None
+        manual = {"UNREACHABLE_CODE", "LITERAL_ZERO_DIVISION"} if not self.strict else set()
+        if (f["rule_id"] in MANUAL_RULES and f["rule_id"] not in manual and not allow_manual) or f["rule_id"] in RULE_ONLY or fixture_secret or abstain:
             tries = 0          # needs a human decision; never let the model guess (unless the human asked for a proposal)
         last_outcome, last_source = "no_fix", "none"
 
@@ -1318,6 +1427,11 @@ class FindingsFixer:
                     return "invalid_answer", None, _unified(rel, text, new_text)      # ...nor delete or change code the finding is not about
                 if _undefined_names(new_text) - _undefined_names(text):
                     return "invalid_answer", None, _unified(rel, text, new_text)      # ...or use a name it never imported
+                if self.strict and source.startswith("model:"):
+                    why = review_python_patch(text, new_text)                       # independent review of the model's patch
+                    if why:
+                        self.rejections.append({"file_path": rel, "line": f["line"], "rule_id": f["rule_id"], "reasons": why})
+                        return "rejected", None, _unified(rel, text, new_text)
             after = Counter(e.rule_id for e in detect_file_errors(rel, new_text.encode("utf-8"))[2]
                             if e.severity in ("error", "warning"))
             worse = [r for r in after if after[r] > counts.get(r, 0)]
@@ -1346,7 +1460,7 @@ class FindingsFixer:
         verified: List[Tuple[str, str, str]] = []             # (patched text, diff, source)
         generated = 0
         for attempt in range(budget):
-            new_lines, invalid = _model_edit(self.model, lines, i, f, file_type, feedback, attempt)
+            new_lines, invalid = _model_edit(self.model, lines, i, f, file_type, feedback, attempt, self.strict)
             source = f"model:{getattr(self.model, 'name', 'local')}"
             if invalid:
                 if last_outcome in ("no_fix", "invalid_answer") or invalid in ("too_large", "model_error"):
@@ -1370,6 +1484,6 @@ class FindingsFixer:
             return FindingAttempt(number, rel, f["line"], f["rule_id"], best[2], "accepted", best[1],
                                   _confidence(best[2], generated, votes[best[0]], compiled),
                                   _explain(f, best[2], best[1], compiled), generated, len(verified)), best[0]
-        if (f["rule_id"] in MANUAL_RULES or f["rule_id"] in RULE_ONLY or fixture_secret) and last_outcome == "no_fix":
+        if (f["rule_id"] in MANUAL_RULES or f["rule_id"] in RULE_ONLY or fixture_secret or abstain) and last_outcome == "no_fix":
             last_outcome = "manual_review"
         return FindingAttempt(number, rel, f["line"], f["rule_id"], last_source, last_outcome, candidates=generated), text
