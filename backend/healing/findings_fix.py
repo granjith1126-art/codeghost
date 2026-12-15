@@ -184,12 +184,23 @@ def _render(file_type: str, parts: List[Tuple[str, str]], quote: str) -> Optiona
 
 
 def _add_python_import(lines: List[str]) -> List[str]:
+    """Add `import os` after the shebang, encoding line, module docstring and __future__ imports (never before them)."""
     if any(re.match(r"\s*import\s+os\b|\s*from\s+os\s+import", ln) for ln in lines):
         return lines
     at = 0
-    for i, ln in enumerate(lines[:30]):
-        if ln.startswith("from __future__"):
-            at = i + 1
+    while at < len(lines) and (lines[at].startswith("#!") or re.match(r"#.*coding[:=]", lines[at])):
+        at += 1
+    try:
+        tree = ast.parse("\n".join(lines))
+    except (SyntaxError, ValueError):
+        tree = None
+    if tree is not None and tree.body:
+        first = tree.body[0]
+        if isinstance(first, ast.Expr) and isinstance(getattr(first, "value", None), ast.Constant) and isinstance(first.value.value, str):
+            at = max(at, first.end_lineno)
+        for node in tree.body:
+            if isinstance(node, ast.ImportFrom) and node.module == "__future__":
+                at = max(at, node.end_lineno)
     return lines[:at] + ["import os"] + lines[at:]
 
 
