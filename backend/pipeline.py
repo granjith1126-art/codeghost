@@ -126,8 +126,8 @@ def prepare_workdir(target: str, work: Path, token: Optional[str] = None, full_h
         except subprocess.CalledProcessError as exc:
             err = (exc.stderr or "").lower()
             if "not found" in err or "could not read username" in err or "authentication" in err or "terminal prompts disabled" in err:
-                raise PipelineError("Repository not found, or it is private. For a private repository set GITHUB_TOKEN "
-                                    "(or pass --token), or clone it yourself and pass the folder path.")
+                raise PipelineError("Repository not found, or it is private" + (", or the token was rejected or lacks access to it" if token else "")
+                                    + ". For a private repository set GITHUB_TOKEN (or pass --token), or clone it yourself and pass the folder path.")
             raise PipelineError(f"git clone failed: {(exc.stderr or '').strip()[-300:]}")
         except subprocess.TimeoutExpired:
             raise PipelineError("Cloning timed out. Clone the repository yourself and pass the folder path.")

@@ -1,0 +1,3014 @@
+{
+ "mutants": [
+  {
+   "file": "src/flask/cli.py",
+   "kind": "return",
+   "symbol": "locate_app",
+   "line": 262,
+   "full": {
+    "status": "fail",
+    "seconds": 1.7,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.65,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 1,
+    "status": "fail",
+    "seconds": 0.49,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.6,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.14,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/json/tag.py",
+   "kind": "return",
+   "symbol": "loads",
+   "line": 327,
+   "full": {
+    "status": "fail",
+    "seconds": 1.53,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_json_tag.py",
+     "tests/test_reqctx.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.52,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_json_tag.py",
+     "tests/test_reqctx.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 3,
+    "status": "fail",
+    "seconds": 0.66,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_json_tag.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.53,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_json_tag.py",
+     "tests/test_reqctx.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 0.95,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_json_tag.py",
+     "tests/test_reqctx.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/sessions.py",
+   "kind": "return",
+   "symbol": "open_session",
+   "line": 329,
+   "full": {
+    "status": "fail",
+    "seconds": 1.45,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_helpers.py",
+     "tests/test_reqctx.py",
+     "tests/test_signals.py",
+     "tests/test_templating.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.49,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_helpers.py",
+     "tests/test_reqctx.py",
+     "tests/test_signals.py",
+     "tests/test_templating.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 2,
+    "status": "fail",
+    "seconds": 0.36,
+    "failed": [
+     "tests/test_reqctx.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.4,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_helpers.py",
+     "tests/test_reqctx.py",
+     "tests/test_signals.py",
+     "tests/test_templating.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.07,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_reqctx.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/cli.py",
+   "kind": "boolop",
+   "symbol": "make_context",
+   "line": 669,
+   "full": {
+    "status": "pass",
+    "seconds": 1.56,
+    "failed": [],
+    "rc": 0
+   }
+  },
+  {
+   "file": "src/flask/sansio/app.py",
+   "kind": "compare",
+   "symbol": "select_jinja_autoescape",
+   "line": 546,
+   "full": {
+    "status": "fail",
+    "seconds": 1.57,
+    "failed": [
+     "tests/test_appctx.py",
+     "tests/test_blueprints.py",
+     "tests/test_json.py",
+     "tests/test_templating.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.58,
+    "failed": [
+     "tests/test_appctx.py",
+     "tests/test_blueprints.py",
+     "tests/test_json.py",
+     "tests/test_templating.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 0,
+    "status": "none",
+    "seconds": 0,
+    "failed": []
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.49,
+    "failed": [
+     "tests/test_appctx.py",
+     "tests/test_blueprints.py",
+     "tests/test_json.py",
+     "tests/test_templating.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.18,
+    "failed": [
+     "tests/test_appctx.py",
+     "tests/test_blueprints.py",
+     "tests/test_json.py",
+     "tests/test_templating.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/config.py",
+   "kind": "bool",
+   "symbol": "from_pyfile",
+   "line": 188,
+   "full": {
+    "status": "fail",
+    "seconds": 1.45,
+    "failed": [
+     "tests/test_config.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.78,
+    "failed": [
+     "tests/test_config.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 1,
+    "status": "fail",
+    "seconds": 0.32,
+    "failed": [
+     "tests/test_config.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.49,
+    "failed": [
+     "tests/test_config.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.24,
+    "failed": [
+     "tests/test_config.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/cli.py",
+   "kind": "compare",
+   "symbol": "load_app",
+   "line": 355,
+   "full": {
+    "status": "fail",
+    "seconds": 1.61,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.48,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 1,
+    "status": "fail",
+    "seconds": 0.37,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.44,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.28,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/json/provider.py",
+   "kind": "boolop",
+   "symbol": "_prepare_response_obj",
+   "line": 81,
+   "full": {
+    "status": "fail",
+    "seconds": 1.5,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_json.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.51,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_json.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 1,
+    "status": "fail",
+    "seconds": 0.37,
+    "failed": [
+     "tests/test_json.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.38,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_json.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.19,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_json.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/app.py",
+   "kind": "bool",
+   "symbol": "__init__",
+   "line": 318,
+   "full": {
+    "status": "pass",
+    "seconds": 1.6,
+    "failed": [],
+    "rc": 0
+   }
+  },
+  {
+   "file": "src/flask/app.py",
+   "kind": "boolop",
+   "symbol": "wsgi_app",
+   "line": 1671,
+   "full": {
+    "status": "fail",
+    "seconds": 1.8,
+    "failed": [
+     "tests/test_appctx.py",
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_converters.py",
+     "tests/test_helpers.py",
+     "tests/test_json.py",
+     "tests/test_logging.py",
+     "tests/test_regression.py",
+     "tests/test_reqctx.py",
+     "tests/test_request.py",
+     "tests/test_session_interface.py",
+     "tests/test_signals.py",
+     "tests/test_templating.py",
+     "tests/test_testing.py",
+     "tests/test_user_error_handler.py",
+     "tests/test_views.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.71,
+    "failed": [
+     "tests/test_appctx.py",
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_converters.py",
+     "tests/test_helpers.py",
+     "tests/test_json.py",
+     "tests/test_logging.py",
+     "tests/test_regression.py",
+     "tests/test_reqctx.py",
+     "tests/test_request.py",
+     "tests/test_session_interface.py",
+     "tests/test_signals.py",
+     "tests/test_templating.py",
+     "tests/test_testing.py",
+     "tests/test_user_error_handler.py",
+     "tests/test_views.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 1,
+    "status": "fail",
+    "seconds": 0.63,
+    "failed": [
+     "tests/test_basic.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.83,
+    "failed": [
+     "tests/test_appctx.py",
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_converters.py",
+     "tests/test_helpers.py",
+     "tests/test_json.py",
+     "tests/test_logging.py",
+     "tests/test_regression.py",
+     "tests/test_reqctx.py",
+     "tests/test_request.py",
+     "tests/test_session_interface.py",
+     "tests/test_signals.py",
+     "tests/test_templating.py",
+     "tests/test_testing.py",
+     "tests/test_user_error_handler.py",
+     "tests/test_views.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.34,
+    "failed": [
+     "tests/test_appctx.py",
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_converters.py",
+     "tests/test_helpers.py",
+     "tests/test_json.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/cli.py",
+   "kind": "return",
+   "symbol": "make_context",
+   "line": 676,
+   "full": {
+    "status": "fail",
+    "seconds": 1.58,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.69,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 1,
+    "status": "fail",
+    "seconds": 0.4,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.48,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.03,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/cli.py",
+   "kind": "return",
+   "symbol": "decorator",
+   "line": 425,
+   "full": {
+    "status": "fail",
+    "seconds": 1.54,
+    "failed": [
+     "tests/test_cli.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.41,
+    "failed": [
+     "tests/test_cli.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 1,
+    "status": "pass",
+    "seconds": 0.42,
+    "failed": [],
+    "rc": 0
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.45,
+    "failed": [
+     "tests/test_cli.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.26,
+    "failed": [
+     "tests/test_cli.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/cli.py",
+   "kind": "return",
+   "symbol": "_set_debug",
+   "line": 482,
+   "full": {
+    "status": "pass",
+    "seconds": 1.56,
+    "failed": [],
+    "rc": 0
+   }
+  },
+  {
+   "file": "src/flask/sansio/scaffold.py",
+   "kind": "compare",
+   "symbol": "_find_package_path",
+   "line": 735,
+   "full": {
+    "status": "fail",
+    "seconds": 1.4,
+    "failed": [
+     "tests/test_instance_config.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.4,
+    "failed": [
+     "tests/test_instance_config.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 1,
+    "status": "pass",
+    "seconds": 0.73,
+    "failed": [],
+    "rc": 0
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.59,
+    "failed": [
+     "tests/test_instance_config.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.08,
+    "failed": [
+     "tests/test_instance_config.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/app.py",
+   "kind": "compare",
+   "symbol": "create_jinja_environment",
+   "line": 484,
+   "full": {
+    "status": "fail",
+    "seconds": 1.52,
+    "failed": [
+     "tests/test_templating.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.54,
+    "failed": [
+     "tests/test_templating.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 0,
+    "status": "none",
+    "seconds": 0,
+    "failed": []
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.49,
+    "failed": [
+     "tests/test_templating.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "pass",
+    "seconds": 1.16,
+    "failed": [],
+    "rc": 0
+   }
+  },
+  {
+   "file": "src/flask/app.py",
+   "kind": "compare",
+   "symbol": "test_client",
+   "line": 818,
+   "full": {
+    "status": "fail",
+    "seconds": 1.42,
+    "failed": [
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_regression.py",
+     "tests/test_reqctx.py",
+     "tests/test_request.py",
+     "tests/test_session_interface.py",
+     "tests/test_signals.py",
+     "tests/test_subclassing.py",
+     "tests/test_templating.py",
+     "tests/test_testing.py",
+     "tests/test_user_error_handler.py",
+     "tests/test_views.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.42,
+    "failed": [
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_regression.py",
+     "tests/test_reqctx.py",
+     "tests/test_request.py",
+     "tests/test_session_interface.py",
+     "tests/test_signals.py",
+     "tests/test_subclassing.py",
+     "tests/test_templating.py",
+     "tests/test_testing.py",
+     "tests/test_user_error_handler.py",
+     "tests/test_views.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 13,
+    "status": "fail",
+    "seconds": 1.04,
+    "failed": [
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_regression.py",
+     "tests/test_reqctx.py",
+     "tests/test_request.py",
+     "tests/test_session_interface.py",
+     "tests/test_signals.py",
+     "tests/test_subclassing.py",
+     "tests/test_templating.py",
+     "tests/test_testing.py",
+     "tests/test_user_error_handler.py",
+     "tests/test_views.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.51,
+    "failed": [
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_regression.py",
+     "tests/test_reqctx.py",
+     "tests/test_request.py",
+     "tests/test_session_interface.py",
+     "tests/test_signals.py",
+     "tests/test_subclassing.py",
+     "tests/test_templating.py",
+     "tests/test_testing.py",
+     "tests/test_user_error_handler.py",
+     "tests/test_views.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 0.99,
+    "failed": [
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_regression.py",
+     "tests/test_reqctx.py",
+     "tests/test_request.py",
+     "tests/test_session_interface.py",
+     "tests/test_signals.py",
+     "tests/test_subclassing.py",
+     "tests/test_templating.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/sansio/blueprints.py",
+   "kind": "return",
+   "symbol": "app_template_test",
+   "line": 529,
+   "full": {
+    "status": "fail",
+    "seconds": 1.63,
+    "failed": [
+     "tests/test_blueprints.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.6,
+    "failed": [
+     "tests/test_blueprints.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 1,
+    "status": "fail",
+    "seconds": 0.47,
+    "failed": [
+     "tests/test_blueprints.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.53,
+    "failed": [
+     "tests/test_blueprints.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.2,
+    "failed": [
+     "tests/test_blueprints.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/app.py",
+   "kind": "boolop",
+   "symbol": "handle_user_exception",
+   "line": 902,
+   "full": {
+    "status": "fail",
+    "seconds": 1.46,
+    "failed": [
+     "tests/test_basic.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.57,
+    "failed": [
+     "tests/test_basic.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 0,
+    "status": "none",
+    "seconds": 0,
+    "failed": []
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.4,
+    "failed": [
+     "tests/test_basic.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.24,
+    "failed": [
+     "tests/test_basic.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/app.py",
+   "kind": "return",
+   "symbol": "remove_ctx",
+   "line": 91,
+   "full": {
+    "status": "pass",
+    "seconds": 1.53,
+    "failed": [],
+    "rc": 0
+   }
+  },
+  {
+   "file": "src/flask/app.py",
+   "kind": "bool",
+   "symbol": "dispatch_request",
+   "line": 1015,
+   "full": {
+    "status": "pass",
+    "seconds": 1.63,
+    "failed": [],
+    "rc": 0
+   }
+  },
+  {
+   "file": "src/flask/app.py",
+   "kind": "return",
+   "symbol": "open_instance_resource",
+   "line": 463,
+   "full": {
+    "status": "pass",
+    "seconds": 1.53,
+    "failed": [],
+    "rc": 0
+   }
+  },
+  {
+   "file": "src/flask/app.py",
+   "kind": "bool",
+   "symbol": "Flask",
+   "line": 221,
+   "full": {
+    "status": "pass",
+    "seconds": 1.46,
+    "failed": [],
+    "rc": 0
+   }
+  },
+  {
+   "file": "src/flask/cli.py",
+   "kind": "binop",
+   "symbol": "routes_command",
+   "line": 1076,
+   "full": {
+    "status": "fail",
+    "seconds": 1.51,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.52,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 2,
+    "status": "fail",
+    "seconds": 0.48,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.48,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.22,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/sessions.py",
+   "kind": "return",
+   "symbol": "make_null_session",
+   "line": 160,
+   "full": {
+    "status": "fail",
+    "seconds": 1.6,
+    "failed": [
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_signals.py",
+     "tests/test_templating.py",
+     "tests/test_testing.py",
+     "tests/test_user_error_handler.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.65,
+    "failed": [
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_signals.py",
+     "tests/test_templating.py",
+     "tests/test_testing.py",
+     "tests/test_user_error_handler.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 2,
+    "status": "pass",
+    "seconds": 0.31,
+    "failed": [],
+    "rc": 0
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.51,
+    "failed": [
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_signals.py",
+     "tests/test_templating.py",
+     "tests/test_testing.py",
+     "tests/test_user_error_handler.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.2,
+    "failed": [
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/testing.py",
+   "kind": "compare",
+   "symbol": "invoke",
+   "line": 295,
+   "full": {
+    "status": "fail",
+    "seconds": 1.64,
+    "failed": [
+     "tests/test_cli.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.56,
+    "failed": [
+     "tests/test_cli.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 2,
+    "status": "fail",
+    "seconds": 0.46,
+    "failed": [
+     "tests/test_cli.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.61,
+    "failed": [
+     "tests/test_cli.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.24,
+    "failed": [
+     "tests/test_cli.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/helpers.py",
+   "kind": "return",
+   "symbol": "_prepare_send_file_kwargs",
+   "line": 414,
+   "full": {
+    "status": "fail",
+    "seconds": 1.53,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_helpers.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.51,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_helpers.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 1,
+    "status": "fail",
+    "seconds": 0.37,
+    "failed": [
+     "tests/test_helpers.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.5,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_helpers.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.25,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_helpers.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/views.py",
+   "kind": "compare",
+   "symbol": "dispatch_request",
+   "line": 190,
+   "full": {
+    "status": "fail",
+    "seconds": 1.4,
+    "failed": [
+     "tests/test_async.py",
+     "tests/test_views.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 3,
+    "status": "fail",
+    "seconds": 0.47,
+    "failed": [
+     "tests/test_async.py",
+     "tests/test_views.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 2,
+    "status": "fail",
+    "seconds": 0.41,
+    "failed": [
+     "tests/test_async.py",
+     "tests/test_views.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 3,
+    "status": "fail",
+    "seconds": 0.55,
+    "failed": [
+     "tests/test_async.py",
+     "tests/test_views.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 3,
+    "status": "fail",
+    "seconds": 0.53,
+    "failed": [
+     "tests/test_async.py",
+     "tests/test_views.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/debughelpers.py",
+   "kind": "compare",
+   "symbol": "explain_template_loading_attempts",
+   "line": 167,
+   "full": {
+    "status": "pass",
+    "seconds": 1.67,
+    "failed": [],
+    "rc": 0
+   }
+  },
+  {
+   "file": "src/flask/config.py",
+   "kind": "bool",
+   "symbol": "from_file",
+   "line": 261,
+   "full": {
+    "status": "pass",
+    "seconds": 1.62,
+    "failed": [],
+    "rc": 0
+   }
+  },
+  {
+   "file": "src/flask/wrappers.py",
+   "kind": "return",
+   "symbol": "on_json_loading_failed",
+   "line": 214,
+   "full": {
+    "status": "fail",
+    "seconds": 1.5,
+    "failed": [
+     "tests/test_json.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.6,
+    "failed": [
+     "tests/test_json.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 0,
+    "status": "none",
+    "seconds": 0,
+    "failed": []
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.55,
+    "failed": [
+     "tests/test_json.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.13,
+    "failed": [
+     "tests/test_json.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/sansio/app.py",
+   "kind": "compare",
+   "symbol": "_find_error_handler",
+   "line": 880,
+   "full": {
+    "status": "fail",
+    "seconds": 1.56,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_request.py",
+     "tests/test_user_error_handler.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.55,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_request.py",
+     "tests/test_user_error_handler.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 0,
+    "status": "none",
+    "seconds": 0,
+    "failed": []
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.55,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_request.py",
+     "tests/test_user_error_handler.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.22,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_blueprints.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/sansio/app.py",
+   "kind": "compare",
+   "symbol": "_find_error_handler",
+   "line": 890,
+   "full": {
+    "status": "fail",
+    "seconds": 1.63,
+    "failed": [
+     "tests/test_appctx.py",
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_regression.py",
+     "tests/test_request.py",
+     "tests/test_user_error_handler.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.51,
+    "failed": [
+     "tests/test_appctx.py",
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_regression.py",
+     "tests/test_request.py",
+     "tests/test_user_error_handler.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 0,
+    "status": "none",
+    "seconds": 0,
+    "failed": []
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.62,
+    "failed": [
+     "tests/test_appctx.py",
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_regression.py",
+     "tests/test_request.py",
+     "tests/test_user_error_handler.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.24,
+    "failed": [
+     "tests/test_appctx.py",
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/sansio/scaffold.py",
+   "kind": "compare",
+   "symbol": "static_folder",
+   "line": 228,
+   "full": {
+    "status": "fail",
+    "seconds": 1.25,
+    "failed": [
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_cli.py",
+     "tests/test_helpers.py",
+     "tests/test_templating.py",
+     "tests/test_testing.py",
+     "tests/test_user_error_handler.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.31,
+    "failed": [
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_cli.py",
+     "tests/test_helpers.py",
+     "tests/test_templating.py",
+     "tests/test_testing.py",
+     "tests/test_user_error_handler.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 3,
+    "status": "fail",
+    "seconds": 0.88,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.29,
+    "failed": [
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_cli.py",
+     "tests/test_helpers.py",
+     "tests/test_templating.py",
+     "tests/test_testing.py",
+     "tests/test_user_error_handler.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 0.95,
+    "failed": [
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_cli.py",
+     "tests/test_helpers.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/sansio/blueprints.py",
+   "kind": "compare",
+   "symbol": "register",
+   "line": 340,
+   "full": {
+    "status": "fail",
+    "seconds": 1.57,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.57,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 3,
+    "status": "fail",
+    "seconds": 0.45,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.6,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.15,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/cli.py",
+   "kind": "bool",
+   "symbol": "locate_app",
+   "line": 242,
+   "full": {
+    "status": "fail",
+    "seconds": 1.78,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.49,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 1,
+    "status": "fail",
+    "seconds": 0.42,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.53,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.18,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/sansio/scaffold.py",
+   "kind": "compare",
+   "symbol": "jinja_loader",
+   "line": 279,
+   "full": {
+    "status": "fail",
+    "seconds": 1.49,
+    "failed": [
+     "tests/test_blueprints.py",
+     "tests/test_signals.py",
+     "tests/test_templating.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.71,
+    "failed": [
+     "tests/test_blueprints.py",
+     "tests/test_signals.py",
+     "tests/test_templating.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 1,
+    "status": "pass",
+    "seconds": 0.64,
+    "failed": [],
+    "rc": 0
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.66,
+    "failed": [
+     "tests/test_blueprints.py",
+     "tests/test_signals.py",
+     "tests/test_templating.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.3,
+    "failed": [
+     "tests/test_blueprints.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/helpers.py",
+   "kind": "compare",
+   "symbol": "generator",
+   "line": 127,
+   "full": {
+    "status": "fail",
+    "seconds": 1.52,
+    "failed": [
+     "tests/test_helpers.py",
+     "tests/test_templating.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.6,
+    "failed": [
+     "tests/test_helpers.py",
+     "tests/test_templating.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 0,
+    "status": "none",
+    "seconds": 0,
+    "failed": []
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.58,
+    "failed": [
+     "tests/test_helpers.py",
+     "tests/test_templating.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.24,
+    "failed": [
+     "tests/test_helpers.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/ctx.py",
+   "kind": "return",
+   "symbol": "has_request_context",
+   "line": 232,
+   "full": {
+    "status": "fail",
+    "seconds": 1.62,
+    "failed": [
+     "tests/test_reqctx.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.6,
+    "failed": [
+     "tests/test_reqctx.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 1,
+    "status": "fail",
+    "seconds": 0.34,
+    "failed": [
+     "tests/test_reqctx.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.59,
+    "failed": [
+     "tests/test_reqctx.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.22,
+    "failed": [
+     "tests/test_reqctx.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/ctx.py",
+   "kind": "return",
+   "symbol": "wrapper",
+   "line": 204,
+   "full": {
+    "status": "fail",
+    "seconds": 1.59,
+    "failed": [
+     "tests/test_reqctx.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.65,
+    "failed": [
+     "tests/test_reqctx.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 19,
+    "status": "fail",
+    "seconds": 1.51,
+    "failed": [
+     "tests/test_reqctx.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.45,
+    "failed": [
+     "tests/test_reqctx.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "pass",
+    "seconds": 1.26,
+    "failed": [],
+    "rc": 0
+   }
+  },
+  {
+   "file": "src/flask/sansio/scaffold.py",
+   "kind": "return",
+   "symbol": "_endpoint_from_view_func",
+   "line": 714,
+   "full": {
+    "status": "fail",
+    "seconds": 1.43,
+    "failed": [
+     "tests/test_appctx.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_converters.py",
+     "tests/test_helpers.py",
+     "tests/test_json.py",
+     "tests/test_regression.py",
+     "tests/test_reqctx.py",
+     "tests/test_session_interface.py",
+     "tests/test_templating.py",
+     "tests/test_testing.py",
+     "tests/test_user_error_handler.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.53,
+    "failed": [
+     "tests/test_appctx.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_converters.py",
+     "tests/test_helpers.py",
+     "tests/test_json.py",
+     "tests/test_regression.py",
+     "tests/test_reqctx.py",
+     "tests/test_session_interface.py",
+     "tests/test_templating.py",
+     "tests/test_testing.py",
+     "tests/test_user_error_handler.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 1,
+    "status": "fail",
+    "seconds": 0.58,
+    "failed": [
+     "tests/test_basic.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.45,
+    "failed": [
+     "tests/test_appctx.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_converters.py",
+     "tests/test_helpers.py",
+     "tests/test_json.py",
+     "tests/test_regression.py",
+     "tests/test_reqctx.py",
+     "tests/test_session_interface.py",
+     "tests/test_templating.py",
+     "tests/test_testing.py",
+     "tests/test_user_error_handler.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.13,
+    "failed": [
+     "tests/test_appctx.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_converters.py",
+     "tests/test_helpers.py",
+     "tests/test_json.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/app.py",
+   "kind": "return",
+   "symbol": "__call__",
+   "line": 1686,
+   "full": {
+    "status": "fail",
+    "seconds": 1.34,
+    "failed": [
+     "tests/test_appctx.py",
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_converters.py",
+     "tests/test_helpers.py",
+     "tests/test_json.py",
+     "tests/test_logging.py",
+     "tests/test_regression.py",
+     "tests/test_reqctx.py",
+     "tests/test_request.py",
+     "tests/test_session_interface.py",
+     "tests/test_signals.py",
+     "tests/test_subclassing.py",
+     "tests/test_templating.py",
+     "tests/test_testing.py",
+     "tests/test_user_error_handler.py",
+     "tests/test_views.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.47,
+    "failed": [
+     "tests/test_appctx.py",
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_converters.py",
+     "tests/test_helpers.py",
+     "tests/test_json.py",
+     "tests/test_logging.py",
+     "tests/test_regression.py",
+     "tests/test_reqctx.py",
+     "tests/test_request.py",
+     "tests/test_session_interface.py",
+     "tests/test_signals.py",
+     "tests/test_subclassing.py",
+     "tests/test_templating.py",
+     "tests/test_testing.py",
+     "tests/test_user_error_handler.py",
+     "tests/test_views.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 1,
+    "status": "fail",
+    "seconds": 0.51,
+    "failed": [
+     "tests/test_basic.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.42,
+    "failed": [
+     "tests/test_appctx.py",
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_converters.py",
+     "tests/test_helpers.py",
+     "tests/test_json.py",
+     "tests/test_logging.py",
+     "tests/test_regression.py",
+     "tests/test_reqctx.py",
+     "tests/test_request.py",
+     "tests/test_session_interface.py",
+     "tests/test_signals.py",
+     "tests/test_subclassing.py",
+     "tests/test_templating.py",
+     "tests/test_testing.py",
+     "tests/test_user_error_handler.py",
+     "tests/test_views.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.22,
+    "failed": [
+     "tests/test_appctx.py",
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_converters.py",
+     "tests/test_helpers.py",
+     "tests/test_json.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/json/provider.py",
+   "kind": "bool",
+   "symbol": "DefaultJSONProvider",
+   "line": 144,
+   "full": {
+    "status": "pass",
+    "seconds": 1.55,
+    "failed": [],
+    "rc": 0
+   }
+  },
+  {
+   "file": "src/flask/sessions.py",
+   "kind": "return",
+   "symbol": "open_session",
+   "line": 333,
+   "full": {
+    "status": "fail",
+    "seconds": 1.55,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_helpers.py",
+     "tests/test_reqctx.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.41,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_helpers.py",
+     "tests/test_reqctx.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 2,
+    "status": "fail",
+    "seconds": 0.32,
+    "failed": [
+     "tests/test_reqctx.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.47,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_helpers.py",
+     "tests/test_reqctx.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.19,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_reqctx.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/app.py",
+   "kind": "return",
+   "symbol": "handle_http_exception",
+   "line": 878,
+   "full": {
+    "status": "fail",
+    "seconds": 1.57,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_request.py",
+     "tests/test_user_error_handler.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.59,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_request.py",
+     "tests/test_user_error_handler.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 0,
+    "status": "none",
+    "seconds": 0,
+    "failed": []
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.42,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_request.py",
+     "tests/test_user_error_handler.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.15,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_blueprints.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/app.py",
+   "kind": "compare",
+   "symbol": "url_for",
+   "line": 1208,
+   "full": {
+    "status": "fail",
+    "seconds": 1.46,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_converters.py",
+     "tests/test_helpers.py",
+     "tests/test_regression.py",
+     "tests/test_reqctx.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.42,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_converters.py",
+     "tests/test_helpers.py",
+     "tests/test_regression.py",
+     "tests/test_reqctx.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 8,
+    "status": "fail",
+    "seconds": 1.11,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_converters.py",
+     "tests/test_helpers.py",
+     "tests/test_regression.py",
+     "tests/test_reqctx.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.48,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_converters.py",
+     "tests/test_helpers.py",
+     "tests/test_regression.py",
+     "tests/test_reqctx.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.18,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_converters.py",
+     "tests/test_helpers.py",
+     "tests/test_regression.py",
+     "tests/test_reqctx.py",
+     "tests/test_testing.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/json/tag.py",
+   "kind": "return",
+   "symbol": "to_python",
+   "line": 216,
+   "full": {
+    "status": "fail",
+    "seconds": 1.56,
+    "failed": [
+     "tests/test_json_tag.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.49,
+    "failed": [
+     "tests/test_json_tag.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 2,
+    "status": "fail",
+    "seconds": 0.32,
+    "failed": [
+     "tests/test_json_tag.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.59,
+    "failed": [
+     "tests/test_json_tag.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 0.85,
+    "failed": [
+     "tests/test_json_tag.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/cli.py",
+   "kind": "return",
+   "symbol": "parse_args",
+   "line": 688,
+   "full": {
+    "status": "fail",
+    "seconds": 1.54,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.6,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 2,
+    "status": "fail",
+    "seconds": 0.42,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.45,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.17,
+    "failed": [
+     "tests/test_cli.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/json/tag.py",
+   "kind": "bool",
+   "symbol": "register",
+   "line": 259,
+   "full": {
+    "status": "fail",
+    "seconds": 1.53,
+    "failed": [
+     "tests/test_json_tag.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.6,
+    "failed": [
+     "tests/test_json_tag.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 3,
+    "status": "fail",
+    "seconds": 0.47,
+    "failed": [
+     "tests/test_json_tag.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.64,
+    "failed": [
+     "tests/test_json_tag.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.01,
+    "failed": [
+     "tests/test_json_tag.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/debughelpers.py",
+   "kind": "compare",
+   "symbol": "explain_template_loading_attempts",
+   "line": 164,
+   "full": {
+    "status": "fail",
+    "seconds": 1.38,
+    "failed": [
+     "tests/test_templating.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.57,
+    "failed": [
+     "tests/test_templating.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 1,
+    "status": "pass",
+    "seconds": 0.62,
+    "failed": [],
+    "rc": 0
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.54,
+    "failed": [
+     "tests/test_templating.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "pass",
+    "seconds": 1.17,
+    "failed": [],
+    "rc": 0
+   }
+  },
+  {
+   "file": "src/flask/ctx.py",
+   "kind": "compare",
+   "symbol": "_get_session",
+   "line": 383,
+   "full": {
+    "status": "fail",
+    "seconds": 1.45,
+    "failed": [
+     "tests/test_appctx.py",
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_converters.py",
+     "tests/test_helpers.py",
+     "tests/test_json.py",
+     "tests/test_logging.py",
+     "tests/test_regression.py",
+     "tests/test_reqctx.py",
+     "tests/test_request.py",
+     "tests/test_session_interface.py",
+     "tests/test_signals.py",
+     "tests/test_templating.py",
+     "tests/test_testing.py",
+     "tests/test_user_error_handler.py",
+     "tests/test_views.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.56,
+    "failed": [
+     "tests/test_appctx.py",
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_converters.py",
+     "tests/test_helpers.py",
+     "tests/test_json.py",
+     "tests/test_logging.py",
+     "tests/test_regression.py",
+     "tests/test_reqctx.py",
+     "tests/test_request.py",
+     "tests/test_session_interface.py",
+     "tests/test_signals.py",
+     "tests/test_templating.py",
+     "tests/test_testing.py",
+     "tests/test_user_error_handler.py",
+     "tests/test_views.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 19,
+    "status": "fail",
+    "seconds": 1.5,
+    "failed": [
+     "tests/test_appctx.py",
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_converters.py",
+     "tests/test_helpers.py",
+     "tests/test_json.py",
+     "tests/test_regression.py",
+     "tests/test_reqctx.py",
+     "tests/test_request.py",
+     "tests/test_session_interface.py",
+     "tests/test_signals.py",
+     "tests/test_templating.py",
+     "tests/test_testing.py",
+     "tests/test_user_error_handler.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.35,
+    "failed": [
+     "tests/test_appctx.py",
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_converters.py",
+     "tests/test_helpers.py",
+     "tests/test_json.py",
+     "tests/test_logging.py",
+     "tests/test_regression.py",
+     "tests/test_reqctx.py",
+     "tests/test_request.py",
+     "tests/test_session_interface.py",
+     "tests/test_signals.py",
+     "tests/test_templating.py",
+     "tests/test_testing.py",
+     "tests/test_user_error_handler.py",
+     "tests/test_views.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.2,
+    "failed": [
+     "tests/test_appctx.py",
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_converters.py",
+     "tests/test_helpers.py",
+     "tests/test_json.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/json/tag.py",
+   "kind": "compare",
+   "symbol": "check",
+   "line": 107,
+   "full": {
+    "status": "fail",
+    "seconds": 1.48,
+    "failed": [
+     "tests/test_json_tag.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.49,
+    "failed": [
+     "tests/test_json_tag.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 3,
+    "status": "fail",
+    "seconds": 0.48,
+    "failed": [
+     "tests/test_json_tag.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.59,
+    "failed": [
+     "tests/test_json_tag.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 0.98,
+    "failed": [
+     "tests/test_json_tag.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/logging.py",
+   "kind": "return",
+   "symbol": "wsgi_errors_stream",
+   "line": 26,
+   "full": {
+    "status": "fail",
+    "seconds": 1.4,
+    "failed": [
+     "tests/test_logging.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.47,
+    "failed": [
+     "tests/test_logging.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 1,
+    "status": "fail",
+    "seconds": 0.31,
+    "failed": [
+     "tests/test_logging.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.55,
+    "failed": [
+     "tests/test_logging.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.12,
+    "failed": [
+     "tests/test_logging.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/config.py",
+   "kind": "compare",
+   "symbol": "from_pyfile",
+   "line": 211,
+   "full": {
+    "status": "fail",
+    "seconds": 1.44,
+    "failed": [
+     "tests/test_config.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.45,
+    "failed": [
+     "tests/test_config.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 1,
+    "status": "fail",
+    "seconds": 0.33,
+    "failed": [
+     "tests/test_config.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.62,
+    "failed": [
+     "tests/test_config.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.28,
+    "failed": [
+     "tests/test_config.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/app.py",
+   "kind": "bool",
+   "symbol": "handle_user_exception",
+   "line": 904,
+   "full": {
+    "status": "fail",
+    "seconds": 1.59,
+    "failed": [
+     "tests/test_basic.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.53,
+    "failed": [
+     "tests/test_basic.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 0,
+    "status": "none",
+    "seconds": 0,
+    "failed": []
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.44,
+    "failed": [
+     "tests/test_basic.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.28,
+    "failed": [
+     "tests/test_basic.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/app.py",
+   "kind": "compare",
+   "symbol": "__init_subclass__",
+   "line": 286,
+   "full": {
+    "status": "fail",
+    "seconds": 1.49,
+    "failed": [
+     "tests/test_subclassing.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.56,
+    "failed": [
+     "tests/test_subclassing.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 0,
+    "status": "none",
+    "seconds": 0,
+    "failed": []
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.31,
+    "failed": [
+     "tests/test_subclassing.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "pass",
+    "seconds": 1.11,
+    "failed": [],
+    "rc": 0
+   }
+  },
+  {
+   "file": "src/flask/sansio/app.py",
+   "kind": "return",
+   "symbol": "create_global_jinja_loader",
+   "line": 532,
+   "full": {
+    "status": "fail",
+    "seconds": 1.48,
+    "failed": [
+     "tests/test_blueprints.py",
+     "tests/test_signals.py",
+     "tests/test_templating.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.41,
+    "failed": [
+     "tests/test_blueprints.py",
+     "tests/test_signals.py",
+     "tests/test_templating.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 1,
+    "status": "fail",
+    "seconds": 0.34,
+    "failed": [
+     "tests/test_templating.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.48,
+    "failed": [
+     "tests/test_blueprints.py",
+     "tests/test_signals.py",
+     "tests/test_templating.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.21,
+    "failed": [
+     "tests/test_blueprints.py",
+     "tests/test_templating.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/app.py",
+   "kind": "compare",
+   "symbol": "make_response",
+   "line": 1332,
+   "full": {
+    "status": "fail",
+    "seconds": 1.44,
+    "failed": [
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_views.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.51,
+    "failed": [
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_views.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 3,
+    "status": "fail",
+    "seconds": 0.78,
+    "failed": [
+     "tests/test_basic.py",
+     "tests/test_views.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.53,
+    "failed": [
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_views.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.19,
+    "failed": [
+     "tests/test_async.py",
+     "tests/test_basic.py",
+     "tests/test_blueprints.py",
+     "tests/test_views.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/cli.py",
+   "kind": "boolop",
+   "symbol": "parse_args",
+   "line": 680,
+   "full": {
+    "status": "pass",
+    "seconds": 1.51,
+    "failed": [],
+    "rc": 0
+   }
+  },
+  {
+   "file": "src/flask/ctx.py",
+   "kind": "compare",
+   "symbol": "__repr__",
+   "line": 113,
+   "full": {
+    "status": "fail",
+    "seconds": 1.43,
+    "failed": [
+     "tests/test_appctx.py"
+    ],
+    "rc": 1
+   },
+   "candidates": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.53,
+    "failed": [
+     "tests/test_appctx.py"
+    ],
+    "rc": 1
+   },
+   "focused": {
+    "n": 1,
+    "status": "fail",
+    "seconds": 0.29,
+    "failed": [
+     "tests/test_appctx.py"
+    ],
+    "rc": 1
+   },
+   "top25": {
+    "n": 22,
+    "status": "fail",
+    "seconds": 1.39,
+    "failed": [
+     "tests/test_appctx.py"
+    ],
+    "rc": 1
+   },
+   "top10": {
+    "n": 10,
+    "status": "fail",
+    "seconds": 1.19,
+    "failed": [
+     "tests/test_appctx.py"
+    ],
+    "rc": 1
+   }
+  },
+  {
+   "file": "src/flask/sansio/scaffold.py",
+   "kind": "compare",
+   "symbol": "find_package",
+   "line": 789,
+   "full": {
+    "status": "pass",
+    "seconds": 1.53,
+    "failed": [],
+    "rc": 0
+   }
+  }
+ ],
+ "baseline": {
+  "status": "pass",
+  "seconds": 1.83,
+  "failed": [],
+  "rc": 0
+ }
+}

@@ -224,6 +224,15 @@ class _PyIndex:
         return next(iter(hits)) if len(hits) == 1 else None
 
 
+    def ambiguous(self, module: str) -> Set[str]:
+        """Every file a bare module name could mean, when `resolve` cannot pick one (`import flask` with both src/flask/__init__.py and a
+        tests/.../flask.py helper). Used only to add import edges: a dependency edge too many selects an extra test, one too few hides one."""
+        if not module or module in self.by_module:
+            return set()
+        hits = self.suffix.get(module, set())
+        return set(hits) if len(hits) > 1 else set()
+
+
 def _parse_python(rel: str, text: str, idx: _PyIndex) -> FileInfo:
     info = FileInfo(rel, "python")
     try:
@@ -258,8 +267,12 @@ def _parse_python(rel: str, text: str, idx: _PyIndex) -> FileInfo:
                 if target:
                     info.file_imports.add(target)
                     info.modules.setdefault(a.asname or a.name.split(".")[0], set()).add(target)
+                else:
+                    info.file_imports |= idx.ambiguous(a.name)
         elif isinstance(node, ast.ImportFrom):
             target = idx.resolve(node.module or "", rel, node.level or 0)
+            if not target and not node.level:
+                info.file_imports |= idx.ambiguous(node.module or "")
             for a in node.names:
                 sub = idx.resolve(f"{node.module}.{a.name}" if node.module else a.name, rel, node.level or 0)
                 if sub and sub != rel:                      # `from pkg import module`

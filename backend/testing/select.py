@@ -28,6 +28,40 @@ def is_test_file(rel: str) -> bool:
     return bool(TEST_NAME.match(PurePosixPath(rel).name)) or _is_test_path(rel)
 
 
+def pytest_testpaths(repo: Path) -> List[str]:
+    """The folders pytest is configured to collect (`testpaths`), or [] when none is configured."""
+    repo = Path(repo)
+    try:
+        try:
+            import tomllib
+        except ModuleNotFoundError:
+            import tomli as tomllib
+        data = tomllib.loads((repo / "pyproject.toml").read_text(encoding="utf-8"))
+        tp = data.get("tool", {}).get("pytest", {}).get("ini_options", {}).get("testpaths")
+        if tp:
+            return [tp] if isinstance(tp, str) else [str(x) for x in tp]
+    except (OSError, ValueError, ImportError):
+        pass
+    import configparser
+    for name, section in (("pytest.ini", "pytest"), ("tox.ini", "pytest"), ("setup.cfg", "tool:pytest")):
+        cp = configparser.ConfigParser()
+        try:
+            cp.read(repo / name, encoding="utf-8")
+        except (configparser.Error, OSError):
+            continue
+        if cp.has_option(section, "testpaths"):
+            return cp.get(section, "testpaths").split()
+    return []
+
+
+def runnable(rel: str) -> bool:
+    """False for Python files that pytest would not collect by name (conftest.py, helpers, typing examples)."""
+    if not rel.endswith(".py"):
+        return True
+    name = PurePosixPath(rel).name
+    return bool(re.match(r"test_.*\.py$|.*_test\.py$", name))
+
+
 def _stem(name: str) -> str:
     base = PurePosixPath(name).name
     base = re.sub(r"\.(test|spec)(?=\.)", "", base)
@@ -108,7 +142,9 @@ class Selection:
     top: Optional[int] = None                                # a budget: paths()/commands() list only the N best-ranked tests
 
     def paths(self) -> List[str]:
-        paths = [t["path"] for t in self.tests if (not self.focus or t.get("focused"))]
+        """Tests worth running, best first. Support files that live in a tests folder (conftest.py, typing/ examples, helpers) are
+        not listed: pytest collects them when named explicitly and they can fail at import, which is not a test result."""
+        paths = [t["path"] for t in self.tests if (not self.focus or t.get("focused")) and runnable(t["path"])]
         return paths[:self.top] if self.top else paths
 
     def commands(self) -> Dict[str, str]:
@@ -183,6 +219,9 @@ def select_tests(repo: Path, changed: Iterable[str], graph: Optional[CodeGraph] 
     changed = sorted({c.replace("\\", "/") for c in changed})
     sel = Selection(changed=changed, focus=focus, top=top)
     test_files = {f for f in graph.files if is_test_file(f)}
+    roots = [r.strip("/").replace("\\", "/") for r in pytest_testpaths(repo)]
+    if roots:      # `pytest` collects only these folders; example projects with their own tests would fail when named explicitly
+        test_files = {f for f in test_files if not f.endswith(".py") or any(f == r or f.startswith(r + "/") for r in roots)}
     by_stem: Dict[str, List[str]] = {}
     for t in test_files:
         by_stem.setdefault(_stem(t), []).append(t)

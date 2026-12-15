@@ -26,6 +26,10 @@ class PublishError(RuntimeError):
     pass
 
 
+class NothingToPublish(PublishError):
+    """No fix was produced: not a failure, there is simply no pull request to open."""
+
+
 def _api(method: str, path: str, token: str, body: Optional[dict] = None) -> Dict:
     req = urllib.request.Request(
         f"{API}{path}", method=method, data=json.dumps(body).encode() if body is not None else None,
@@ -67,7 +71,7 @@ def publish_pull_request(run: FixRun, token: Optional[str], branch: str = "codeg
         raise PublishError("--pr only works when the target is a GitHub link or owner/repo.")
     patch = run.outputs.get("patch")
     if run.files_changed == 0 or not patch or not Path(patch).is_file():
-        raise PublishError("There are no fixes to publish.")
+        raise NothingToPublish("There are no fixes to publish.")
     owner, name = m["owner"], m["repo"]
 
     info = api("GET", f"/repos/{owner}/{name}", token)

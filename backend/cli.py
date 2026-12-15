@@ -211,14 +211,18 @@ def cmd_fix(args: argparse.Namespace, scan_only: bool = False) -> int:
         return 1
 
     pr_url = None
+    pr_failed = False
     if getattr(args, "pr", False):
-        from backend.pr_publish import PublishError, publish_pull_request
+        from backend.pr_publish import NothingToPublish, PublishError, publish_pull_request
         try:
             pr_url = publish_pull_request(run, token=args.token or os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN"),
                                           branch=args.pr_branch, log=log)
+        except NothingToPublish as exc:
+            print(f"codeghost: no pull request opened: {exc}", file=sys.stderr)
         except PublishError as exc:
             print(f"codeghost: could not open a pull request: {exc}", file=sys.stderr)
             print("The corrected repo and patch were still written.", file=sys.stderr)
+            pr_failed = True
 
     if args.json:
         data = run.to_dict()
@@ -230,6 +234,8 @@ def cmd_fix(args: argparse.Namespace, scan_only: bool = False) -> int:
         if pr_url:
             print(f"  Pull request: {pr_url}")
 
+    if pr_failed:
+        return 1                    # --pr was asked for and did not happen: a CI job must not look green
     if getattr(args, "strict", False):
         left = run.findings_remaining if not scan_only else run.errors_before
         if left:
