@@ -161,3 +161,45 @@ def test_website_proposes_a_fix_and_only_a_ticked_one_is_applied(client, tmp_pat
     patch = client.get(f"/api/scans/{sid}/heal/patch?ids={fid}").text
     assert "10.0.0.0/8" in patch                                                          # ticked: part of the download
     assert "10.0.0.0/8" not in client.get(f"/api/scans/{sid}/heal/patch?ids=").text      # not ticked: not applied
+
+
+# ---- --ask-all: nothing is applied, not even a "safe" rule fix, until a person says yes ----
+SECRETS = 'import hashlib\nAPI_PASSWORD = "hunter2hunter2xyz"\nDEBUG_SALT = "abcdefghijklmnop1234567890"\n'
+
+
+def _secrets_repo(tmp_path):
+    (tmp_path / "app.py").write_text(SECRETS)
+    return tmp_path
+
+
+def test_ask_all_asks_before_every_fix_and_declining_changes_nothing(tmp_path):
+    repo = _secrets_repo(tmp_path)
+    asked = []
+    run = run_fix(str(repo), str(repo / "out"), write_tree=False, use_model=False, ask=lambda p: asked.append(p) or ("no", None), ask_all=True)
+    assert asked and all(p.has_edit for p in asked)                  # every automatic-fixable finding was put to the person with a diff
+    assert run.findings_fixed == 0 and run.declined == len(asked) and run.approved == 0
+    patch = repo / "out" / "codeghost-fixes.patch"
+    assert not patch.exists() or patch.read_text().strip() == ""
+    assert (repo / "app.py").read_text() == SECRETS
+
+
+def test_ask_all_applies_only_what_was_approved(tmp_path):
+    repo = _secrets_repo(tmp_path)
+    seen = []
+
+    def first_yes_rest_no(p):
+        seen.append(p.line)
+        return ("yes", None) if len(seen) == 1 else ("no", None)
+
+    run = run_fix(str(repo), str(repo / "out"), write_tree=False, use_model=False, ask=first_yes_rest_no, ask_all=True)
+    assert run.approved == 1 and run.declined == len(seen) - 1
+    patch = (repo / "out" / "codeghost-fixes.patch").read_text()
+    assert patch.count("os.environ") == 1                              # exactly one secret was moved
+    assert (repo / "app.py").read_text() == SECRETS
+
+
+def test_without_ask_all_the_safe_fixes_are_applied_first(tmp_path):
+    repo = _secrets_repo(tmp_path)
+    asked = []
+    run = run_fix(str(repo), str(repo / "out"), write_tree=False, use_model=False, ask=lambda p: asked.append(p) or ("no", None))
+    assert run.findings_fixed >= 1 and asked == []                    # plain --ask only asks about what the automatic pass could not settle

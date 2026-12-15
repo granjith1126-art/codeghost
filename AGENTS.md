@@ -55,7 +55,7 @@ model that runs on this machine.
   - `--history` also searches the git history for secrets. `--sbom` also writes `sbom.cdx.json` (CycloneDX).
   - `--no-folder` writes the zip and patch but not `corrected-repo/`.
   - `--ask` walks a person through every finding that needs a decision and applies a fix only after they say yes. It needs an interactive
-    terminal, so an agent should not use it: report `manual_review` and `unfixed` to the user and tell them to run `--ask` themselves.
+    terminal, so an agent should not use it: report `manual_review` and `unfixed` to the user and tell them to run `--ask` themselves (`--ask-all` makes every fix, not only the open ones, wait for a yes).
   - `python codeghost.py review <repo> --base <ref>` reports only what a change introduced (pull-request mode).
   - `python codeghost.py graph <repo> [--impact FILE] [--cycles] [--rank] [--out graph.json]` builds the import/call graph (blast radius of a file, import cycles, findings ranked by how many files depend on them).
   - `python codeghost.py investigate <repo> --out agent-out [--no-model] [--max-cases N]` runs Predict, Investigate, Repair, Review, Verify and writes `cases.json`, `agent-report.md` and `agent-approved.patch` without touching the repository; report the cases with status `manual`, `needs_review` or `unfixed` to the user.
