@@ -54,6 +54,8 @@ model that runs on this machine.
     rules, ignores and severity. `--min-severity {info,warning,error}` filters the report.
   - `--history` also searches the git history for secrets. `--sbom` also writes `sbom.cdx.json` (CycloneDX).
   - `--no-folder` writes the zip and patch but not `corrected-repo/`.
+  - `--ask` walks a person through every finding that needs a decision and applies a fix only after they say yes. It needs an interactive
+    terminal, so an agent should not use it: report `manual_review` and `unfixed` to the user and tell them to run `--ask` themselves.
   - `python codeghost.py review <repo> --base <ref>` reports only what a change introduced (pull-request mode).
   - `python codeghost.py update-db` refreshes the offline vulnerability database.
   - Installed with pip, the same commands are `codeghost ...`; `codeghost-hook` is the pre-commit hook.

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { DEMO, api, apiUrl, type Fix, type Heal } from '../api'
+import { DEMO, api, apiUrl, type Fix, type Heal, type OpenFinding } from '../api'
 import Diff from './Diff'
 import { ErrorNote, Spinner } from './ui'
 
@@ -25,13 +25,18 @@ export default function HealPanel({ scanId, initial, focusFunction }: { scanId: 
   const [fixes, setFixes] = useState<Fix[]>([])
   const [picked, setPicked] = useState<Set<number>>(new Set())
   const [skipped, setSkipped] = useState<number[]>([])
+  const [open, setOpen] = useState<OpenFinding[]>([])
+  const [busy, setBusy] = useState('')
+  const [notes, setNotes] = useState<Record<string, string>>({})
+  const [names, setNames] = useState<Record<string, string>>({})
   const done = heal && !['running', 'not_started', 'error'].includes(heal.status)
 
   useEffect(() => {
     if (!done || DEMO) return
-    api.fixes(scanId).then(({ fixes }) => {
+    api.fixes(scanId).then(({ fixes, open }) => {
       setFixes(fixes)
-      setPicked(new Set(fixes.filter((f) => f.confidence >= 0.5).map((f) => f.id)))
+      setOpen(open ?? [])
+      setPicked(new Set(fixes.filter((f) => !f.proposed && f.confidence >= 0.5).map((f) => f.id)))
     }).catch(() => {})
   }, [done, heal?.summary, scanId])
 
@@ -39,6 +44,28 @@ export default function HealPanel({ scanId, initial, focusFunction }: { scanId: 
     if (fixes.length === 0) return
     api.preview(scanId, [...picked]).then((p) => setSkipped(p.skipped)).catch(() => {})
   }, [picked, fixes, scanId])
+
+  const keyOf = (o: OpenFinding) => `${o.file_path}:${o.line}:${o.rule_id}`
+
+  async function propose(o: OpenFinding) {
+    const key = keyOf(o)
+    setBusy(key)
+    setNotes((n) => ({ ...n, [key]: '' }))
+    try {
+      const r = await api.propose(scanId, { file_path: o.file_path, line: o.line, rule_id: o.rule_id, env: names[key]?.trim() || undefined })
+      if (r.has_edit && r.fix) {
+        const fix = r.fix
+        setFixes((fs) => [...fs.filter((f) => f.id !== fix.id), fix])
+        setNotes((n) => ({ ...n, [key]: 'A fix is proposed below. Tick it to approve it.' }))
+      } else {
+        setNotes((n) => ({ ...n, [key]: `No safe edit could be verified. ${r.guidance}` }))
+      }
+    } catch (e) {
+      setNotes((n) => ({ ...n, [key]: (e as Error).message }))
+    } finally {
+      setBusy('')
+    }
+  }
 
   const toggle = (id: number) => setPicked((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n })
   const idsQuery = [...picked].sort((a, b) => a - b).join(',')
@@ -113,6 +140,7 @@ export default function HealPanel({ scanId, initial, focusFunction }: { scanId: 
                         <input type="checkbox" checked={picked.has(f.id)} onChange={() => toggle(f.id)} />
                         <span className="font-mono text-fg-2">{f.file_path}:{f.line}</span>
                         <span className="font-semibold">{f.rule_id}</span>
+                        {f.proposed && <span className="rounded-full bg-mid/12 px-2 py-0.5 text-xs font-semibold text-mid">proposed: tick to approve</span>}
                         <span className="text-faint">{f.source}</span>
                         <span className={`ml-auto font-semibold ${f.confidence >= 0.8 ? 'text-lime' : f.confidence >= 0.5 ? 'text-mid' : 'text-high-2'}`}>
                           {Math.round(f.confidence * 100)}% confident
@@ -133,6 +161,45 @@ export default function HealPanel({ scanId, initial, focusFunction }: { scanId: 
                   <a href={apiUrl(`/api/scans/${scanId}/heal/download?ids=${idsQuery}`)} className="rounded-lg bg-lime px-3.5 py-2 font-bold text-ink hover:bg-lime-2">Download selected (.zip)</a>
                   <a href={apiUrl(`/api/scans/${scanId}/heal/patch?ids=${idsQuery}`)} className="rounded-lg border border-line px-3.5 py-2 font-semibold text-fg-2 hover:text-fg">Download selected patch</a>
                 </div>
+              </div>
+            )}
+            {open.length > 0 && (
+              <div className="flex flex-col gap-3 rounded-xl border border-line bg-card px-4 py-4">
+                <h3 className="m-0 font-display text-lg">Needs your decision ({open.length})</h3>
+                <p className="m-0 text-sm text-dim">
+                  These findings have no safe automatic fix. Ask for a proposed fix: it is checked the same way as the others,
+                  but only applied if you tick it in the list above.
+                </p>
+                <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                  {open.slice(0, 100).map((o) => {
+                    const key = keyOf(o)
+                    const packed = o.file_path.includes('!/')
+                    const secret = o.rule_id.startsWith('SECRET_') && !packed
+                    return (
+                      <li key={key} className="rounded-lg border border-line bg-ink-2 px-3 py-2">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                          <span className="font-mono text-fg-2">{o.file_path}:{o.line}</span>
+                          <span className="font-semibold">{o.rule_id}</span>
+                          {!packed && (
+                            <button type="button" disabled={DEMO || busy === key} onClick={() => propose(o)}
+                                    className="ml-auto rounded-lg border border-line px-3 py-1 font-semibold text-fg-2 hover:text-fg disabled:opacity-60">
+                              {busy === key ? 'Working…' : 'Propose a fix'}
+                            </button>
+                          )}
+                        </div>
+                        <p className="m-0 mt-1 text-sm text-dim">{o.message}</p>
+                        <p className="m-0 mt-1 text-sm text-fg-2">{o.guidance}</p>
+                        {secret && (
+                          <input value={names[key] ?? ''} onChange={(e) => setNames((n) => ({ ...n, [key]: e.target.value }))}
+                                 placeholder="Environment variable name (optional)" aria-label="Environment variable name"
+                                 className="mt-2 w-full max-w-xs rounded-lg border border-line bg-ink px-3 py-1.5 font-mono text-sm" />
+                        )}
+                        {notes[key] && <p className="m-0 mt-1 text-sm text-mid">{notes[key]}</p>}
+                      </li>
+                    )
+                  })}
+                </ul>
+                {open.length > 100 && <p className="m-0 text-sm text-faint">Showing the first 100. The full list is in the report.</p>}
               </div>
             )}
             {heal.diff && !DEMO && heal.files_changed != null ? (

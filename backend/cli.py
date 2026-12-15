@@ -72,6 +72,8 @@ def build_parser() -> argparse.ArgumentParser:
     fix.add_argument("--sandbox", choices=["none", "docker"], default="none",
                      help="with --verify-tests: run the tests inside a locked-down Docker container")
     fix.add_argument("--install-deps", action="store_true", help="with --verify-tests: install the project's dependencies first (pip/npm)")
+    fix.add_argument("--ask", action="store_true",
+                     help="after the automatic pass, show a proposed fix for every finding that needs a decision and apply it only if you say yes")
     fix.add_argument("--no-folder", action="store_true", help="write the zip and patch but not the corrected-repo folder")
     fix.add_argument("--strict", action="store_true", help=f"exit with {EXIT_PARTIAL} if any finding is left unfixed")
     fix.add_argument("--pr", action="store_true", help="open a GitHub pull request with the fixes (needs a token)")
@@ -128,6 +130,15 @@ def cmd_fix(args: argparse.Namespace, scan_only: bool = False) -> int:
         if not args.quiet:
             print(msg, file=sys.stderr, flush=True)
 
+    asker = None
+    if getattr(args, "ask", False):
+        if scan_only or not sys.stdin.isatty():
+            print("codeghost: --ask needs an interactive terminal (and `fix`, not `scan`). "
+                  "Run it from a terminal, or use the website to review fixes.", file=sys.stderr)
+            return 2
+        from backend.ask_cli import make_asker
+        asker = make_asker()
+
     try:
         run = run_fix(
             args.target, args.out, in_place=getattr(args, "in_place", False), scan_only=scan_only,
@@ -136,7 +147,7 @@ def cmd_fix(args: argparse.Namespace, scan_only: bool = False) -> int:
             write_tree=not getattr(args, "no_folder", False), baseline=args.baseline,
             update_baseline=args.update_baseline, min_severity=args.min_severity, sbom=args.sbom, history=args.history,
             candidates=getattr(args, "candidates", 3), verify_tests=getattr(args, "verify_tests", False),
-            sandbox=getattr(args, "sandbox", "none"), install_deps=getattr(args, "install_deps", False), log=log,
+            sandbox=getattr(args, "sandbox", "none"), install_deps=getattr(args, "install_deps", False), ask=asker, log=log,
         )
     except PipelineError as exc:
         print(f"codeghost: {exc}", file=sys.stderr)

@@ -56,6 +56,8 @@ class FixRun:
     model_note: str = ""
     manual_review: List[Dict] = field(default_factory=list)       # findings that need a human decision
     unfixed: List[Dict] = field(default_factory=list)             # findings no fix could be verified for
+    approved: int = 0                                              # fixes a person approved (--ask)
+    declined: int = 0                                              # fixes a person turned down
     outputs: Dict[str, str] = field(default_factory=dict)
     seconds: float = 0.0
     applied_in_place: bool = False
@@ -181,6 +183,7 @@ def run_fix(
     sbom: bool = False,
     sandbox: str = "none",
     install_deps: bool = False,
+    ask: Optional[Callable] = None,
     log: Callable[[str], None] = lambda msg: None,
 ) -> FixRun:
     """Scan ``target`` (URL, ``owner/repo`` or folder) and fix what can be fixed.
@@ -295,7 +298,8 @@ def run_fix(
                     log(f"Fixing: {checked} attempted, {accepted} fixed")
 
             log("Fixing findings")
-            fx = FindingsFixer(model, on_progress=progress, candidates=candidates).fix(base, todo)
+            fixer = FindingsFixer(model, on_progress=progress, candidates=candidates)
+            fx = fixer.fix(base, todo)
             fixed_files = fx.changed_files
             if verify_tests and fixed_files:
                 from backend.healing.test_gate import gate_changes
@@ -312,6 +316,18 @@ def run_fix(
                     [replace(a, outcome="reverted_by_tests") for a in fx.attempts if a.outcome == "accepted" and a.file_path in undone]
             changed = {**test_changed, **fixed_files}
             attempts = fx.attempts
+            if ask is not None:
+                # What the rules and the model could not settle by themselves is put to a person, one finding at a time.
+                for rel, text in changed.items():
+                    (base / rel).parent.mkdir(parents=True, exist_ok=True)
+                    (base / rel).write_bytes(text.encode("utf-8"))
+                open_files = sorted({f["file_path"] for f in todo})
+                log("Asking about the findings that need a decision")
+                approved = fixer.interactive(base, changed, open_files, ask)
+                attempts = attempts + approved
+                fx.attempts = attempts
+                run.approved = sum(1 for a in approved if a.outcome == "accepted")
+                run.declined = sum(1 for a in approved if a.outcome == "declined")
             run.fix_diffs = [{"file_path": a.file_path, "line": a.line, "rule_id": a.rule_id, "diff": a.diff}
                              for a in fx.attempts if a.outcome == "accepted"]
             run.fixes = sorted(

@@ -95,6 +95,26 @@ export type Fix = {
   confidence: number
   explanation: string
   diff: string
+  proposed?: boolean
+}
+
+export type OpenFinding = {
+  file_path: string
+  line: number
+  rule_id: string
+  severity: string
+  message: string
+  snippet: string
+  guidance: string
+}
+
+export type ProposeResult = {
+  has_edit: boolean
+  outcome: string
+  guidance: string
+  asks_name: boolean
+  model: string | null
+  fix: Fix | null
 }
 
 export type Preview = { files_changed: number; skipped: number[]; diff: string }
@@ -212,7 +232,8 @@ const demoApi = {
   },
   startHeal: async (): Promise<Heal> => { throw new Error('Self-healing runs the project\'s test suite, so it needs the live app: python -m backend.api') },
   heal: async (): Promise<Heal> => ({ status: 'not_started' }),
-  fixes: async (): Promise<{ fixes: Fix[] }> => ({ fixes: [] }),
+  fixes: async (): Promise<{ fixes: Fix[]; open: OpenFinding[] }> => ({ fixes: [], open: [] }),
+  propose: async (): Promise<ProposeResult> => ({ has_edit: false, outcome: 'no_fix', guidance: '', asks_name: false, model: null, fix: null }),
   preview: async (): Promise<Preview> => ({ files_changed: 0, skipped: [], diff: '' }),
   history: async (): Promise<HistoryGroup[]> => [],
   errors: async (): Promise<{ total: number; items: FileError[] }> => ({ total: 0, items: [] }),
@@ -233,7 +254,9 @@ const liveApi = {
   functionDetail: (id: string, fid: number) => request<FunctionDetail>(`/api/scans/${id}/functions/${fid}`),
   startHeal: (id: string) => request<Heal>(`/api/scans/${id}/heal`, { method: 'POST' }),
   heal: (id: string) => request<Heal>(`/api/scans/${id}/heal`),
-  fixes: (id: string) => request<{ fixes: Fix[] }>(`/api/scans/${id}/heal/fixes`),
+  fixes: (id: string) => request<{ fixes: Fix[]; open: OpenFinding[] }>(`/api/scans/${id}/heal/fixes`),
+  propose: (id: string, body: { file_path: string; line: number; rule_id: string; env?: string }) =>
+    request<ProposeResult>(`/api/scans/${id}/heal/propose`, { method: 'POST', body: JSON.stringify(body) }),
   preview: (id: string, ids: number[]) =>
     request<Preview>(`/api/scans/${id}/heal/preview`, { method: 'POST', body: JSON.stringify({ ids }) }),
   history: () => request<HistoryGroup[]>('/api/history'),
