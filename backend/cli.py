@@ -100,6 +100,17 @@ def build_parser() -> argparse.ArgumentParser:
     rev.add_argument("--json", action="store_true", help="print one JSON object to stdout")
     rev.add_argument("--quiet", action="store_true")
 
+    gr = sub.add_parser("graph", help="code graph: what imports what, what calls what, blast radius of a file, import cycles, findings ranked by impact")
+    gr.add_argument("target", help="GitHub link, owner/repo or folder")
+    gr.add_argument("--out", help="write the whole graph as JSON to this file")
+    gr.add_argument("--impact", metavar="FILE", help="list every file that depends on FILE (what a change to it can reach)")
+    gr.add_argument("--cycles", action="store_true", help="list groups of files that import each other in a loop")
+    gr.add_argument("--rank", action="store_true", help="scan for findings and rank files by findings x number of dependents")
+    gr.add_argument("--token", help="GitHub token for private repositories (or set GITHUB_TOKEN)")
+    gr.add_argument("--ref", help="branch, tag or commit")
+    gr.add_argument("--json", action="store_true", help="print one JSON object to stdout")
+    gr.add_argument("--quiet", action="store_true")
+
     serve = sub.add_parser("serve", help="start the website (only when you ask for it)")
     serve.add_argument("--host", default=os.environ.get("HOST", "127.0.0.1"))
     serve.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8000")))
@@ -179,6 +190,63 @@ def cmd_fix(args: argparse.Namespace, scan_only: bool = False) -> int:
         left = run.findings_remaining if not scan_only else run.errors_before
         if left:
             return EXIT_PARTIAL
+    return 0
+
+
+def cmd_graph(args: argparse.Namespace) -> int:
+    import json as _json
+    import tempfile
+    from backend.analysis.codegraph import build_graph, rank_with_findings
+    from backend.pipeline import PipelineError, normalize_target, prepare_workdir
+
+    def log(msg: str) -> None:
+        if not args.quiet:
+            print(msg, file=sys.stderr, flush=True)
+
+    with tempfile.TemporaryDirectory(prefix="codeghost-graph-") as tmp:
+        work = Path(tmp) / "repo"
+        try:
+            prepare_workdir(normalize_target(args.target), work, token=args.token or os.environ.get("GITHUB_TOKEN"), ref=args.ref)
+        except PipelineError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        graph = build_graph(work)
+        out: dict = {"summary": graph.summary()}
+        if args.impact:
+            key = args.impact.replace("\\", "/")
+            if key not in graph.files:
+                print(f"error: {key} is not a source file of this repository", file=sys.stderr)
+                return 2
+            out["impact"] = {"file": key, "direct": sorted(graph.reverse_files().get(key, ())), "all": sorted(graph.dependents(key))}
+        if args.cycles:
+            out["cycles"] = graph.cycles()
+        if args.rank:
+            from backend.analysis.universal_scanner import scan_repository_all_files
+            log("scanning for findings...")
+            out["ranking"] = rank_with_findings(graph, scan_repository_all_files(work).errors)[:25]
+        if args.out:
+            Path(args.out).write_text(_json.dumps(graph.to_dict()), encoding="utf-8")
+            out["graph_file"] = str(Path(args.out).resolve())
+    if args.json:
+        print(_json.dumps(out, indent=1))
+        return 0
+    s = out["summary"]
+    print(f"{s['files']} source files, {s['functions']} functions, {s['import_edges']} import edges, {s['call_edges']} call edges "
+          f"({s['low_confidence_calls']} of them low confidence), {s['cycles']} import cycles")
+    print("most depended-on files: " + ", ".join(f"{p} ({n})" for p, n in s["most_depended_on"]))
+    if "impact" in out:
+        i = out["impact"]
+        print(f"\n{i['file']}: {len(i['direct'])} files import it directly, {len(i['all'])} are reached in total")
+        for f in i["all"][:40]:
+            print("  " + f)
+    for group in out.get("cycles", [])[:20]:
+        print("\ncycle: " + " <-> ".join(group[:8]) + (" ..." if len(group) > 8 else ""))
+    if "ranking" in out:
+        print("\nfiles to look at first (findings x dependents):")
+        for r in out["ranking"][:15]:
+            print(f"  {r['score']:>7}  {r['file']}  ({r['findings']} findings, {r['dependents']} dependents)")
+    if "graph_file" in out:
+        print(f"\ngraph written to {out['graph_file']}")
     return 0
 
 
@@ -332,6 +400,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         return cmd_fix(args)
     if args.command == "scan":
         return cmd_fix(args, scan_only=True)
+    if args.command == "graph":
+        return cmd_graph(args)
     if args.command == "serve":
         return cmd_serve(args)
     if args.command == "setup":

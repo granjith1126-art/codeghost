@@ -481,3 +481,11 @@ HINTS = {
     "C_FORMAT_STRING": "Pass the variable as an argument to a constant format: printf(\"%s\", text).",
     "C_UNBOUNDED_SCANF": "Give %s a width one smaller than the buffer, e.g. %63s for char buf[64].",
 }
+
+
+# rules added in backend/analysis/langrules_ext.py (PHP, Go, C, Rust, TypeScript, Python async, Spring extras)
+from backend.healing import langfix_ext as _ext  # noqa: E402
+
+RULES.update(_ext.RULES)
+MANUAL |= _ext.MANUAL
+HINTS.update(_ext.HINTS)

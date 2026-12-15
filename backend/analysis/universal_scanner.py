@@ -650,14 +650,21 @@ def _check_tree_sitter_code(
     from backend.analysis import langrules
     emit = _lang_emit(rel_path, file_type, lines, errors)
     if not is_test and not _is_vendored_or_minified(rel_path, lines):
+        from backend.analysis import langrules_ext
         if file_type in ("javascript", "typescript", "tsx"):
             langrules.check_js(text, lines, emit)
+            langrules_ext.check_ts(text, lines, emit, typescript=file_type != "javascript")
         elif file_type == "go":
             langrules.check_go(text, lines, emit)
+            langrules_ext.check_go_ext(text, lines, emit)
         elif file_type == "cpp":
             langrules.check_c(text, lines, emit)
+            langrules_ext.check_c_ext(text, lines, emit)
         elif file_type == "java":
             langrules.check_spring_java(text, lines, emit)
+            langrules_ext.check_spring_ext(text, lines, emit)
+        elif file_type == "rust":
+            langrules_ext.check_rust_ext(text, lines, emit)
 
     if file_type in ("javascript", "typescript", "tsx") and not is_test and not _is_vendored_or_minified(rel_path, lines):
         for idx, line in enumerate(lines, 1):
@@ -1248,6 +1255,11 @@ def detect_file_errors(
         langrules.check_django(rel_path, text, lines, _emit)
         if not _is_test_path(rel_path):
             langrules.check_python_sql(text, lines, _emit)
+            from backend.analysis import langrules_ext
+            langrules_ext.check_py_async(text, lines, _emit)
+    elif file_type in ("php", "phtml", "php3", "php4", "php5", "php7", "inc") and not _is_test_path(rel_path) and not _is_vendored_or_minified(rel_path, lines):
+        from backend.analysis import langrules_ext
+        langrules_ext.check_php(text, lines, _lang_emit(rel_path, file_type, lines, errors))
     elif file_type == "ini" and base.startswith("application") and base.endswith(".properties"):
         from backend.analysis import langrules
         langrules.check_spring_properties(lines, _lang_emit(rel_path, file_type, lines, errors))

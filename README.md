@@ -117,7 +117,7 @@ The most common findings were hard-coded credentials and JWT secrets, vulnerable
 **What these numbers do not tell you**
 - They count findings, not correct findings. I did not check each one by hand. Many "secrets" in projects built to be vulnerable are fake test values, so treat the counts as what the tool reports, not as a precision measure.
 - "Fixed" means the finding is gone and no new one appeared (and Java still compiles). It does not prove the program still works, so read the diff, or use `--verify-tests`.
-- DVWA is PHP, which has no PHP-specific rules yet, so most of its real problems (such as SQL injection in PHP) are not found. The 16 findings are the general checks only.
+- DVWA is PHP. The row above is from before the PHP rules existed (general checks only). With the roadmap-phase-2 PHP rules the same run (rules only, no model) reports 78 findings, fixes 19 (shell arguments escaped, `random_int`, `display_errors` off, `===` on hashes, `innerHTML` to `textContent`) and leaves 46 for a person (SQL injection, file inclusion, `eval`, open redirect and uploads need a design decision) and 13 unfixed. These are rule-based counts on a deliberately vulnerable app, not an accuracy measurement.
 - No local model was used in these runs. The 3B and 1.5B models have not been compared yet. To compare them yourself, run the same command with `--model-path models/<3b-file>.gguf` and with the 1.5B file, and compare `findings_fixed` in each `summary.json`.
 
 Reproduce: `git clone --depth 1 <project>` then `python codeghost.py fix <folder> --out out --no-model`.
@@ -340,6 +340,33 @@ the rest go to the local model or to you.
 | Spring | H2 console on, stack traces in responses, health details, `csrf().disable()`, `anyRequest().permitAll()` | the three settings; the security config is for a human |
 
 A table or column name cannot be a query parameter, so such queries are reported but never rewritten.
+
+**Added in roadmap phase 2** (`backend/analysis/langrules_ext.py`; each rule has a positive and a look-alike test in `tests/test_langrules_ext.py`).
+These are pattern and block checks, not compilers, so expect some false positives; the Python async checks use the real `ast`.
+
+| Area | Found | Fixed automatically |
+|---|---|---|
+| PHP | SQL built from variables, XSS from `$_GET`/`$_POST`, shell commands, file inclusion, `eval`, `unserialize`, MD5/SHA-1 passwords, `rand()` for tokens, `display_errors`, `extract($_POST)`, loose `==` on hashes, unchecked uploads, SSRF/path, open redirect | `htmlspecialchars` around request values, `allowed_classes => false`, `random_int`, `display_errors` off, `===`, `escapeshellarg` on concatenated values |
+| Go | goroutine capturing a loop variable, `ListenAndServe` / `http.Server` without timeouts, ignored errors, `math/rand` for tokens | loop variable copy (`v := v`) |
+| C | `malloc(a * b)` overflow, unchecked `malloc`, use after `free`, double `free`, `sizeof(pointer)`, `system(var)` | `calloc(a, b)` |
+| Rust | `static mut`, uninitialised memory, `transmute`, unchecked access, shell command lines, SQL with `format!`, TLS checks off | TLS checks back on |
+| TypeScript / JS | `@ts-ignore`, `as any`, `JSON.parse(...) as T`, `!` non-null assertions, `eval`, `document.write`, React `dangerouslySetInnerHTML` | none (each needs a decision) |
+| Python async | blocking calls (`time.sleep`, `requests`, `subprocess`) inside `async def`, coroutine never awaited, task created and dropped | `await asyncio.sleep(...)`, `await` added |
+| Spring Boot | JPQL/SQL built from strings, `@RequestBody` without `@Valid`, `@RequestMapping` for every verb | none (each needs a decision) |
+
+## Code graph: who depends on whom, and how far a bug spreads
+
+```bash
+python codeghost.py graph <repo> --impact src/app/db.py     # every file a change to db.py can reach
+python codeghost.py graph <repo> --cycles                   # files that import each other in a loop
+python codeghost.py graph <repo> --rank                     # findings ranked by (severity) x (number of dependents)
+python codeghost.py graph <repo> --out graph.json           # files, functions, import edges, call edges
+```
+
+Python is parsed with `ast`. JavaScript/TypeScript, Go, Java, PHP, Rust and C/C++ are read with regular expressions: file-to-file
+edges are reliable where the language names the file (relative imports, `#include "x.h"`, `require 'x.php'`, Java imports, Go module
+paths, Rust `mod`), function-to-function edges are a best effort and are marked `low` confidence when the only evidence is that
+the function name is unique in the repository. Nothing is executed. A real language server or compiler would be more exact.
 
 ## Secrets: formats, entropy and git history
 

@@ -57,6 +57,7 @@ model that runs on this machine.
   - `--ask` walks a person through every finding that needs a decision and applies a fix only after they say yes. It needs an interactive
     terminal, so an agent should not use it: report `manual_review` and `unfixed` to the user and tell them to run `--ask` themselves.
   - `python codeghost.py review <repo> --base <ref>` reports only what a change introduced (pull-request mode).
+  - `python codeghost.py graph <repo> [--impact FILE] [--cycles] [--rank] [--out graph.json]` builds the import/call graph (blast radius of a file, import cycles, findings ranked by how many files depend on them).
   - `python codeghost.py update-db` refreshes the offline vulnerability database.
   - Installed with pip, the same commands are `codeghost ...`; `codeghost-hook` is the pre-commit hook.
 - Exit codes: `0` finished, `1` failed (message on stderr), `2` bad arguments, `10` finished but findings remain (`--strict`).
