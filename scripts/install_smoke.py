@@ -47,7 +47,7 @@ def main() -> int:
     check("doctor: scanner packages ok", "[ok] scanner packages" in r.stdout, r.stdout)
 
     r = run(["fix", str(target), "--out", str(out), "--no-model", "--json"])
-    check("fix exits 0", r.returncode == 0, r.stderr[-400:])
+    check("fix exits 0", r.returncode == 0, r.stderr[-1500:])
     try:
         summary = json.loads(r.stdout)
     except Exception as exc:  # noqa: BLE001

@@ -90,8 +90,12 @@ def normalize_target(target: str) -> str:
 
 
 def _repo_name(target: str) -> str:
-    base = target.rstrip("/").split("/")[-1].split(":")[-1]
-    return re.sub(r"\.git$", "", base) or "repo"
+    """A short, safe folder name for a repository link or a path. Never contains a path separator or a drive letter, so
+    joining it to a temporary directory can never resolve to the user's own folder (a Windows path such as C:\\a\\b used to)."""
+    base = re.split(r"[\\/]+", target.rstrip("/\\"))[-1].split(":")[-1]
+    base = re.sub(r"\.git$", "", base)
+    base = re.sub(r"[^A-Za-z0-9._-]", "_", base).strip(".") or "repo"
+    return base
 
 
 def _git(*args: str, cwd: Optional[Path] = None, token: Optional[str] = None, timeout: int = 900) -> str:

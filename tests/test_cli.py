@@ -238,3 +238,23 @@ def test_a_rerun_updates_codeghosts_branch_and_returns_the_open_pull_request(tmp
         raise PublishError("GitHub API POST /repos/acme/proj/pulls -> 422: A pull request already exists for acme:codeghost/fixes.")
 
     assert publish_pull_request(run, token="t", branch="codeghost/fixes", api=api).endswith("/pull/3")
+
+
+def test_repo_name_never_contains_a_path_separator_or_drive(tmp_path):
+    from backend.pipeline import _repo_name
+    cases = {
+        "https://github.com/me/my-project": "my-project",
+        "https://github.com/me/my-project.git": "my-project",
+        "git@github.com:me/proj.git": "proj",
+        "me/proj": "proj",
+        "C:\\Users\\Me\\AppData\\Local\\Temp\\cg-smoke-1\\target": "target",
+        "C:\\Users\\Me\\repo\\": "repo",
+        "/home/me/repo/": "repo",
+        "..": "repo",
+        "": "repo",
+    }
+    for given, want in cases.items():
+        got = _repo_name(given)
+        assert got == want, (given, got)
+        assert "/" not in got and "\\" not in got and ":" not in got
+        assert (tmp_path / got).parent == tmp_path        # joining can never escape the temporary folder
