@@ -83,7 +83,7 @@ def test_windows_checkout_with_crlf_still_yields_a_patch_for_the_committed_lf_fi
     patch = (tmp_path / "f" / "codeghost-fixes.patch").read_bytes()
     assert b"\r" not in patch
     out = tmp_path / "co"
-    subprocess.run(["git", "clone", "-q", str(repo), str(out)], check=True)
+    subprocess.run(["git", "-c", "core.autocrlf=false", "clone", "-q", str(repo), str(out)], check=True)
     subprocess.run(["git", "-c", "core.autocrlf=false", "apply", str(tmp_path / "f" / "codeghost-fixes.patch")], cwd=out, check=True)
     assert (out / "a.py").read_bytes() == b"x = 1\ny = os.environ['S']\n"
     dest = tmp_path / "o.zip"
