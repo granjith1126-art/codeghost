@@ -11,10 +11,11 @@ def _git(cwd, *args):
 def _repo(tmp_path):
     repo = tmp_path / "proj"
     (repo / "src").mkdir(parents=True)
-    (repo / "src" / "a.py").write_text('import os\nKEY = "abc"\nprint(KEY)')            # no trailing newline
+    (repo / "src" / "a.py").write_bytes(b'import os\nKEY = "abc"\nprint(KEY)')            # no trailing newline (bytes: Windows must not add CRs)
     (repo / "crlf.txt").write_bytes(b"one\r\ntwo\r\nthree\r\n")
-    (repo / "keep.md").write_text("# keep\n")
-    _git(repo, "init", "-q")
+    (repo / "keep.md").write_bytes(b"# keep\n")
+    _git(repo, "-c", "core.autocrlf=false", "init", "-q")
+    _git(repo, "config", "core.autocrlf", "false")
     _git(repo, "add", "-A")
     _git(repo, "commit", "-qm", "init")
     return repo
@@ -29,7 +30,7 @@ def test_patch_applies_cleanly_with_git(tmp_path):
     assert "No newline at end of file" in patch
     (tmp_path / "x.patch").write_bytes(patch.encode("utf-8"))
     out = tmp_path / "checkout"
-    subprocess.run(["git", "clone", "-q", str(repo), str(out)], check=True)
+    subprocess.run(["git", "-c", "core.autocrlf=false", "clone", "-q", str(repo), str(out)], check=True)
     subprocess.run(["git", "apply", "--whitespace=nowarn", str(tmp_path / "x.patch")], cwd=out, check=True)
     assert (out / "src" / "a.py").read_text() == CHANGED["src/a.py"]
     assert (out / "crlf.txt").read_bytes() == CHANGED["crlf.txt"].encode()
