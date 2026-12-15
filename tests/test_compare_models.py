@@ -75,3 +75,41 @@ def test_summarize_separates_rule_fixes_from_model_fixes():
     assert (s["fix_rate_pct"], s["fixed_by_rules"], s["model_asked"], s["verified_model_fixes"]) == (60.0, 2, 3, 1)
     assert s["model_fix_rate_pct"] == 33.3 and s["regressions_caught"] == 1 and s["invalid_or_incomplete"] == 1
     assert s["avg_model_seconds_per_finding"] == 4.0 and s["extra_fixed_vs_rules_only"] == 2
+
+
+def test_a_stopped_run_resumes_from_stored_answers_and_reports_generation_time(tmp_path, monkeypatch):
+    snap = tmp_path / "snap"
+    snap.mkdir()
+    (snap / "a.py").write_text(CODE)
+    calls = []
+
+    class Slow:
+        name = "fake-slow"
+
+        def generate(self, prompt, max_tokens=768, temperature=0.2):
+            calls.append(1)
+            import time
+            time.sleep(0.05)
+            return "this is not code"
+
+    import backend.healing.local_model as lm
+    monkeypatch.setattr(lm, "load_shared_model", lambda: Slow())
+    from backend.analysis.universal_scanner import scan_repository_all_files
+    findings = [e.__dict__ for e in scan_repository_all_files(snap).errors if e.severity in ("error", "warning")]
+    (tmp_path / "f.json").write_text(json.dumps(findings))
+
+    def ns(budget):
+        return argparse.Namespace(findings=str(tmp_path / "f.json"), model=str(tmp_path / "x.gguf"), snapshot=str(snap), label="fake",
+                                  out=str(tmp_path / "o.json"), candidates=3, max_findings=50, budget_seconds=budget)
+
+    # a budget that is already used up: the first new model call stops the run without recording anything as a failure
+    assert cm.worker(ns(-1)) == 75 and not (tmp_path / "o.json").exists()
+    assert cm.worker(ns(0)) == 0                                    # no budget: finishes
+    first = json.loads((tmp_path / "o.json").read_text())
+    n_calls = len(calls)
+    (tmp_path / "o.json").unlink()
+    assert cm.worker(ns(0)) == 0                                    # again: every answer is replayed from disk
+    assert len(calls) == n_calls
+    again = json.loads((tmp_path / "o.json").read_text())
+    assert [a["outcome"] for a in again["attempts"]] == [a["outcome"] for a in first["attempts"]]
+    assert all(a["seconds"] >= 0.04 for a in again["attempts"] if a["source"].startswith("model:"))      # stored generation time, not replay time
