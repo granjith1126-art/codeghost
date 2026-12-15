@@ -84,3 +84,4 @@ model that runs on this machine.
 | `backend/api/`, `frontend/` | the optional website (only for `serve`) |
 
 Run the tests with `python -m pytest tests -q`.
+- `python scripts/compare_models.py <repo> --models A.gguf B.gguf --out compare-out` compares repair models on one snapshot (reads the repo; `--verify-tests` RUNS its tests, so ask first). Report `compare.md` and say that "verified" is not "correct".
