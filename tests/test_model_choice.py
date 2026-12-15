@@ -192,3 +192,12 @@ def test_the_reviewer_rejects_a_model_patch_with_a_wrong_stdlib_call(tmp_path):
     (tmp_path / "a.py").write_text(code, encoding="utf-8")
     res = fixer.fix(tmp_path, [{"file_path": "a.py", "line": 2, "rule_id": "DANGEROUS_EVAL_EXEC", "message": "m", "severity": "error"}])
     assert "a.py" not in res.changed_files or "literal_eval(s, {})" not in res.changed_files["a.py"]
+
+
+def test_a_guard_that_parenthesises_the_divisor_still_counts_as_keeping_the_division():
+    keep = findings_fix._keeps_division
+    assert keep("    return sum(xs) / len(xs)", "def f(xs):\n    return sum(xs) / (len(xs) if len(xs) > 0 else 1)\n")
+    assert keep("    return sum(xs) / len(xs)", "def f(xs):\n    return sum(xs) / len(xs) if xs else 0\n")
+    assert keep("    return i % n", "def f(i, n):\n    return i % n if n else 0\n")
+    assert not keep("    return sum(xs) / len(xs)", "def f(xs):\n    return 0\n")
+    assert not keep("    return a / b", "def f(a, b):\n    return a * b\n")
