@@ -654,6 +654,8 @@ def _check_tree_sitter_code(
         if file_type in ("javascript", "typescript", "tsx"):
             langrules.check_js(text, lines, emit)
             langrules_ext.check_ts(text, lines, emit, typescript=file_type != "javascript")
+            from backend.analysis import security_ext
+            security_ext.check_authz_js(text, lines, emit)
         elif file_type == "go":
             langrules.check_go(text, lines, emit)
             langrules_ext.check_go_ext(text, lines, emit)
@@ -1257,6 +1259,8 @@ def detect_file_errors(
             langrules.check_python_sql(text, lines, _emit)
             from backend.analysis import langrules_ext
             langrules_ext.check_py_async(text, lines, _emit)
+            from backend.analysis import security_ext
+            security_ext.check_authz_py(text, lines, _emit)
     elif file_type in ("php", "phtml", "php3", "php4", "php5", "php7", "inc") and not _is_test_path(rel_path) and not _is_vendored_or_minified(rel_path, lines):
         from backend.analysis import langrules_ext
         langrules_ext.check_php(text, lines, _lang_emit(rel_path, file_type, lines, errors))
@@ -1269,9 +1273,13 @@ def detect_file_errors(
         _check_tree_sitter_code(rel_path, file_type, text, lines, mgr, errors)
     elif file_type == "json":
         _check_json(rel_path, text, lines, errors)
+        from backend.analysis import security_ext
+        security_ext.check_openapi(text, lines, _lang_emit(rel_path, file_type, lines, errors))
     elif file_type == "yaml":
         _check_yaml(rel_path, text, lines, errors)
         _check_iac(rel_path, file_type, text, lines, errors)
+        from backend.analysis import security_ext
+        security_ext.check_openapi(text, lines, _lang_emit(rel_path, file_type, lines, errors))
     elif file_type == "tf":
         _check_iac(rel_path, file_type, text, lines, errors)
     elif file_type == "toml":
@@ -1290,6 +1298,8 @@ def detect_file_errors(
         _check_shell(rel_path, lines, errors)
     elif file_type == "dockerfile":
         _check_dockerfile(rel_path, lines, errors)
+        from backend.analysis import security_ext
+        security_ext.check_dockerfile_ext(lines, _lang_emit(rel_path, file_type, lines, errors))
 
     return file_type, len(lines), errors
 
