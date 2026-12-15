@@ -28,6 +28,7 @@ sys.path.insert(0, str(ROOT / "benchmarks" / "false_negatives"))
 from backend.analysis.universal_scanner import scan_repository_all_files  # noqa: E402
 import cases_python  # noqa: E402
 import cases_other  # noqa: E402
+import cases_heldout  # noqa: E402
 from classes import CLASSES  # noqa: E402
 
 LANG_BY_EXT = {".py": "python", ".js": "javascript", ".jsx": "javascript", ".ts": "typescript", ".java": "java", ".go": "go", ".php": "php",
@@ -35,6 +36,9 @@ LANG_BY_EXT = {".py": "python", ".js": "javascript", ".jsx": "javascript", ".ts"
 
 
 def language(name: str, case_id: str) -> str:
+    case_id = case_id[2:] if case_id.startswith("h-") else case_id
+    if case_id.startswith("java-h"):
+        return "java"
     if case_id.startswith(("docker", "k8s", "gha", "dep", "conf", "tf", "sh")):
         return {"docker": "dockerfile", "k8s": "kubernetes", "gha": "github-actions", "dep": "dependencies", "conf": "config-files",
                 "tf": "terraform", "sh": "shell"}[case_id.split("-")[0]]
@@ -42,7 +46,7 @@ def language(name: str, case_id: str) -> str:
 
 
 def place(name: str, case_id: str) -> str:
-    if case_id.startswith("gha"):
+    if case_id.startswith(("gha", "h-gha")):
         return f".github/workflows/{name}"
     return name
 
@@ -79,8 +83,9 @@ def run_case(case):
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(ROOT / "reports" / "validation" / "fn-results.json"))
+    ap.add_argument("--set", choices=["main", "heldout"], default="main")
     a = ap.parse_args(argv)
-    cases = list(cases_python.P) + list(cases_other.O)
+    cases = list(cases_heldout.H) if a.set == "heldout" else list(cases_python.P) + list(cases_other.O)
     results = [run_case(c) for c in cases]
     pos = [r for r in results if r["expected"] == "pos"]
     neg = [r for r in results if r["expected"] == "neg"]
