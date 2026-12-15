@@ -10,7 +10,7 @@ Updated after the post-benchmark sprint (2026-12-15). Test suite: 474 passed, 2 
 | **Scanner** (find problems, report, SARIF, PR review comments, monitoring) as an advisory tool | **Yes, with caveats** | **Independent test (Semgrep's labelled rule tests): 27.8% recall on the labelled line for the classes CodeGhost covers, 55.7% anywhere in the right file, 13.2% of everything Semgrep labels, 89% specificity.** The earlier 88% / 90% came from the author's own cases and is not a detection rate. 31% of findings from the newer heuristic rules were actionable on 17 real repositories, so expect noise |
 | **Rule-based fixes** with human review of the diff | **Yes, with caveats** | Small set of deterministic fixes; the review found and fixed two defects (import placed above a shebang, debug flag) |
 | **Local-model fixes** | **No (suggestions only)** | Of 13 model patches that passed automatic verification, 1 was correct by hand review (1.5B: 0 of 7, 3B: 1 of 6); 11 of the 13 targeted code that was not a bug. Stricter checks added in the sprint refuse all 12 wrong patches; on the same snapshot each model now has 2 verified patches, both reviewed correct (n = 2, one reviewer). No model was promoted (`repair-quality.md`) |
-| **`fix --pr` and Action `pr` mode against GitHub** | **CLI: yes. Action: mostly** | Real PR created on a disposable repo, rerun returns the same PR, a foreign branch is never overwritten. The real Action run exposed and fixed a bug (the workflow token reports no permissions). Not run: first-time PR creation by the Action with the repository setting on, and the fork path (`github-action.md`) |
+| **`fix --pr` and Action `pr` mode against GitHub** | **Yes, except the fork path** | Real PR created on a disposable repo, rerun returns the same PR, a foreign branch is never overwritten; the Action created a new PR with the setting on, failed clearly with it off, and its artifact contents were inspected. The real Action run exposed and fixed a bug (the workflow token reports no permissions). Not run: the fork path on GitHub (`github-action.md`) |
 | **Test selection as a merge gate** | `--focus`: **No**; candidate list or `--top 25`: yes but nearly the whole suite on coupled projects | Mutation benchmark on Click and Flask |
 | **Install from the wheel (Linux and Windows, Python 3.10 and 3.12)** | **Yes** | CI job `install-matrix` builds the wheel, installs it into a fresh venv and runs the installed command on a vulnerable sample project; the Windows job found and fixed a real bug (below) |
 | **PyPI release / hosted service** | **Not yet; needs your decision** | Install evidence now exists (`release-preparation.md`), but the local model engine on Windows is untested (the package now installs as `codeghost_core`, no longer as a top-level `backend` module). No tag or release was created; no hosted service is planned |
@@ -35,7 +35,7 @@ Updated after the post-benchmark sprint (2026-12-15). Test suite: 474 passed, 2 
 ### GitHub integration
 - Executed on GitHub (disposable repo `codeghost-pr-sandbox`): real PR creation, rerun (same PR, branch updated), foreign-branch protection, `main` unchanged, failure exit codes, Action modes `report` (with artifact) and `pr` (push, rerun, and the error when the repository setting is off).
 - The real Action run found a bug the unit tests could not: the workflow token reports every permission as false, so CodeGhost wrongly tried to fork. Fixed (push first, fork only when refused) and tested.
-- Not executed: first-time PR creation by the Action with the setting on, the fork path on GitHub, artifact contents. Details: `github-action.md`.
+- Not executed: the fork path on GitHub (needs a second account or a repository the token cannot push to). Details: `github-action.md`.
 
 ### Engineering hygiene
 - 474 automated tests; CI on Linux (tests, Action, Docker image build) and on Windows (wheel install on Python 3.10 and 3.12, full test suite).
@@ -45,7 +45,7 @@ Updated after the post-benchmark sprint (2026-12-15). Test suite: 474 passed, 2 
 
 ## What must happen before calling it production-ready
 
-1. Finish the two remaining GitHub checks in `github-action.md` (Action creating a new PR with the setting on; the fork path with a second account).
+1. Run the fork path once with a second GitHub account (`github-action.md`).
 2. Clean Windows and Linux installs: done in CI for the wheel and the rules-only path (`release-preparation.md`). Still open: `setup` with the local model on Windows (needs a C++ toolchain or a prebuilt `llama-cpp-python` wheel).
 3. Repeat the model comparison on a second repository with a second reviewer, with project tests (`--verify-tests`) as an extra signal; until a model passes, ship with the model **off by default** for fixes or label its patches "suggestion only".
 4. Independent corpus: started with Semgrep's rule tests (`external-benchmark.md`). Recall there is low; add rules for the largest missed groups, then re-measure on this unchanged corpus. A second external corpus (for example CodeQL's annotated tests) is still open.
