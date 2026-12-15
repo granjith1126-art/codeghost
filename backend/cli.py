@@ -128,6 +128,18 @@ def build_parser() -> argparse.ArgumentParser:
     ts.add_argument("--json", action="store_true", help="print one JSON object to stdout")
     ts.add_argument("--quiet", action="store_true")
 
+    mo = sub.add_parser("monitor", help="scan on a schedule and report what is new, resolved or long-open since the last run (trend dashboard)")
+    mo.add_argument("target", help="GitHub link, owner/repo or folder")
+    mo.add_argument("--state", default="codeghost-monitor.json", help="history file kept between runs (default codeghost-monitor.json)")
+    mo.add_argument("--out", default="codeghost-monitor", help="folder for monitor.md, monitor.html and monitor.json")
+    mo.add_argument("--fail-on-new", nargs="?", const="error", choices=["error", "warning", "any"], help="exit 10 when a new finding of at least this severity appeared (default error)")
+    mo.add_argument("--min-severity", choices=["info", "warning", "error"], help="ignore findings below this severity")
+    mo.add_argument("--no-record", action="store_true", help="compare and report but do not update the history file")
+    mo.add_argument("--token", help="GitHub token for private repositories (or set GITHUB_TOKEN)")
+    mo.add_argument("--ref", help="branch, tag or commit")
+    mo.add_argument("--json", action="store_true", help="print one JSON object to stdout")
+    mo.add_argument("--quiet", action="store_true")
+
     gr = sub.add_parser("graph", help="code graph: what imports what, what calls what, blast radius of a file, import cycles, findings ranked by impact")
     gr.add_argument("target", help="GitHub link, owner/repo or folder")
     gr.add_argument("--out", help="write the whole graph as JSON to this file")
@@ -333,6 +345,37 @@ def cmd_tests(args: argparse.Namespace) -> int:
             for f in r["flaky"]:
                 print(f"  FLAKY {f['test']}: passed {f['passed_runs']}x, failed {f['failed_runs']}x")
     return 0
+
+
+def cmd_monitor(args: argparse.Namespace) -> int:
+    import json as _json
+    from backend import monitor as mon
+    from backend.pipeline import PipelineError
+
+    def log(msg: str) -> None:
+        if not args.quiet:
+            print(msg, file=sys.stderr, flush=True)
+
+    try:
+        res = mon.run_monitor(args.target, Path(args.state), Path(args.out), token=args.token or os.environ.get("GITHUB_TOKEN"), ref=args.ref,
+                              min_severity=args.min_severity, record_state=not args.no_record, log=log)
+    except (PipelineError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    r, snap = res["result"], res["result"]["snapshot"]
+    levels = {"error": ("error",), "warning": ("error", "warning"), "any": ("error", "warning", "info")}
+    bad = [f for f in r["new"] if f["severity"] in levels.get(args.fail_on_new or "error", ())]
+    out = {"name": res["name"], "snapshot": snap, "first_run": r["first_run"], "new": len(r["new"]), "resolved": len(r["resolved"]),
+           "persisting": len(r["persisting"]), "outputs": res["outputs"], "state": res["state"]}
+    if args.json:
+        print(_json.dumps(out, indent=1))
+    else:
+        print(f"{res['name']}: {snap['total']} open ({snap['by_severity']['error']} errors, {snap['by_severity']['warning']} warnings)"
+              + ("  [first run, recorded as the starting point]" if r["first_run"] else f"; {len(r['new'])} new, {len(r['resolved'])} resolved, {len(r['persisting'])} still open"))
+        for f in r["new"][:15]:
+            print(f"  NEW {f['severity']:7} {f['file_path']}:{f['line']} {f['rule_id']}")
+        print(f"report: {res['outputs']['html']}")
+    return 10 if (args.fail_on_new and bad and not r["first_run"]) else 0
 
 
 def cmd_graph(args: argparse.Namespace) -> int:
@@ -548,6 +591,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         return cmd_graph(args)
     if args.command == "tests":
         return cmd_tests(args)
+    if args.command == "monitor":
+        return cmd_monitor(args)
     if args.command == "serve":
         return cmd_serve(args)
     if args.command == "setup":

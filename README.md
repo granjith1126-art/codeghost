@@ -432,6 +432,36 @@ container runs as root), pygoat 53 (27 routes with no auth check, mostly in lab 
 No false-positive rate has been measured. Not covered: scanning a built container image for vulnerable OS packages (that needs a registry and a vulnerability feed
 this tool does not download), Django URL-conf permissions, and Spring beyond the earlier rules. Dependency vulnerabilities and the CycloneDX SBOM already exist (see "Vulnerable dependencies" below).
 
+## Continuous monitoring: what is new, what was fixed, what has been open for months
+
+```bash
+python codeghost.py monitor <repo-or-link> --state codeghost-monitor.json --out codeghost-monitor [--fail-on-new error]
+```
+
+Each run scans the repository (nothing is fixed or written to it), compares with the previous run, and writes `monitor.html` (a self-contained page with
+a trend chart and tables, no scripts), `monitor.md` and `monitor.json`. A finding keeps its identity when its line moves (it is identified by file, rule and the text
+of the line), so "new", "resolved" and "open since" mean what they say. The history lives in one JSON file that you keep (commit it, or let CI cache it). `--fail-on-new error|warning|any`
+exits with code 10 when a new finding of that severity appears; the first run only records the starting point. `--no-record` compares without updating the history.
+
+As a scheduled GitHub Action (the history is kept with `actions/cache`, the dashboard is uploaded as an artifact):
+
+```yaml
+on:
+  schedule: [{cron: "0 6 * * 1"}]
+  workflow_dispatch:
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: granjith1126-art/codeghost@main
+        with: {mode: monitor, fail-on-new: error}
+```
+
+Limits: GitHub may evict a cache that has not been used for 7 days, which restarts the history (the next run is a "first run" again); for a permanent record commit
+`codeghost-monitor.json` yourself. The monitor reports the scanner's findings, including the heuristic ones above, so a rule that is noisy for your project shows up as noise here
+too: silence it in `.codeghost.yml`. The Action's cache and artifact steps have not been run on GitHub yet; the script they call was run locally with the same inputs.
+
 ## Secrets: formats, entropy and git history
 
 - Known formats (AWS, GitHub, GitLab, Slack, Stripe, npm, PyPI, Hugging Face, JWT, webhooks, private keys, database URLs...)
@@ -470,6 +500,20 @@ A fix that only applies on top of one you left out is reported as skipped instea
 The **History** page lists every finished scan per repository with the number of findings that are new or resolved since
 the scan before it. The same data is available at `GET /api/scans/{id}/heal/fixes`, `POST /api/scans/{id}/heal/preview`,
 `GET /api/scans/{id}/heal/patch?ids=1,3` and `GET /api/history`.
+
+## Roadmap status (what exists, and what does not)
+
+| Roadmap phase | State | Where |
+|---|---|---|
+| 1. Better bug-risk prediction | Built and evaluated on 38 projects; **not better** than the simple model, which stays the default | "Bug-risk prediction" |
+| 2. Language-aware engines | Rules for PHP, Go, C, Rust, TypeScript, Python async, Spring; code graph for 7 language families. Regex/block based, not compilers or language servers | "Language and framework rules", "Code graph" |
+| 3. Investigate / repair / review / verify | `investigate` command. The "agents" are rules plus the optional local model, not separate AI models; the reviewer has only unit-test evidence of vetoes | "Investigate, repair, review, verify" |
+| 4. Testing intelligence | Test selection, untested files, flaky-test patterns, opt-in reruns. **Not built:** generating new tests | "Testing intelligence" |
+| 5. Security intelligence | Dockerfile, OpenAPI, missing-authorization checks; dependencies, SBOM and IaC existed already. **Not built:** scanning built container images for OS packages | "Exposure checks", "Vulnerable dependencies" |
+| 6. Continuous monitoring | `monitor` command, trend dashboard, scheduled Action mode. **Not built:** a hosted service or GitHub App that watches repositories for you | "Continuous monitoring" |
+
+Still missing evidence: the repair model has no published accuracy beyond the small checks in this README (the 3B/7B models have not been compared on fixes at all), and
+the false-positive rate of the newer heuristic rules has not been measured. Treat every automatic fix as a suggestion to review.
 
 ## How it works
 

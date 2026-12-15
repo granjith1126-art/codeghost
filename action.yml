@@ -7,7 +7,7 @@ branding:
 
 inputs:
   mode:
-    description: "report = scan and fix on the runner, upload the corrected repo and patch as an artifact (changes nothing in your repo). pr = also open a pull request with the fixes. review = for pull_request events: comment on the changed lines only, with one-click suggestions."
+    description: "report = scan and fix on the runner, upload the corrected repo and patch as an artifact (changes nothing in your repo). pr = also open a pull request with the fixes. review = for pull_request events: comment on the changed lines only, with one-click suggestions. monitor = scan only (nothing is fixed), compare with the previous run, upload a trend dashboard; the history is kept with actions/cache."
     default: report
   base:
     description: "review mode: branch the pull request is compared with (default: the pull request's base branch)."
@@ -36,6 +36,9 @@ inputs:
   fail-on-findings:
     description: "Fail the job when findings remain after fixing."
     default: "false"
+  fail-on-new:
+    description: "monitor mode: fail the job when a new finding of at least this severity appeared (error, warning, any). Empty = never fail."
+    default: ""
   token:
     description: "Token for pr mode. The default workflow token works when the workflow has contents: write and pull-requests: write."
     default: ${{ github.token }}
@@ -66,14 +69,14 @@ runs:
       run: python -m pip install -q -r "${{ github.action_path }}/requirements-cli.txt"
 
     - name: Cache the local model
-      if: inputs.model != 'none'
+      if: inputs.model != 'none' && inputs.mode != 'monitor'
       uses: actions/cache@v4
       with:
         path: ${{ runner.temp }}/codeghost-models
         key: codeghost-model-${{ inputs.model }}-v1
 
     - name: Install the local model
-      if: inputs.model != 'none'
+      if: inputs.model != 'none' && inputs.mode != 'monitor'
       shell: bash
       env:
         CODEGHOST_MODEL_DIR: ${{ runner.temp }}/codeghost-models
@@ -88,6 +91,14 @@ runs:
       if: inputs.vuln-db == 'true'
       shell: bash
       run: python "${{ github.action_path }}/codeghost.py" update-db || echo "::warning::Could not download the vulnerability database; using the built-in table."
+
+    - name: Restore the monitor history
+      if: inputs.mode == 'monitor'
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ runner.temp }}/codeghost-monitor-state
+        key: codeghost-monitor-${{ github.repository }}-${{ github.run_id }}
+        restore-keys: codeghost-monitor-${{ github.repository }}-
 
     - name: Scan and fix
       id: run
@@ -108,7 +119,30 @@ runs:
         CG_STRICT: ${{ inputs.fail-on-findings }}
         CG_REPO: ${{ github.repository }}
         CG_OUT: ${{ runner.temp }}/codeghost-out
+        CG_FAIL_NEW: ${{ inputs.fail-on-new }}
+        CG_STATE: ${{ runner.temp }}/codeghost-monitor-state/codeghost-monitor.json
       run: |
+        if [ "$CG_MODE" = "monitor" ]; then
+          margs=(--state "$CG_STATE" --out "$CG_OUT" --json --quiet)
+          [ -n "$CG_FAIL_NEW" ] && margs+=(--fail-on-new "$CG_FAIL_NEW")
+          set +e
+          python "${{ github.action_path }}/codeghost.py" monitor "$(cd "$CG_PATH" && pwd)" "${margs[@]}" > "$RUNNER_TEMP/codeghost-result.json"
+          code=$?
+          set -e
+          [ -s "$RUNNER_TEMP/codeghost-result.json" ] || exit "$code"
+          python - <<'PY'
+        import json, os
+        r = json.load(open(os.path.join(os.environ["RUNNER_TEMP"], "codeghost-result.json")))
+        s = r["snapshot"]
+        with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+            fh.write(f"findings_before={s['total']}\nfindings_fixed={r['resolved']}\nfindings_remaining={s['total']}\npull_request=\n")
+        lines = ["## CodeGhost monitor", "", f"- Open findings: **{s['total']}** ({s['by_severity']['error']} errors, {s['by_severity']['warning']} warnings)"]
+        lines.append("- First run: recorded as the starting point" if r["first_run"] else f"- Since the previous run: **{r['new']} new**, **{r['resolved']} resolved**, {r['persisting']} still open")
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as fh:
+            fh.write("\n".join(lines) + "\n")
+        PY
+          exit "$code"
+        fi
         if [ "$CG_MODE" = "review" ]; then
           base="${CG_BASE:-origin/$CG_BASE_REF}"
           [ -n "$CG_BASE_REF" ] && git -C "$CG_PATH" fetch --no-tags --depth=50 origin "$CG_BASE_REF" >/dev/null 2>&1 || true
@@ -173,8 +207,26 @@ runs:
         PY
         exit "$code"
 
+    - name: Save the monitor history
+      if: always() && inputs.mode == 'monitor' && steps.run.outputs.findings_before != ''
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ runner.temp }}/codeghost-monitor-state
+        key: codeghost-monitor-${{ github.repository }}-${{ github.run_id }}
+
+    - name: Upload the monitor dashboard
+      if: always() && inputs.mode == 'monitor' && steps.run.outputs.findings_before != ''
+      uses: actions/upload-artifact@v4
+      with:
+        name: codeghost-monitor
+        path: |
+          ${{ runner.temp }}/codeghost-out/monitor.html
+          ${{ runner.temp }}/codeghost-out/monitor.md
+          ${{ runner.temp }}/codeghost-out/monitor.json
+        if-no-files-found: ignore
+
     - name: Upload the corrected repository
-      if: always() && steps.run.outputs.findings_before != ''
+      if: always() && inputs.mode != 'monitor' && steps.run.outputs.findings_before != ''
       uses: actions/upload-artifact@v4
       with:
         name: codeghost-corrected-repo
