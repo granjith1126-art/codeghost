@@ -79,3 +79,26 @@ def semgrep_class(rule_id: str):
         if re.search(pattern, rule_id):
             return cls
     return None
+
+
+# ------------------------------------------------------------------------------------------------ held-out partition
+# Registered BEFORE any rule is written for the detection upgrade. Rules are written only from the dev partition's failure
+# analysis and from general vulnerability knowledge; the held-out partition is scored once at the end. A Semgrep rule id is
+# held out when sha256("<lang>/<id>") % 10 < 3, unless its name appeared in an earlier miss/hit listing (those are dev).
+import hashlib
+
+SEEN_BEFORE = {
+    "spring-sqli", "hardcoded-jwt-secret", "turbine-sqli", "default-mutable-dict", "default-mutable-list", "string-formatted-query",
+    "jdbc-sqli", "dangerous-groovy-shell", "express-insecure-template-usage", "wp-ssrf-audit", "dangerous-spawn-process",
+    "insecure-trust-manager", "unescaped-template-extension", "incorrect-use-sscanf-fn", "tainted-url-host", "subprocess-injection",
+    "formatted-sql-string", "permissive-cors", "direct-response-write", "express-open-redirect", "dangerous-system-call-tainted-env-args",
+    "jdbc-sql-formatted-string", "tainted-sql-from-http-request", "eval-detected", "redirect-to-request-uri", "aiopg-sqli",
+    "avoid-pyyaml-load", "avoid-sqlalchemy-text", "dangerous-subprocess-use", "eval-injection", "exec-injection", "os-system-injection",
+    "path-traversal-open", "sql-injection-db-cursor-execute", "sql-injection-using-raw", "sqlalchemy-execute-raw-query", "ssrf-requests",
+}
+
+
+def partition(lang: str, rule_id: str) -> str:
+    if rule_id in SEEN_BEFORE:
+        return "dev"
+    return "heldout" if int(hashlib.sha256(f"{lang}/{rule_id}".encode()).hexdigest(), 16) % 10 < 3 else "dev"
