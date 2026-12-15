@@ -428,6 +428,17 @@ Replaying the last 60 commits of three projects (`scripts/measure_test_selection
 
 So on Click the focused list runs about a tenth of the suite but contains only about half of the tests the author touched; use it for a fast first run and run the full list (or the whole suite) before merging. Small samples (7 to 32 commits that edited tests per project) and one proxy: treat the percentages as rough.
 
+**Mutation benchmark (does the selection catch real breakage?).** `scripts/mutation_test_selection.py` plants small bugs (flipped comparisons, `and`/`or`, constants, operators, return values) one at a time into the source, runs the whole suite, and keeps the mutants the suite kills. It then asks whether each selection still contains a test that fails. Results (full table, method and limits in [`reports/validation/test-selection.md`](reports/validation/test-selection.md)):
+
+| Selection | Click (29 killed mutants) | Flask (48 killed mutants) |
+|---|---|---|
+| full candidate list | 29/29 caught, but saves only about 4% of the time | 48/48 caught, saves nothing (the whole suite) |
+| `--focus` | 25/29 (86%) | 33/48 (69%) |
+| `--top 25` | 29/29, but about 80% of the full-suite time | 48/48, about 97% of the time |
+| `--top 10` | 29/29 at about 28% of the time | 44/48 (92%) at about 75% of the time |
+
+Read this as: `--focus` is a quick-feedback tool and **not a safe merge gate** (it missed a quarter of the planted bugs overall); run the candidate list or `--top 25` before merging (on these two coupled projects that is close to the whole suite, so the time saved is small), and the whole suite before a release. The benchmark found and fixed three selector defects (import edges for ambiguous module names, support files such as `conftest.py` listed as tests, tests outside the configured `testpaths`). Limits: two projects whose suites run in seconds, simple mutation operators, one run, Python only, no flakiness.
+
 Test generation is not part of CodeGhost: `--untested` only tells you where tests are missing.
 
 ## Exposure checks: Dockerfile, OpenAPI and missing authorization
@@ -445,7 +456,7 @@ the "needs your decision" list (`fix --ask`, or the web panel).
 
 Checked on four deliberately vulnerable or real projects (counts of new findings, not accuracy): DVWA 7 (its OpenAPI file has write operations with no security requirement, and the
 container runs as root), pygoat 53 (27 routes with no auth check, mostly in lab apps that are *about* broken authentication, 25 Dockerfiles that run as root, 1 secret in an `ENV`), juice-shop 3, WebGoat 0.
-**Measured false positives:** on 17 real repositories 88 findings from the new rules were read by hand (one reviewer, so treat it as an estimate): in 82% (72/88) the stated condition was true, but only 31% (27/88, interval 22-41%) were in deployed, hand-written, un-suppressed code that a maintainer would plausibly change; the rest were in tutorials, tests, generated files, or were public by design. The study found and fixed seven rule bugs (e.g. `.npmrc` treated as a credential, a guarded FastAPI route reported as open, C free-then-exit paths) and one missed bug class (`yaml.load`), and findings in example/test/fixture folders are now `info`. Per-rule table, labels and limits: [`reports/validation/false-positives.md`](reports/validation/false-positives.md). False negatives were not measured. Not covered: scanning a built container image for vulnerable OS packages (that needs a registry and a vulnerability feed
+**Measured false positives:** on 17 real repositories 88 findings from the new rules were read by hand (one reviewer, so treat it as an estimate): in 82% (72/88) the stated condition was true, but only 31% (27/88, interval 22-41%) were in deployed, hand-written, un-suppressed code that a maintainer would plausibly change; the rest were in tutorials, tests, generated files, or were public by design. The study found and fixed seven rule bugs (e.g. `.npmrc` treated as a credential, a guarded FastAPI route reported as open, C free-then-exit paths) and one missed bug class (`yaml.load`), and findings in example/test/fixture folders are now `info`. Per-rule table, labels and limits: [`reports/validation/false-positives.md`](reports/validation/false-positives.md). False negatives were measured later on a hand-built benchmark, see "Roadmap status". Not covered: scanning a built container image for vulnerable OS packages (that needs a registry and a vulnerability feed
 this tool does not download), Django URL-conf permissions, and Spring beyond the earlier rules. Dependency vulnerabilities and the CycloneDX SBOM already exist (see "Vulnerable dependencies" below).
 
 ## Continuous monitoring: what is new, what was fixed, what has been open for months
@@ -524,12 +535,25 @@ the scan before it. The same data is available at `GET /api/scans/{id}/heal/fixe
 | 1. Better bug-risk prediction | Built and evaluated on 38 projects; **not better** than the simple model, which stays the default | "Bug-risk prediction" |
 | 2. Language-aware engines | Rules for PHP, Go, C, Rust, TypeScript, Python async, Spring; code graph for 7 language families. Regex/block based, not compilers or language servers | "Language and framework rules", "Code graph" |
 | 3. Investigate / repair / review / verify | `investigate` command. The "agents" are rules plus the optional local model, not separate AI models; the reviewer has only unit-test evidence of vetoes | "Investigate, repair, review, verify" |
-| 4. Testing intelligence | Test selection, untested files, flaky-test patterns, opt-in reruns. **Not built:** generating new tests | "Testing intelligence" |
+| 4. Testing intelligence | Test selection (mutation-benchmarked on Click and Flask), untested files, flaky-test patterns, opt-in reruns. **Not built:** generating new tests | "Testing intelligence" |
 | 5. Security intelligence | Dockerfile, OpenAPI, missing-authorization checks; dependencies, SBOM and IaC existed already. **Not built:** scanning built container images for OS packages | "Exposure checks", "Vulnerable dependencies" |
 | 6. Continuous monitoring | `monitor` command, trend dashboard, scheduled Action mode. **Not built:** a hosted service or GitHub App that watches repositories for you | "Continuous monitoring" |
 
-Still missing evidence: the repair model has no published accuracy beyond the small checks in this README (the 3B/7B models have not been compared on fixes at all), and
-the false-positive rate of the newer heuristic rules has not been measured. Treat every automatic fix as a suggestion to review.
+### Validation status (final validation milestone)
+
+Each row says what was actually executed. Reports are in [`reports/validation/`](reports/validation/).
+
+| Validation | Executed | Result | Not covered |
+|---|---|---|---|
+| Real 1.5B vs 3B repair comparison ([`model-comparison.md`](reports/validation/model-comparison.md)) | Yes, both GGUF models, one snapshot of aiohttp, 18 findings (15 distinct) | Both models "verified" 6 to 7 model fixes, but by hand review **1.5B: 0 of 7 correct, 3B: 1 of 6 correct**. Verification alone overstated quality; a locality guard and scanner fixes came out of the review. After the fixes neither model passed the guard on its stored answers. **No model is recommended as a fixer**; the rule-based fixes are the reliable part | One repository, one reviewer, project tests not run, one machine |
+| False-negative benchmark ([`false-negatives.md`](reports/validation/false-negatives.md)) | Yes, 138 known-bad cases plus 58 look-alike cases that must give no finding, 11 languages/formats | Strict recall 78.3% before, 87.7% after adding Python rules (tuned on the same cases, so optimistic); **89.7% (35/39) on 49 held-out cases** written afterwards; specificity 57/58 and 10/10. Every miss has a documented cause | Ground truth is self-authored, not an independent corpus; per-class numbers are small |
+| GitHub PR mode ([`github-action.md`](reports/validation/github-action.md)) | Partly: failure handling, a local-remote publish test with a fake API, branch-overwrite and re-run handling, Action modes review/report/monitor in this repository's CI | `--pr` now exits non-zero when it fails | **Real pull-request creation, the fork path, Action `pr` mode and artifact upload were not run** (no disposable repository could be created in the test environment) |
+| Test selection ([`test-selection.md`](reports/validation/test-selection.md)) | Yes, mutation benchmark on Click and Flask against full-suite runs | Coupled projects: the candidate list is safe but almost the whole suite; `--focus` caught 75% of planted bugs, `--top 25` caught 100% | Small, fast suites; Python only |
+| Clean-machine install on Windows and Linux | No | | Needed before any PyPI upload |
+
+Overall assessment with evidence: [`production-readiness.md`](reports/validation/production-readiness.md).
+
+Still missing evidence: a second repository and a second reviewer for the model comparison, `--verify-tests` on a real project, and an independent vulnerability corpus. Treat every automatic fix as a suggestion to review.
 
 ## How it works
 
