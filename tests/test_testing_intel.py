@@ -126,3 +126,48 @@ def test_cli_tests_command(tmp_path):
     assert any(u["path"] == "app/lonely.py" for u in out["untested"])
     bad = subprocess.run([sys.executable, root_s, "tests", str(root), "--quiet"], capture_output=True, text=True, timeout=60)
     assert bad.returncode == 2
+
+
+# ---- focused selection for tightly coupled projects ----
+def _coupled(tmp_path):
+    """pkg/__init__ re-exports core; every test imports pkg, only test_core names core's function."""
+    (tmp_path / "pkg").mkdir()
+    (tmp_path / "pkg" / "core.py").write_text("def parse(x):\n    return x\n\ndef render(x):\n    return str(x)\n")
+    (tmp_path / "pkg" / "__init__.py").write_text("from pkg.core import parse, render\n")
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_core.py").write_text("from pkg import parse\n\ndef test_parse():\n    assert parse(1) == 1\n")
+    for i in range(4):
+        (tmp_path / "tests" / f"test_other{i}.py").write_text("import pkg\n\ndef test_x():\n    assert pkg\n")
+    return tmp_path
+
+
+def test_focus_picks_the_test_that_mentions_the_changed_function(tmp_path):
+    repo = _coupled(tmp_path)
+    graph = build_graph(repo)
+    sel = sl.select_tests(repo, ["pkg/core.py"], graph, symbols={"pkg/core.py": {"parse"}}, focus=True)
+    assert len(sel.tests) == 5                                   # every test can reach core through pkg
+    assert sel.paths() == ["tests/test_core.py"]                  # but only one mentions parse()
+    assert sel.tests[0]["tier"] == "symbol"
+    assert sel.to_dict()["focused_count"] == 1 and sel.to_dict()["all_affected_count"] == 5
+
+
+def test_without_symbol_evidence_focus_falls_back_to_the_nearest_tests(tmp_path):
+    repo = _coupled(tmp_path)
+    sel = sl.select_tests(repo, ["pkg/core.py"], build_graph(repo), focus=True)
+    assert 1 <= len(sel.paths()) <= 5 and all(t["tier"] in ("direct", "transitive", "symbol") for t in sel.tests)
+
+
+def test_top_budget_limits_and_orders_by_evidence(tmp_path):
+    repo = _coupled(tmp_path)
+    sel = sl.select_tests(repo, ["pkg/core.py"], build_graph(repo), symbols={"pkg/core.py": {"render"}}, top=2)
+    assert len(sel.paths()) == 2
+    sel2 = sl.select_tests(repo, ["pkg/core.py"], build_graph(repo), symbols={"pkg/core.py": {"parse"}}, top=1)
+    assert sel2.paths() == ["tests/test_core.py"]
+
+
+def test_changed_symbols_names_the_innermost_definition_and_gives_up_on_module_level_edits():
+    src = "import os\n\nclass A:\n    def m(self):\n        return 1\n\ndef f():\n    return 2\n"
+    assert sl.changed_symbols(src, [5]) == {"m"}
+    assert sl.changed_symbols(src, [8]) == {"f"}
+    assert sl.changed_symbols(src, [1]) is None                   # an import line: cannot tell, use file-level evidence
+    assert sl.changed_symbols("def broken(:\n", [1]) is None

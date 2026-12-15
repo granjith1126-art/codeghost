@@ -416,11 +416,19 @@ python codeghost.py tests <repo> --base origin/main --rerun 10  # RUNS the selec
 * **`--rerun N`** is the only part that executes anything: it runs the tests N times on a throwaway copy (pytest and Go give per-test results) and lists tests that
   passed in some runs and failed in others. It runs the repository's code, so it is opt-in; add `--sandbox docker` (and `--install-deps`) to keep it off your machine.
 
-Measured on the last 60 commits of three projects, using today's graph (so renamed files are not followed): Flask, 27 commits touching source: every one got at least one
-candidate test and the median commit selected 35% of the 48 test files; Requests, 22 commits, 47% of 15; Click, 29 commits, **95% of 59**, because nearly everything
-there imports one core module, so selection saves little. In the commits that also edited tests, the selection contained 98%, 100% and 96% of the test files the author
-edited. That last number is a proxy (authors edit the tests they think matter), not a measure of failures the selection would have missed; no failure-detection rate has
-been measured. Test generation is not part of CodeGhost: `--untested` only tells you where tests are missing.
+**Coupled projects: `--focus` and `--top N`.** Listing every test that can reach a change is safe but, in a project where almost everything imports one core module, it is nearly the whole suite. `--focus` keeps, per changed file, only the strongest evidence: tests that mention a function or class the change touched (Python, from `git diff` line ranges), else tests that import the file directly or are named after it, else the nearest ones by import distance. `--top N` is a budget: the N best-ranked tests. The full list stays in `--json`.
+
+Replaying the last 60 commits of three projects (`scripts/measure_test_selection.py`, current graph, so renamed files are not followed). "Edited tests found" is a proxy: of the test files the author edited in the same commit, how many the selection contained. It is not a failure-detection rate, which has not been measured.
+
+| Project (test files) | commits | full list, median share of suite | focused list, median share | edited tests found: full / focused / top 25% / top 50% |
+|---|---|---|---|---|
+| Click (59) | 40 | 95% | 8.5% | 99% / 54% / 59% / 78% |
+| Flask (48) | 28 | 38% | 6.2% | 90% / 60% / 80% / 90% |
+| Requests (15) | 22 | 47% | 27% | 100% / 100% / 86% / 100% |
+
+So on Click the focused list runs about a tenth of the suite but contains only about half of the tests the author touched; use it for a fast first run and run the full list (or the whole suite) before merging. Small samples (7 to 32 commits that edited tests per project) and one proxy: treat the percentages as rough.
+
+Test generation is not part of CodeGhost: `--untested` only tells you where tests are missing.
 
 ## Exposure checks: Dockerfile, OpenAPI and missing authorization
 
