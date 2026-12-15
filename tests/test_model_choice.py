@@ -136,3 +136,59 @@ def test_single_candidate_mode_and_rule_fixes_carry_confidence(tmp_path):
     res = findings_fix.FindingsFixer(None, compile_check=False).fix(
         tmp_path, [{"file_path": "b.py", "line": 3, "rule_id": "BARE_EXCEPT", "message": "m", "severity": "warning"}])
     assert res.attempts[0].confidence == 0.95 and "built-in rule" in res.attempts[0].explanation
+
+
+class _Say:
+    name = "rec"
+
+    def __init__(self, answer):
+        self.answer, self.prompts = answer, []
+
+    def generate(self, prompt, max_tokens=768, temperature=0.2):
+        self.prompts.append(prompt)
+        return self.answer
+
+
+def _run(tmp_path, rel, code, rule, line, model, strict=True):
+    p = tmp_path / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(code, encoding="utf-8")
+    res = findings_fix.FindingsFixer(model, compile_check=False, candidates=1, strict=strict).fix(
+        tmp_path, [{"file_path": rel, "line": line, "rule_id": rule, "message": "m", "severity": "warning"}])
+    return res
+
+
+def test_the_model_is_not_asked_about_test_code_or_marked_intentional_lines(tmp_path):
+    f = {"rule_id": "UNGUARDED_DIVISION"}
+    assert findings_fix.abstain_reason("tests/test_a.py", ["x = 1 / n"], 0, f)
+    assert findings_fix.abstain_reason("src/a.py", ["x = 1 / n  # intentional"], 0, f)
+    assert findings_fix.abstain_reason("src/a.py", ["x = eval(s)  # nosec"], 0, f)
+    assert findings_fix.abstain_reason("src/a.py", ["x = 1 / n"], 0, f) is None
+    assert findings_fix.abstain_reason("tests/test_a.py", ["k = 'AKIA...'"], 0, {"rule_id": "SECRET_AWS_KEY"}) is None
+    model = _Say("```python\nx = 1\n```")
+    res = _run(tmp_path, "a.py", "def f(s):\n    return eval(s)  # intentional\n", "DANGEROUS_EVAL_EXEC", 2, model)
+    assert model.prompts == [] and res.attempts[0].outcome == "manual_review"
+
+
+def test_dead_code_and_literal_zero_division_are_left_to_a_person(tmp_path):
+    model = _Say("```python\npass\n```")
+    res = _run(tmp_path, "a.py", "def f():\n    return 1\n    print('x')\n", "UNREACHABLE_CODE", 3, model)
+    assert model.prompts == [] and res.attempts[0].outcome == "manual_review"
+
+
+def test_a_patch_that_removes_the_neighbouring_assignment_cannot_be_spliced_in(tmp_path):
+    code = "def f(v):\n    total = sum(v)\n    return total / len(v)\n"
+    # the model answers with the whole function minus the assignment: after echo trimming only the statement is replaced
+    model = _Say("```python\ndef f(v):\n    return total / len(v) if v else 0\n```")
+    res = _run(tmp_path, "a.py", code, "UNGUARDED_DIVISION", 3, model)
+    new = res.changed_files.get("a.py", code)
+    assert "total = sum(v)" in new
+
+
+def test_the_reviewer_rejects_a_model_patch_with_a_wrong_stdlib_call(tmp_path):
+    code = "def f(s):\n    return eval(s)\n"
+    model = _Say("```python\nimport ast\nreturn ast.literal_eval(s, {})\n```".replace("return ast.literal_eval(s, {})", "    return ast.literal_eval(s, {})"))
+    fixer = findings_fix.FindingsFixer(model, compile_check=False, candidates=1)
+    (tmp_path / "a.py").write_text(code, encoding="utf-8")
+    res = fixer.fix(tmp_path, [{"file_path": "a.py", "line": 2, "rule_id": "DANGEROUS_EVAL_EXEC", "message": "m", "severity": "error"}])
+    assert "a.py" not in res.changed_files or "literal_eval(s, {})" not in res.changed_files["a.py"]
