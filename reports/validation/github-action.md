@@ -1,73 +1,46 @@
 # GitHub Action and pull-request mode: validation report
 
-Date: 2026-12-15. Scope: `codeghost fix <repo> --pr` (`backend/pr_publish.py`) and the composite Action in `action.yml`
-(modes `report`, `pr`, `review`, `monitor`).
+Executed 2026-12-15 against a real disposable repository, `granjith1126-art/codeghost-pr-sandbox` (private, created by the project owner,
+containing a README and a 7-line `app.py` with one fixable and one manual-review finding). Nothing in this report touched a repository that
+was not disposable. Every row says whether a command or a GitHub Actions run did it.
 
-**Headline: real pull-request creation against GitHub was NOT executed.** The environment this validation ran in cannot create
-a disposable repository (see "Why it did not run"), and CodeGhost must not be pointed at a repository that is not disposable.
-What follows separates what was executed from what was not. Nothing below is marked as passed unless a command or a CI run did it.
+## Executed on GitHub
 
-## What was executed
-
-| # | Check | How | Result |
-|---|---|---|---|
-| A | `--pr` without a token | CLI run | exit 1, "could not open a pull request: A GitHub token is required" (before the fix it exited 0 and the failure was easy to miss) |
-| B | `--pr` with a bogus token on a public repo | CLI run | exit 1, "Repository not found, or it is private, or the token was rejected or lacks access to it"; the token was not echoed |
-| C | `--pr` on a repository that does not exist | CLI run | exit 1 |
-| D | `--pr` with a folder target | CLI run | exit 1, "--pr only works when the target is a GitHub link" (before: exit 0) |
-| E | Nothing to fix with `--pr` | unit test | prints "no pull request opened", exit 0 (not a failure) |
-| F | Full publish path against a **local bare git remote** and a **fake GitHub API** | `tests/test_cli.py::test_pull_request_pushes_a_branch_and_calls_the_api` | branch `codeghost/fixes` is pushed, one commit, the API receives the expected `POST /pulls` body |
-| G | A branch named `codeghost/fixes` that CodeGhost did **not** create | unit test (fake API, local remote) | the push goes to a new branch `codeghost/fixes-<timestamp>`; the existing branch is untouched |
-| H | Re-run while a CodeGhost pull request is already open | unit test (fake API returning 422 "already exists") | the branch is updated and the URL of the open pull request is returned instead of an error |
-| I | Action modes `review`, `report`, `monitor` via `uses: ./` | `.github/workflows/cli-and-docker.yml`, GitHub-hosted runners | green on commits d0c189e, 1567eb4 and 506ce69 (visible in the repository's Actions tab). The run for the latest commit was still in progress when this report was written |
-
-Items G and H came from code review, not from an incident: the original code force-pushed to a fixed branch name and would
-have overwritten any branch of that name, and a second run would have failed with a 422. Both are fixed and covered by tests F-H.
-Those tests use fakes, so they prove the logic, not GitHub's behaviour.
-
-## What was NOT executed
-
-| Item | Why it matters | State |
+| # | Check | Result |
 |---|---|---|
-| Real pull request created on GitHub | the only proof the REST calls, branch push and PR body are accepted by GitHub | **not run** |
-| Push permission (token can push to the repo) | the direct-branch path | **not run** |
-| Fork path (token cannot push, CodeGhost forks and opens the PR from the fork) | likely the most common case for other people's repositories; fork creation is asynchronous on GitHub, so a wait/retry is the likely failure point | **not run** |
-| Action `mode: pr` on GitHub | needs the repository setting "Allow GitHub Actions to create and approve pull requests" and `contents: write` + `pull-requests: write`; the failure message when the setting is off has not been seen | **not run** |
-| Artifact upload of the corrected repo and patch from the Action (`report` mode) | the `actions/upload-artifact` steps exist in `action.yml` (lines 219, 230), but their result on a real run has not been inspected here | **not inspected** |
-| Verification that the original repository stays unchanged after a real run | in the unit test the working checkout is a temp clone and the default branch is not pushed to; on GitHub this has not been confirmed by comparing commits | **not run** |
-| Private repositories, large repositories, protected branches, signed-commit requirements | | **not run** |
+| 1 | `fix <repo> --pr --no-model` (token from the environment) | **Pass.** exit 0. Branch `codeghost/fixes` pushed, PR #1 opened with the expected diff (`yaml.load` to `yaml.safe_load`, 1 addition, 1 deletion), `main` unchanged (`ef56d8a` before and after) |
+| 2 | Rerun of the same command | **Pass.** exit 0, same URL (PR #1), branch updated with a new commit, still one PR |
+| 3 | Branch not made by CodeGhost (`my-feature`, a human commit), `--pr-branch my-feature` | **Pass.** CodeGhost used `my-feature-<timestamp>` and opened PR #2; `my-feature` kept commit `ecbcc00` |
+| 4 | `--pr` with no token (private repo) | **Pass.** exit 1, "A GitHub token is required"; the corrected repo and patch are still written |
+| 5 | `--pr` on a repository that does not exist | **Pass.** exit 1, message names the three likely causes |
+| 6 | Action `mode: report` (workflow_dispatch) | **Pass.** job green, outputs `findings-before=4`, `findings-fixed=1`; an artifact `codeghost-corrected-repo` (about 3 kB) is attached to the run. **Its contents were not inspected**: downloading the artifact is blocked by this environment's network allowlist |
+| 7 | Action `mode: pr` first run | **Found a bug, fixed.** The token GitHub gives a workflow run reports every permission as `false` on `GET /repos/...` (confirmed by a probe workflow) although it can push, so CodeGhost concluded "no push access", tried to fork and got 403 `Resource not accessible by integration` |
+| 8 | Action `mode: pr` after the fix | **Pass for the push and the rerun path.** Branch pushed with the workflow token, job green, existing PR #1 returned, output `pull-request=https://github.com/granjith1126-art/codeghost-pr-sandbox/pull/1` |
+| 9 | Action `mode: pr` with the repository setting "Allow GitHub Actions to create and approve pull requests" **off** (default) and no open PR | **Pass (failure is the correct result).** Branch pushed, job fails with exit 1 and the message names the setting to turn on, or to pass a personal token as the `token` input |
 
-## Why it did not run
+## Found by this validation (all fixed, with unit tests)
 
-A disposable repository was needed, and creating one failed in this session:
+1. **Workflow token reports no permissions.** Old code: `can_push = permissions.push`, so every Action run in `pr` mode tried to fork and failed.
+   Now: if nothing is reported true, CodeGhost pushes first and forks only if the push is refused (`tests/test_cli.py`: reports-no-permissions and refused-push cases).
+2. **A rerun could not find its own pull request when creating one was not allowed.** The open pull request is now looked up before trying to create one.
+3. **The "Actions may not create pull requests" error gave no instruction.** It now names the setting.
 
-- The GitHub connector's `create_repository` returned 403 ("Resource not accessible by integration").
-- `POST /user/repos` with the session's token returned 403 ("sessions are bound to their configured repositories").
+## NOT executed
 
-Both are permission boundaries, so I did not look for another route around them. I also did not test against `granjith1126-art/codeghost`
-itself, because opening pull requests on the project's own repository is not a disposable test.
+| Item | State |
+|---|---|
+| Action `mode: pr` creating a **new** pull request with the repository setting turned **on** | not run: the setting is an admin repository setting, and this environment's proxy refuses the Actions-permissions API. The path after the push (`POST /pulls`) is the same code that created PR #1 from the CLI |
+| Fork path against GitHub (token without push access) | **not run.** It needs a repository the token cannot push to; using someone else's public repository would open a pull request on a stranger's project, so it was not done. The logic is covered with a local remote that refuses pushes and a fake fork API (`tests/test_cli.py`), which proves the code path, not GitHub's fork timing |
+| `--pr` with an invalid token | not checkable here: this environment's proxy supplies its own credentials, and a request with a bad token still returned 200 |
+| Contents of the uploaded Action artifact | not inspected (download blocked) |
+| Protected branches, signed-commit rules, large repositories | not run |
 
-## To finish this validation (needs you)
+## Housekeeping
+- The sandbox repository holds PRs #1 (closed during test 9) and #2, the branches `codeghost/fixes`, `my-feature`, `my-feature-<timestamp>`, and two test workflows
+  (`codeghost.yml`, `probe.yml`). Delete the repository when you are done.
+- The leftover branch `codeghost/pr-test` on the project repository was deleted by you through the browser.
+- The footer "Generated by Claude Code" on the pull request is added by this environment's session tooling, not by CodeGhost's code.
 
-1. Create an **empty private repository** you do not mind losing, for example `codeghost-pr-sandbox`, and put a small Python or
-   Dockerfile project in it that has at least one fixable finding.
-2. Make it available to this session with push access (or run the commands below yourself):
-   ```bash
-   export GITHUB_TOKEN=...            # a fine-grained token limited to that one repository: contents write, pull requests write
-   python codeghost.py fix https://github.com/<you>/codeghost-pr-sandbox --pr --no-model
-   ```
-3. Record: PR URL, the branch name, that `main` has the same commit id before and after, and the contents of the PR body.
-4. Repeat with a token that has **read-only** access (expect the fork path or a clear error), and a second time to see the
-   re-run behaviour (expect the same PR URL).
-5. For the Action, add `uses: granjith1126-art/codeghost@main` with `mode: pr` to the sandbox repository, run it, and also run it once
-   with the "create pull requests" setting off to capture the real error text.
-
-Leftover from earlier work: the branch `codeghost/pr-test` on the project repository could not be deleted from here (branch deletion
-is blocked in this environment). Delete it in the GitHub UI.
-
-## Risk assessment for PR mode as it stands
-
-- Failure handling in the CLI is now covered (exit codes are non-zero when `--pr` was requested and failed).
-- The overwrite and duplicate-PR hazards are fixed in code and unit-tested.
-- Unknown: everything that depends on GitHub's real behaviour. Until steps 1-5 are done, describe `--pr` as **implemented and
-  unit-tested, not validated against GitHub**.
+## Risk assessment
+`--pr` from the command line is validated against GitHub for create, rerun and foreign-branch protection. Action `pr` mode is validated for push, rerun and the
+failure message, not yet for first-time PR creation with the setting on. The fork path remains proven only by unit tests.
