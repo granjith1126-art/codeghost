@@ -314,6 +314,14 @@ def heal_preview(scan_id: str, sel: Selection):
         raise HTTPException(409, str(exc))
 
 
+def _skip_note(ids: list, changed: dict, skipped: list) -> dict:
+    """Headers for a download of a selection. An empty result for a non-empty selection is an error, never an empty file."""
+    if skipped and not changed:
+        raise HTTPException(409, "None of the ticked fixes can be applied on their own: "
+                                 + ", ".join(f"#{i}" for i in skipped) + " build on a fix you left out. Tick that one too, or preview the selection first.")
+    return {"X-CodeGhost-Skipped": ",".join(str(i) for i in skipped)} if skipped else {}
+
+
 @app.get("/api/scans/{scan_id}/heal/patch")
 def download_patch(scan_id: str, ids: str | None = None):
     """Unified diff of every verified fix (or of ``ids`` only): ``git apply codeghost-fixes.patch`` in a checkout."""
@@ -321,11 +329,12 @@ def download_patch(scan_id: str, ids: str | None = None):
     if ids is not None:
         from backend.api.export import build_patch
         try:
-            rev, changed, _ = svc().selected_changes(scan_id, _ids(ids))
+            rev, changed, skipped = svc().selected_changes(scan_id, _ids(ids))
         except ScanError as exc:
             raise HTTPException(409, str(exc))
+        extra = _skip_note(_ids(ids), changed, skipped) if _ids(ids) else {}
         patch = build_patch(svc().clone_dir(svc().get(scan_id)), changed, rev)
-        return PlainTextResponse(patch, media_type="text/x-diff", headers={"Content-Disposition": 'attachment; filename="codeghost-fixes.patch"'})
+        return PlainTextResponse(patch, media_type="text/x-diff", headers={"Content-Disposition": 'attachment; filename="codeghost-fixes.patch"', **extra})
     if not (d / "codeghost-fixes.patch").is_file():
         raise HTTPException(404, "no automatic fix was made: tick the proposed fixes you want and download the selection")
     return PlainTextResponse((d / "codeghost-fixes.patch").read_text(encoding="utf-8"), media_type="text/x-diff",
@@ -342,16 +351,17 @@ def download_fixed_repo(scan_id: str, ids: str | None = None):
     dest = d / f"{name}.zip"
     if ids is not None:
         try:
-            rev, changed, _ = svc().selected_changes(scan_id, _ids(ids))
+            rev, changed, skipped = svc().selected_changes(scan_id, _ids(ids))
         except ScanError as exc:
             raise HTTPException(409, str(exc))
+        skip_headers = _skip_note(_ids(ids), changed, skipped) if _ids(ids) else {}
         dest = d / f"{name}-selected.zip"
     else:
         rev, changed = load_fix_meta(d)
         if not changed:
             raise HTTPException(404, "no automatic fix was made: tick the proposed fixes you want and download the selection")
     write_fixed_zip(svc().clone_dir(scan), changed, dest, scan.name.split("/")[-1], rev)
-    return FileResponse(dest, media_type="application/zip", filename=f"{name}.zip")
+    return FileResponse(dest, media_type="application/zip", filename=f"{name}.zip", headers=skip_headers if ids is not None else None)
 
 
 @app.websocket("/api/scans/{scan_id}/ws")

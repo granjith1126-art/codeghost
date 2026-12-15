@@ -186,6 +186,7 @@ def run_fix(
     sandbox: str = "none",
     install_deps: bool = False,
     ask: Optional[Callable] = None,
+    ask_all: bool = False,
     reviewer: Optional[Callable] = None,
     log: Callable[[str], None] = lambda msg: None,
 ) -> FixRun:
@@ -302,7 +303,7 @@ def run_fix(
 
             log("Fixing findings")
             fixer = FindingsFixer(model, on_progress=progress, candidates=candidates, reviewer=reviewer)
-            fx = fixer.fix(base, todo)
+            fx = fixer.fix(base, [] if (ask_all and ask is not None) else todo)     # --ask-all: nothing is applied before a person says yes
             run.reviews = fixer.review_log
             fixed_files = fx.changed_files
             if verify_tests and fixed_files:
@@ -326,7 +327,7 @@ def run_fix(
                     (base / rel).parent.mkdir(parents=True, exist_ok=True)
                     (base / rel).write_bytes(text.encode("utf-8"))
                 open_files = sorted({f["file_path"] for f in todo})
-                log("Asking about the findings that need a decision")
+                log("Asking about every proposed fix" if ask_all else "Asking about the findings that need a decision")
                 approved = fixer.interactive(base, changed, open_files, ask)
                 attempts = attempts + approved
                 fx.attempts = attempts
