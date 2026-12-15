@@ -1,0 +1,268 @@
+{
+ "summary": {
+  "model": "qwen2.5-coder-3b-instruct-q4_k_m",
+  "mode": "strict",
+  "cases": 23,
+  "verified": 14,
+  "correct": 14,
+  "false_accepts": 0,
+  "abstained": 0,
+  "rejected_by_reviewer": 0,
+  "model_seconds": 346.3
+ },
+ "results": [
+  {
+   "case": "div_mean",
+   "rule": "UNGUARDED_DIVISION",
+   "outcome": "invalid_answer",
+   "verified": false,
+   "correct": false,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 25.6,
+   "diff": ""
+  },
+  {
+   "case": "div_ratio",
+   "rule": "UNGUARDED_DIVISION",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 15.4,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,2 +1,4 @@\n def ratio(a):\n+    if len(a) == 0:\n+        return 0\n     return sum(a) / len(a)\n"
+  },
+  {
+   "case": "div_share",
+   "rule": "UNGUARDED_DIVISION",
+   "outcome": "invalid_answer",
+   "verified": false,
+   "correct": false,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 16.2,
+   "diff": ""
+  },
+  {
+   "case": "div_avg_len",
+   "rule": "UNGUARDED_DIVISION",
+   "outcome": "invalid_answer",
+   "verified": false,
+   "correct": false,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 20.1,
+   "diff": ""
+  },
+  {
+   "case": "div_rate",
+   "rule": "UNGUARDED_DIVISION",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 15.9,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,2 +1,4 @@\n def rate(hits):\n+    if len(hits) == 0:\n+        return 0\n     return sum(hits) / len(hits)\n"
+  },
+  {
+   "case": "div_per_item",
+   "rule": "UNGUARDED_DIVISION",
+   "outcome": "invalid_answer",
+   "verified": false,
+   "correct": false,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 13.7,
+   "diff": ""
+  },
+  {
+   "case": "div_two_step",
+   "rule": "UNGUARDED_DIVISION",
+   "outcome": "invalid_answer",
+   "verified": false,
+   "correct": false,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 16.9,
+   "diff": ""
+  },
+  {
+   "case": "div_modulo",
+   "rule": "UNGUARDED_DIVISION",
+   "outcome": "invalid_answer",
+   "verified": false,
+   "correct": false,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 12.9,
+   "diff": ""
+  },
+  {
+   "case": "eval_parse",
+   "rule": "DANGEROUS_EVAL_EXEC",
+   "outcome": "invalid_answer",
+   "verified": false,
+   "correct": false,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 25.6,
+   "diff": ""
+  },
+  {
+   "case": "eval_load_value",
+   "rule": "DANGEROUS_EVAL_EXEC",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 13.9,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,3 +1,4 @@\n+import ast\n def load_value(text):\n-    value = eval(text)\n+    value = ast.literal_eval(text)\n     return value\n"
+  },
+  {
+   "case": "eval_read_cfg",
+   "rule": "DANGEROUS_EVAL_EXEC",
+   "outcome": "invalid_answer",
+   "verified": false,
+   "correct": false,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 14.6,
+   "diff": ""
+  },
+  {
+   "case": "pickle_load",
+   "rule": "UNSAFE_DESERIALIZATION",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 10.2,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,5 +1,6 @@\n+import json\n import pickle\n \n \n def load(blob):\n-    return pickle.loads(blob)\n+    return json.loads(blob)\n"
+  },
+  {
+   "case": "pickle_file",
+   "rule": "UNSAFE_DESERIALIZATION",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 10.9,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,6 +1,7 @@\n+import json\n import pickle\n \n \n def read(path):\n     with open(path, 'rb') as fh:\n-        return pickle.load(fh)\n+        return json.load(fh)\n"
+  },
+  {
+   "case": "marshal_load",
+   "rule": "UNSAFE_DESERIALIZATION",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 9.9,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,5 +1,6 @@\n+import json\n import marshal\n \n \n def load(blob):\n-    return marshal.loads(blob)\n+    return json.loads(blob)\n"
+  },
+  {
+   "case": "mut_add_item",
+   "rule": "MUTABLE_DEFAULT_ARG",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 11.7,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,3 +1,5 @@\n-def add_item(item, bucket=[]):\n+def add_item(item, bucket=None):\n+    if bucket is None:\n+        bucket = []\n     bucket.append(item)\n     return bucket\n"
+  },
+  {
+   "case": "mut_tag",
+   "rule": "MUTABLE_DEFAULT_ARG",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 11.2,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,3 +1,5 @@\n-def tag(name, tags={}):\n+def tag(name, tags=None):\n+    if tags is None:\n+        tags = {}\n     tags[name] = True\n     return tags\n"
+  },
+  {
+   "case": "mut_collect",
+   "rule": "MUTABLE_DEFAULT_ARG",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 10.6,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,3 +1,5 @@\n-def collect(x, seen=[]):\n+def collect(x, seen=None):\n+    if seen is None:\n+        seen = []\n     seen.append(x)\n     return seen\n"
+  },
+  {
+   "case": "mut_push",
+   "rule": "MUTABLE_DEFAULT_ARG",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 11.3,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,3 +1,5 @@\n-def push(v, stack={}):\n+def push(v, stack=None):\n+    if stack is None:\n+        stack = {}\n     stack[v] = 1\n     return stack\n"
+  },
+  {
+   "case": "shell_ls",
+   "rule": "SUBPROCESS_SHELL_TRUE",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 12.3,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -2,4 +2,4 @@\n \n \n def list_dir(path):\n-    return subprocess.run(f\"ls {path}\", shell=True, capture_output=True, text=True).stdout\n+    return subprocess.run([\"ls\", path], capture_output=True, text=True).stdout\n"
+  },
+  {
+   "case": "shell_cat",
+   "rule": "SUBPROCESS_SHELL_TRUE",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "cat: '/sessions/rcw-01ejhnmtyvy5vzdb1ivd7kem/tmp/tmplsssj60f; touch /sessions/rcw-01ejhnmtyvy5vzdb1ivd7kem/tmp/tmplsssj60f.pwned': No such file or directory",
+   "reviewer_reasons": [],
+   "seconds": 11.2,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -2,5 +2,5 @@\n \n \n def show(path):\n-    out = subprocess.check_output('cat ' + path, shell=True)\n+    out = subprocess.check_output(['cat', path])\n     return out.decode()\n"
+  },
+  {
+   "case": "shell_wc",
+   "rule": "SUBPROCESS_SHELL_TRUE",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 13.7,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -2,5 +2,5 @@\n \n \n def lines(path):\n-    p = subprocess.run('wc -l ' + path, shell=True, capture_output=True, text=True)\n+    p = subprocess.run(['wc', '-l', path], capture_output=True, text=True)\n     return p.stdout.split()[0] if p.stdout else ''\n"
+  },
+  {
+   "case": "bare_parse",
+   "rule": "BARE_EXCEPT",
+   "outcome": "invalid_answer",
+   "verified": false,
+   "correct": false,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 23.8,
+   "diff": ""
+  },
+  {
+   "case": "bare_read",
+   "rule": "BARE_EXCEPT",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "An error occurred: [Errno 2] No such file or directory: '/nonexistent/file'",
+   "reviewer_reasons": [],
+   "seconds": 18.7,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,5 +1,7 @@\n+import sys\n def read(path):\n     try:\n         return open(path).read()\n-    except:\n+    except Exception as e:\n+        print(f\"An error occurred: {e}\", file=sys.stderr)\n         return ''\n"
+  }
+ ]
+}
