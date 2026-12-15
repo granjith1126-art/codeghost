@@ -6,7 +6,7 @@ with their own test suites in a throw-away virtual environment. Raw results: `te
 
 ## Method
 
-1. Each repository's full suite must pass unmodified (Click 4.4 s, 59 test files, 31,000 tests; Flask 1.5 s, 24 test files, 494 tests).
+1. Each repository's full suite must pass unmodified (Click 4.4 s, 43 test files, 2,707 tests (its 31,000 stress tests are deselected by the project's own configuration); Flask 1.5 s, 22 test files, 494 tests).
 2. Seeded faults ("mutants"): `==`->`!=`, `<`->`>=`, `and`->`or`, `True`->`False`, `+`->`-`, `return x`->`return None`, inside functions of `src/`. A fixed
    random seed picks 40 sites in Click and 60 in Flask. Each mutant is applied alone and the checkout is restored afterwards.
 3. A mutant is **killed** when at least one test of the full suite fails. Survivors (Click 11, Flask 12) are left out: they are either equivalent to the original
@@ -19,8 +19,8 @@ with their own test suites in a throw-away virtual environment. Raw results: `te
 
 | Repository | Killed mutants | Full suite (sum of seconds) | candidates | focused | top25 | top10 |
 |---|---|---|---|---|---|---|
-| Click | 29 | 134 s | **29/29** (129 s, median 43 files) | 25/29 = 86% (31 s, median 4) | **29/29** (108 s) | **29/29** (38 s, median 10) |
-| Flask | 48 | 73 s | **48/48** (73 s, median 22 files) | 33/48 = 69% (21 s, median 1) | **48/48** (71 s) | 44/48 = 92% (55 s) |
+| Click | 29 | 134 s | **29/29** (129 s, median 43 files = the whole suite) | 25/29 = 86% (31 s, median 4) | **29/29** (108 s) | **29/29** (38 s, median 10) |
+| Flask | 48 | 73 s | **48/48** (73 s, median 22 files = the whole suite) | 33/48 = 69% (21 s, median 1) | **48/48** (71 s) | 44/48 = 92% (55 s) |
 | Both | 77 | 207 s | 77/77 | **58/77 = 75%** | 77/77 | 73/77 = 95% |
 
 What this shows, and what it does not:
@@ -28,7 +28,7 @@ What this shows, and what it does not:
 - **`focused` is not safe as a gate.** It misses a quarter of the seeded faults (19 of 77). It is useful as a fast first pass; the failing tests it misses are the ones that
   reach the changed function only through other code (for example `make_metavar` is exercised by help-output tests that never name it).
 - **The full candidate list caught every killed mutant (77/77), but saved almost nothing**: 4% of the time on Click and 0% on Flask. In coupled projects every test
-  imports the package, so "every test that can reach the file" is nearly the whole suite. Dependency-based selection cannot reduce execution time there without giving up coverage.
+  imports the package, so "every test that can reach the file" is the whole suite (43 of 43 files in Click for the median mutant, 22 of 22 in Flask). Dependency-based selection cannot reduce execution time there without giving up coverage.
 - **`top25` caught 77/77 and `top10` 73/77.** On Click `top10` used 28% of the time and still caught all 29. On Flask it missed 4 (92%).
   With 77 mutants in two repositories these figures have wide uncertainty (95% interval for 73/77 is roughly 87-98%). Nobody should read "top10 is safe" from them.
 - **Time saved is small in absolute terms because both suites take seconds.** The percentages say how the saving scales; the benchmark does not show a meaningful wall-clock
