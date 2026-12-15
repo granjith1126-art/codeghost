@@ -60,7 +60,7 @@ BINARY_EXTENSIONS: Set[str] = {
     ".png", ".jpg", ".jpeg", ".gif", ".ico", ".webp", ".bmp", ".tiff",
     ".mp3", ".mp4", ".wav", ".avi", ".mov", ".webm", ".woff", ".woff2", ".ttf", ".eot",
     ".exe", ".dll", ".so", ".dylib", ".bin", ".pyc", ".pyo", ".pyd", ".class", ".o", ".a", ".lib",
-    ".zip", ".tar", ".gz", ".bz2", ".xz", ".7z", ".rar", ".whl", ".jar", ".war",
+    ".zip", ".ear", ".egg", ".apk", ".nupkg", ".vsix", ".xpi", ".dex", ".db3", ".tar", ".gz", ".bz2", ".xz", ".7z", ".rar", ".whl", ".jar", ".war",
     ".pdf", ".docx", ".xlsx", ".pptx", ".sqlite", ".sqlite3", ".db", ".joblib", ".gguf", ".onnx",
 }
 
@@ -1426,6 +1426,27 @@ def _java_dataflow(rel_path: str, file_type: str, text: str, lines: List[str], e
                                       java_taint.MESSAGES[rule], _line_snippet(lines, line)))
 
 
+
+def _inspect_container(rel, path, size, file_types, inventory, all_errors, errors_by_file) -> bool:
+    """Look inside an archive, document, database or compiled file for leaked secrets. False: nothing to inspect."""
+    from backend.analysis import containers
+    if containers.container_kind(rel) is None:
+        return False
+    try:
+        found, kind = containers.scan(rel, path)
+    except Exception as exc:                       # a damaged file must never stop the whole scan
+        logger.debug("Could not inspect %s: %s", rel, exc)
+        return False
+    file_types[kind] += 1
+    for e in found:
+        all_errors.append(e)
+        errors_by_file[e.file_path].append(e)
+    inventory.append(FileInventoryRecord(rel, kind, size, None, "scanned",
+                                         error_count=sum(1 for e in found if e.severity == "error"),
+                                         warning_count=sum(1 for e in found if e.severity == "warning")))
+    return True
+
+
 def scan_repository_all_files(
     repo: Path,
     skip_polyglot_languages: Optional[Set[str]] = None,
@@ -1463,8 +1484,10 @@ def scan_repository_all_files(
 
             ftype = classify_file_type(rel)
             if ftype == "binary":
-                file_types["binary"] += 1
-                inventory.append(FileInventoryRecord(rel, "binary", size, None, "binary"))
+                self_inspect = _inspect_container(rel, path, size, file_types, inventory, all_errors, errors_by_file)
+                if not self_inspect:
+                    file_types["binary"] += 1
+                    inventory.append(FileInventoryRecord(rel, "binary", size, None, "binary"))
                 continue
 
             if size > MAX_FILE_BYTES:

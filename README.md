@@ -71,7 +71,19 @@ python codeghost.py fix   C:\path\to\folder --out out
 
 Private repository: set `GITHUB_TOKEN` or clone it first and pass the folder. Add `--no-model` for fast, rules-only fixes, or `--model-path models/<file>.gguf --candidates 3` to let a local model try the rest.
 
-**Which files are read.** CodeGhost opens every file in the repository, whatever the extension: source code, config, CI workflows, Dockerfiles, Terraform, Kubernetes, `.env`, lockfiles and dependency manifests. Text-based files are checked for errors. These are not analysed, only listed in the file inventory: binary files (images, fonts, audio and video, archives such as `.zip` and `.jar`, executables, `.class`, `.pdf`, Office files, databases, model files) and any file over 1.5 MB. Git internals and dependency or build folders (`.git`, `node_modules` and similar) are skipped. The depth of checking depends on the language: Python and Java get data-flow analysis and verified fixes, the other supported languages get rules, and a language without rules (PHP, for example) still gets the general checks for secrets, config and dependencies.
+**Which files are read.** CodeGhost opens every file in the repository, whatever the extension: source code, config, CI workflows, Dockerfiles, Terraform, Kubernetes, `.env`, lockfiles and dependency manifests. Text-based files get the full checks.
+
+**Inside archives, documents, databases and compiled files** it looks for leaked secrets (cloud and API key formats, hard-coded credentials, and long random-looking strings in non-compiled content):
+- archives: `.zip`, `.jar`, `.war`, `.ear`, `.whl`, `.egg`, `.apk` and similar, including one archive inside another (two levels);
+- documents: `.docx`, `.xlsx`, `.pptx` and `.pdf` (text only; a scanned PDF with no text layer has nothing to read);
+- databases: SQLite (`.sqlite`, `.sqlite3`, `.db`), read-only, text columns of the first rows of each table;
+- compiled files: `.exe`, `.dll`, `.so`, `.class`, `.pyc` and similar, by extracting the readable strings.
+
+A finding inside such a file is reported as `SECRET_IN_ARCHIVE` with a path like `app.jar!/config/db.properties`. It always needs a human: the file cannot be edited in place, so rotate the secret, remove it from the source and rebuild the file. Source-code checks (syntax, injection and so on) need source code, so they run on the files inside an archive only when you scan the unpacked project.
+
+**Not read:** pictures, audio, video, fonts and machine-learning weight files; encrypted or password-protected archives and PDFs; files over 1.5 MB (limits also apply to archive size, entry count and database rows, so a huge or malicious file cannot hang a scan). Git internals and dependency or build folders (`.git`, `node_modules` and similar) are skipped.
+
+The depth of checking depends on the language: Python and Java get data-flow analysis and verified fixes, the other supported languages get rules, and a language without rules (PHP, for example) still gets the general checks for secrets, config and dependencies.
 
 ## Test results on four other projects (rules only, no model)
 
