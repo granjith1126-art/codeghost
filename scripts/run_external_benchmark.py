@@ -20,7 +20,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from benchmarks.external.mapping import LANG_EXT, SEMGREP_CLASS, WINDOW, semgrep_class    # noqa: E402
+from benchmarks.external.mapping import LANG_EXT, SEMGREP_CLASS, WINDOW, partition, semgrep_class    # noqa: E402
 from benchmarks.false_negatives.classes import CLASSES                              # noqa: E402
 
 
@@ -89,6 +89,7 @@ def semgrep(root: Path):
     per_lang = defaultdict(lambda: Counter())
     unmapped = Counter()
     by_semgrep_rule = defaultdict(lambda: Counter())
+    per_part = defaultdict(lambda: Counter())
     missed = defaultdict(list)
     all_found = scan_all([(Path(rel).suffix, text) for _, rel, text, _ in sites])
     for n, (lang, rel, text, marks) in enumerate(sites):
@@ -104,6 +105,7 @@ def semgrep(root: Path):
             hits = [(r, s) for r, s, l in found if r in accepted and line + WINDOW[0] <= l <= line + WINDOW[1]]
             if kind == "ruleid":
                 by_semgrep_rule[(lang, rid)]["TP" if hits else "FN"] += 1
+                per_part[partition(lang, rid)]["TP" if hits else "FN"] += 1
                 per_cls[cls]["TP" if hits else "FN"] += 1
                 per_lang[lang]["TP" if hits else "FN"] += 1
                 if any(r in accepted for r, _, _ in found):             # sensitivity only: the class was reported somewhere in the file
@@ -119,10 +121,12 @@ def semgrep(root: Path):
                        and line + WINDOW[0] <= l <= line + WINDOW[1]                                                 # does not count against a
                        and not any(p + WINDOW[0] <= l <= p + WINDOW[1] for p in near_positive)]                     # neighbouring `ok` line
                 per_cls[cls]["FP" if bad else "TN"] += 1
+                by_semgrep_rule[(lang, rid)]["FP" if bad else "TN"] += 1
+                per_part[partition(lang, rid)]["FP" if bad else "TN"] += 1
                 per_lang[lang]["FP" if bad else "TN"] += 1
                 for r, _ in set(bad):
                     per_rule[(cls, r)]["fp"] += 1
-    return per_cls, per_rule, per_lang, unmapped, missed, by_semgrep_rule
+    return per_cls, per_rule, per_lang, unmapped, missed, by_semgrep_rule, per_part
 
 
 def rates(c):
@@ -150,7 +154,7 @@ def main():
     a = ap.parse_args()
     root = Path(a.root)
     if True:
-        per_cls, per_rule, per_lang, unmapped, missed, by_semgrep_rule = semgrep(root)
+        per_cls, per_rule, per_lang, unmapped, missed, by_semgrep_rule, per_part = semgrep(root)
         total = Counter()
         for c in per_cls.values():
             total.update(c)
@@ -164,6 +168,7 @@ def main():
                             for k, v in sorted(per_rule.items())},
                "top_unmapped_semgrep_rules": [[f"{k[0]}/{k[1]}", n] for k, n in unmapped.most_common(25)],
                "per_semgrep_rule": {f"{k[0]}/{k[1]}": dict(v) for k, v in sorted(by_semgrep_rule.items())},
+               "per_partition": {k: rates(v) for k, v in sorted(per_part.items())},
                "example_missed": dict(missed)}
     Path(a.out).write_text(json.dumps(res, indent=1), encoding="utf-8")
     print(json.dumps({k: v for k, v in res.items() if k.startswith("overall")}, indent=1))
