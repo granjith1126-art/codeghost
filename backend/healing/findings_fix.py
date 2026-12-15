@@ -25,6 +25,7 @@ import shutil
 import subprocess
 import tempfile
 from collections import Counter
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
@@ -143,6 +144,14 @@ def _unified(rel: str, old: str, new: str) -> str:
                                         f"a/{rel}", f"b/{rel}"))
 
 
+_ENV_OVERRIDE: ContextVar[Optional[str]] = ContextVar("codeghost_env_override", default=None)
+
+
+def _env_pick(default: str) -> str:
+    """The environment-variable name a human chose for a secret, else the one derived from the code."""
+    return _ENV_OVERRIDE.get() or default
+
+
 def env_name(text: str) -> str:
     """``dbPassword`` / ``db.password`` / ``API-KEY`` -> ``DB_PASSWORD`` / ``DB_PASSWORD`` / ``API_KEY``."""
     text = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", text)
@@ -209,7 +218,7 @@ def _fix_secret_in_code(lines: List[str], i: int, f: dict, file_type: str) -> Ed
                          ("env", "DB_PASSWORD"), ("lit", "@" + content[s.end():])]
             else:
                 var = re.search(r"(\w+)\s*=\s*$", line[:m.start()])
-                name = env_name(var.group(1)) if var and len(content) == s.end() - s.start() else SECRET_ENV_NAMES.get(rule, "SECRET_VALUE")
+                name = _env_pick(env_name(var.group(1)) if var and len(content) == s.end() - s.start() else SECRET_ENV_NAMES.get(rule, "SECRET_VALUE"))
                 parts = [("lit", content[:s.start()]), ("env", name), ("lit", content[s.end():])]
             new_lit = _render(file_type, parts, quote)
             if new_lit is None:
@@ -227,7 +236,7 @@ def _fix_credential_literal(lines: List[str], i: int, file_type: str) -> Edit:
         key, val = m.group("key"), m.group("val")
         if not sec.KEY_NAME.search(key) or not sec.credential_value_ok(val):
             continue
-        env = _render(file_type, [("env", env_name(key))], m.group("q"))
+        env = _render(file_type, [("env", _env_pick(env_name(key)))], m.group("q"))
         if env is None:
             return None
         start = m.start("q")
@@ -244,7 +253,7 @@ def _fix_secret_in_config(lines: List[str], i: int, f: dict, file_type: str) -> 
     if not m:
         return None
     key = m.group(2)
-    return lines[:i] + [f"{m.group(1)}{key}{m.group(3)}${{{env_name(key)}}}{m.group(5)}"] + lines[i + 1:]
+    return lines[:i] + [f"{m.group(1)}{key}{m.group(3)}${{{_env_pick(env_name(key))}}}{m.group(5)}"] + lines[i + 1:]
 
 
 def _fix_weak_crypto(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
@@ -1014,6 +1023,63 @@ def _match_eol(old: List[str], new: List[str]) -> List[str]:
     known = set(old)
     return [ln if (ln in known or k == len(new) - 1 or ln.endswith("\r")) else ln + "\r" for k, ln in enumerate(new)]
 
+
+# --------------------------------------------------------------------------- fixes that wait for a human
+@dataclass
+class Proposal:
+    """A fix CodeGhost can suggest but will only apply after a person says yes."""
+    file_path: str
+    line: int
+    rule_id: str
+    message: str
+    snippet: str = ""
+    outcome: str = "no_fix"          # accepted = a verified edit exists; anything else = no edit could be verified
+    diff: str = ""
+    new_text: Optional[str] = None
+    source: str = "none"
+    confidence: float = 0.0
+    explanation: str = ""
+    guidance: str = ""               # what only a person can do (rotate a key, regenerate a lockfile...)
+    asks_name: bool = False          # a secret moved to the environment: the person may choose the variable name
+
+    @property
+    def has_edit(self) -> bool:
+        return self.new_text is not None
+
+    def to_dict(self) -> dict:
+        return {"file_path": self.file_path, "line": self.line, "rule_id": self.rule_id, "message": self.message,
+                "snippet": self.snippet, "outcome": self.outcome, "diff": self.diff, "source": self.source,
+                "confidence": self.confidence, "explanation": self.explanation, "guidance": self.guidance,
+                "asks_name": self.asks_name, "has_edit": self.has_edit}
+
+
+GUIDANCE = {
+    "SECRET_IN_ARCHIVE": "The secret is inside a packed file, so it cannot be edited in place. Rotate it, remove it from the sources, and rebuild the file.",
+    "SECRET_IN_HISTORY": "The secret is already in git history. Rotate it first, then remove it from history (git filter-repo) if the repository is shared.",
+    "SECRET_PRIVATE_KEY": "Treat the key as leaked: generate a new key pair, replace it everywhere it is used, and delete this file from history.",
+    "SECRET_HIGH_ENTROPY": "Only you know whether this string is a secret or, say, a cache key. If it is a secret, move it to the environment and rotate it.",
+    "DEPENDENCY_VULNERABLE": "Upgrade the dependency to a fixed version and run your tests. A major-version upgrade can break the app (--allow-major-upgrades).",
+    "DEPENDENCY_VULNERABLE_LOCKED": "Regenerate the lockfile with your package manager after upgrading the dependency.",
+    "JAVA_WEAK_CIPHER": "A stronger cipher needs a new key, mode and IV and a migration of existing data, so it is a design decision. Use AES-GCM with a random IV.",
+    "JAVA_LDAP_INJECTION": "Validate or escape the input with an allow-list that fits your directory schema, or use a parameterised LDAP query.",
+    "JAVA_XPATH_INJECTION": "Use a parameterised XPath (XPathVariableResolver) or validate the input against an allow-list.",
+    "JAVA_TRUST_BOUNDARY": "Validate the value before it is stored in the session. Only you know what valid means here.",
+    "JAVA_MISSING_AUTH": "Decide which roles may call this endpoint and add the check.",
+    "TF_OPEN_TO_WORLD": "Restrict the CIDR range to the addresses that really need access.",
+}
+
+
+def guidance_for(rule_id: str) -> str:
+    if rule_id in GUIDANCE:
+        return GUIDANCE[rule_id]
+    if rule_id.startswith("SECRET_"):
+        return "Move the secret to an environment variable or secret store, and rotate it because it has been committed."
+    if rule_id.startswith(("GHA_", "K8S_", "COMPOSE_")):
+        return "A deployment setting where a wrong guess is worse than the finding: review the setting and change it by hand."
+    return "No safe automatic edit exists for this finding: review it and change the code by hand."
+
+
+
 # --------------------------------------------------------------------------- driver
 class FindingsFixer:
     def __init__(self, model=None, max_model_tries: int = 2, max_findings: int = 200, compile_check: bool = True,
@@ -1088,7 +1154,70 @@ class FindingsFixer:
             left = sum(1 for e in detect_file_errors(rel, text.encode("utf-8"))[2] if e.severity in ("error", "warning"))
             result.fixed += max(0, len(todo) - left)
 
-    def _try(self, rel: str, text: str, f: dict, file_type: str, before: List[dict], number: int):
+    # ----- fixes that need a person: propose, ask, apply only on "yes"
+    def propose(self, rel: str, text: str, f: dict, file_type: str, errs: List[dict], env: Optional[str] = None) -> Proposal:
+        """Build (never apply) a verified edit for one finding, even one that is normally left to a human."""
+        token = _ENV_OVERRIDE.set(env) if env else None
+        try:
+            attempt, new_text = self._try(rel, text, f, file_type, errs, 0, allow_manual=True)
+        finally:
+            if token is not None:
+                _ENV_OVERRIDE.reset(token)
+        ok = attempt.outcome == "accepted" and new_text != text
+        return Proposal(rel, f["line"], f["rule_id"], f["message"], f.get("snippet", ""),
+                        "accepted" if ok else attempt.outcome, attempt.diff if ok else "", new_text if ok else None,
+                        attempt.source, attempt.confidence if ok else 0.0, attempt.explanation if ok else "",
+                        guidance_for(f["rule_id"]), asks_name=ok and f["rule_id"].startswith("SECRET_"))
+
+    def interactive(self, work: Path, changed: Dict[str, str], files: List[str],
+                    ask: Callable[[Proposal], Tuple[str, Optional[str]]]) -> List[FindingAttempt]:
+        """Walk the findings that are still open and let ``ask`` decide each one.
+
+        ``ask(proposal)`` returns ``("yes"|"no"|"quit", None)`` or ``("env", "NAME")`` to rebuild a secret fix with
+        another variable name. Accepted edits are written into ``work`` and ``changed``; nothing else is touched.
+        """
+        work = Path(work)
+        self._gate = JavaCompileGate(work) if self.compile_check and JavaCompileGate.available() else None
+        attempts: List[FindingAttempt] = []
+        for rel in files:
+            path = work / rel
+            if not path.is_file() or (classify_file_type(rel) in SKIP_FILE_TYPES and not _is_requirements(rel)):
+                continue
+            try:
+                text = changed.get(rel) or path.read_bytes().decode("utf-8")
+            except UnicodeDecodeError:
+                continue
+            file_type = classify_file_type(rel)
+            tried: set = set()
+            for _ in range(200):
+                errs = [e.__dict__ for e in detect_file_errors(rel, text.encode("utf-8"))[2] if e.severity in ("error", "warning")]
+                pending = sorted((e for e in errs if (e["rule_id"], e["snippet"]) not in tried), key=lambda e: -e["line"])
+                if not pending:
+                    break
+                f = pending[0]
+                prop = self.propose(rel, text, f, file_type, errs)
+                while True:
+                    decision, arg = ask(prop)
+                    if decision == "env" and arg and prop.asks_name:
+                        prop = self.propose(rel, text, f, file_type, errs, env=arg)
+                        continue
+                    break
+                if decision == "quit":
+                    return attempts
+                tried.add((f["rule_id"], f["snippet"]))
+                if decision == "yes" and prop.has_edit:
+                    text = prop.new_text
+                    changed[rel] = text
+                    path.write_bytes(text.encode("utf-8"))
+                    attempts.append(FindingAttempt(len(attempts) + 1, rel, f["line"], f["rule_id"], "approved:" + prop.source,
+                                                   "accepted", prop.diff, prop.confidence, prop.explanation))
+                else:
+                    attempts.append(FindingAttempt(len(attempts) + 1, rel, f["line"], f["rule_id"], prop.source,
+                                                   "declined" if decision == "no" else prop.outcome))
+        return attempts
+
+
+    def _try(self, rel: str, text: str, f: dict, file_type: str, before: List[dict], number: int, allow_manual: bool = False):
         lines = text.split("\n")
         i = f["line"] - 1
         counts = Counter(e["rule_id"] for e in before)
@@ -1098,11 +1227,11 @@ class FindingsFixer:
             proposals.append((f"rule:{name}", _match_eol(lines, edit), None))
         feedback: List[str] = []
         tries = self.max_model_tries if self.model is not None else 0
-        fixture_secret = f["rule_id"].startswith("SECRET_") and _is_test_path(rel)       # fake keys in tests are data, not leaks
+        fixture_secret = f["rule_id"].startswith("SECRET_") and _is_test_path(rel) and not allow_manual       # fake keys in tests are data, not leaks
         if fixture_secret:
             proposals.clear()
-        if f["rule_id"] in MANUAL_RULES or f["rule_id"] in RULE_ONLY or fixture_secret:
-            tries = 0          # needs a human decision; never let the model guess
+        if (f["rule_id"] in MANUAL_RULES and not allow_manual) or f["rule_id"] in RULE_ONLY or fixture_secret:
+            tries = 0          # needs a human decision; never let the model guess (unless the human asked for a proposal)
         last_outcome, last_source = "no_fix", "none"
 
         def evaluate(source: str, new_lines: List[str]):

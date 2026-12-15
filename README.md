@@ -85,6 +85,22 @@ A finding inside such a file is reported as `SECRET_IN_ARCHIVE` with a path like
 
 The depth of checking depends on the language: Python and Java get data-flow analysis and verified fixes, the other supported languages get rules, and a language without rules (PHP, for example) still gets the general checks for secrets, config and dependencies.
 
+## Findings that need your decision: ask first, then fix
+
+Some findings have no automatic fix because the safe change depends on you: which secret name to use, which network range to allow, which query to parameterise. CodeGhost does not skip these. It builds a proposed fix (a rule where one exists, otherwise the local model), checks it the same way as every other fix (the finding is gone, nothing new appeared, Java still compiles), and applies it **only if you say yes**.
+
+**In the terminal:**
+
+```bash
+python codeghost.py fix owner/repo --out out --ask
+```
+
+For each open finding you see the diff, who proposed it and how confident it is. Answer `y` to apply, `n` to skip, `a` to apply this and every remaining proposal, `q` to stop, or `e` to choose the environment-variable name when a hard-coded secret is moved out of the code. `--ask` needs an interactive terminal (an AI coding agent without one should report the open findings to you instead). Your repository is never changed: approved fixes go into the corrected copy and the patch, as always.
+
+**In the website:** after healing, the panel lists "Needs your decision". **Propose a fix** builds one for that finding (for secrets you can type the variable name first). It appears in the fix list marked "proposed: tick to approve", unticked. Only the fixes you tick are in the downloaded zip or patch (use the selected-fixes download buttons; the plain "Download corrected repo" holds only the automatic fixes).
+
+What it cannot do, even with your approval: edit a secret inside an archive, document, database or compiled file (it tells you to rotate the secret and rebuild the file), rotate a leaked key, rewrite git history, or regenerate a lockfile. For those the guidance is shown instead of a fix. A model-written proposal can still be wrong, so read the diff before you tick it.
+
 ## Test results on four other projects (rules only, no model)
 
 `codeghost fix <repo> --no-model` on the latest version of four public, deliberately vulnerable projects (shallow clones, December 2026). Times are from a 2-core machine with all four runs at the same time.

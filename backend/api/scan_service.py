@@ -353,21 +353,74 @@ class ScanService:
 
     # ------------------------------------------------------------------ queries
     # ------------------------------------------------------------------ per-fix review
-    def _save_fix_list(self, scan: Scan, offset: int, attempts, test_changed: Dict[str, str]) -> None:
+    def _save_fix_list(self, scan: Scan, offset: int, attempts, test_changed: Dict[str, str], open_findings=None) -> None:
         """Remember every verified fix on its own so the user can accept or reject them one by one."""
         d = self.data_dir / "fixed" / scan.id
         d.mkdir(parents=True, exist_ok=True)
         fixes = [{"id": offset + a.number, "file_path": a.file_path, "line": a.line, "rule_id": a.rule_id, "source": a.source,
                   "confidence": a.confidence, "explanation": a.explanation, "diff": a.diff}
                  for a in attempts if a.outcome == "accepted"]
-        (d / "fixes.json").write_text(json.dumps({"fixes": fixes, "base": test_changed}), encoding="utf-8")
+        (d / "fixes.json").write_text(json.dumps({"fixes": fixes, "base": test_changed, "open": open_findings or []}), encoding="utf-8")
 
     def fix_list(self, scan_id: str) -> Dict:
         self.get(scan_id)
         path = self.data_dir / "fixed" / scan_id / "fixes.json"
         if not path.is_file():
             return {"fixes": []}
-        return {"fixes": json.loads(path.read_text(encoding="utf-8"))["fixes"]}
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        return {"fixes": saved["fixes"], "open": saved.get("open", [])}
+
+    def _open_findings(self, scan: Scan, final_changed: Dict[str, str]) -> List[Dict]:
+        """Findings still open after the automatic pass: these wait for a person's decision."""
+        from backend.healing.findings_fix import detect_file_errors, guidance_for
+        rows: List[Dict] = [dict(e) for e in (scan.file_errors or [])
+                            if e["severity"] in ("error", "warning") and e["file_path"] not in final_changed]
+        for rel, text in final_changed.items():
+            rows += [dict(e.__dict__) for e in detect_file_errors(rel, text.encode("utf-8"))[2] if e.severity in ("error", "warning")]
+        return [{"file_path": r["file_path"], "line": r["line"], "rule_id": r["rule_id"], "severity": r["severity"],
+                 "message": r["message"], "snippet": r.get("snippet", ""), "guidance": guidance_for(r["rule_id"])}
+                for r in rows][:500]
+
+    def propose(self, scan_id: str, file_path: str, line: int, rule_id: str, env: Optional[str] = None) -> Dict:
+        """Build a verified fix for one open finding. It is saved as an unselected fix: the person approves it by ticking it."""
+        from backend.healing.findings_fix import FindingsFixer, classify_file_type, detect_file_errors
+        scan = self.get(scan_id)
+        d = self.data_dir / "fixed" / scan_id
+        if not (d / "fixes.json").is_file():
+            raise ScanError("Run the heal step first")
+        saved = json.loads((d / "fixes.json").read_text(encoding="utf-8"))
+        repo = self.clone_dir(scan).resolve()
+        path = (repo / file_path).resolve()
+        if repo not in path.parents or not path.is_file():
+            raise ScanError("That finding is inside a packed or binary file, which cannot be edited. See the guidance for it.")
+        text = (saved.get("base") or {}).get(file_path)
+        if text is None:
+            text = path.read_bytes().decode("utf-8", errors="replace")
+        errs = [e.__dict__ for e in detect_file_errors(file_path, text.encode("utf-8"))[2] if e.severity in ("error", "warning")]
+        cands = [e for e in errs if e["rule_id"] == rule_id]
+        if not cands:
+            raise ScanError("That finding is no longer in the file")
+        f = min(cands, key=lambda e: abs(e["line"] - line))
+        model = None
+        try:
+            from backend.healing.local_model import load_shared_model
+            model = load_shared_model()
+        except (FileNotFoundError, RuntimeError, OSError, ImportError):
+            pass
+        prop = FindingsFixer(model).propose(file_path, text, f, classify_file_type(file_path), errs, env=env)
+        out = {"has_edit": prop.has_edit, "outcome": prop.outcome, "guidance": prop.guidance, "asks_name": prop.asks_name,
+               "model": getattr(model, "name", None), "fix": None}
+        if prop.has_edit:
+            fixes = [x for x in saved["fixes"] if not (x.get("proposed") and x["file_path"] == file_path and x["rule_id"] == rule_id
+                                                       and abs(x["line"] - f["line"]) <= 0)]
+            entry = {"id": max([x["id"] for x in saved["fixes"]] + [0]) + 1, "file_path": file_path, "line": f["line"],
+                     "rule_id": rule_id, "source": prop.source, "confidence": prop.confidence,
+                     "explanation": prop.explanation, "diff": prop.diff, "proposed": True}
+            fixes.append(entry)
+            saved["fixes"] = fixes
+            (d / "fixes.json").write_text(json.dumps(saved), encoding="utf-8")
+            out["fix"] = entry
+        return out
 
     def selected_changes(self, scan_id: str, ids: List[int]):
         """(rev, {path: text}, skipped ids) for the fixes the user accepted."""
@@ -560,7 +613,7 @@ class ScanService:
                 fx = FindingsFixer(model, on_progress=progress).fix(base, scan.file_errors or [])
             final_changed = {**test_changed, **fx.changed_files}
             files_changed = save_fix(self.data_dir / "fixed" / scan.id, repo, final_changed, scan.head_sha or "HEAD") if final_changed else 0
-            self._save_fix_list(scan, len(test_attempts), fx.attempts, test_changed)
+            self._save_fix_list(scan, len(test_attempts), fx.attempts, test_changed, self._open_findings(scan, final_changed))
             final_diff = build_patch(repo, final_changed, scan.head_sha or "HEAD") if final_changed else ""
             n = len(test_attempts)
             finding_attempts = [{

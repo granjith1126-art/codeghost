@@ -246,7 +246,7 @@ def _fix_dir(scan_id: str) -> Path:
     except KeyError:
         raise HTTPException(404, "scan not found")
     d = s.data_dir / "fixed" / scan_id
-    if not (d / "files.json").is_file():
+    if not ((d / "files.json").is_file() or (d / "fixes.json").is_file()):
         raise HTTPException(404, "no verified fix to download yet: run the heal step first")
     return d
 
@@ -273,6 +273,28 @@ def heal_fixes(scan_id: str):
         return svc().fix_list(scan_id)
     except KeyError:
         raise HTTPException(404, "scan not found")
+
+
+class ProposeBody(BaseModel):
+    file_path: str
+    line: int
+    rule_id: str
+    env: str | None = None
+
+
+@app.post("/api/scans/{scan_id}/heal/propose")
+def heal_propose(scan_id: str, body: ProposeBody, request: Request):
+    """Build a fix for one finding that needs a person's decision. It is only added to the list: nothing is applied until it is ticked."""
+    import re as _re
+    rate_limit(request)
+    if body.env is not None and not _re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", body.env):
+        raise HTTPException(400, "the variable name may only contain letters, digits and underscores")
+    try:
+        return svc().propose(scan_id, body.file_path, body.line, body.rule_id, body.env)
+    except KeyError:
+        raise HTTPException(404, "scan not found")
+    except ScanError as exc:
+        raise HTTPException(409, str(exc))
 
 
 class Selection(BaseModel):
@@ -304,6 +326,8 @@ def download_patch(scan_id: str, ids: str | None = None):
             raise HTTPException(409, str(exc))
         patch = build_patch(svc().clone_dir(svc().get(scan_id)), changed, rev)
         return PlainTextResponse(patch, media_type="text/x-diff", headers={"Content-Disposition": 'attachment; filename="codeghost-fixes.patch"'})
+    if not (d / "codeghost-fixes.patch").is_file():
+        raise HTTPException(404, "no automatic fix was made: tick the proposed fixes you want and download the selection")
     return PlainTextResponse((d / "codeghost-fixes.patch").read_text(encoding="utf-8"), media_type="text/x-diff",
                              headers={"Content-Disposition": 'attachment; filename="codeghost-fixes.patch"'})
 
@@ -324,6 +348,8 @@ def download_fixed_repo(scan_id: str, ids: str | None = None):
         dest = d / f"{name}-selected.zip"
     else:
         rev, changed = load_fix_meta(d)
+        if not changed:
+            raise HTTPException(404, "no automatic fix was made: tick the proposed fixes you want and download the selection")
     write_fixed_zip(svc().clone_dir(scan), changed, dest, scan.name.split("/")[-1], rev)
     return FileResponse(dest, media_type="application/zip", filename=f"{name}.zip")
 
