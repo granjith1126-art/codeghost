@@ -149,6 +149,33 @@ python -m evaluation.owasp_benchmark /tmp/BenchmarkJava          # writes evalua
 python codeghost.py fix /tmp/BenchmarkJava --out /tmp/bj-out --no-model --quiet   # fix rate (about 12 min)
 ```
 
+## Bug-risk prediction: evidence, including a negative result
+
+CodeGhost ranks functions and files by how likely they are to get a bug fix in the next 180 days (`backend/risk/`). The default
+model is a logistic regression on code metrics and change history. In the 2.0 work I tried a stronger one: LightGBM, developer
+history (ownership, newcomers, change size), past defect density, an import/call graph with risk spreading to neighbours,
+calibration and per-function explanations (`backend/risk/features_v3.py`, `v3_model.py`).
+
+I tested it on **38 Python projects (1.4 million function snapshots)**. The projects were split in half at random. Models were
+compared on the first half only, one was locked by a rule written down beforehand, and it was then scored once on the other 19
+projects, each predicted by a model that had never seen that project. Full tables, per-project numbers and the code are in
+[`reports/risk_v3/README.md`](reports/risk_v3/README.md); rerun with `scripts/build_risk_dataset.py` and `scripts/run_risk_v3.py`.
+
+| on 19 unseen projects | ROC-AUC | bugs caught at 20% of code | ROC-AUC on code unchanged for a year |
+|---|---|---|---|
+| random | 0.499 | 0.292 | 0.497 |
+| biggest function first | 0.688 | 0.208 | 0.664 |
+| most changed last year | 0.691 | 0.326 | 0.664 |
+| **logistic regression (default)** | **0.737** | **0.440** | 0.701 |
+| logistic + LightGBM blend (locked candidate) | 0.738 | 0.418 | 0.705 |
+
+Paired against the default, the blend is +0.001 ROC-AUC (95% interval -0.006 to +0.009) and
+-0.022 on bugs caught at 20% of code. **It is not better, so the default stays the logistic regression.** The
+boosted model stays in the repository as an optional model that can say why a function is risky. Calibration of the default is
+already good (predicted 3.9% vs observed 3.8%). What the numbers do support: the ranking beats "most changed last year" and the
+size baseline, and it still works on code that was not touched for a year, so it is not only a churn detector. What they do not
+show: any gain from gradient boosting or the graph features. Only Python projects were used; other languages are untested.
+
 ## Install as a package, pre-commit hook, Docker image
 
 ```bash
