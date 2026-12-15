@@ -112,6 +112,22 @@ def build_parser() -> argparse.ArgumentParser:
     ag.add_argument("--json", action="store_true", help="print the case summary as JSON to stdout")
     ag.add_argument("--quiet", action="store_true")
 
+    ts = sub.add_parser("tests", help="which tests a change can affect, tests that look flaky, files nobody tests (reads files; --rerun runs the repo's tests)")
+    ts.add_argument("target", help="GitHub link, owner/repo or folder")
+    ts.add_argument("--base", help="branch or commit to compare with (e.g. origin/main): select tests for the files changed since then")
+    ts.add_argument("--files", nargs="+", metavar="FILE", help="select tests for these changed files instead of using git")
+    ts.add_argument("--untested", action="store_true", help="list source files no test reaches, ranked by how many files depend on them")
+    ts.add_argument("--flaky", action="store_true", help="static check of test files for patterns that make tests flaky (sleep, clock, randomness, network, ...)")
+    ts.add_argument("--rerun", type=int, metavar="N", help="RUNS THE REPOSITORY'S TESTS N times (selected tests, or all if none selected) and reports tests whose result changed")
+    ts.add_argument("--sandbox", choices=["none", "docker"], default="none", help="with --rerun: run the tests inside a locked-down Docker container")
+    ts.add_argument("--install-deps", action="store_true", help="with --rerun: install the project's dependencies first")
+    ts.add_argument("--timeout", type=int, default=600, help="with --rerun: seconds allowed per run (default 600)")
+    ts.add_argument("--out", help="write the result as JSON to this file")
+    ts.add_argument("--token", help="GitHub token for private repositories (or set GITHUB_TOKEN)")
+    ts.add_argument("--ref", help="branch, tag or commit to check out")
+    ts.add_argument("--json", action="store_true", help="print one JSON object to stdout")
+    ts.add_argument("--quiet", action="store_true")
+
     gr = sub.add_parser("graph", help="code graph: what imports what, what calls what, blast radius of a file, import cycles, findings ranked by impact")
     gr.add_argument("target", help="GitHub link, owner/repo or folder")
     gr.add_argument("--out", help="write the whole graph as JSON to this file")
@@ -232,6 +248,90 @@ def cmd_investigate(args: argparse.Namespace) -> int:
     v = res["verification"]
     print(f"patch applies to a fresh copy: {'yes' if v.get('applied') else 'NO'}; findings in changed files {v.get('findings_before', 0)} -> {v.get('findings_after', 0)}")
     print(f"report: {Path(args.out) / 'agent-report.md'}\npatch for you to review and apply: {Path(args.out) / 'agent-approved.patch'}\nnothing was applied, pushed or opened as a pull request")
+    return 0
+
+
+def cmd_tests(args: argparse.Namespace) -> int:
+    import json as _json
+    import tempfile
+    from backend.analysis.codegraph import build_graph
+    from backend.pipeline import PipelineError, normalize_target, prepare_workdir
+    from backend.testing import flaky as fl
+    from backend.testing import select as sl
+
+    def log(msg: str) -> None:
+        if not args.quiet:
+            print(msg, file=sys.stderr, flush=True)
+
+    if not (args.base or args.files or args.untested or args.flaky or args.rerun):
+        print("error: choose at least one of --base, --files, --untested, --flaky, --rerun", file=sys.stderr)
+        return 2
+    out: dict = {}
+    with tempfile.TemporaryDirectory(prefix="codeghost-tests-") as tmp:
+        work = Path(tmp) / "repo"
+        try:
+            prepare_workdir(normalize_target(args.target), work, token=args.token or os.environ.get("GITHUB_TOKEN"), ref=args.ref,
+                            full_history=bool(args.base))
+        except PipelineError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        graph = build_graph(work)
+        selected: list = []
+        if args.base or args.files:
+            try:
+                if args.files:
+                    changed = list(args.files)
+                else:                     # a local checkout is asked directly (read-only), so uncommitted edits count as changes
+                    src = Path(normalize_target(args.target))
+                    changed = sl.changed_files(src if (src.is_dir() and (src / ".git").exists()) else work, args.base)
+            except Exception as exc:      # unknown ref, shallow history, not a git repository
+                print(f"error: could not list changed files against {args.base}: {exc}", file=sys.stderr)
+                return 1
+            sel = sl.select_tests(work, changed, graph)
+            out["selection"] = sel.to_dict()
+            selected = sel.paths()
+        if args.untested:
+            out["untested"] = sl.untested_files(work, graph)
+        if args.flaky:
+            out["flaky_patterns"] = [f.to_dict() for f in fl.scan_flaky_patterns(work, only=selected or None)]
+        if args.rerun:
+            tests = selected or sorted(f for f in graph.files if sl.is_test_file(f))
+            log(f"RUNNING the repository's tests {args.rerun} times ({'docker' if args.sandbox == 'docker' else 'on this machine'})")
+            out["rerun"] = fl.rerun(work, tests, runs=args.rerun, timeout=args.timeout, sandbox=args.sandbox,
+                                    install_deps=args.install_deps, log=log).to_dict()
+    if args.out:
+        Path(args.out).write_text(_json.dumps(out, indent=1), encoding="utf-8")
+    if args.json:
+        print(_json.dumps(out, indent=1))
+        return 0
+    if "selection" in out:
+        s = out["selection"]
+        print(f"{len(s['changed'])} changed files -> {len(s['tests'])} candidate tests")
+        for t in s["tests"]:
+            print(f"  {t['path']}   [{', '.join(t['why'])}]  via {', '.join(t['via'][:3])}")
+        for c, cmd in s["commands"].items():
+            print(f"  run ({c}): {cmd}")
+        if s["untested"]:
+            print("changed files with no candidate test: " + ", ".join(u["path"] for u in s["untested"]))
+    if "untested" in out:
+        print(f"\nsource files no test reaches (top {len(out['untested'])}, most depended-on first):")
+        for u in out["untested"]:
+            print(f"  {u['path']}  ({u['dependents']} dependents, {u['functions']} functions)")
+    if "flaky_patterns" in out:
+        rows = out["flaky_patterns"]
+        print(f"\n{len(rows)} flaky-test risk patterns (a pattern is a risk, not proof)")
+        for r in rows[:40]:
+            print(f"  {r['path']}:{r['line']} {r['rule_id']}: {r['snippet']}")
+        if len(rows) > 40:
+            print(f"  ... and {len(rows) - 40} more (use --json or --out)")
+    if "rerun" in out:
+        r = out["rerun"]
+        if not r["ran"]:
+            print(f"\nrerun did not run: {r['note']}")
+        else:
+            print(f"\nrerun: {r['runs']} runs of {r['suite']}; {len(r['flaky'])} flaky, {len(r['always_failing'])} always failing, {r['stable_passing']} stable")
+            for f in r["flaky"]:
+                print(f"  FLAKY {f['test']}: passed {f['passed_runs']}x, failed {f['failed_runs']}x")
     return 0
 
 
@@ -446,6 +546,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         return cmd_investigate(args)
     if args.command == "graph":
         return cmd_graph(args)
+    if args.command == "tests":
+        return cmd_tests(args)
     if args.command == "serve":
         return cmd_serve(args)
     if args.command == "setup":
