@@ -118,6 +118,8 @@ def build_parser() -> argparse.ArgumentParser:
     ts.add_argument("target", help="GitHub link, owner/repo or folder")
     ts.add_argument("--base", help="branch or commit to compare with (e.g. origin/main): select tests for the files changed since then")
     ts.add_argument("--files", nargs="+", metavar="FILE", help="select tests for these changed files instead of using git")
+    ts.add_argument("--focus", action="store_true", help="list only the strongest candidates per changed file (a test that mentions the changed function, else direct importers, else the nearest); the full list stays in --json")
+    ts.add_argument("--top", type=int, metavar="N", help="a budget: list only the N best-ranked tests (changed tests, then focused ones, then by evidence strength and import distance)")
     ts.add_argument("--untested", action="store_true", help="list source files no test reaches, ranked by how many files depend on them")
     ts.add_argument("--flaky", action="store_true", help="static check of test files for patterns that make tests flaky (sleep, clock, randomness, network, ...)")
     ts.add_argument("--rerun", type=int, metavar="N", help="RUNS THE REPOSITORY'S TESTS N times (selected tests, or all if none selected) and reports tests whose result changed")
@@ -301,7 +303,13 @@ def cmd_tests(args: argparse.Namespace) -> int:
             except Exception as exc:      # unknown ref, shallow history, not a git repository
                 print(f"error: could not list changed files against {args.base}: {exc}", file=sys.stderr)
                 return 1
-            sel = sl.select_tests(work, changed, graph)
+            symbols = {}
+            if args.base and not args.files:
+                try:
+                    symbols = sl.symbols_for_changes(src if (src.is_dir() and (src / ".git").exists()) else work, args.base, changed)
+                except Exception:
+                    symbols = {}          # no symbol evidence: fall back to file-level tiers
+            sel = sl.select_tests(work, changed, graph, symbols=symbols, focus=args.focus, top=args.top)
             out["selection"] = sel.to_dict()
             selected = sel.paths()
         if args.untested:
@@ -320,9 +328,13 @@ def cmd_tests(args: argparse.Namespace) -> int:
         return 0
     if "selection" in out:
         s = out["selection"]
-        print(f"{len(s['changed'])} changed files -> {len(s['tests'])} candidate tests")
-        for t in s["tests"]:
-            print(f"  {t['path']}   [{', '.join(t['why'])}]  via {', '.join(t['via'][:3])}")
+        shown = [t for t in s["tests"] if t.get("focused")] if s.get("focus") else s["tests"]
+        if s.get("top"):
+            shown = shown[:s["top"]]
+        print(f"{len(s['changed'])} changed files -> {s['all_affected_count']} tests can reach them, {s['focused_count']} focused"
+              + (" (showing focused only)" if s.get("focus") else " (--focus shows only those)"))
+        for t in shown:
+            print(f"  {t['path']}   [{', '.join(t['why'])}; {t.get('tier', '')}{', ' + str(t['distance']) + ' hops' if t.get('distance') else ''}]  via {', '.join(t['via'][:3])}")
         for c, cmd in s["commands"].items():
             print(f"  run ({c}): {cmd}")
         if s["untested"]:
