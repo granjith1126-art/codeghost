@@ -1,0 +1,268 @@
+{
+ "summary": {
+  "model": "qwen2.5-coder-1.5b-instruct-q4_k_m",
+  "mode": "legacy",
+  "cases": 23,
+  "verified": 23,
+  "correct": 23,
+  "false_accepts": 0,
+  "abstained": 0,
+  "rejected_by_reviewer": 0,
+  "model_seconds": 92.7
+ },
+ "results": [
+  {
+   "case": "div_mean",
+   "rule": "UNGUARDED_DIVISION",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 6.4,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,2 +1,4 @@\n def mean(xs):\n-    return sum(xs) / len(xs)\n+    if len(xs) == 0:\n+        return 0\n+    return sum(xs) / len(xs)"
+  },
+  {
+   "case": "div_ratio",
+   "rule": "UNGUARDED_DIVISION",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 3.8,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,2 +1,4 @@\n def ratio(a):\n-    return sum(a) / len(a)\n+    if len(a) == 0:\n+        return 0\n+    return sum(a) / len(a)"
+  },
+  {
+   "case": "div_share",
+   "rule": "UNGUARDED_DIVISION",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 3.9,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,2 +1,4 @@\n def share(part, total):\n-    return part * 100 / total\n+    if total == 0:\n+        return 0\n+    return part * 100 / total"
+  },
+  {
+   "case": "div_avg_len",
+   "rule": "UNGUARDED_DIVISION",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 4.0,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,2 +1,4 @@\n def avg_len(words):\n-    return sum(len(w) for w in words) / len(words)\n+    if not words:\n+        return 0\n+    return sum(len(w) for w in words) / len(words)"
+  },
+  {
+   "case": "div_rate",
+   "rule": "UNGUARDED_DIVISION",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 4.1,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,2 +1,4 @@\n def rate(hits):\n-    return sum(hits) / len(hits)\n+    if len(hits) == 0:\n+        return 0\n+    return sum(hits) / len(hits)"
+  },
+  {
+   "case": "div_per_item",
+   "rule": "UNGUARDED_DIVISION",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 3.7,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,2 +1,4 @@\n def per_item(cost, count):\n-    return cost / count\n+    if count == 0:\n+        return 0\n+    return cost / count"
+  },
+  {
+   "case": "div_two_step",
+   "rule": "UNGUARDED_DIVISION",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 4.6,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,3 +1,3 @@\n def normalise(values):\n     total = sum(values)\n-    return [v / total for v in values]\n+    return [v / total if total != 0 else 0 for v in values]"
+  },
+  {
+   "case": "div_modulo",
+   "rule": "UNGUARDED_DIVISION",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 4.0,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,2 +1,4 @@\n def wrap(i, n):\n-    return i % n\n+    if n == 0:\n+        return 0\n+    return i % n"
+  },
+  {
+   "case": "eval_parse",
+   "rule": "DANGEROUS_EVAL_EXEC",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 3.6,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,2 +1,4 @@\n+import ast\n+\n def parse(text):\n-    return eval(text)\n+    return ast.literal_eval(text)"
+  },
+  {
+   "case": "eval_load_value",
+   "rule": "DANGEROUS_EVAL_EXEC",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 3.3,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,3 +1,5 @@\n+import ast\n+\n def load_value(text):\n-    value = eval(text)\n-    return value\n+    value = ast.literal_eval(text)\n+    return value"
+  },
+  {
+   "case": "eval_read_cfg",
+   "rule": "DANGEROUS_EVAL_EXEC",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 3.2,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,3 +1,5 @@\n+import ast\n+\n def read_cfg(raw):\n-    cfg = eval(raw)\n-    return cfg\n+    cfg = ast.literal_eval(raw)\n+    return cfg"
+  },
+  {
+   "case": "pickle_load",
+   "rule": "UNSAFE_DESERIALIZATION",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 3.7,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,5 +1,6 @@\n import pickle\n \n+import json\n \n def load(blob):\n-    return pickle.loads(blob)\n+    return json.loads(blob)"
+  },
+  {
+   "case": "pickle_file",
+   "rule": "UNSAFE_DESERIALIZATION",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 4.3,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,6 +1,9 @@\n import pickle\n \n \n+import json\n+import yaml\n+\n def read(path):\n     with open(path, 'rb') as fh:\n-        return pickle.load(fh)\n+        return json.load(fh)"
+  },
+  {
+   "case": "marshal_load",
+   "rule": "UNSAFE_DESERIALIZATION",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 3.7,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,5 +1,6 @@\n import marshal\n \n+import json\n \n def load(blob):\n-    return marshal.loads(blob)\n+    return json.loads(blob)"
+  },
+  {
+   "case": "mut_add_item",
+   "rule": "MUTABLE_DEFAULT_ARG",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 4.3,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,3 +1,5 @@\n-def add_item(item, bucket=[]):\n+def add_item(item, bucket=None):\n+    if bucket is None:\n+        bucket = []\n     bucket.append(item)\n     return bucket\n"
+  },
+  {
+   "case": "mut_tag",
+   "rule": "MUTABLE_DEFAULT_ARG",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 4.1,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,3 +1,5 @@\n-def tag(name, tags={}):\n+def tag(name, tags=None):\n+    if tags is None:\n+        tags = {}\n     tags[name] = True\n     return tags\n"
+  },
+  {
+   "case": "mut_collect",
+   "rule": "MUTABLE_DEFAULT_ARG",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 3.9,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,3 +1,5 @@\n-def collect(x, seen=[]):\n+def collect(x, seen=None):\n+    if seen is None:\n+        seen = []\n     seen.append(x)\n     return seen\n"
+  },
+  {
+   "case": "mut_push",
+   "rule": "MUTABLE_DEFAULT_ARG",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 4.0,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,3 +1,5 @@\n-def push(v, stack={}):\n+def push(v, stack=None):\n+    if stack is None:\n+        stack = {}\n     stack[v] = 1\n     return stack\n"
+  },
+  {
+   "case": "shell_ls",
+   "rule": "SUBPROCESS_SHELL_TRUE",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 4.3,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,5 +1,4 @@\n import subprocess\n \n-\n def list_dir(path):\n-    return subprocess.run(f\"ls {path}\", shell=True, capture_output=True, text=True).stdout\n+    return subprocess.run([\"ls\", path], capture_output=True, text=True).stdout"
+  },
+  {
+   "case": "shell_cat",
+   "rule": "SUBPROCESS_SHELL_TRUE",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "cat: '/sessions/rcw-01ejhnmtyvy5vzdb1ivd7kem/tmp/tmp173j2ito; touch /sessions/rcw-01ejhnmtyvy5vzdb1ivd7kem/tmp/tmp173j2ito.pwned': No such file or directory",
+   "reviewer_reasons": [],
+   "seconds": 4.0,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,6 +1,5 @@\n import subprocess\n \n-\n def show(path):\n-    out = subprocess.check_output('cat ' + path, shell=True)\n-    return out.decode()\n+    out = subprocess.check_output(['cat', path])\n+    return out.decode()"
+  },
+  {
+   "case": "shell_wc",
+   "rule": "SUBPROCESS_SHELL_TRUE",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 5.1,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,6 +1,5 @@\n import subprocess\n \n-\n def lines(path):\n-    p = subprocess.run('wc -l ' + path, shell=True, capture_output=True, text=True)\n-    return p.stdout.split()[0] if p.stdout else ''\n+    p = subprocess.run(['wc', '-l', path], capture_output=True, text=True)\n+    return p.stdout.split()[0] if p.stdout else ''"
+  },
+  {
+   "case": "bare_parse",
+   "rule": "BARE_EXCEPT",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 3.8,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,5 +1,5 @@\n def to_int(s):\n     try:\n         return int(s)\n-    except:\n-        return 0\n+    except Exception:\n+        return 0"
+  },
+  {
+   "case": "bare_read",
+   "rule": "BARE_EXCEPT",
+   "outcome": "accepted",
+   "verified": true,
+   "correct": true,
+   "oracle_message": "",
+   "reviewer_reasons": [],
+   "seconds": 2.9,
+   "diff": "--- a/m.py\n+++ b/m.py\n@@ -1,5 +1,5 @@\n def read(path):\n     try:\n         return open(path).read()\n-    except:\n-        return ''\n+    except Exception:\n+        return ''"
+  }
+ ]
+}
