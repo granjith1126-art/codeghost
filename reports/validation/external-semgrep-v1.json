@@ -1,0 +1,816 @@
+{
+ "dataset": "Semgrep rule tests (python, javascript, typescript, java, go, php, c)",
+ "commit": "bcee624f7732fd29d7fea9a3256a4aa9d3a9bbe3",
+ "overall_mapped": {
+  "TP": 395,
+  "FN": 1131,
+  "FP": 94,
+  "TN": 842,
+  "recall": 0.259,
+  "recall_ci95": [
+   0.237,
+   0.281
+  ],
+  "specificity": 0.9,
+  "precision_on_labelled_sites": 0.808,
+  "youden": 0.158
+ },
+ "positives_without_a_codeghost_class": 1447,
+ "overall_recall_including_unmapped": 0.133,
+ "per_class": {
+  "code_injection": {
+   "TP": 37,
+   "FN": 52,
+   "FP": 7,
+   "TN": 42,
+   "recall": 0.416,
+   "recall_ci95": [
+    0.319,
+    0.52
+   ],
+   "specificity": 0.857,
+   "precision_on_labelled_sites": 0.841,
+   "youden": 0.273
+  },
+  "command_injection": {
+   "TP": 95,
+   "FN": 112,
+   "FP": 6,
+   "TN": 96,
+   "recall": 0.459,
+   "recall_ci95": [
+    0.392,
+    0.527
+   ],
+   "specificity": 0.941,
+   "precision_on_labelled_sites": 0.941,
+   "youden": 0.4
+  },
+  "cors_wildcard": {
+   "TP": 3,
+   "FN": 35,
+   "FP": 0,
+   "TN": 17,
+   "recall": 0.079,
+   "recall_ci95": [
+    0.027,
+    0.208
+   ],
+   "specificity": 1.0,
+   "precision_on_labelled_sites": 1.0,
+   "youden": 0.079
+  },
+  "debug_enabled": {
+   "TP": 1,
+   "FN": 7,
+   "FP": 0,
+   "TN": 11,
+   "recall": 0.125,
+   "recall_ci95": [
+    0.022,
+    0.471
+   ],
+   "specificity": 1.0,
+   "precision_on_labelled_sites": 1.0,
+   "youden": 0.125
+  },
+  "deserialization": {
+   "TP": 18,
+   "FN": 26,
+   "FP": 7,
+   "TN": 18,
+   "recall": 0.409,
+   "recall_ci95": [
+    0.277,
+    0.556
+   ],
+   "specificity": 0.72,
+   "precision_on_labelled_sites": 0.72,
+   "youden": 0.129
+  },
+  "hardcoded_secret": {
+   "TP": 1,
+   "FN": 101,
+   "FP": 0,
+   "TN": 59,
+   "recall": 0.01,
+   "recall_ci95": [
+    0.002,
+    0.053
+   ],
+   "specificity": 1.0,
+   "precision_on_labelled_sites": 1.0,
+   "youden": 0.01
+  },
+  "insecure_cookie": {
+   "TP": 4,
+   "FN": 76,
+   "FP": 0,
+   "TN": 103,
+   "recall": 0.05,
+   "recall_ci95": [
+    0.02,
+    0.122
+   ],
+   "specificity": 1.0,
+   "precision_on_labelled_sites": 1.0,
+   "youden": 0.05
+  },
+  "jwt_none": {
+   "TP": 0,
+   "FN": 9,
+   "FP": 0,
+   "TN": 5,
+   "recall": 0.0,
+   "recall_ci95": [
+    0,
+    0.299
+   ],
+   "specificity": 1.0,
+   "youden": 0.0
+  },
+  "mutable_default": {
+   "TP": 0,
+   "FN": 60,
+   "FP": 0,
+   "TN": 10,
+   "recall": 0.0,
+   "recall_ci95": [
+    0,
+    0.06
+   ],
+   "specificity": 1.0,
+   "youden": 0.0
+  },
+  "open_redirect": {
+   "TP": 10,
+   "FN": 39,
+   "FP": 5,
+   "TN": 36,
+   "recall": 0.204,
+   "recall_ci95": [
+    0.115,
+    0.336
+   ],
+   "specificity": 0.878,
+   "precision_on_labelled_sites": 0.667,
+   "youden": 0.082
+  },
+  "path_traversal": {
+   "TP": 19,
+   "FN": 21,
+   "FP": 1,
+   "TN": 22,
+   "recall": 0.475,
+   "recall_ci95": [
+    0.329,
+    0.625
+   ],
+   "specificity": 0.957,
+   "precision_on_labelled_sites": 0.95,
+   "youden": 0.432
+  },
+  "sql_injection": {
+   "TP": 122,
+   "FN": 268,
+   "FP": 46,
+   "TN": 178,
+   "recall": 0.313,
+   "recall_ci95": [
+    0.269,
+    0.36
+   ],
+   "specificity": 0.795,
+   "precision_on_labelled_sites": 0.726,
+   "youden": 0.107
+  },
+  "ssrf": {
+   "TP": 27,
+   "FN": 57,
+   "FP": 2,
+   "TN": 31,
+   "recall": 0.321,
+   "recall_ci95": [
+    0.231,
+    0.427
+   ],
+   "specificity": 0.939,
+   "precision_on_labelled_sites": 0.931,
+   "youden": 0.261
+  },
+  "tls_verification_off": {
+   "TP": 3,
+   "FN": 25,
+   "FP": 0,
+   "TN": 11,
+   "recall": 0.107,
+   "recall_ci95": [
+    0.037,
+    0.272
+   ],
+   "specificity": 1.0,
+   "precision_on_labelled_sites": 1.0,
+   "youden": 0.107
+  },
+  "unsafe_memory": {
+   "TP": 2,
+   "FN": 13,
+   "FP": 0,
+   "TN": 8,
+   "recall": 0.133,
+   "recall_ci95": [
+    0.037,
+    0.379
+   ],
+   "specificity": 1.0,
+   "precision_on_labelled_sites": 1.0,
+   "youden": 0.133
+  },
+  "weak_hash": {
+   "TP": 23,
+   "FN": 58,
+   "FP": 2,
+   "TN": 50,
+   "recall": 0.284,
+   "recall_ci95": [
+    0.197,
+    0.39
+   ],
+   "specificity": 0.962,
+   "precision_on_labelled_sites": 0.92,
+   "youden": 0.245
+  },
+  "weak_random": {
+   "TP": 3,
+   "FN": 8,
+   "FP": 0,
+   "TN": 13,
+   "recall": 0.273,
+   "recall_ci95": [
+    0.097,
+    0.566
+   ],
+   "specificity": 1.0,
+   "precision_on_labelled_sites": 1.0,
+   "youden": 0.273
+  },
+  "xss": {
+   "TP": 27,
+   "FN": 145,
+   "FP": 18,
+   "TN": 119,
+   "recall": 0.157,
+   "recall_ci95": [
+    0.11,
+    0.219
+   ],
+   "specificity": 0.869,
+   "precision_on_labelled_sites": 0.6,
+   "youden": 0.026
+  },
+  "xxe": {
+   "TP": 0,
+   "FN": 19,
+   "FP": 0,
+   "TN": 13,
+   "recall": 0.0,
+   "recall_ci95": [
+    0,
+    0.168
+   ],
+   "specificity": 1.0,
+   "youden": 0.0
+  }
+ },
+ "per_language": {
+  "c": {
+   "TP": 2,
+   "FN": 15,
+   "FP": 0,
+   "TN": 10,
+   "recall": 0.118,
+   "recall_ci95": [
+    0.033,
+    0.343
+   ],
+   "specificity": 1.0,
+   "precision_on_labelled_sites": 1.0,
+   "youden": 0.118,
+   "unmapped_positives": 36
+  },
+  "go": {
+   "TP": 15,
+   "FN": 108,
+   "FP": 5,
+   "TN": 87,
+   "recall": 0.122,
+   "recall_ci95": [
+    0.075,
+    0.191
+   ],
+   "specificity": 0.946,
+   "precision_on_labelled_sites": 0.75,
+   "youden": 0.068,
+   "unmapped_positives": 106
+  },
+  "java": {
+   "TP": 50,
+   "FN": 241,
+   "FP": 7,
+   "TN": 123,
+   "recall": 0.172,
+   "recall_ci95": [
+    0.133,
+    0.219
+   ],
+   "specificity": 0.946,
+   "precision_on_labelled_sites": 0.877,
+   "youden": 0.118,
+   "unmapped_positives": 182
+  },
+  "javascript": {
+   "TP": 27,
+   "FN": 208,
+   "FP": 11,
+   "TN": 137,
+   "recall": 0.115,
+   "recall_ci95": [
+    0.08,
+    0.162
+   ],
+   "specificity": 0.926,
+   "precision_on_labelled_sites": 0.711,
+   "youden": 0.041,
+   "unmapped_positives": 235
+  },
+  "php": {
+   "TP": 23,
+   "FN": 93,
+   "FP": 14,
+   "TN": 69,
+   "recall": 0.198,
+   "recall_ci95": [
+    0.136,
+    0.28
+   ],
+   "specificity": 0.831,
+   "precision_on_labelled_sites": 0.622,
+   "youden": 0.03,
+   "unmapped_positives": 116
+  },
+  "python": {
+   "TP": 272,
+   "FN": 449,
+   "FP": 48,
+   "TN": 408,
+   "recall": 0.377,
+   "recall_ci95": [
+    0.343,
+    0.413
+   ],
+   "specificity": 0.895,
+   "precision_on_labelled_sites": 0.85,
+   "youden": 0.272,
+   "unmapped_positives": 686
+  },
+  "typescript": {
+   "TP": 6,
+   "FN": 17,
+   "FP": 9,
+   "TN": 8,
+   "recall": 0.261,
+   "recall_ci95": [
+    0.125,
+    0.465
+   ],
+   "specificity": 0.471,
+   "precision_on_labelled_sites": 0.4,
+   "youden": -0.269,
+   "unmapped_positives": 86
+  }
+ },
+ "per_rule": {
+  "code_injection:DANGEROUS_EVAL_EXEC": {
+   "tp": 27,
+   "fp": 1
+  },
+  "code_injection:JS_DANGEROUS_EVAL": {
+   "fp": 5,
+   "tp": 9
+  },
+  "code_injection:PHP_EVAL": {
+   "tp": 1,
+   "fp": 1
+  },
+  "command_injection:GO_COMMAND_INJECTION": {
+   "tp": 1
+  },
+  "command_injection:JAVA_COMMAND_EXEC": {
+   "tp": 6
+  },
+  "command_injection:JS_COMMAND_INJECTION": {
+   "tp": 5,
+   "fp": 2
+  },
+  "command_injection:SUBPROCESS_SHELL_TRUE": {
+   "tp": 83,
+   "fp": 4
+  },
+  "command_injection:TAINT_COMMAND_INJECTION": {
+   "tp": 34,
+   "fp": 2
+  },
+  "cors_wildcard:CONFIG_PERMISSIVE_CORS": {
+   "tp": 1
+  },
+  "cors_wildcard:EXPRESS_CORS_WILDCARD": {
+   "tp": 2
+  },
+  "debug_enabled:CONFIG_DEBUG_MODE": {
+   "tp": 1
+  },
+  "deserialization:JAVA_INSECURE_DESERIALIZATION": {
+   "tp": 2
+  },
+  "deserialization:PHP_UNSERIALIZE": {
+   "tp": 1,
+   "fp": 1
+  },
+  "deserialization:TAINT_DESERIALIZATION": {
+   "tp": 1
+  },
+  "deserialization:UNSAFE_DESERIALIZATION": {
+   "tp": 14,
+   "fp": 6
+  },
+  "hardcoded_secret:SECRET_PRIVATE_KEY": {
+   "tp": 1
+  },
+  "insecure_cookie:JAVA_INSECURE_COOKIE": {
+   "tp": 4
+  },
+  "open_redirect:JAVA_OPEN_REDIRECT": {
+   "tp": 1
+  },
+  "open_redirect:JS_OPEN_REDIRECT": {
+   "tp": 2
+  },
+  "open_redirect:PHP_OPEN_REDIRECT": {
+   "tp": 5,
+   "fp": 3
+  },
+  "open_redirect:TAINT_OPEN_REDIRECT": {
+   "tp": 2,
+   "fp": 2
+  },
+  "path_traversal:JAVA_PATH_TRAVERSAL": {
+   "tp": 2,
+   "fp": 1
+  },
+  "path_traversal:TAINT_PATH_TRAVERSAL": {
+   "tp": 17
+  },
+  "sql_injection:GO_SQL_INJECTION": {
+   "tp": 8,
+   "fp": 5
+  },
+  "sql_injection:JAVA_SQL_INJECTION": {
+   "tp": 18,
+   "fp": 3
+  },
+  "sql_injection:JS_SQL_INJECTION": {
+   "tp": 6,
+   "fp": 1
+  },
+  "sql_injection:PHP_SQL_INJECTION": {
+   "fp": 5,
+   "tp": 6
+  },
+  "sql_injection:PY_SQL_FORMAT": {
+   "tp": 77,
+   "fp": 31
+  },
+  "sql_injection:TAINT_SQL_INJECTION": {
+   "tp": 29,
+   "fp": 1
+  },
+  "ssrf:JAVA_SSRF_URL": {
+   "tp": 1
+  },
+  "ssrf:PHP_SSRF_OR_PATH": {
+   "tp": 4
+  },
+  "ssrf:TAINT_SSRF": {
+   "tp": 22,
+   "fp": 2
+  },
+  "tls_verification_off:PY_TLS_VERIFY_OFF": {
+   "tp": 3
+  },
+  "unsafe_memory:CPP_UNSAFE_FUNCTION": {
+   "tp": 2
+  },
+  "weak_hash:GO_WEAK_CRYPTO": {
+   "tp": 4
+  },
+  "weak_hash:JAVA_WEAK_CIPHER": {
+   "tp": 4
+  },
+  "weak_hash:JAVA_WEAK_CRYPTO": {
+   "fp": 2,
+   "tp": 5
+  },
+  "weak_hash:PHP_WEAK_PASSWORD_HASH": {
+   "tp": 2
+  },
+  "weak_hash:PY_WEAK_HASH": {
+   "tp": 8
+  },
+  "weak_random:JAVA_INSECURE_RANDOMNESS": {
+   "tp": 3
+  },
+  "xss:GO_UNESCAPED_HTML": {
+   "tp": 2
+  },
+  "xss:JAVA_XSS_RAW_HTML": {
+   "tp": 4,
+   "fp": 1
+  },
+  "xss:JS_DOCUMENT_WRITE": {
+   "tp": 1,
+   "fp": 1
+  },
+  "xss:JS_REFLECTED_XSS": {
+   "tp": 2,
+   "fp": 2
+  },
+  "xss:JS_XSS_INNERHTML": {
+   "tp": 5,
+   "fp": 9
+  },
+  "xss:PHP_XSS": {
+   "tp": 4,
+   "fp": 4
+  },
+  "xss:TAINT_XSS": {
+   "tp": 9,
+   "fp": 1
+  }
+ },
+ "top_unmapped_semgrep_rules": [
+  [
+   "python/insecure-file-permissions",
+   22
+  ],
+  [
+   "python/weak-ssl-version",
+   18
+  ],
+  [
+   "typescript/i18next-key-format",
+   18
+  ],
+  [
+   "python/flask-wtf-csrf-disabled",
+   14
+  ],
+  [
+   "python/nan-injection",
+   14
+  ],
+  [
+   "python/insufficient-dsa-key-size",
+   14
+  ],
+  [
+   "python/insufficient-rsa-key-size",
+   14
+  ],
+  [
+   "php/base-convert-loses-precision",
+   13
+  ],
+  [
+   "python/insufficient-ec-key-size",
+   12
+  ],
+  [
+   "python/logging-error-without-handling",
+   12
+  ],
+  [
+   "java/java-pattern-from-string-parameter",
+   12
+  ],
+  [
+   "python/flask-deprecated-apis",
+   11
+  ],
+  [
+   "python/use-raise-for-status",
+   11
+  ],
+  [
+   "go/unsafe-template-type",
+   11
+  ],
+  [
+   "java/mongodb-nosqli",
+   10
+  ],
+  [
+   "java/weak-ssl-context",
+   10
+  ],
+  [
+   "go/incorrect-default-permission",
+   10
+  ],
+  [
+   "php/symfony-csrf-protection-disabled",
+   10
+  ],
+  [
+   "python/extends-custom-expression",
+   9
+  ],
+  [
+   "python/bad-operator-in-filter",
+   9
+  ],
+  [
+   "python/duplicate-path-assignment",
+   8
+  ],
+  [
+   "python/django-compat-2_0-extra-forms",
+   8
+  ],
+  [
+   "python/insecure-openerdirector-open-ftp",
+   8
+  ],
+  [
+   "python/insecure-openerdirector-open",
+   8
+  ],
+  [
+   "python/insecure-urlopener-open-ftp",
+   8
+  ]
+ ],
+ "example_missed": {
+  "sql_injection": [
+   "python/flask/caching/query-string.py:8",
+   "python/flask/caching/query-string.py:44",
+   "python/flask/caching/query-string.py:55",
+   "python/aws-lambda/security/mysql-sqli.py:14",
+   "python/aws-lambda/security/psycopg-sqli.py:29",
+   "python/aws-lambda/security/pymssql-sqli.py:27"
+  ],
+  "hardcoded_secret": [
+   "python/flask/security/hashids-with-flask-secret.py:6",
+   "python/flask/security/hashids-with-flask-secret.py:8",
+   "python/flask/security/hashids-with-flask-secret.py:12",
+   "python/flask/security/hashids-with-flask-secret.py:16",
+   "python/flask/security/hashids-with-flask-secret.py:20",
+   "python/flask/security/audit/hardcoded-config.py:6"
+  ],
+  "deserialization": [
+   "python/flask/security/insecure-deserialization.py:26",
+   "python/aws-lambda/security/tainted-pickle-deserialization.py:10",
+   "python/aws-lambda/security/tainted-pickle-deserialization.py:13",
+   "python/aws-lambda/security/tainted-pickle-deserialization.py:16",
+   "python/aws-lambda/security/tainted-pickle-deserialization.py:19",
+   "python/django/security/audit/avoid-insecure-deserialization.py:50"
+  ],
+  "open_redirect": [
+   "python/flask/security/open-redirect.py:56",
+   "python/django/compatibility/django-2_0-compat.py:40",
+   "python/django/compatibility/django-2_0-compat.py:46",
+   "python/django/security/injection/open-redirect.py:18",
+   "python/django/security/injection/open-redirect.py:23",
+   "python/django/security/injection/open-redirect.py:28"
+  ],
+  "xss": [
+   "python/flask/security/unescaped-template-extension.py:7",
+   "python/flask/security/unescaped-template-extension.py:14",
+   "python/flask/security/unescaped-template-extension.py:19",
+   "python/flask/security/unescaped-template-extension.py:27",
+   "python/flask/security/unescaped-template-extension.py:32",
+   "python/flask/security/unescaped-template-extension.py:37"
+  ],
+  "cors_wildcard": [
+   "python/flask/security/audit/flask-cors-misconfiguration.py:12",
+   "python/flask/security/audit/flask-cors-misconfiguration.py:25",
+   "python/fastapi/security/wildcard-cors.py:12",
+   "python/fastapi/security/wildcard-cors.py:21",
+   "javascript/express/security/cors-misconfiguration.js:8",
+   "javascript/express/security/cors-misconfiguration.js:15"
+  ],
+  "insecure_cookie": [
+   "python/flask/security/audit/secure-set-cookie.py:7",
+   "python/flask/security/audit/secure-set-cookie.py:10",
+   "python/flask/security/audit/secure-set-cookie.py:12",
+   "python/flask/security/audit/secure-set-cookie.py:28",
+   "python/flask/security/audit/secure-set-cookie.py:30",
+   "python/flask/security/audit/secure-set-cookie.py:32"
+  ],
+  "command_injection": [
+   "python/flask/security/injection/subprocess-injection.py:11",
+   "python/flask/security/injection/subprocess-injection.py:17",
+   "python/flask/security/injection/subprocess-injection.py:22",
+   "python/flask/security/injection/subprocess-injection.py:28",
+   "python/flask/security/injection/subprocess-injection.py:35",
+   "python/flask/security/injection/subprocess-injection.py:52"
+  ],
+  "ssrf": [
+   "python/flask/security/injection/tainted-url-host.py:31",
+   "python/flask/security/injection/tainted-url-host.py:43",
+   "python/flask/security/injection/tainted-url-host.py:54",
+   "python/flask/security/injection/tainted-url-host.py:59",
+   "python/flask/security/injection/tainted-url-host.py:69",
+   "python/flask/security/injection/tainted-url-host.py:80"
+  ],
+  "mutable_default": [
+   "python/attr/correctness/mutable-initializer.py:8",
+   "python/attr/correctness/mutable-initializer.py:10",
+   "python/attr/correctness/mutable-initializer.py:12",
+   "python/attr/correctness/mutable-initializer.py:14",
+   "python/attr/correctness/mutable-initializer.py:16",
+   "python/attr/correctness/mutable-initializer.py:24"
+  ],
+  "jwt_none": [
+   "python/jwt/security/jwt-none-alg.py:5",
+   "python/jwt/security/jwt-none-alg.py:10",
+   "javascript/jsonwebtoken/security/jwt-none-alg.js:5",
+   "javascript/jose/security/jwt-none-alg.js:2",
+   "java/jjwt/security/jwt-none-alg.java:14",
+   "java/java-jwt/security/jwt-none-alg.java:13"
+  ],
+  "weak_hash": [
+   "python/cryptography/security/insecure-cipher-algorithms-arc4.fixed.py:10",
+   "python/cryptography/security/insecure-cipher-algorithms-arc4.py:10",
+   "python/cryptography/security/insecure-cipher-algorithms-blowfish.fixed.py:11",
+   "python/cryptography/security/insecure-cipher-algorithms-blowfish.py:11",
+   "python/cryptography/security/insecure-cipher-algorithms.fixed.py:10",
+   "python/cryptography/security/insecure-cipher-algorithms.py:10"
+  ],
+  "code_injection": [
+   "python/django/security/injection/code/user-eval-format-string.py:5",
+   "python/django/security/injection/code/user-eval-format-string.py:29",
+   "python/django/security/injection/code/user-eval-format-string.py:53",
+   "python/lang/security/audit/logging/listeneval.py:7",
+   "javascript/sandbox/security/audit/sandbox-code-injection.js:6",
+   "javascript/sandbox/security/audit/sandbox-code-injection.js:13"
+  ],
+  "path_traversal": [
+   "python/django/security/injection/path-traversal/path-traversal-file-name.py:7",
+   "python/django/security/injection/path-traversal/path-traversal-file-name.py:24",
+   "python/django/security/injection/path-traversal/path-traversal-open.py:7",
+   "python/django/security/injection/path-traversal/path-traversal-open.py:43",
+   "python/django/security/injection/path-traversal/path-traversal-open.py:70",
+   "javascript/express/security/audit/express-path-join-resolve-traversal.js:8"
+  ],
+  "debug_enabled": [
+   "python/lang/best-practice/pdb.py:2",
+   "python/lang/best-practice/pdb.py:5",
+   "javascript/lang/best-practice/leftover_debugging.js:13",
+   "go/lang/security/audit/net/pprof.go:42",
+   "php/laravel/security/laravel-active-debug-code.php:3",
+   "php/laravel/security/laravel-active-debug-code.php:6"
+  ],
+  "tls_verification_off": [
+   "python/lang/security/audit/network/disabled-cert-validation.py:18",
+   "python/lang/security/audit/network/disabled-cert-validation.py:23",
+   "python/lang/security/audit/network/disabled-cert-validation.py:31",
+   "python/lang/security/audit/network/disabled-cert-validation.py:34",
+   "python/lang/security/audit/network/disabled-cert-validation.py:37",
+   "python/lang/security/audit/network/disabled-cert-validation.py:40"
+  ],
+  "xxe": [
+   "javascript/sax/security/audit/sax-xxe.js:3",
+   "javascript/sax/security/audit/sax-xxe.js:25",
+   "javascript/express/security/express-expat-xxe.js:9",
+   "javascript/express/security/express-expat-xxe.js:16",
+   "javascript/express/security/express-expat-xxe.js:24",
+   "javascript/express/security/express-expat-xxe.js:31"
+  ],
+  "weak_random": [
+   "go/lang/security/audit/crypto/math_random.fixed.go:6",
+   "go/lang/security/audit/crypto/math_random.fixed.go:8",
+   "go/lang/security/audit/crypto/math_random.fixed.go:10",
+   "go/lang/security/audit/crypto/math_random.go:6",
+   "go/lang/security/audit/crypto/math_random.go:8",
+   "go/lang/security/audit/crypto/math_random.go:10"
+  ],
+  "unsafe_memory": [
+   "c/lang/correctness/incorrect-use-sscanf-fn.c:14",
+   "c/lang/correctness/incorrect-use-sscanf-fn.c:17",
+   "c/lang/correctness/incorrect-use-sscanf-fn.c:20",
+   "c/lang/correctness/incorrect-use-sscanf-fn.c:23",
+   "c/lang/correctness/incorrect-use-sscanf-fn.c:42",
+   "c/lang/correctness/incorrect-use-sscanf-fn.c:45"
+  ]
+ }
+}

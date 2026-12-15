@@ -1,6 +1,6 @@
 # OWASP BenchmarkJava results
 
-CodeGhost 1.0.0 (rules only, no model), 2740 test cases, scanned in 48 s.
+CodeGhost 1.0.0 (rules only, no model), 2740 test cases, scanned in 42 s.
 
 | Category | Vulnerable | Safe | TPR | FPR | Score |
 |---|---:|---:|---:|---:|---:|

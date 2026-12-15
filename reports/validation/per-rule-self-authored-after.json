@@ -1,0 +1,657 @@
+{
+ "per_class": {
+  "bare_except": {
+   "TP": 3,
+   "TN": 2,
+   "FN": 1,
+   "recall": 0.75,
+   "specificity": 1.0
+  },
+  "ci_injection": {
+   "TP": 2,
+   "TN": 1,
+   "recall": 1.0,
+   "specificity": 1.0
+  },
+  "code_injection": {
+   "TP": 7,
+   "TN": 4,
+   "FN": 1,
+   "recall": 0.875,
+   "specificity": 1.0
+  },
+  "command_injection": {
+   "TP": 12,
+   "TN": 7,
+   "recall": 1.0,
+   "specificity": 1.0
+  },
+  "container_privileged": {
+   "TP": 2,
+   "TN": 1,
+   "recall": 1.0,
+   "specificity": 1.0
+  },
+  "container_root": {
+   "TP": 2,
+   "TN": 1,
+   "recall": 1.0,
+   "specificity": 1.0
+  },
+  "cors_wildcard": {
+   "TP": 2,
+   "recall": 1.0
+  },
+  "data_race_or_async": {
+   "TP": 1,
+   "TN": 1,
+   "FN": 1,
+   "recall": 0.5,
+   "specificity": 1.0
+  },
+  "debug_enabled": {
+   "TP": 3,
+   "TN": 1,
+   "recall": 1.0,
+   "specificity": 1.0
+  },
+  "deserialization": {
+   "TP": 7,
+   "FN": 1,
+   "TN": 2,
+   "recall": 0.875,
+   "specificity": 1.0
+  },
+  "destructive_shell": {
+   "FN": 1,
+   "TN": 1,
+   "recall": 0.0,
+   "specificity": 1.0
+  },
+  "division_by_zero": {
+   "TP": 3,
+   "TN": 1,
+   "FN": 1,
+   "recall": 0.75,
+   "specificity": 1.0
+  },
+  "hardcoded_secret": {
+   "TP": 11,
+   "TN": 5,
+   "recall": 1.0,
+   "specificity": 1.0
+  },
+  "iac_public_exposure": {
+   "TP": 2,
+   "TN": 1,
+   "recall": 1.0,
+   "specificity": 1.0
+  },
+  "image_unpinned": {
+   "TP": 1,
+   "recall": 1.0
+  },
+  "insecure_cookie": {
+   "FN": 1,
+   "TP": 1,
+   "recall": 0.5
+  },
+  "jwt_none": {
+   "TP": 1,
+   "FN": 1,
+   "recall": 0.5
+  },
+  "missing_auth": {
+   "TP": 1,
+   "TN": 1,
+   "recall": 1.0,
+   "specificity": 1.0
+  },
+  "mutable_default": {
+   "TP": 1,
+   "TN": 1,
+   "recall": 1.0,
+   "specificity": 1.0
+  },
+  "open_redirect": {
+   "TP": 3,
+   "TN": 1,
+   "FN": 1,
+   "recall": 0.75,
+   "specificity": 1.0
+  },
+  "path_traversal": {
+   "TP": 5,
+   "TN": 3,
+   "FN": 1,
+   "recall": 0.833,
+   "specificity": 1.0
+  },
+  "sql_injection": {
+   "TP": 11,
+   "TN": 6,
+   "FP": 1,
+   "FN": 1,
+   "recall": 0.917,
+   "specificity": 0.857
+  },
+  "ssrf": {
+   "TP": 3,
+   "TN": 1,
+   "FN": 1,
+   "recall": 0.75,
+   "specificity": 1.0
+  },
+  "supply_chain_pipe": {
+   "TP": 2,
+   "recall": 1.0
+  },
+  "syntax_error": {
+   "TP": 1,
+   "TN": 1,
+   "recall": 1.0,
+   "specificity": 1.0
+  },
+  "tls_verification_off": {
+   "TP": 6,
+   "TN": 1,
+   "recall": 1.0,
+   "specificity": 1.0
+  },
+  "unreachable_code": {
+   "TP": 1,
+   "recall": 1.0
+  },
+  "unsafe_memory": {
+   "TP": 6,
+   "FN": 2,
+   "TN": 1,
+   "recall": 0.75,
+   "specificity": 1.0
+  },
+  "vulnerable_dependency": {
+   "TP": 1,
+   "TN": 1,
+   "recall": 1.0,
+   "specificity": 1.0
+  },
+  "weak_hash": {
+   "TP": 7,
+   "TN": 4,
+   "recall": 1.0,
+   "specificity": 1.0
+  },
+  "weak_random": {
+   "TP": 4,
+   "TN": 4,
+   "FN": 2,
+   "recall": 0.667,
+   "specificity": 1.0
+  },
+  "xss": {
+   "TP": 8,
+   "TN": 3,
+   "FN": 1,
+   "recall": 0.889,
+   "specificity": 1.0
+  },
+  "xxe": {
+   "TP": 1,
+   "TN": 1,
+   "recall": 1.0,
+   "specificity": 1.0
+  }
+ },
+ "per_rule": {
+  "bare_except:BARE_EXCEPT": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "bare_except:EMPTY_CATCH_BLOCK": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "bare_except:GO_IGNORED_ERROR": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "ci_injection:GHA_UNPINNED_ACTION": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "ci_injection:WORKFLOW_SCRIPT_INJECTION": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "code_injection:DANGEROUS_EVAL_EXEC": {
+   "tp": 3,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "code_injection:JS_DANGEROUS_EVAL": {
+   "tp": 3,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "code_injection:PHP_EVAL": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "command_injection:C_COMMAND_INJECTION": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "command_injection:GO_COMMAND_INJECTION": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "command_injection:JAVA_COMMAND_EXEC": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "command_injection:JS_COMMAND_INJECTION": {
+   "tp": 2,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "command_injection:PHP_COMMAND_INJECTION": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "command_injection:RUST_COMMAND_INJECTION": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "command_injection:SUBPROCESS_SHELL_TRUE": {
+   "tp": 5,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "container_privileged:K8S_HOST_NAMESPACE": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "container_privileged:K8S_PRIVILEGED": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "container_root:DOCKER_RUN_AS_ROOT": {
+   "tp": 2,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "cors_wildcard:CONFIG_PERMISSIVE_CORS": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "cors_wildcard:EXPRESS_CORS_WILDCARD": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "data_race_or_async:PY_BLOCKING_IN_ASYNC": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "debug_enabled:CONFIG_DEBUG_MODE": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "debug_enabled:DJANGO_DEBUG_TRUE": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "debug_enabled:PHP_DISPLAY_ERRORS": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "deserialization:JAVA_INSECURE_DESERIALIZATION": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "deserialization:PHP_UNSERIALIZE": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "deserialization:UNSAFE_DESERIALIZATION": {
+   "tp": 5,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "division_by_zero:LITERAL_ZERO_DIVISION": {
+   "tp": 2,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "division_by_zero:UNGUARDED_DIVISION": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "hardcoded_secret:DOCKER_SECRET_IN_ENV": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "hardcoded_secret:JAVA_HARDCODED_SECRET_CONSTANT": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "hardcoded_secret:SECRET_AWS_KEY": {
+   "tp": 2,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "hardcoded_secret:SECRET_DB_URI_CREDENTIALS": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "hardcoded_secret:SECRET_GITHUB_TOKEN": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "hardcoded_secret:SECRET_HARDCODED_CREDENTIAL": {
+   "tp": 2,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "hardcoded_secret:SECRET_PRIVATE_KEY": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "hardcoded_secret:SECRET_SLACK_TOKEN": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "hardcoded_secret:SECRET_STRIPE_KEY": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "hardcoded_secret:TF_HARDCODED_CREDENTIAL": {
+   "tp": 2,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "iac_public_exposure:TF_OPEN_TO_WORLD": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "iac_public_exposure:TF_PUBLIC_BUCKET": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "image_unpinned:DOCKER_UNPINNED_LATEST": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "insecure_cookie:EXPRESS_INSECURE_COOKIE": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "jwt_none:JS_JWT_NONE_ALG": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "missing_auth:PY_ROUTE_NO_AUTH": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "mutable_default:MUTABLE_DEFAULT_ARG": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "open_redirect:JS_OPEN_REDIRECT": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "open_redirect:PHP_OPEN_REDIRECT": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "open_redirect:TAINT_OPEN_REDIRECT": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "path_traversal:JAVA_PATH_TRAVERSAL": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "path_traversal:JS_PATH_TRAVERSAL": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "path_traversal:PHP_FILE_INCLUSION": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "path_traversal:TAINT_PATH_TRAVERSAL": {
+   "tp": 2,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "sql_injection:GO_SQL_INJECTION": {
+   "tp": 2,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "sql_injection:JAVA_SQL_INJECTION": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "sql_injection:JS_SQL_INJECTION": {
+   "tp": 2,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "sql_injection:PHP_SQL_INJECTION": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "sql_injection:PY_SQL_FORMAT": {
+   "tp": 5,
+   "fp": 1,
+   "precision": 0.833
+  },
+  "sql_injection:TAINT_SQL_INJECTION": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "ssrf:JAVA_SSRF_URL": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "ssrf:TAINT_SSRF": {
+   "tp": 2,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "supply_chain_pipe:DOCKER_PIPE_TO_SHELL": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "supply_chain_pipe:SHELL_PIPE_TO_SHELL": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "syntax_error:PYTHON_SYNTAX_ERROR": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "tls_verification_off:GO_INSECURE_TLS": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "tls_verification_off:JS_INSECURE_TLS": {
+   "tp": 2,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "tls_verification_off:PY_TLS_VERIFY_OFF": {
+   "tp": 3,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "tls_verification_off:RUST_INSECURE_TLS": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "unreachable_code:UNREACHABLE_CODE": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "unsafe_memory:CPP_UNSAFE_FUNCTION": {
+   "tp": 3,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "unsafe_memory:C_DOUBLE_FREE": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "unsafe_memory:C_UNCHECKED_ALLOC": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "unsafe_memory:C_USE_AFTER_FREE": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "vulnerable_dependency:DEPENDENCY_VULNERABLE": {
+   "tp": 3,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "weak_hash:GO_WEAK_CRYPTO": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "weak_hash:JAVA_WEAK_CIPHER": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "weak_hash:JAVA_WEAK_CRYPTO": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "weak_hash:JS_WEAK_CRYPTO": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "weak_hash:PHP_WEAK_PASSWORD_HASH": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "weak_hash:PY_WEAK_HASH": {
+   "tp": 2,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "weak_random:GO_WEAK_RANDOM": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "weak_random:JAVA_INSECURE_RANDOMNESS": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "weak_random:PHP_WEAK_RANDOM": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "weak_random:PY_WEAK_RANDOM": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "xss:JAVA_XSS_RAW_HTML": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "xss:JS_REFLECTED_XSS": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "xss:JS_XSS_INNERHTML": {
+   "tp": 2,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "xss:PHP_XSS": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "xss:TAINT_XSS": {
+   "tp": 3,
+   "fp": 0,
+   "precision": 1.0
+  },
+  "xxe:JAVA_XXE_INJECTION": {
+   "tp": 1,
+   "fp": 0,
+   "precision": 1.0
+  }
+ }
+}
