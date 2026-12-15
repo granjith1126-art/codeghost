@@ -20,7 +20,7 @@ Emit = Callable[..., None]
 
 SECRET_NAME = re.compile(r"(PASSWORD|PASSWD|SECRET|TOKEN|API_?KEY|PRIVATE_?KEY|CREDENTIAL)", re.I)
 PLACEHOLDER = re.compile(r"^(\$|\{\{|<|your[_-]|changeme|change_me|replace|dummy|sample|example|xxx|todo|none$|null$|false$|true$|\"\"$|''$)|[_-]here$", re.I)
-SECRET_FILES = re.compile(r"(^|/)(\.env(\.\w+)?|id_rsa|id_ed25519|\.npmrc|\.pypirc|\.git-credentials|\.netrc|credentials|[\w.-]+\.pem|[\w.-]+\.p12|\.aws/?)(\s|$)", re.I)
+SECRET_FILES = re.compile(r"(^|/)(\.env(\.\w+)?|id_rsa|id_ed25519|\.pypirc|\.git-credentials|\.netrc|credentials|[\w.-]+\.pem|[\w.-]+\.p12|\.aws/?)(\s|$)", re.I)
 
 
 # --------------------------------------------------------------------------------------------------------- Dockerfile
@@ -69,6 +69,8 @@ def check_dockerfile_ext(lines: List[str], emit: Emit) -> None:
             if re.match(r"(?:--\S+\s+)*https?://", rest, re.I) and "--checksum" not in rest:
                 emit("DOCKER_ADD_REMOTE", "warning", "security",
                      "ADD fetches a URL with no checksum; download with curl/wget in a RUN step and verify a hash (or use ADD --checksum).", ln)
+        if op in ("COPY", "ADD") and re.search(r"(^|\s|/)\.npmrc(\s|$)", " ".join(rest.split()[:-1]) + " ") and not SECRET_FILES.search(" ".join(rest.split()[:-1]) + " "):
+            emit("DOCKER_COPY_NPMRC", "info", "security", ".npmrc is copied into the image; it is harmless config unless it holds a registry _authToken, which would stay in the image layers (use a build secret for tokens).", ln)
         if op in ("COPY", "ADD") and SECRET_FILES.search(" ".join(rest.split()[:-1]) + " "):
             emit("DOCKER_COPY_SECRETS", "error", "security", "A key, credential or .env file is copied into the image and stays in its layers; use a build secret or mount it at runtime.", ln)
         if op == "RUN" and re.search(r"\b(?:curl|wget)\b[^|;&]*\|\s*(?:sudo\s+)?(?:sh|bash|zsh)\b", rest):
@@ -154,6 +156,7 @@ AUTH_DECORATOR = re.compile(r"login|auth|jwt|permission|require|role|admin|prote
 AUTH_BODY = re.compile(r"current_user|request\.user|\bg\.user|session\[|session\.get|get_jwt|abort\(\s*40[13]|HTTPException\(\s*(?:status_code\s*=\s*)?40[13]|is_authenticated|is_admin|is_staff|has_perm|check_permission|verify_token|authorization|x-api-key|api_key|\.authenticate\(", re.I)
 AUTH_DEP = re.compile(r"user|auth|token|current|permission|admin|role|security|verify|principal|credential|oauth", re.I)
 SENSITIVE_PATH = re.compile(r"admin|internal|debug|manage|dump|export|backup|config|secret|impersonate|sudo|root", re.I)
+AUTH_PARAM = re.compile(r"current_user|CurrentUser|get_current_\w+|Depends\(\s*\w*(?:user|auth|token|permission|admin|security|principal)", re.I)
 OWNER_WORDS = re.compile(r"current_user|request\.user|\bg\.user|owner|user_id|\.user\b|tenant|org(?:anization)?_id|account_id|session|created_by|belongs", re.I)
 ROUTE_VERBS = {"get", "post", "put", "patch", "delete"}
 
@@ -199,6 +202,11 @@ def check_authz_py(text: str, lines: List[str], emit: Emit) -> None:
         tree = ast.parse(text)
     except (SyntaxError, ValueError):
         return
+    guarded_routers = set()                                     # r = APIRouter(dependencies=[Depends(get_current_user)])
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            if any(kw.arg == "dependencies" and AUTH_DEP.search(ast.unparse(kw.value)) for kw in node.value.keywords):
+                guarded_routers.add(node.targets[0].id)
     for fn in ast.walk(tree):
         if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
             continue
@@ -213,6 +221,16 @@ def check_authz_py(text: str, lines: List[str], emit: Emit) -> None:
             if isinstance(a, ast.Call) and _dec_name(a) in ("Depends", "Security", "fastapi.Depends", "fastapi.Security") and AUTH_DEP.search(ast.unparse(a)):
                 authed = True
         authed = authed or bool(AUTH_BODY.search(body_src))
+        for d in fn.decorator_list:                           # @router.post("/", dependencies=[Depends(get_current_user)])
+            if isinstance(d, ast.Call):
+                for kw in d.keywords:
+                    if kw.arg == "dependencies" and AUTH_DEP.search(ast.unparse(kw.value)):
+                        authed = True
+                recv = d.func.value if isinstance(d.func, ast.Attribute) else None
+                if isinstance(recv, ast.Name) and recv.id in guarded_routers:
+                    authed = True
+        if not authed and AUTH_PARAM.search(ast.unparse(fn.args)):
+            authed = True                                       # def f(user: CurrentUser) / Depends(get_current_active_user)
         if not authed and not PUBLIC_PATH.search(path) and (methods & {"POST", "PUT", "PATCH", "DELETE"} or SENSITIVE_PATH.search(path)):
             emit("PY_ROUTE_NO_AUTH", "warning", "security",
                  f"{'/'.join(sorted(methods))} {path} has no authentication or permission check in its decorators, parameters or body (CWE-862). "
@@ -255,7 +273,7 @@ def check_authz_js(text: str, lines: List[str], emit: Emit) -> None:
 
 # --------------------------------------------------------------------------------------------------------- fix metadata
 MANUAL = {
-    "DOCKER_RUN_AS_ROOT", "DOCKER_FROM_UNPINNED", "DOCKER_ADD_REMOTE", "DOCKER_SECRET_IN_ENV", "DOCKER_PIPE_TO_SHELL", "DOCKER_SSH_EXPOSED", "DOCKER_COPY_SECRETS",
+    "DOCKER_RUN_AS_ROOT", "DOCKER_FROM_UNPINNED", "DOCKER_ADD_REMOTE", "DOCKER_SECRET_IN_ENV", "DOCKER_PIPE_TO_SHELL", "DOCKER_SSH_EXPOSED", "DOCKER_COPY_SECRETS", "DOCKER_COPY_NPMRC",
     "OPENAPI_NO_AUTH_DEFINED", "OPENAPI_OPERATION_NO_AUTH", "OPENAPI_HTTP_SERVER", "OPENAPI_API_KEY_IN_QUERY", "OPENAPI_BASIC_AUTH", "OPENAPI_OAUTH_IMPLICIT",
     "PY_ROUTE_NO_AUTH", "PY_IDOR_RISK", "JS_ROUTE_NO_AUTH",
 }
@@ -267,6 +285,7 @@ HINTS = {
     "DOCKER_PIPE_TO_SHELL": "Download to a file, verify its checksum or signature, then run it.",
     "DOCKER_SSH_EXPOSED": "Remove EXPOSE 22 and the SSH server; use docker exec / kubectl exec.",
     "DOCKER_COPY_SECRETS": "Rotate the credential, remove the file from the image (and add it to .dockerignore); use a build secret instead.",
+    "DOCKER_COPY_NPMRC": "Open .npmrc: if it has an _authToken, rotate it and pass it with RUN --mount=type=secret instead; if it is plain config, ignore this note.",
     "OPENAPI_NO_AUTH_DEFINED": "Add components.securitySchemes (e.g. bearer JWT) and a top-level security requirement that matches how the API really authenticates.",
     "OPENAPI_OPERATION_NO_AUTH": "Add a security requirement to the operation, or confirm it is public (login, health) and keep security: [] on purpose.",
     "OPENAPI_HTTP_SERVER": "Change the server URL to https:// and redirect http to https at the edge.",

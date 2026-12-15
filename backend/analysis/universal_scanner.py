@@ -1236,6 +1236,34 @@ def _java_method_text(lines: List[str], idx: int) -> str:
     return "\n".join(lines[start:end])
 
 
+# Heuristics that ask "does this endpoint / image / spec have a guard?" are about deployed code.  In tutorial, example,
+# test and fixture folders the answer is "no" by design, so they are reported as info instead of warning/error.
+CONTEXT_SENSITIVE_RULES = {
+    "PY_ROUTE_NO_AUTH", "JS_ROUTE_NO_AUTH", "PY_IDOR_RISK", "GO_SERVER_NO_TIMEOUT", "DOCKER_RUN_AS_ROOT", "DOCKER_FROM_UNPINNED",
+    "DOCKER_COPY_SECRETS", "DOCKER_PIPE_TO_SHELL", "OPENAPI_NO_AUTH_DEFINED", "OPENAPI_OPERATION_NO_AUTH", "OPENAPI_HTTP_SERVER",
+    "OPENAPI_OAUTH_IMPLICIT", "OPENAPI_API_KEY_IN_QUERY", "OPENAPI_BASIC_AUTH",
+}
+EXAMPLE_DIR_NAMES = {
+    "docs_src", "doc_src", "docs", "doc", "examples", "example", "samples", "sample", "demo", "demos", "tutorial", "tutorials",
+    "fixtures", "fixture", "testdata", "_archive_", ".devcontainer", "devcontainer", "e2e",
+}
+
+
+def _is_example_path(rel_path: str) -> bool:
+    p = Path(rel_path)
+    parts = [x.lower() for x in p.parts[:-1]]
+    return _is_test_path(rel_path) or any(x in EXAMPLE_DIR_NAMES for x in parts) or "testing" in parts
+
+
+def _downgrade_example_findings(rel_path: str, errors: List["FileErrorRecord"]) -> None:
+    if not any(e.rule_id in CONTEXT_SENSITIVE_RULES for e in errors) or not _is_example_path(rel_path):
+        return
+    for e in errors:
+        if e.rule_id in CONTEXT_SENSITIVE_RULES and e.severity != "info":
+            e.severity = "info"
+            e.message += " (example/test/tooling file: reported as info)"
+
+
 def detect_file_errors(
     rel_path: str,
     raw: bytes,
@@ -1311,6 +1339,7 @@ def detect_file_errors(
         from backend.analysis import security_ext
         security_ext.check_dockerfile_ext(lines, _lang_emit(rel_path, file_type, lines, errors))
 
+    _downgrade_example_findings(rel_path, errors)
     return file_type, len(lines), errors
 
 

@@ -1,0 +1,145 @@
+{
+ "note": "Single-rater labels (Claude) from reading the code around each finding; sample drawn before the rule fixes. 'condition_true' = the finding's stated condition holds in the code; 'actionable' = condition holds AND it is deployed, hand-written, un-suppressed code where a maintainer would plausibly change something.",
+ "labels": [
+  {
+   "rule": "C_DOUBLE_FREE",
+   "language": "C",
+   "sampled": 1,
+   "condition_true": 0,
+   "actionable": 0
+  },
+  {
+   "rule": "C_USE_AFTER_FREE",
+   "language": "C",
+   "sampled": 1,
+   "condition_true": 0,
+   "actionable": 0
+  },
+  {
+   "rule": "DOCKER_COPY_SECRETS",
+   "language": "Dockerfile",
+   "sampled": 10,
+   "condition_true": 0,
+   "actionable": 0
+  },
+  {
+   "rule": "DOCKER_FROM_UNPINNED",
+   "language": "Dockerfile",
+   "sampled": 4,
+   "condition_true": 4,
+   "actionable": 4
+  },
+  {
+   "rule": "DOCKER_PIPE_TO_SHELL",
+   "language": "Dockerfile",
+   "sampled": 3,
+   "condition_true": 3,
+   "actionable": 3
+  },
+  {
+   "rule": "DOCKER_RUN_AS_ROOT",
+   "language": "Dockerfile",
+   "sampled": 12,
+   "condition_true": 12,
+   "actionable": 7
+  },
+  {
+   "rule": "GO_SERVER_NO_TIMEOUT",
+   "language": "Go",
+   "sampled": 6,
+   "condition_true": 6,
+   "actionable": 1
+  },
+  {
+   "rule": "JS_ROUTE_NO_AUTH",
+   "language": "JS/TS",
+   "sampled": 3,
+   "condition_true": 3,
+   "actionable": 0
+  },
+  {
+   "rule": "OPENAPI_HTTP_SERVER",
+   "language": "OpenAPI",
+   "sampled": 1,
+   "condition_true": 1,
+   "actionable": 0
+  },
+  {
+   "rule": "OPENAPI_NO_AUTH_DEFINED",
+   "language": "OpenAPI",
+   "sampled": 6,
+   "condition_true": 6,
+   "actionable": 0
+  },
+  {
+   "rule": "OPENAPI_OAUTH_IMPLICIT",
+   "language": "OpenAPI",
+   "sampled": 1,
+   "condition_true": 1,
+   "actionable": 1
+  },
+  {
+   "rule": "OPENAPI_OPERATION_NO_AUTH",
+   "language": "OpenAPI",
+   "sampled": 6,
+   "condition_true": 6,
+   "actionable": 4
+  },
+  {
+   "rule": "PHP_FILE_INCLUSION",
+   "language": "PHP",
+   "sampled": 1,
+   "condition_true": 0,
+   "actionable": 0
+  },
+  {
+   "rule": "PY_ROUTE_NO_AUTH",
+   "language": "Python",
+   "sampled": 12,
+   "condition_true": 10,
+   "actionable": 1
+  },
+  {
+   "rule": "PY_TASK_NOT_KEPT",
+   "language": "Python",
+   "sampled": 1,
+   "condition_true": 1,
+   "actionable": 1
+  },
+  {
+   "rule": "SPRING_ANY_HTTP_METHOD",
+   "language": "Java",
+   "sampled": 1,
+   "condition_true": 0,
+   "actionable": 0
+  },
+  {
+   "rule": "TS_ANY_CAST",
+   "language": "JS/TS",
+   "sampled": 11,
+   "condition_true": 11,
+   "actionable": 1
+  },
+  {
+   "rule": "TS_NON_NULL_ASSERTION",
+   "language": "JS/TS",
+   "sampled": 3,
+   "condition_true": 3,
+   "actionable": 1
+  },
+  {
+   "rule": "TS_TYPE_CHECK_OFF",
+   "language": "JS/TS",
+   "sampled": 4,
+   "condition_true": 4,
+   "actionable": 3
+  },
+  {
+   "rule": "TS_UNVALIDATED_JSON",
+   "language": "JS/TS",
+   "sampled": 1,
+   "condition_true": 1,
+   "actionable": 0
+  }
+ ]
+}
