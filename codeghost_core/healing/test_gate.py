@@ -17,6 +17,7 @@ import os
 import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import xml.etree.ElementTree as ET
@@ -66,7 +67,7 @@ class GateResult:
 
 # ------------------------------------------------------------------------------------------------ detection
 def detect_suite(repo: Path, xml_path: Path) -> Optional[Suite]:
-    py = shutil.which("python3") or shutil.which("python") or "python"
+    py = sys.executable or shutil.which("python3") or shutil.which("python") or "python"
     if (repo / "go.mod").is_file() and shutil.which("go"):
         return Suite("go", ["go", "test", "./...", "-json", "-count=1"])
     if (repo / "pom.xml").is_file() and shutil.which("mvn"):

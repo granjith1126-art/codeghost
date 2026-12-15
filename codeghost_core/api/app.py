@@ -258,6 +258,101 @@ def _ids(ids: str) -> list:
         raise HTTPException(400, "ids must be comma-separated numbers")
 
 
+@app.get("/api/scans/{scan_id}/intel")
+def scan_intel(scan_id: str):
+    """Unified repository intelligence profile (languages, support tiers, manifests, frameworks, entry points, auth & trust boundaries)."""
+    import json as _json
+    _done_scan(scan_id)
+    scan = svc().get(scan_id)
+    cache_dir = svc().data_dir / "intel"
+    cache_file = cache_dir / f"{scan_id}.json"
+    if cache_file.is_file():
+        try:
+            return _json.loads(cache_file.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    repo = svc().clone_dir(scan)
+    if not repo.is_dir():
+        raise HTTPException(409, "repository snapshot is not available for intelligence inspection")
+    from codeghost_core.intelligence import build_repository_profile
+    data = build_repository_profile(repo).to_dict()
+    try:
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        cache_file.write_text(_json.dumps(data), encoding="utf-8")
+    except Exception:
+        pass
+    return data
+
+
+@app.get("/api/scans/{scan_id}/security-intelligence")
+def scan_security_intelligence(scan_id: str):
+    """M3 interprocedural + cross-language data-flow findings & severity heatmap for a finished scan."""
+    import json as _json
+    from collections import Counter
+    _done_scan(scan_id)
+    scan = svc().get(scan_id)
+    cache_dir = svc().data_dir / "secintel"
+    cache_file = cache_dir / f"{scan_id}.json"
+    if cache_file.is_file():
+        try:
+            return _json.loads(cache_file.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    repo = svc().clone_dir(scan)
+    if not repo.is_dir():
+        raise HTTPException(409, "repository snapshot is not available for deep analysis")
+    from codeghost_core.engine import trace_cross_language_flows
+    idx, fe_calls, be_entries, xlang_flows, ip_findings = trace_cross_language_flows(repo)
+    cat_counts = dict(Counter(f.category for f in ip_findings))
+    data = {
+        "modules_indexed": len(idx.modules),
+        "functions_indexed": len(idx.functions),
+        "frontend_api_calls": len(fe_calls),
+        "backend_entry_points": len(be_entries),
+        "dataflow_findings": [f.to_dict() for f in ip_findings[:200]],
+        "cross_language_flows": [fl.to_dict() for fl in xlang_flows[:100]],
+        "category_counts": cat_counts,
+    }
+    try:
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        cache_file.write_text(_json.dumps(data), encoding="utf-8")
+    except Exception:
+        pass
+    return data
+
+
+class FindingRequestBody(BaseModel):
+    file_path: str
+    line: int
+    rule_id: str
+    severity: str = "warning"
+    message: str = ""
+
+
+@app.post("/api/scans/{scan_id}/investigate")
+def scan_investigate_finding(scan_id: str, body: FindingRequestBody, request: Request):
+    """Run M5 evidence-grounded SecurityInvestigator on one finding."""
+    rate_limit(request)
+    _done_scan(scan_id)
+    repo = svc().clone_dir(svc().get(scan_id))
+    if not repo.is_dir():
+        raise HTTPException(409, "repository snapshot is not available")
+    from codeghost_core.investigation import SecurityInvestigator
+    return SecurityInvestigator().investigate(repo, body.model_dump()).to_dict()
+
+
+@app.post("/api/scans/{scan_id}/repair-preview")
+def scan_repair_preview(scan_id: str, body: FindingRequestBody, request: Request):
+    """Synthesize and independently verify (M6+M7) a candidate repair without mutating the snapshot."""
+    rate_limit(request)
+    _done_scan(scan_id)
+    repo = svc().clone_dir(svc().get(scan_id))
+    if not repo.is_dir():
+        raise HTTPException(409, "repository snapshot is not available")
+    from codeghost_core.healing.repair_pipeline import AutonomousRepairPipeline
+    return AutonomousRepairPipeline(use_local_model=False).repair_finding(repo, body.model_dump()).to_dict()
+
+
 @app.get("/api/history")
 def scan_history():
     """Finished scans grouped by repository with what is new / resolved between consecutive scans."""

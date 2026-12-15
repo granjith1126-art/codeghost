@@ -76,6 +76,8 @@ def publish_pull_request(run: FixRun, token: Optional[str], branch: str = "codeg
 
     info = api("GET", f"/repos/{owner}/{name}", token)
     base_branch = info.get("default_branch", "main")
+    if branch == base_branch:
+        raise PublishError(f"Refusing to push automated fixes directly to protected/default branch '{base_branch}'.")
     perms = info.get("permissions") or {}
     # A user token reports what it may do. The token GitHub gives a workflow run reports every permission as false even
     # though it can push (seen in a real run), so "nothing is true" is no information: try pushing, and fork only if that is refused.

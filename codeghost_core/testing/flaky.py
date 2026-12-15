@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 import shutil
+import sys
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -104,7 +105,7 @@ class RerunResult:
 
 
 def _suite_for(repo: Path, tests: List[str], xml: Path) -> Optional[Suite]:
-    py = shutil.which("python3") or shutil.which("python") or "python"
+    py = sys.executable or shutil.which("python3") or shutil.which("python") or "python"
     py_tests = [t for t in tests if t.endswith(".py")]
     go_dirs = sorted({str(Path(t).parent) for t in tests if t.endswith("_test.go")})
     if py_tests:

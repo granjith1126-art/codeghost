@@ -67,20 +67,56 @@ def compare(state: dict, scan: dict, now: Optional[str] = None) -> dict:
     new = [dict(v, fp=k) for k, v in current.items() if k not in previous]
     resolved = [dict(v, fp=k) for k, v in previous.items() if k not in current]
     persisting = [dict(v, fp=k) for k, v in current.items() if k in previous]
+
+    # Milestone 8 historical security intelligence: detect regressions (reopened), hotspot modules & recurring rules
+    prev_resolved_fps = set(state.get("resolved_fps", []))
+    reopened = [r for r in new if r["fp"] in prev_resolved_fps]
+    file_counts = Counter(v["file_path"] for v in current.values())
+    prev_hotspots: Dict[str, int] = dict(state.get("module_hits", {}))
+    for fpath, cnt in file_counts.items():
+        prev_hotspots[fpath] = prev_hotspots.get(fpath, 0) + cnt
+    hotspot_modules = [{"file_path": p, "cumulative_findings": c} for p, c in Counter(prev_hotspots).most_common(10)]
+
+    rule_counts = Counter(v["rule_id"] for v in current.values())
+    prev_rules: Dict[str, int] = dict(state.get("rule_hits", {}))
+    for rid, cnt in rule_counts.items():
+        prev_rules[rid] = prev_rules.get(rid, 0) + cnt
+    recurring_rules = [{"rule_id": r, "cumulative_occurrences": c} for r, c in Counter(prev_rules).most_common(10)]
+
     sev = Counter(v["severity"] for v in current.values())
     snapshot = {"at": now, "commit": scan.get("commit", ""), "total": len(current), "by_severity": {s: sev.get(s, 0) for s in SEVERITIES},
-                "new": len(new), "resolved": len(resolved)}
+                "new": len(new), "resolved": len(resolved), "reopened": len(reopened)}
     order = {"error": 0, "warning": 1, "info": 2}
     key = lambda r: (order.get(r["severity"], 3), r["file_path"], r["line"])
-    return {"snapshot": snapshot, "open": current, "new": sorted(new, key=key), "resolved": sorted(resolved, key=key),
-            "persisting": sorted(persisting, key=lambda r: (r["first_seen"], key(r))), "first_run": not state.get("history")}
+    return {
+        "snapshot": snapshot,
+        "open": current,
+        "new": sorted(new, key=key),
+        "resolved": sorted(resolved, key=key),
+        "persisting": sorted(persisting, key=lambda r: (r["first_seen"], key(r))),
+        "reopened": sorted(reopened, key=key),
+        "intelligence": {
+            "reopened_count": len(reopened),
+            "hotspot_modules": hotspot_modules,
+            "recurring_rules": recurring_rules,
+            "resolved_cumulative": int(state.get("resolved_cumulative", 0)) + len(resolved),
+        },
+        "_next_resolved_fps": sorted((prev_resolved_fps - set(current)) | {r["fp"] for r in resolved}),
+        "_next_module_hits": prev_hotspots,
+        "_next_rule_hits": prev_rules,
+        "first_run": not state.get("history"),
+    }
 
 
 def record(state: dict, result: dict) -> dict:
     state = dict(state)
     state["history"] = (list(state.get("history", [])) + [result["snapshot"]])[-MAX_HISTORY:]
     state["open"] = result["open"]
-    state["version"] = 1
+    state["resolved_fps"] = result.get("_next_resolved_fps", state.get("resolved_fps", []))
+    state["module_hits"] = result.get("_next_module_hits", state.get("module_hits", {}))
+    state["rule_hits"] = result.get("_next_rule_hits", state.get("rule_hits", {}))
+    state["resolved_cumulative"] = result.get("intelligence", {}).get("resolved_cumulative", state.get("resolved_cumulative", 0))
+    state["version"] = 2
     return state
 
 
@@ -198,7 +234,9 @@ def run_monitor(target: str, state_path: Path, out_dir: Path, *, token: Optional
     (out_dir / "monitor.md").write_text(to_markdown(scan["name"], result, new_state["history"]), encoding="utf-8")
     (out_dir / "monitor.html").write_text(to_html(scan["name"], result, new_state["history"]), encoding="utf-8")
     (out_dir / "monitor.json").write_text(json.dumps({"snapshot": result["snapshot"], "new": result["new"], "resolved": result["resolved"],
-                                                       "persisting": len(result["persisting"]), "first_run": result["first_run"]}, indent=1), encoding="utf-8")
+                                                       "reopened": result.get("reopened", []),
+                                                       "persisting": len(result["persisting"]), "first_run": result["first_run"],
+                                                       "intelligence": result.get("intelligence", {})}, indent=1), encoding="utf-8")
     if record_state:
         save_state(state_path, new_state)
     return {"name": scan["name"], "result": result, "history": new_state["history"], "outputs": {k: str(out_dir / f) for k, f in

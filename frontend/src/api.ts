@@ -172,6 +172,108 @@ export type FunctionDetail = FunctionRisk & {
   head_sha: string | null
 }
 
+export type RepoIntel = {
+  repo_name: string
+  files_total: number
+  files_excluded_generated: number
+  languages: { language: string; files: number; lines: number; support_tier: string; sample_files: string[] }[]
+  frameworks: { framework: string; language: string; category: string; evidence_file: string; line: number; evidence: string }[]
+  dependencies: { ecosystem: string; name: string; version_spec: string; source_file: string; line: number; manifest_kind: string }[]
+  entry_points: { kind: string; name: string; file_path: string; line: number; method: string; route_or_target: string; framework: string; auth_protected: boolean | null }[]
+  auth_boundaries: { mechanism: string; file_path: string; line: number; scope: string; evidence: string }[]
+  trust_boundaries: { boundary_type: string; source_file: string; source_line: number; sink_file: string; sink_line: number; summary: string }[]
+  infra_assets: { kind: string; file_path: string; details: string }[]
+  dependency_graph_summary: Record<string, number>
+}
+
+export type SecurityIntel = {
+  modules_indexed: number
+  functions_indexed: number
+  frontend_api_calls: number
+  backend_entry_points: number
+  dataflow_findings: {
+    rule_id: string
+    cwe: string
+    category: string
+    severity: string
+    file_path: string
+    line: number
+    function_name: string
+    source_line: number
+    source_expr: string
+    sink_expr: string
+    message: string
+    confidence: number
+    path_steps: string[]
+  }[]
+  cross_language_flows: {
+    flow_id: string
+    frontend_file: string
+    frontend_line: number
+    http_method: string
+    endpoint: string
+    backend_file: string
+    backend_handler: string
+    backend_line: number
+    sink_category: string
+    cwe: string
+    severity: string
+    sink_file: string
+    sink_line: number
+    path_steps: string[]
+    summary: string
+    confidence: number
+  }[]
+  category_counts: Record<string, number>
+}
+
+export type FindingQuery = { file_path: string; line: number; rule_id: string; severity?: string; message?: string }
+
+export type InvestigationReport = {
+  finding_id: string
+  rule_id: string
+  cwe: string
+  severity: string
+  file_path: string
+  line: number
+  status: string
+  root_cause: string
+  exploitability: string
+  missing_validation: string
+  remediation_strategy: string
+  fp_likelihood: number
+  confidence: number
+  confidence_band: string
+  evidence: {
+    code_snippet: string
+    function_name: string
+    cfg_reachable: boolean | null
+    active_guards: string[]
+    sanitizers_detected: string[]
+    source_to_sink_path: string[]
+    entry_points_in_file: string[]
+    auth_boundaries_in_file: string[]
+  }
+}
+
+export type RepairPreviewReport = {
+  finding_id: string
+  rule_id: string
+  file_path: string
+  line: number
+  status: string
+  requires_human_approval: boolean
+  original_untouched: boolean
+  patch_diff: string
+  notes: string
+  winning_candidate?: {
+    source: string
+    is_ai_generated: boolean
+    suggestion_only: boolean
+    verification: { approved: boolean; verdict: string; reasons: string[] }
+  } | null
+}
+
 // Set VITE_API_BASE=https://api.example.com at build time when the backend is hosted separately from the frontend.
 export const API_BASE: string = ((import.meta.env.VITE_API_BASE as string | undefined) ?? '').replace(/\/$/, '')
 export const apiUrl = (path: string): string => API_BASE + path
@@ -236,6 +338,17 @@ const demoApi = {
   propose: async (): Promise<ProposeResult> => ({ has_edit: false, outcome: 'no_fix', guidance: '', asks_name: false, model: null, fix: null }),
   preview: async (): Promise<Preview> => ({ files_changed: 0, skipped: [], diff: '' }),
   history: async (): Promise<HistoryGroup[]> => [],
+  intel: async (): Promise<RepoIntel> => ({
+    repo_name: 'demo', files_total: 0, files_excluded_generated: 0,
+    languages: [], frameworks: [], dependencies: [], entry_points: [],
+    auth_boundaries: [], trust_boundaries: [], infra_assets: [], dependency_graph_summary: {},
+  }),
+  securityIntel: async (): Promise<SecurityIntel> => ({
+    modules_indexed: 0, functions_indexed: 0, frontend_api_calls: 0, backend_entry_points: 0,
+    dataflow_findings: [], cross_language_flows: [], category_counts: {},
+  }),
+  investigateFinding: async (): Promise<InvestigationReport> => { throw new Error(LIVE_ONLY) },
+  repairPreview: async (): Promise<RepairPreviewReport> => { throw new Error(LIVE_ONLY) },
   errors: async (): Promise<{ total: number; items: FileError[] }> => ({ total: 0, items: [] }),
   allFiles: async (): Promise<{ total: number; items: FileInventory[] }> => ({ total: 0, items: [] }),
 }
@@ -260,6 +373,12 @@ const liveApi = {
   preview: (id: string, ids: number[]) =>
     request<Preview>(`/api/scans/${id}/heal/preview`, { method: 'POST', body: JSON.stringify({ ids }) }),
   history: () => request<HistoryGroup[]>('/api/history'),
+  intel: (id: string) => request<RepoIntel>(`/api/scans/${id}/intel`),
+  securityIntel: (id: string) => request<SecurityIntel>(`/api/scans/${id}/security-intelligence`),
+  investigateFinding: (id: string, body: FindingQuery) =>
+    request<InvestigationReport>(`/api/scans/${id}/investigate`, { method: 'POST', body: JSON.stringify(body) }),
+  repairPreview: (id: string, body: FindingQuery) =>
+    request<RepairPreviewReport>(`/api/scans/${id}/repair-preview`, { method: 'POST', body: JSON.stringify(body) }),
   errors: (id: string, params: { severity?: string; file_type?: string; q?: string; limit?: number } = {}) => {
     const qs = new URLSearchParams()
     if (params.severity) qs.set('severity', params.severity)

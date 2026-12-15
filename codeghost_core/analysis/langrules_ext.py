@@ -11,8 +11,10 @@ from __future__ import annotations
 
 import ast
 import re
-from typing import Callable, Dict, List, Optional, Set
+from typing import Callable, Dict, List, Optional, Set, Tuple
 
+from codeghost_core.analysis import provenance as _prov
+from codeghost_core.analysis import secrets as _secrets
 from codeghost_core.analysis.langrules import SQL_WORDS, TOKEN_CONTEXT, _code
 
 Emit = Callable[..., None]
@@ -341,15 +343,237 @@ def _class_level(lines: List[str], idx: int) -> bool:
     return False
 
 
+_JAVA_SQL_SINKS = {
+    "execute", "executeQuery", "executeUpdate", "executeLargeUpdate", "addBatch", "prepareStatement", "prepareCall",
+    "query", "queryForObject", "queryForList", "queryForMap", "queryForRowSet", "queryForStream", "queryForInt",
+    "queryForLong", "update", "batchUpdate", "PreparedStatementCreatorFactory",
+}
+_JAVA_STRICT_SQL_SINKS = {
+    "executeQuery", "executeUpdate", "executeLargeUpdate", "addBatch", "prepareStatement", "prepareCall",
+    "queryForObject", "queryForList", "queryForMap", "queryForRowSet", "queryForStream", "queryForInt",
+    "queryForLong", "batchUpdate", "PreparedStatementCreatorFactory",
+}
+_JAVA_SPRING_QUERY_SINKS = {"createQuery", "createNativeQuery", "createSQLQuery", "nativeQuery", "createNamedQuery"}
+_JAVA_TURBINE_SINKS = {"executeQuery", "executeStatement", "doSelect"}
+_JAVA_HTML_RE = re.compile(r"<[A-Za-z][^>]*>")
+_JAVA_ALLOWLIST_RE = re.compile(r"\.(?:contains|equals(?:IgnoreCase)?|matches)\s*\(|allowedOrigins|allowlist|whitelist", re.I)
+
+
+def _java_str_literal(expr: str) -> Optional[str]:
+    s = expr.strip()
+    if len(s) >= 2 and s[0] == '"' and s[-1] == '"' and '"' not in s[1:-1]:
+        return s[1:-1]
+    return None
+
+
+def _java_resolve_literal(expr: str, scope, line: int) -> Tuple[Optional[str], str]:
+    lit = _java_str_literal(expr)
+    if lit is not None:
+        return lit, f"literal ({_secrets.redact(lit)})"
+    name = expr.strip()
+    if re.match(r"^[A-Za-z_$][\w$]*$", name) and scope is not None:
+        defs = [a for a in scope.assignments if a.var == name and a.line < line and a.op == "="]
+        if defs:
+            lit = _java_str_literal(defs[-1].rhs_code.strip())
+            if lit is not None:
+                return lit, f"'{name}' (line {defs[-1].line}, {_secrets.redact(lit)})"
+    return None, ""
+
+
 def check_spring_ext(text: str, lines: List[str], emit: Emit) -> None:
     if "springframework" not in text and "@RestController" not in text and "@Controller" not in text and "javax.persistence" not in text and "jakarta.persistence" not in text:
         return
+    emitted_sqli: Set[int] = set()
     for idx, line in enumerate(lines, 1):
         if not _code(line):
             continue
         if re.search(r"@Query\s*\(\s*(?:value\s*=\s*)?\"[^\"]*\"\s*\+|(?:createQuery|createNativeQuery|nativeQuery|prepareStatement)\s*\(\s*\"[^\"]*\"\s*\+", line) and SQL_WORDS.search(line):
+            emitted_sqli.add(idx)
             emit("SPRING_QUERY_CONCAT", "error", "security", "A JPQL/SQL query is built by joining strings; use named parameters (:name) and setParameter (CWE-89).", idx)
         if re.search(r"@RequestBody\b(?!\s*@Valid)(?![^)]*@Valid)", line) and "@Valid" not in line and "@Validated" not in text:
             emit("SPRING_NO_VALIDATION", "info", "security", "The request body is bound without @Valid, so field constraints are not checked.", idx)
         if re.search(r"@RequestMapping\s*\(\s*(?:value\s*=\s*)?\"[^\"]*\"\s*\)", line) and "method" not in line and not _class_level(lines, idx):
             emit("SPRING_ANY_HTTP_METHOD", "info", "security", "@RequestMapping without 'method' answers every HTTP verb (including GET for state changes, which skips CSRF protection); use @GetMapping/@PostMapping.", idx)
+
+    # Multi-line @Query / JPA createQuery / nativeQuery with provenance
+    prep = _prov.prepare_text(text, "java")
+    scopes = _prov.extract_braced_scopes(text, "java", prepared=prep)
+    for c in _prov.find_calls(text, "java", prepared=prep):
+        if not c.args or c.line in emitted_sqli:
+            continue
+        if c.method == "Query" and not c.receiver:
+            sql_expr = re.sub(r"^(?:value|countQuery)\s*=\s*", "", c.args[0].strip())
+        elif c.method in _JAVA_SPRING_QUERY_SINKS:
+            sql_expr = c.args[0]
+        else:
+            continue
+        sc = _prov.scope_for_line(scopes, c.line)
+        prov = _prov.analyze_braced_expr(sql_expr, sc, c.line, language="java", context_kind="sql")
+        combined = " ".join([sql_expr] + [s for _, _, s in prov.var_chain])
+        if prov.is_dynamic and (SQL_WORDS.search(combined) or c.method in _JAVA_SPRING_QUERY_SINKS or c.method == "Query"):
+            emitted_sqli.add(c.line)
+            emit(
+                "SPRING_QUERY_CONCAT", "error", "security",
+                f"A Spring/JPA query is built dynamically ({prov.evidence}); use bound parameters (:param or ?) (CWE-89).",
+                c.line,
+            )
+
+
+def check_java_provenance(
+    text: str,
+    lines: List[str],
+    emit: Emit,
+    *,
+    already: Optional[Set[Tuple[int, str]]] = None,
+    has_request_flow: bool = False,
+) -> None:
+    """Multi-line statement and variable-provenance checks for Java SQLi, XSS, cookies, CORS, and JWT."""
+    seen: Set[Tuple[int, str]] = set(already or ())
+
+    def send(rule: str, severity: str, category: str, message: str, ln: int) -> None:
+        if (ln, rule) not in seen:
+            seen.add((ln, rule))
+            emit(rule, severity, category, message, ln)
+
+    prep = _prov.prepare_text(text, "java")
+    scopes = _prov.extract_braced_scopes(text, "java", prepared=prep)
+    calls = _prov.find_calls(text, "java", prepared=prep)
+    low_text = prep.code.lower()
+    has_sql_ctx = any(k in low_text for k in ("jdbc", "sql", "statement", "connection", "entitymanager", "hibernate", "basepeer", "torque", "criteria", "jdbctemplate"))
+    has_turbine = any(k in low_text for k in ("basepeer", "torque", "criteria.custom", "org.apache.turbine"))
+    has_jwt = any(k in low_text for k in ("jsonwebtoken", "jwts.", "auth0.jwt", "algorithm.hmac", "signedjwt", "jwt"))
+
+    for c in calls:
+        sc = _prov.scope_for_line(scopes, c.line)
+        recv_low = c.receiver.lower()
+
+        # 1. Apache Turbine SQL injection (BasePeer, Torque, GroupPeer, Criteria.CUSTOM)
+        if has_turbine and (
+            (c.method in _JAVA_TURBINE_SINKS and c.args)
+            or (c.method in ("add", "where", "or", "and") and len(c.args) >= 3 and "CUSTOM" in c.args[-1])
+        ):
+            sql_arg = c.args[1] if (c.method in ("add", "where", "or", "and") and len(c.args) >= 3) else c.args[0]
+            prov = _prov.analyze_braced_expr(sql_arg, sc, c.line, language="java", context_kind="sql")
+            if prov.is_dynamic:
+                send(
+                    "JAVA_SQL_INJECTION", "error", "security",
+                    f"Apache Turbine query built dynamically ({prov.evidence}); use Criteria value bindings (CWE-89).",
+                    c.line,
+                )
+
+        # 2. JDBC & Spring JdbcTemplate multi-line SQL injection
+        if c.method in _JAVA_SQL_SINKS and c.args and (c.line, "SPRING_QUERY_CONCAT") not in seen:
+            arg0 = c.args[0]
+            prov = _prov.analyze_braced_expr(arg0, sc, c.line, language="java", context_kind="sql")
+            is_db_recv = bool(re.search(r"jdbc|stmt|statement|conn|sql|query|dao|repo|template|session|em\b|entitymanager|basepeer", recv_low)) or c.method == "PreparedStatementCreatorFactory"
+            if prov.is_dynamic and (is_db_recv or c.method in _JAVA_STRICT_SQL_SINKS or has_sql_ctx):
+                combined = " ".join([arg0] + [s for _, _, s in prov.var_chain])
+                if c.method in _JAVA_STRICT_SQL_SINKS or is_db_recv or SQL_WORDS.search(combined):
+                    if not (has_request_flow and not prov.var_chain and not prov.params_used and not SQL_WORDS.search(combined)):
+                        send(
+                            "JAVA_SQL_INJECTION", "error", "security",
+                            f"SQL statement is built dynamically ({prov.evidence}); use PreparedStatement parameters '?' (CWE-89).",
+                            c.line,
+                        )
+            elif c.method == "batchUpdate" and len(c.args) >= 2 and re.match(r"^[A-Za-z_$][\w$]*$", c.args[1].strip()):
+                prov2 = _prov.analyze_braced_expr(c.args[1], sc, c.line, language="java", context_kind="sql")
+                if prov2.is_dynamic and is_db_recv:
+                    send(
+                        "JAVA_SQL_INJECTION", "error", "security",
+                        f"Batch SQL query argument is dynamic ({prov2.evidence}); pass constant SQL strings (CWE-89).",
+                        c.line,
+                    )
+
+        # Standalone String.format("SELECT ... %s", x)
+        if c.receiver == "String" and c.method == "format" and len(c.args) >= 2 and SQL_WORDS.search(c.args[0]):
+            prov = _prov.analyze_braced_expr(f"String.format({c.raw_args})", sc, c.line, language="java", context_kind="sql")
+            if prov.is_dynamic:
+                send(
+                    "JAVA_SQL_INJECTION", "error", "security",
+                    f"SQL string formatted dynamically with String.format() ({prov.evidence}); use parameterized queries (CWE-89).",
+                    c.line,
+                )
+
+        # 3. Java XSS (ResponseEntity / writer)
+        if (c.method == "ResponseEntity" or (c.method in ("ok", "body") and ("responseentity" in recv_low or "bodybuilder" in recv_low))) and c.args:
+            prov = _prov.analyze_braced_expr(c.args[0], sc, c.line, language="java", context_kind="html")
+            combined = " ".join([c.args[0]] + [s for _, _, s in prov.var_chain])
+            if prov.is_dynamic and not prov.is_sanitized and _JAVA_HTML_RE.search(combined):
+                send(
+                    "JAVA_XSS_RAW_HTML", "error", "security",
+                    f"Unescaped HTML returned in ResponseEntity ({prov.evidence}) (CWE-79).",
+                    c.line,
+                )
+        elif c.method in ("print", "println", "write", "printf", "format", "append") and c.args and re.search(r"getwriter|getoutputstream|writer|out\b", recv_low):
+            prov = _prov.analyze_braced_expr(c.args[0], sc, c.line, language="java", context_kind="html")
+            combined = " ".join([c.args[0]] + [s for _, _, s in prov.var_chain])
+            if prov.is_dynamic and not prov.is_sanitized and (not has_request_flow or _JAVA_HTML_RE.search(combined)):
+                send(
+                    "JAVA_XSS_RAW_HTML", "error", "security",
+                    f"Unescaped value written to HTTP response ({prov.evidence}) (CWE-79).",
+                    c.line,
+                )
+
+        # 4. Java Cookies (explicit false flags & Spring ResponseCookie)
+        if c.method in ("setSecure", "setHttpOnly", "secure", "httpOnly") and c.args and c.args[0].strip() == "false":
+            send(
+                "JAVA_INSECURE_COOKIE", "warning", "security",
+                f"Cookie security attribute explicitly disabled via {c.method}(false) (CWE-614/1004).",
+                c.line,
+            )
+
+        # 5. Java Servlet/Filter & Spring CORS wildcard / origin reflection
+        if c.method in ("setHeader", "addHeader") and len(c.args) >= 2:
+            h_lit = _java_str_literal(c.args[0])
+            if h_lit and h_lit.lower() == "access-control-allow-origin":
+                val_lit = _java_str_literal(c.args[1])
+                if val_lit and (val_lit.lower() in ("*", "null") or val_lit.startswith("*.")):
+                    send("JAVA_CORS_WILDCARD", "error", "security", f"Access-Control-Allow-Origin is set to overly permissive '{val_lit}' (CWE-942).", c.line)
+                else:
+                    prov = _prov.analyze_braced_expr(c.args[1], sc, c.line, language="java", context_kind="cors")
+                    fn_body = "\n".join(lines[max(0, (sc.start_line if sc else c.line) - 1):(sc.end_line if sc else c.line + 1)])
+                    if (prov.has_request_input or "getheader" in " ".join(s for _, _, s in prov.var_chain).lower()) and not _JAVA_ALLOWLIST_RE.search(fn_body):
+                        send(
+                            "JAVA_CORS_WILDCARD", "error", "security",
+                            f"Access-Control-Allow-Origin reflects unvalidated request Origin ({prov.evidence}) (CWE-942).",
+                            c.line,
+                        )
+        elif c.method in ("allowedOriginPatterns", "allowedOrigins") and c.args and any(_java_str_literal(a) == "*" for a in c.args):
+            send("JAVA_CORS_WILDCARD", "error", "security", "CORS configuration allows wildcard '*' origin (CWE-942).", c.line)
+
+        # 6. Java JWT hardcoded secret & unverified parse
+        if has_jwt:
+            if c.method in ("HMAC256", "HMAC384", "HMAC512") and c.args:
+                lit, desc = _java_resolve_literal(c.args[0], sc, c.line)
+                if lit and len(lit) >= 3 and not _secrets.PLACEHOLDER.search(lit):
+                    send("SECRET_JWT", "error", "security", f"Hardcoded JWT HMAC secret via {desc} (CWE-798).", c.line)
+            elif c.method in ("signWith", "setSigningKey") and c.args:
+                sec_arg = c.args[1] if (c.method == "signWith" and len(c.args) >= 2) else c.args[0]
+                lit, desc = _java_resolve_literal(sec_arg, sc, c.line)
+                if lit and len(lit) >= 3 and "BEGIN PUBLIC KEY" not in lit and not _secrets.PLACEHOLDER.search(lit):
+                    send("SECRET_JWT", "error", "security", f"Hardcoded JWT signing key in {c.method}() via {desc} (CWE-798).", c.line)
+            elif c.method in ("parse", "parseClaimsJwt") and c.args and ("jwts" in recv_low or "parser" in recv_low):
+                send(
+                    "JS_JWT_NONE_ALG", "error", "security",
+                    f"JJWT {c.method}() accepts unsigned plaintext JWTs (use parseClaimsJws / parseSignedClaims) (CWE-347).",
+                    c.line,
+                )
+            elif c.method == "decode" and "jwt" in recv_low and c.args:
+                fn_body = "\n".join(lines[max(0, (sc.start_line if sc else c.line) - 1):(sc.end_line if sc else c.line + 5)])
+                if not re.search(r"\bverify\s*\(", fn_body):
+                    send("JS_JWT_NONE_ALG", "error", "security", "JWT.decode() parses claims without verifying the signature (CWE-347).", c.line)
+
+    # Multi-line direct Java HTML string return (`return "<tag>" + ...;` or `return String.format("<tag>", ...);`)
+    for m_ret in re.finditer(r"\breturn\s+([^;]{4,400});", prep.masked, re.S):
+        ret_expr = prep.code[m_ret.start(1):m_ret.end(1)].strip()
+        if ret_expr.startswith(('"', "String.format(")) or (re.match(r"^[A-Za-z_$][\w$]*$", ret_expr)):
+            ln = prep.line_of(m_ret.start())
+            sc = _prov.scope_for_line(scopes, ln)
+            prov = _prov.analyze_braced_expr(ret_expr, sc, ln, language="java", context_kind="html")
+            combined = " ".join([ret_expr] + [s for _, _, s in prov.var_chain])
+            if prov.is_dynamic and not prov.is_sanitized and _JAVA_HTML_RE.search(combined):
+                send(
+                    "JAVA_XSS_RAW_HTML", "error", "security",
+                    f"Unescaped HTML string returned ({prov.evidence}) (CWE-79).",
+                    ln,
+                )

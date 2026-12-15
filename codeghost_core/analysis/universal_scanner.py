@@ -506,10 +506,31 @@ def _check_python(rel_path: str, text: str, lines: List[str], errors: List[FileE
 
         if isinstance(node, ast.Call) and not _is_test_path(rel_path):
             call_name = _call_qualname(node.func)
-            first = node.args[0] if node.args else None
-            if first is not None and is_constant_expr(first) and (
+            first = node.args[0] if node.args else next((kw.value for kw in node.keywords if kw.arg == "args"), None)
+            _first_is_safe_cmd = False
+            if first is not None:
+                if is_constant_expr(first):
+                    _first_is_safe_cmd = True
+                elif isinstance(first, ast.Name):
+                    # Only treat a local variable as constant when it is never a parameter and all assignments are constants
+                    param_names = {a.arg for a in ast.walk(tree) if isinstance(a, ast.arg)}
+                    if first.id not in param_names:
+                        assigns = [n.value for n in ast.walk(tree) if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == first.id for t in n.targets)]
+                        if assigns and all(is_constant_expr(a) for a in assigns):
+                            _first_is_safe_cmd = True
+                elif isinstance(first, ast.JoinedStr) and all(
+                    isinstance(v, ast.Constant) or (
+                        isinstance(v, ast.FormattedValue) and isinstance(v.value, ast.Call)
+                        and _call_qualname(v.value.func).rsplit(".", 1)[-1] in ("quote", "escape")
+                    )
+                    for v in first.values
+                ):
+                    _first_is_safe_cmd = True
+                elif isinstance(first, ast.Call) and _call_qualname(first.func) in ("shlex.join", "shlex.quote", "pipes.quote"):
+                    _first_is_safe_cmd = True
+            if _first_is_safe_cmd and (
                     call_name in ("eval", "exec", "pickle.loads", "pickle.load") or call_name.startswith("subprocess.")):
-                pass                    # the argument is fixed in the source: nothing an attacker controls can reach it
+                pass                    # fixed constant or quoted shell argument: nothing an attacker controls reaches it
             elif call_name in ("eval", "exec"):
                 errors.append(
                     FileErrorRecord(
@@ -684,6 +705,9 @@ def _check_tree_sitter_code(
             langrules_ext.check_rust_ext(text, lines, emit)
 
     if file_type in ("javascript", "typescript", "tsx") and not is_test and not _is_vendored_or_minified(rel_path, lines):
+        from codeghost_core.analysis import provenance as _prov
+        js_prep = _prov.prepare_text(text, file_type)
+        js_scopes = _prov.extract_braced_scopes(text, file_type, prepared=js_prep)
         for idx, line in enumerate(lines, 1):
             if re.search(r"\bdebugger\s*;?", line):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "quality", "DEBUGGER_STATEMENT", "Leftover 'debugger' statement.", _line_snippet(lines, idx)))
@@ -691,8 +715,33 @@ def _check_tree_sitter_code(
                 continue                      # comments describing eval() are not calls to it
             if re.search(r"\b(?:eval|Function)\s*\(", line):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JS_DANGEROUS_EVAL", "Unsafe dynamic code evaluation via eval/Function.", _line_snippet(lines, idx)))
-            if "dangerouslySetInnerHTML" in line or re.search(r"\.innerHTML\s*=", line):
-                errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "security", "JS_XSS_INNERHTML", "Direct HTML injection hazard (innerHTML / dangerouslySetInnerHTML).", _line_snippet(lines, idx)))
+            m_inner = re.search(r"\.innerHTML\s*=\s*(.+?)\s*;?\s*$", line)
+            m_danger = re.search(r"dangerouslySetInnerHTML\s*[:=]\s*\{\s*__html\s*:\s*(.+?)\s*\}", line)
+            if not m_danger:
+                m_danger = re.search(r"dangerouslySetInnerHTML\s*=\s*\{\s*([^{}\n]+?)\s*\}", line)
+            if m_danger or ("dangerouslySetInnerHTML" in line and not m_inner) or m_inner:
+                rhs_expr = ""
+                if m_danger:
+                    rhs_expr = m_danger.group(1)
+                elif m_inner:
+                    rhs_expr = m_inner.group(1)
+                elif "dangerouslySetInnerHTML" in line:
+                    win = "\n".join(lines[idx - 1 : idx + 4])
+                    m_win = re.search(r"__html\s*:\s*([^}\n]+)", win)
+                    if m_win:
+                        rhs_expr = m_win.group(1).strip()
+                if rhs_expr:
+                    sc = _prov.scope_for_line(js_scopes, idx)
+                    prov = _prov.analyze_braced_expr(rhs_expr, sc, idx, language=file_type, context_kind="html")
+                    if prov.is_sanitized or prov.is_literal_only or prov.is_numeric_safe:
+                        rhs_expr = ""
+                        skip_xss = True
+                    else:
+                        skip_xss = False
+                else:
+                    skip_xss = bool(_prov.HTML_SANITIZER_RE.search(line))
+                if not skip_xss:
+                    errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "security", "JS_XSS_INNERHTML", "Direct HTML injection hazard (innerHTML / dangerouslySetInnerHTML).", _line_snippet(lines, idx)))
             if re.search(r"catch\s*(?:\([^)]*\))?\s*\{\s*\}", line):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "quality", "EMPTY_CATCH_BLOCK", "Empty catch block silently swallows errors.", _line_snippet(lines, idx)))
 
@@ -771,7 +820,14 @@ def _check_tree_sitter_code(
             if re.search(r"System\.getenv\(\s*\)", line) or "System.getProperties(" in line or "getStackTrace()" in line:
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "security", "JAVA_INFO_DISCLOSURE", "Sensitive runtime environment, properties, or stack trace exposed in response (CWE-200/209).", _line_snippet(lines, idx)))
 
-        _java_dataflow(rel_path, file_type, text, lines, errors)
+        saw_req = _java_dataflow(rel_path, file_type, text, lines, errors)
+        if not _is_vendored_or_minified(rel_path, lines):
+            from codeghost_core.analysis import langrules_ext
+            langrules_ext.check_java_provenance(
+                text, lines, emit,
+                already={(e.line, e.rule_id) for e in errors},
+                has_request_flow=saw_req,
+            )
 
     elif file_type == "go" and not is_test:
         for idx, line in enumerate(lines, 1):
@@ -1348,6 +1404,12 @@ def detect_file_errors(
         from codeghost_core.analysis import security_ext
         security_ext.check_dockerfile_ext(lines, _lang_emit(rel_path, file_type, lines, errors))
 
+    if file_type in ("python", "javascript", "typescript", "tsx", "java", "go", "php") and not _is_test_path(rel_path) and not _is_vendored_or_minified(rel_path, lines):
+        from codeghost_core.analysis import vuln_intel
+        vuln_intel.check_vulnerability_intelligence(
+            rel_path, file_type, text, lines, _lang_emit(rel_path, file_type, lines, errors), existing_errors=errors
+        )
+
     _downgrade_example_findings(rel_path, errors)
     return file_type, len(lines), errors
 
@@ -1482,7 +1544,7 @@ def _prepare_java_context(repo: Path) -> None:
             _JAVA_INDEX.add(rel, text)
 
 
-def _java_dataflow(rel_path: str, file_type: str, text: str, lines: List[str], errors: List["FileErrorRecord"]) -> None:
+def _java_dataflow(rel_path: str, file_type: str, text: str, lines: List[str], errors: List["FileErrorRecord"]) -> bool:
     """Follow request data to SQL/command/file/response sinks. Where the file takes HTTP input, this replaces the
     pattern-only guesses for the same classes of bug, which cannot tell a constant from user input."""
     hits, saw_request = java_taint.analyze(text, _JAVA_PROPS, _JAVA_INDEX, rel_path)
@@ -1494,6 +1556,7 @@ def _java_dataflow(rel_path: str, file_type: str, text: str, lines: List[str], e
             continue
         errors.append(FileErrorRecord(rel_path, file_type, line, 1, _JAVA_TAINT_SEVERITY.get(rule, "error"), "security", rule,
                                       java_taint.MESSAGES[rule], _line_snippet(lines, line)))
+    return bool(saw_request)
 
 
 
