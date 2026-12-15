@@ -350,7 +350,7 @@ These are pattern and block checks, not compilers, so expect some false positive
 | Go | goroutine capturing a loop variable, `ListenAndServe` / `http.Server` without timeouts, ignored errors, `math/rand` for tokens | loop variable copy (`v := v`) |
 | C | `malloc(a * b)` overflow, unchecked `malloc`, use after `free`, double `free`, `sizeof(pointer)`, `system(var)` | `calloc(a, b)` |
 | Rust | `static mut`, uninitialised memory, `transmute`, unchecked access, shell command lines, SQL with `format!`, TLS checks off | TLS checks back on |
-| TypeScript / JS | `@ts-ignore`, `as any`, `JSON.parse(...) as T`, `!` non-null assertions, `eval`, `document.write`, React `dangerouslySetInnerHTML` | none (each needs a decision) |
+| TypeScript / JS | `@ts-ignore`, `as any`, `JSON.parse(...) as T`, `!` non-null assertions, `document.write` (`eval` and `innerHTML`/`dangerouslySetInnerHTML` are reported by the earlier JS rules) | none (each needs a decision) |
 | Python async | blocking calls (`time.sleep`, `requests`, `subprocess`) inside `async def`, coroutine never awaited, task created and dropped | `await asyncio.sleep(...)`, `await` added |
 | Spring Boot | JPQL/SQL built from strings, `@RequestBody` without `@Valid`, `@RequestMapping` for every verb | none (each needs a decision) |
 
