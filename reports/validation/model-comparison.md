@@ -34,7 +34,7 @@ By fix count the two models look the same, and a tie on this number says nothing
 - **"Verified" meant "the finding disappeared and nothing new appeared and the file still parses". It did not mean correct.**
   Precision of verified model patches here: 1.5B 0/7, 3B 1/6. The verifier caught none of the wrong ones.
 - The one correct patch (3B, `UNGUARDED_DIVISION` in `tools/bench-asyncio-write.py`) guards the division by an empty list.
-- Patterns in the wrong patches: deleting a neighbouring statement the finding was not about (6 of 12), "fixing" something that
+- Patterns in the wrong patches: deleting a neighbouring statement the finding was not about (7 of 12), "fixing" something that
   was not a bug (an intentional `1 / 0` in a test, the empty-async-generator idiom `raise/return` then `yield`), using an API wrongly
   (`ast.literal_eval(code, globs)`), and rewriting a `.dockerignore` as if it were a Dockerfile.
 - The 3B model was not better than the 1.5B model on correctness here (1 vs 0 of a handful) and was about 1.9x slower per finding.
