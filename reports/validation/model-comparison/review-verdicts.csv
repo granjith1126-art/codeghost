@@ -14,3 +14,7 @@ model,file,line,rule,verifier_outcome,my_verdict,reason
 3B,tools/testing/Dockerfile.dockerignore,1,DOCKER_MISSING_FROM,accepted,wrong,"same as 1.5B"
 rules,examples/fake_server.py,99,SECRET_HARDCODED_CREDENTIAL,accepted,partly wrong,"moved the demo token to os.environ.get(...) (reasonable) but inserted 'import os' ABOVE the shebang line, which breaks it"
 rules,examples/token_refresh_middleware.py,267,SECRET_HARDCODED_CREDENTIAL,accepted,partly wrong,"same shebang bug"
+1.5B (sprint rerun),tools/bench-asyncio-write.py,92-93,UNGUARDED_DIVISION,accepted,correct,"mean and sd each guarded with `if len(spent) > 0 else 0`; empty input now returns (0, 0, 0.0), non-empty unchanged"
+3B (sprint rerun),tools/bench-asyncio-write.py,92-93,UNGUARDED_DIVISION,accepted,correct,"divisor replaced by `(len(spent) if len(spent) > 0 else 1)` for mean and sd; empty input gives 0, non-empty unchanged"
+rules (sprint rerun),examples/fake_server.py,99,SECRET_HARDCODED_CREDENTIAL,accepted,correct,"`import os` now placed after the shebang"
+rules (sprint rerun),examples/token_refresh_middleware.py,267,SECRET_HARDCODED_CREDENTIAL,accepted,correct,"`import os` now placed after the module docstring"
