@@ -205,10 +205,6 @@ def check_ts(text: str, lines: List[str], emit: Emit, typescript: bool) -> None:
     for idx, line in enumerate(lines, 1):
         if not _code(line) and "@ts-" not in line:
             continue
-        if re.search(r"dangerouslySetInnerHTML\s*=\s*\{\{\s*__html\s*:\s*(?!['\"`])", line) and not re.search(r"sanitize|DOMPurify|purify", line, re.I):
-            emit("REACT_DANGEROUS_HTML", "warning", "security", "dangerouslySetInnerHTML is given a non-constant string; sanitise it (DOMPurify) or render it as text (CWE-79).", idx)
-        if re.search(r"\beval\s*\(|\bnew\s+Function\s*\(|set(?:Timeout|Interval)\s*\(\s*['\"`]", line):
-            emit("JS_EVAL", "error", "security", "Code is built and run from a string (CWE-95).", idx)
         if re.search(r"\bdocument\.write(?:ln)?\s*\(", line):
             emit("JS_DOCUMENT_WRITE", "warning", "security", "document.write() inserts raw HTML and blocks parsing; use DOM methods.", idx)
         if not typescript:

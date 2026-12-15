@@ -141,7 +141,7 @@ MANUAL = {
     "GO_SERVER_NO_TIMEOUT", "GO_IGNORED_ERROR", "GO_WEAK_RANDOM",
     "C_COMMAND_INJECTION", "C_SIZEOF_POINTER", "C_UNCHECKED_ALLOC", "C_USE_AFTER_FREE", "C_DOUBLE_FREE",
     "RUST_STATIC_MUT", "RUST_UNINIT_MEMORY", "RUST_TRANSMUTE", "RUST_UNCHECKED_ACCESS", "RUST_COMMAND_INJECTION", "RUST_SQL_FORMAT",
-    "TS_TYPE_CHECK_OFF", "TS_ANY_CAST", "TS_UNVALIDATED_JSON", "TS_NON_NULL_ASSERTION", "JS_EVAL", "JS_DOCUMENT_WRITE", "REACT_DANGEROUS_HTML",
+    "TS_TYPE_CHECK_OFF", "TS_ANY_CAST", "TS_UNVALIDATED_JSON", "TS_NON_NULL_ASSERTION", "JS_DOCUMENT_WRITE",
     "PY_TASK_NOT_KEPT", "SPRING_QUERY_CONCAT", "SPRING_NO_VALIDATION", "SPRING_ANY_HTTP_METHOD",
 }
 
@@ -172,9 +172,7 @@ HINTS = {
     "TS_ANY_CAST": "Give the value its real type, or use 'unknown' and narrow it.",
     "TS_UNVALIDATED_JSON": "Parse into unknown and validate with zod/valibot or a type guard before using it.",
     "TS_NON_NULL_ASSERTION": "Check for null (if (!el) return;) or use optional chaining and handle the missing case.",
-    "JS_EVAL": "Do not run strings as code. Use JSON.parse for data, a function or a lookup table for behaviour.",
     "JS_DOCUMENT_WRITE": "Create elements with document.createElement and append them.",
-    "REACT_DANGEROUS_HTML": "Render the value as text, or sanitise it first: __html: DOMPurify.sanitize(html).",
     "PY_TASK_NOT_KEPT": "Keep the task: tasks = set(); t = asyncio.create_task(coro()); tasks.add(t); t.add_done_callback(tasks.discard).",
     "SPRING_QUERY_CONCAT": "Use named parameters: @Query(\"... WHERE name = :name\") with @Param(\"name\"), or query.setParameter(\"name\", value).",
     "SPRING_NO_VALIDATION": "Add @Valid before @RequestBody and constraints (@NotNull, @Size) on the fields.",
