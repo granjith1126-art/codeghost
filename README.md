@@ -118,7 +118,7 @@ The most common findings were hard-coded credentials and JWT secrets, vulnerable
 - They count findings, not correct findings. I did not check each one by hand. Many "secrets" in projects built to be vulnerable are fake test values, so treat the counts as what the tool reports, not as a precision measure.
 - "Fixed" means the finding is gone and no new one appeared (and Java still compiles). It does not prove the program still works, so read the diff, or use `--verify-tests`.
 - DVWA is PHP. The row above is from before the PHP rules existed (general checks only). With the roadmap-phase-2 PHP rules the same run (rules only, no model) reports 78 findings, fixes 19 (shell arguments escaped, `random_int`, `display_errors` off, `===` on hashes, `innerHTML` to `textContent`) and leaves 46 for a person (SQL injection, file inclusion, `eval`, open redirect and uploads need a design decision) and 13 unfixed. These are rule-based counts on a deliberately vulnerable app, not an accuracy measurement.
-- No local model was used in these runs. The 3B and 1.5B models have not been compared yet. To compare them yourself, run the same command with `--model-path models/<3b-file>.gguf` and with the 1.5B file, and compare `findings_fixed` in each `summary.json`.
+- No local model was used in these runs. The 1.5B and 3B models were compared separately on one repository: see [`model-comparison.md`](reports/validation/model-comparison.md) and [`repair-quality.md`](reports/validation/repair-quality.md). Neither is recommended as a fixer. To compare them on your own code, run the same command with `--model-path models/<file>.gguf` for each and read the diffs, not only `findings_fixed`.
 
 Reproduce: `git clone --depth 1 <project>` then `python codeghost.py fix <folder> --out out --no-model`.
 
@@ -181,7 +181,7 @@ show: any gain from gradient boosting or the graph features. Only Python project
 ## Install as a package, pre-commit hook, Docker image
 
 ```bash
-pip install "git+https://github.com/granjith1126-art/codeghost@v1.0.0"      # or: pip install codeghost  (once published to PyPI)
+pip install "git+https://github.com/granjith1126-art/codeghost@main"      # a release tag (v1.0.0) will be offered once one exists; PyPI is not published yet
 pip install "codeghost[model]"        # adds the local model engine; then:  codeghost setup   (downloads the model to ~/.codeghost/models)
 codeghost fix owner/repo --out codeghost-out
 ```
@@ -191,7 +191,7 @@ Pre-commit (scans only the files in the commit, blocks on error-level findings, 
 ```yaml
 repos:
   - repo: https://github.com/granjith1126-art/codeghost
-    rev: v1.0.0
+    rev: main            # pin to a release tag such as v1.0.0 once one is published
     hooks:
       - id: codeghost
 ```
@@ -489,7 +489,7 @@ jobs:
 
 Limits: GitHub may evict a cache that has not been used for 7 days, which restarts the history (the next run is a "first run" again); for a permanent record commit
 `codeghost-monitor.json` yourself. The monitor reports the scanner's findings, including the heuristic ones above, so a rule that is noisy for your project shows up as noise here
-too: silence it in `.codeghost.yml`. The Action's cache and artifact steps have not been run on GitHub yet; the script they call was run locally with the same inputs.
+too: silence it in `.codeghost.yml`. The Action's artifact step has been run on GitHub and its contents inspected ([`github-action.md`](reports/validation/github-action.md)); the model-cache step has not been exercised with a real model download on GitHub.
 
 ## Secrets: formats, entropy and git history
 
