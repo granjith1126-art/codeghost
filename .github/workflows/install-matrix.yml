@@ -1,0 +1,44 @@
+name: install-matrix
+# Builds the wheel, installs it into a fresh virtual environment (nothing from the source tree on the path) and runs the
+# installed command line on a small vulnerable project. Linux and Windows, oldest and newest supported Python.
+on: [push, pull_request]
+jobs:
+  wheel-install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.10", "3.12"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Build wheel and sdist
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build --outdir dist .
+      - name: Install the wheel into a fresh venv
+        shell: bash
+        run: |
+          python -m venv "$RUNNER_TEMP/cgvenv"
+          if [ -d "$RUNNER_TEMP/cgvenv/Scripts" ]; then BIN="$RUNNER_TEMP/cgvenv/Scripts"; else BIN="$RUNNER_TEMP/cgvenv/bin"; fi
+          "$BIN/python" -m pip install --quiet dist/*.whl
+          echo "CG_BIN=$BIN" >> "$GITHUB_ENV"
+      - name: Smoke test the installed command
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          if [ -f "$CG_BIN/codeghost.exe" ]; then EXE="$CG_BIN/codeghost.exe"; else EXE="$CG_BIN/codeghost"; fi
+          "$CG_BIN/python" -I "$GITHUB_WORKSPACE/scripts/install_smoke.py" "$EXE"
+
+  tests-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r requirements.txt
+      - run: python -m pytest tests -q --deselect tests/test_e2e_full_pipeline.py::test_cli_mode_scan_execution --deselect tests/test_retriever.py::test_real_bge_embedding_and_retrieval
