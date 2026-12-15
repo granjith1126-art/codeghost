@@ -24,7 +24,7 @@ failures were tests, not product: files written with `write_text` get CRLF on Wi
 - **Linux (sandbox, Python 3.13, and CI Python 3.10/3.12):** wheel and sdist built from `git archive HEAD` (a clean tree, no local models or caches), installed into a new venv outside the
   source tree in 3.9 s, `pip check` reports no broken requirements, 25 packages. `codeghost --version`, `doctor`, `fix --no-model --json` on a sample project (4 findings, 2 fixed:
   `yaml.load` to `safe_load`, `pyyaml` 5.3 to 5.4.1; shell=True and an unguarded division reported as unfixed), original folder untouched, patch/zip/SARIF written.
-- **Windows (GitHub-hosted `windows-latest`, Python 3.10 and 3.12):** the same smoke script (`scripts/install_smoke.py`, 13 checks) passes after the fix.
+- **Windows (GitHub-hosted `windows-latest`, Python 3.10 and 3.12):** the same smoke script (`scripts/install_smoke.py`, 14 checks) passes after the fix.
 - Not covered: macOS; a developer's own Windows laptop (the checks ran on GitHub's runner, not on a personal machine); `codeghost setup` with the local model on any OS in CI (the
   engine `llama-cpp-python` needs a compiler or a prebuilt wheel; on Windows this is the most likely first-run failure); Python 3.11 and 3.13 are untested in CI.
 
