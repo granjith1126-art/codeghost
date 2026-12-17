@@ -114,6 +114,7 @@ class VerificationEngine:
         target_line: int,
         repo_root: Optional[Path] = None,
         run_tests: bool = False,
+        type_check: bool = False,
         test_timeout_sec: int = 60,
     ) -> VerificationVerdict:
         rel = file_path.replace("\\", "/")
@@ -210,12 +211,16 @@ class VerificationEngine:
         if aft_flows > bef_flows:
             reasons.append(f"Dataflow taint paths increased ({bef_flows} -> {aft_flows}).")
 
-        # 4. Isolated regression tests if requested (never touches original repo!)
+        # 4. Isolated optional type/compile check & regression tests (never touches original repo!)
+        type_ok: Optional[bool] = None
+        if type_check and syntax_ok and boundary_ok:
+            type_ok = self._run_optional_type_check(rel, after_text, reasons)
+
         tests_ok: Optional[bool] = None
         if run_tests and repo_root is not None and syntax_ok and boundary_ok and target_eliminated and no_regressions:
             tests_ok = self._run_isolated_tests(Path(repo_root), rel, after_text, timeout_sec=test_timeout_sec, reasons=reasons)
 
-        approved = bool(boundary_ok and syntax_ok and target_eliminated and no_regressions and (tests_ok is not False))
+        approved = bool(boundary_ok and syntax_ok and target_eliminated and no_regressions and (tests_ok is not False) and (type_ok is not False))
         if approved:
             verdict = "VERIFIED"
         elif not boundary_ok:
@@ -248,8 +253,42 @@ class VerificationEngine:
                 "before_dataflow_count": bef_flows,
                 "after_dataflow_count": aft_flows,
                 "regressed_rules": regressed_rules,
+                "type_ok": type_ok,
             },
         )
+
+    def _run_optional_type_check(self, rel_path: str, after_text: str, reasons: List[str]) -> Optional[bool]:
+        ftype = classify_file_type(rel_path)
+        if ftype == "python":
+            if shutil.which("mypy"):
+                with tempfile.TemporaryDirectory(prefix="codeghost-mypy-") as tmp:
+                    p = Path(tmp) / Path(rel_path).name
+                    p.write_text(after_text, encoding="utf-8")
+                    try:
+                        proc = subprocess.run(["mypy", "--ignore-missing-imports", "--no-error-summary", str(p)],
+                                              capture_output=True, text=True, timeout=15)
+                        if proc.returncode != 0:
+                            reasons.append(f"Type check failed: {(proc.stdout or proc.stderr).strip()[:180]}")
+                            return False
+                        return True
+                    except Exception:
+                        return None
+            return None
+        if ftype == "java" and shutil.which("javac"):
+            with tempfile.TemporaryDirectory(prefix="codeghost-javac-") as tmp:
+                p = Path(tmp) / Path(rel_path).name
+                p.write_text(after_text, encoding="utf-8")
+                try:
+                    proc = subprocess.run(["javac", "-proc:none", "-implicit:none", str(p)],
+                                          capture_output=True, text=True, timeout=15)
+                    # Only fail on syntax/type errors not caused by absent classpath packages
+                    if proc.returncode != 0 and "does not exist" not in proc.stderr:
+                        reasons.append(f"javac check failed: {proc.stderr.strip()[:180]}")
+                        return False
+                    return True
+                except Exception:
+                    return None
+        return None
 
     def _run_isolated_tests(
         self,

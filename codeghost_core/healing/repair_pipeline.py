@@ -14,8 +14,10 @@ Orchestrates:
 
 from __future__ import annotations
 
+import ast
 import difflib
 import re
+import shlex
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -34,6 +36,21 @@ class CandidatePatch:
     after_text: str
     diff: str
     verification: VerificationVerdict
+    quality_score: float = 0.0
+
+
+def score_candidate_patch(cand_source: str, is_ai: bool, diff: str, verdict: VerificationVerdict) -> float:
+    """Compute a [0.0, 1.0] quality score prioritizing verified, localized, regression-free patches."""
+    if not verdict.approved:
+        return 0.0
+    score = 1.0
+    changed_count = max(1, len(verdict.changed_lines))
+    score -= min(0.25, max(0, changed_count - 1) * 0.02)
+    if is_ai:
+        score -= 0.22
+    if verdict.tests_ok is True:
+        score = min(1.0, score + 0.05)
+    return round(max(0.05, min(1.0, score)), 3)
 
 
 @dataclass(frozen=True)
@@ -113,7 +130,228 @@ def _extra_security_rule_candidates(rel_path: str, file_type: str, text: str, li
         nl = list(lines); nl[idx] = new_l
         candidates.append(("deterministic:tempfile_mkstemp", "\n".join(nl) + ("\n" if text.endswith("\n") else "")))
 
+    elif rule_id == "XXE_UNPROTECTED_PARSER":
+        if file_type == "java" and "DocumentBuilderFactory.newInstance()" in orig and "disallow-doctype-decl" not in text:
+            m_var = re.search(r"([A-Za-z_]\w*)\s*=\s*DocumentBuilderFactory\.newInstance\(\)", orig)
+            if m_var:
+                indent = orig[: len(orig) - len(orig.lstrip())]
+                nl = list(lines)
+                nl.insert(idx + 1, f'{indent}{m_var.group(1)}.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);')
+                candidates.append(("deterministic:java_xxe_disallow_doctype", "\n".join(nl) + ("\n" if text.endswith("\n") else "")))
+        elif file_type == "python":
+            candidates.extend(_ast_python_xxe_candidates(text, line_no))
+
+    if file_type == "python":
+        candidates.extend(_ast_python_repair_candidates(text, line_no, rule_id))
+
     return candidates
+
+
+def _ensure_python_import(text: str, module_name: str) -> str:
+    if re.search(rf"^\s*(?:import\s+{re.escape(module_name)}\b|from\s+{re.escape(module_name)}\s+import\b)", text, re.M):
+        return text
+    lines = text.splitlines(keepends=True)
+    ins_at = 0
+    for idx, ln in enumerate(lines):
+        s = ln.strip()
+        if idx == 0 and s.startswith("#!"):
+            ins_at = idx + 1
+            continue
+        if s.startswith(("import ", "from ")):
+            ins_at = idx
+            break
+        if s and not s.startswith(("#", '"""', "'''")):
+            ins_at = idx
+            break
+    eol = "\r\n" if "\r\n" in text else "\n"
+    lines.insert(ins_at, f"import {module_name}{eol}")
+    return "".join(lines)
+
+
+def _line_col_to_offset(text: str, line: int, col: int) -> int:
+    pos = 0
+    for cur, ln in enumerate(text.splitlines(keepends=True), 1):
+        if cur == line:
+            return pos + col
+        pos += len(ln)
+    return len(text)
+
+
+def _ast_python_xxe_candidates(text: str, line_no: int) -> List[Tuple[str, str]]:
+    out: List[Tuple[str, str]] = []
+    if "defusedxml" not in text and re.search(r"\bxml\.(?:etree\.ElementTree|dom\.minidom|sax)\b", text):
+        replaced = re.sub(r"\bfrom\s+xml\.(etree|dom|sax)\s+import\b", r"from defusedxml.\1 import", text)
+        replaced = re.sub(r"\bimport\s+xml\.etree\.ElementTree\s+as\b", "import defusedxml.ElementTree as", replaced)
+        if replaced != text:
+            out.append(("deterministic:py_defusedxml", replaced))
+    return out
+
+
+def _ast_python_repair_candidates(text: str, line_no: int, rule_id: str) -> List[Tuple[str, str]]:
+    """General AST-based deterministic repairs preserving semantics on Python code."""
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return []
+    out: List[Tuple[str, str]] = []
+
+    if rule_id == "MUTABLE_DEFAULT_ARG":
+        for node in ast.walk(tree):
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            pos_defaults = list(node.args.defaults)
+            pos_args = list(node.args.posonlyargs) + list(node.args.args)
+            offset = len(pos_args) - len(pos_defaults)
+            pairs: List[Tuple[str, ast.AST]] = []
+            for idx, d in enumerate(pos_defaults):
+                arg = pos_args[offset + idx]
+                if isinstance(d, (ast.List, ast.Dict, ast.Set)) or (isinstance(d, ast.Call) and getattr(d.func, "id", "") == "set" and not d.args):
+                    if node.lineno <= line_no <= getattr(node, "end_lineno", node.lineno):
+                        pairs.append((arg.arg, d))
+            for kw_arg, d in zip(node.args.kwonlyargs, node.args.kw_defaults):
+                if d is not None and (isinstance(d, (ast.List, ast.Dict, ast.Set)) or (isinstance(d, ast.Call) and getattr(d.func, "id", "") == "set" and not d.args)):
+                    if node.lineno <= line_no <= getattr(node, "end_lineno", node.lineno):
+                        pairs.append((kw_arg.arg, d))
+            if not pairs:
+                continue
+
+            # Replace defaults from right to left using exact AST spans
+            patched = text
+            inits: List[Tuple[str, str]] = []
+            spans = []
+            for name, dnode in pairs:
+                s_off = _line_col_to_offset(text, dnode.lineno, dnode.col_offset)
+                e_off = _line_col_to_offset(text, dnode.end_lineno, dnode.end_col_offset)
+                spans.append((s_off, e_off, name, text[s_off:e_off]))
+            spans.sort(key=lambda x: -x[0])
+            for s_off, e_off, name, orig_def in spans:
+                patched = patched[:s_off] + "None" + patched[e_off:]
+                inits.append((name, orig_def))
+            inits.reverse()
+
+            # Re-parse to insert initialization guards cleanly at top of function body (after docstring if any)
+            p_tree = ast.parse(patched)
+            target_fn = next(
+                (n for n in ast.walk(p_tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == node.name and n.lineno == node.lineno),
+                None,
+            )
+            if target_fn and target_fn.body:
+                first_stmt = target_fn.body[0]
+                if isinstance(first_stmt, ast.Expr) and isinstance(first_stmt.value, ast.Constant) and isinstance(first_stmt.value.value, str) and len(target_fn.body) > 1:
+                    ins_line = target_fn.body[1].lineno
+                    indent_col = target_fn.body[1].col_offset
+                elif isinstance(first_stmt, ast.Expr) and isinstance(first_stmt.value, ast.Constant) and isinstance(first_stmt.value.value, str):
+                    ins_line = getattr(first_stmt, "end_lineno", first_stmt.lineno) + 1
+                    indent_col = first_stmt.col_offset
+                else:
+                    ins_line = first_stmt.lineno
+                    indent_col = first_stmt.col_offset
+                p_lines = patched.splitlines(keepends=True)
+                eol = "\r\n" if "\r\n" in patched else "\n"
+                indent = " " * indent_col
+                guard_lines = [f"{indent}if {nm} is None:{eol}{indent}    {nm} = {val}{eol}" for nm, val in inits]
+                idx_ins = min(len(p_lines), max(0, ins_line - 1))
+                p_lines[idx_ins:idx_ins] = guard_lines
+                out.append(("deterministic:ast_mutable_default_none", "".join(p_lines)))
+            break
+
+    elif rule_id == "UNGUARDED_DIVISION":
+        target_op: Optional[ast.BinOp] = None
+        for node in ast.walk(tree):
+            if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Div, ast.FloorDiv, ast.Mod)) and node.lineno == line_no:
+                target_op = node
+                break
+        if target_op is not None and hasattr(target_op, "end_lineno"):
+            s_off = _line_col_to_offset(text, target_op.lineno, target_op.col_offset)
+            e_off = _line_col_to_offset(text, target_op.end_lineno, target_op.end_col_offset)
+            r_s = _line_col_to_offset(text, target_op.right.lineno, target_op.right.col_offset)
+            r_e = _line_col_to_offset(text, target_op.right.end_lineno, target_op.right.end_col_offset)
+            expr_src = text[s_off:e_off]
+            denom_src = text[r_s:r_e]
+            fallback = "0.0" if isinstance(target_op.op, ast.Div) else "0"
+            guarded = f"({expr_src} if {denom_src} else {fallback})"
+            out.append(("deterministic:ast_zero_div_guard", text[:s_off] + guarded + text[e_off:]))
+
+    elif rule_id in ("DANGEROUS_EVAL_EXEC", "TAINT_CODE_INJECTION"):
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and node.lineno == line_no and isinstance(node.func, ast.Name) and node.func.id == "eval":
+                f_s = _line_col_to_offset(text, node.func.lineno, node.func.col_offset)
+                f_e = _line_col_to_offset(text, node.func.end_lineno, node.func.end_col_offset)
+                patched = text[:f_s] + "ast.literal_eval" + text[f_e:]
+                out.append(("deterministic:ast_literal_eval", _ensure_python_import(patched, "ast")))
+                break
+
+    elif rule_id in ("UNSAFE_DESERIALIZATION", "TAINT_DESERIALIZATION"):
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call) or node.lineno != line_no:
+                continue
+            q = ast.unparse(node.func)
+            if q in ("pickle.loads", "pickle.load", "marshal.loads", "marshal.load"):
+                f_s = _line_col_to_offset(text, node.func.lineno, node.func.col_offset)
+                f_e = _line_col_to_offset(text, node.func.end_lineno, node.func.end_col_offset)
+                fn_rep = "json.loads" if q.endswith("s") else "json.load"
+                patched = text[:f_s] + fn_rep + text[f_e:]
+                out.append(("deterministic:deser_json", _ensure_python_import(patched, "json")))
+                break
+            if q in ("yaml.load", "yaml.unsafe_load"):
+                args_str = ast.unparse(node.args[0]) if node.args else ""
+                if args_str:
+                    s_off = _line_col_to_offset(text, node.lineno, node.col_offset)
+                    e_off = _line_col_to_offset(text, node.end_lineno, node.end_col_offset)
+                    out.append(("deterministic:yaml_safe_load", text[:s_off] + f"yaml.safe_load({args_str})" + text[e_off:]))
+                    break
+
+    elif rule_id in ("SUBPROCESS_SHELL_TRUE", "TAINT_COMMAND_INJECTION"):
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call) or node.lineno != line_no:
+                continue
+            q = ast.unparse(node.func)
+            if not q.startswith("subprocess.") or not any(kw.arg == "shell" and isinstance(kw.value, ast.Constant) and kw.value.value is True for kw in node.keywords):
+                continue
+            if not node.args:
+                continue
+            arg0 = node.args[0]
+            kept_kws = [f"{kw.arg}={ast.unparse(kw.value)}" for kw in node.keywords if kw.arg != "shell"]
+            new_arg0: Optional[str] = None
+            need_shlex = False
+            if isinstance(arg0, ast.Constant) and isinstance(arg0.value, str):
+                parts = shlex.split(arg0.value)
+                new_arg0 = repr(parts)
+            elif isinstance(arg0, ast.JoinedStr):
+                items: List[str] = []
+                ok_split = True
+                for val in arg0.values:
+                    if isinstance(val, ast.Constant) and isinstance(val.value, str):
+                        items.extend(repr(tok) for tok in val.value.split() if tok)
+                    elif isinstance(val, ast.FormattedValue):
+                        # Strip redundant shlex.quote(x) -> x when switching away from shell=True
+                        inner = val.value
+                        if isinstance(inner, ast.Call) and ast.unparse(inner.func).endswith("quote") and inner.args:
+                            items.append(f"str({ast.unparse(inner.args[0])})")
+                        else:
+                            items.append(f"str({ast.unparse(inner)})")
+                    else:
+                        ok_split = False
+                if ok_split and items:
+                    new_arg0 = "[" + ", ".join(items) + "]"
+            elif isinstance(arg0, ast.BinOp) and isinstance(arg0.op, ast.Add) and isinstance(arg0.left, ast.Constant) and isinstance(arg0.left.value, str):
+                parts = [repr(t) for t in arg0.left.value.split() if t]
+                parts.append(f"str({ast.unparse(arg0.right)})")
+                new_arg0 = "[" + ", ".join(parts) + "]"
+            elif isinstance(arg0, ast.Name):
+                new_arg0 = f"shlex.split({arg0.id})"
+                need_shlex = True
+            if new_arg0:
+                s_off = _line_col_to_offset(text, node.lineno, node.col_offset)
+                e_off = _line_col_to_offset(text, node.end_lineno, node.end_col_offset)
+                all_args = [new_arg0] + [ast.unparse(a) for a in node.args[1:]] + kept_kws
+                patched = text[:s_off] + f"{q}({', '.join(all_args)})" + text[e_off:]
+                if need_shlex:
+                    patched = _ensure_python_import(patched, "shlex")
+                out.append(("deterministic:subprocess_no_shell", patched))
+                break
+
+    return out
 
 
 class AutonomousRepairPipeline:
@@ -255,6 +493,7 @@ class AutonomousRepairPipeline:
                 after_text=after_text,
                 diff=diff,
                 verification=verdict,
+                quality_score=score_candidate_patch(label, is_ai, diff, verdict),
             )
             if verdict.approved:
                 accepted.append(cand)
@@ -277,8 +516,8 @@ class AutonomousRepairPipeline:
                 notes="; ".join(rejected[0].verification.reasons) if rejected else "All candidate patches rejected by verification.",
             )
 
-        # Prefer verified deterministic fix over verified AI suggestion
-        winner = sorted(accepted, key=lambda c: (c.is_ai_generated, len(c.diff)))[0]
+        # Select verified patch with highest quality_score (breaking ties by shortest diff)
+        winner = sorted(accepted, key=lambda c: (-c.quality_score, c.is_ai_generated, len(c.diff)))[0]
         if winner.suggestion_only:
             return RepairReport(
                 finding_id=fid,

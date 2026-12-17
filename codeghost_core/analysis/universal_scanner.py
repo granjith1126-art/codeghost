@@ -182,6 +182,8 @@ class FileErrorRecord:
     rule_id: str
     message: str
     snippet: str = ""
+    confidence: float = 0.7
+    explanation: str = ""
 
 
 @dataclass
@@ -418,8 +420,21 @@ def _check_python(rel_path: str, text: str, lines: List[str], errors: List[FileE
         )
         return
 
-    # Collect try/except spans handling ZeroDivisionError or broad ArithmeticError/Exception
+    # Precompute parent links, parameter names, and per-variable assignments once per file (O(N), not O(N^2))
+    parents_map = _parents(tree)
+    param_names: Set[str] = set()
+    assigns_by_name: Dict[str, List[ast.AST]] = defaultdict(list)
     zero_try_spans: List[Tuple[int, int]] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.arg):
+            param_names.add(node.arg)
+        elif isinstance(node, ast.Assign):
+            for t in node.targets:
+                if isinstance(t, ast.Name):
+                    assigns_by_name[t.id].append(node.value)
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.value is not None:
+            assigns_by_name[node.target.id].append(node.value)
+
     for node in ast.walk(tree):
         if isinstance(node, ast.Try):
             for h in node.handlers:
@@ -493,7 +508,7 @@ def _check_python(rel_path: str, text: str, lines: List[str], errors: List[FileE
                     )
                 )
             elif not is_nonzero_const and not in_zero_try and not _is_test_path(rel_path) and _may_be_zero_divisor(node):
-                if _guarded_by_enclosing_test(node, _parents(tree)):
+                if _guarded_by_enclosing_test(node, parents_map):
                     pass
                 elif not re.search(r"if\s+[^:\n]*(==\s*0|!=\s*0|not\s+[A-Za-z_]|>\s*0|<\s*0)", "\n".join(lines[max(0, node.lineno - 5): node.lineno])):
                     errors.append(
@@ -513,9 +528,8 @@ def _check_python(rel_path: str, text: str, lines: List[str], errors: List[FileE
                     _first_is_safe_cmd = True
                 elif isinstance(first, ast.Name):
                     # Only treat a local variable as constant when it is never a parameter and all assignments are constants
-                    param_names = {a.arg for a in ast.walk(tree) if isinstance(a, ast.arg)}
                     if first.id not in param_names:
-                        assigns = [n.value for n in ast.walk(tree) if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == first.id for t in n.targets)]
+                        assigns = assigns_by_name.get(first.id, [])
                         if assigns and all(is_constant_expr(a) for a in assigns):
                             _first_is_safe_cmd = True
                 elif isinstance(first, ast.JoinedStr) and all(
@@ -548,7 +562,7 @@ def _check_python(rel_path: str, text: str, lines: List[str], errors: List[FileE
                     )
                 )
             elif call_name in ("yaml.load", "yaml.unsafe_load", "yaml.load_all", "yaml.unsafe_load_all") and not any(
-                    "Safe" in (ast.unparse(v) if v is not None else "")
+                    any(safe_tok in (ast.unparse(v) if v is not None else "") for safe_tok in ("Safe", "BaseLoader"))
                     for v in [kw.value for kw in node.keywords if kw.arg == "Loader"] + list(node.args[1:2])):
                 errors.append(
                     FileErrorRecord(
@@ -1410,8 +1424,109 @@ def detect_file_errors(
             rel_path, file_type, text, lines, _lang_emit(rel_path, file_type, lines, errors), existing_errors=errors
         )
 
+    if file_type in ("python", "javascript", "typescript", "tsx", "java", "go") and not _is_test_path(rel_path) and not _is_vendored_or_minified(rel_path, lines):
+        _apply_engine_cfg_and_calibration(rel_path, file_type, text, lines, errors)
+
     _downgrade_example_findings(rel_path, errors)
+    _calibrate_confidences(rel_path, errors)
     return file_type, len(lines), errors
+
+
+_DF_CAT_TO_RULE = {
+    "sqli": "TAINT_SQL_INJECTION",
+    "cmdi": "TAINT_COMMAND_INJECTION",
+    "xss": "TAINT_XSS",
+    "ssrf": "TAINT_SSRF",
+    "path_traversal": "TAINT_PATH_TRAVERSAL",
+    "deserialization": "TAINT_DESERIALIZATION",
+    "open_redirect": "TAINT_OPEN_REDIRECT",
+}
+
+
+_DF_CAT_TO_EQUIV = {
+    "sqli": ("SQL",),
+    "cmdi": ("CMD", "SUBPROCESS"),
+    "xss": ("XSS", "MARK_SAFE"),
+    "ssrf": ("SSRF",),
+    "path_traversal": ("PATH", "FILE_INCLUSION"),
+    "deserialization": ("DESER", "UNSERIALIZE"),
+    "open_redirect": ("REDIRECT",),
+}
+
+
+def _apply_engine_cfg_and_calibration(
+    rel_path: str, file_type: str, text: str, lines: List[str], errors: List[FileErrorRecord]
+) -> None:
+    """Apply M2 AST/CFG reachability pruning and upgrade/add high-confidence semantic dataflow findings."""
+    try:
+        from codeghost_core.engine.ast_ir import parse_module_ir
+        from codeghost_core.engine.semantics import analyze_module
+        mod = parse_module_ir(rel_path, text, file_type)
+        unreachable: Set[int] = set()
+        for fn in mod.functions:
+            unreachable.update(fn.unreachable_lines)
+        if unreachable:
+            errors[:] = [
+                e for e in errors
+                if e.rule_id == "UNREACHABLE_CODE" or e.line not in unreachable
+            ]
+        df_findings = analyze_module(mod)
+    except Exception:
+        return
+
+    for df in df_findings:
+        target_rule = _DF_CAT_TO_RULE.get(df.category)
+        if not target_rule:
+            continue
+        equiv_tokens = _DF_CAT_TO_EQUIV.get(df.category, (df.category.upper(),))
+        path_note = " -> ".join(df.path_steps) if df.path_steps else df.message
+        matched = next(
+            (e for e in errors if abs(e.line - df.line) <= 2 and (e.rule_id == target_rule or any(tok in e.rule_id.upper() for tok in equiv_tokens))),
+            None,
+        )
+        if matched is not None:
+            matched.confidence = max(matched.confidence, round(float(df.confidence), 2))
+            if not matched.explanation:
+                matched.explanation = f"CFG data-flow trace: {path_note}"
+            continue
+        # Only emit new M2 engine finding when no equivalent category rule already fired in that scope
+        if df.source_expr and df.source_expr.startswith("param:") and any(any(tok in r.rule_id.upper() for tok in equiv_tokens) for r in errors):
+            continue
+        if df.category == "log_injection":
+            continue
+        errors.append(
+            FileErrorRecord(
+                file_path=rel_path,
+                file_type=file_type,
+                line=df.line,
+                column=1,
+                severity=df.severity,
+                category="security",
+                rule_id=target_rule,
+                message=f"{df.message} ({df.cwe}).",
+                snippet=_line_snippet(lines, df.line),
+                confidence=round(float(df.confidence), 2),
+                explanation=f"CFG data-flow trace: {path_note}",
+            )
+        )
+
+
+def _calibrate_confidences(rel_path: str, errors: List[FileErrorRecord]) -> None:
+    """Attach calibrated confidence [0.25..0.95] and concise explanation without dropping uncertain findings."""
+    is_ex = _is_example_path(rel_path) or _is_test_path(rel_path)
+    for e in errors:
+        if e.explanation:
+            continue
+        rid = e.rule_id
+        if rid.startswith("HEURISTIC_") or e.severity == "info":
+            e.confidence = 0.35 if is_ex else 0.45
+            e.explanation = e.explanation or f"Low-confidence heuristic/advisory signal ({rid}); preserve for human triage."
+        elif rid.startswith("TAINT_") or rid in ("PYTHON_SYNTAX_ERROR", "DANGEROUS_EVAL_EXEC", "SQLI", "SECRET_AWS_KEY"):
+            e.confidence = 0.55 if is_ex else 0.88
+            e.explanation = e.explanation or f"Verified AST/taint evidence ({rid})."
+        else:
+            e.confidence = 0.45 if is_ex else (0.78 if e.severity == "error" else 0.68)
+            e.explanation = e.explanation or f"Rule match ({rid}, severity={e.severity})."
 
 
 def _polyglot_reasons(

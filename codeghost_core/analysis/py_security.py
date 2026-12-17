@@ -14,7 +14,8 @@ from codeghost_core.analysis import secrets as _secrets
 
 Emit = Callable[..., None]
 
-SECRET_CONTEXT = re.compile(r"passw|passwd|secret|token|credential|auth|otp|nonce|session|csrf|salt|api_?key|reset|invite|verif", re.I)
+SECRET_CONTEXT = re.compile(r"passw|passwd|secret|credential|auth_?token|session|csrf|salt|api_?key|jwt|hmac|signature|signing", re.I)
+_NON_SECRET_KEY = re.compile(r"\b(?:cache|sort|primary|foreign|bucket|partition|hash|lookup|etag|chunk)_?key\b", re.I)
 TOKEN_NAME = re.compile(r"token|passw|secret|otp|nonce|session|csrf|salt|key|reset|invite|code|uuid|ident", re.I)
 RANDOM_FUNCS = {"random", "randint", "randrange", "choice", "choices", "sample", "getrandbits", "uniform", "shuffle"}
 HTTP_LIBS = {"requests", "httpx", "session", "client", "s", "http"}
@@ -176,7 +177,12 @@ def check_python_security(text: str, lines: List[str], emit: Emit) -> None:
             if name.startswith("subprocess.") and _dotted(node.func).split(".")[0] != "subprocess":
                 sh = kw.get("shell")
                 arg0 = node.args[0] if node.args else kw.get("args")
-                if isinstance(sh, ast.Constant) and sh.value is True and (arg0 is None or not _is_const(arg0)):
+                has_quote = isinstance(arg0, ast.JoinedStr) and all(
+                    isinstance(v, ast.Constant) or (isinstance(v, ast.FormattedValue) and isinstance(v.value, ast.Call) and _dotted(v.value.func).rsplit(".", 1)[-1] in ("quote", "escape"))
+                    for v in arg0.values
+                )
+                is_safe_join = isinstance(arg0, ast.Call) and _resolve(arg0.func, al) in ("shlex.join", "shlex.quote", "pipes.quote")
+                if isinstance(sh, ast.Constant) and sh.value is True and (arg0 is None or (not _is_const(arg0) and not has_quote and not is_safe_join)):
                     send("SUBPROCESS_SHELL_TRUE", "error", "security", f"'{name}(..., shell=True)' enables shell command injection.", line)
 
             # --- weak hashes
@@ -184,7 +190,7 @@ def check_python_security(text: str, lines: List[str], emit: Emit) -> None:
                                                            and str(node.args[0].value).lower() in ("md5", "sha1")):
                 uf = kw.get("usedforsecurity")
                 if not (isinstance(uf, ast.Constant) and uf.value is False):
-                    sev = "warning" if SECRET_CONTEXT.search(ctx) else "info"
+                    sev = "warning" if (SECRET_CONTEXT.search(ctx) and not _NON_SECRET_KEY.search(ctx)) else "info"
                     send("PY_WEAK_HASH", sev, "security", f"'{name}' is a broken hash for security use (CWE-327). Use sha256 or better, and a password hasher (bcrypt/argon2/scrypt) for passwords.", line)
 
             # --- TLS verification off

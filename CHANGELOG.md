@@ -2,6 +2,21 @@
 
 All notable changes to CodeGhost are documented in this file.
 
+## [Unreleased] — Performance Improvement Program (Phases 0–7, 2026-12-17)
+
+### Added & Improved
+- **Scanner Throughput & M2 CFG Integration (`codeghost_core/analysis/universal_scanner.py`)**: precomputed Python AST parent/parameter/assignment maps once per file (~3.8x speedup on `codeghost_core/analysis`: `21.4s -> 5.6s`), integrated M2 CFG dead-code pruning and semantic data-flow upgrades, and attached calibrated `confidence` + `explanation` fields to `FileErrorRecord` without silently dropping low-confidence findings.
+- **XXE, SSRF, Path Traversal & C/Rust Rules (`vuln_intel.py`, `langrules_ext.py`, `taint.py`, `py_security.py`)**: multi-line Java/Python/JS XXE parsers, Go/JS/Java SSRF & `filepath.Join` path traversal checks, C format-string (`CWE-134`), Rust path traversal (`CWE-22`), plus `cache_key` MD5, `yaml.CSafeLoader`/`BaseLoader`, `is_safe_url`/`url_for`, and inline redirect regex guard FP reductions.
+- **Risk Prediction (`codeghost_core/risk/v3_model.py`, `scripts/evaluate_risk_models.py`)**: added `scikit-learn` monotone `HistGradientBoostingClassifier` (`hgb`), `RandomForestClassifier` (`rf`), and out-of-fold calibrated blends when `lightgbm` is absent; benchmarked chronological & package-held-out splits against unseen pre-trained `risk_v2.joblib` (`PR-AUC 0.114` vs LOC `0.049`; kept `risk_v2.joblib` as default pending multi-repo 180d evidence).
+- **Autonomous Repair & Verification (`repair_pipeline.py`, `verification/engine.py`)**: added AST-preserving deterministic Python repairs (`MUTABLE_DEFAULT_ARG`, `UNGUARDED_DIVISION`, `DANGEROUS_EVAL_EXEC`, `UNSAFE_DESERIALIZATION`, `SUBPROCESS_SHELL_TRUE`, `XXE_UNPROTECTED_PARSER`), `score_candidate_patch` quality scoring, and optional isolated `mypy`/`javac` checks.
+
+### Measured Before/After (Phase 0 Baseline → Phase 6/7)
+- **Semgrep (`bcee624`)**: **45.7% → 46.4%** recall (`645 → 655 TP`), **0.603 → 0.608** Micro-F1, **0.431 → 0.437** Macro-F1; untouched held-out **28.7%** recall / **94.4%** specificity (`12 FP`).
+- **CodeQL (`19129901de`)**: **24.4% → 27.8%** recall (`844 → 965 TP`, +121 TP), **45.7% → 52.2%** file-level upper bound, **0.382 → 0.422** Micro-F1, **0.377 → 0.404** Macro-F1, **75.9%** specificity.
+- **Self-authored FN suite**: **88.4% → 91.3%** strict recall (`126/138`), **98.3%** specificity (`57/58`).
+- **Repair Oracle (`benchmarks/repair/cases.py`)**: **2/23 (8.7%) → 20/23 (87.0%)** oracle-correct (`23/23` verified fixes, `0` regressions; `shell_ls/cat/wc` hit `WinError 2` for POSIX binaries on Windows).
+- Full reports in [`reports/performance/`](reports/performance/final_validation_report.md).
+
 ## [Unreleased] — Autonomous Security Platform Evolution (Milestones 0–10, 2026-12-16)
 
 ### Added
