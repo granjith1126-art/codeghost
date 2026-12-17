@@ -1,0 +1,4326 @@
+{
+ "summary": {
+  "cases": 196,
+  "positives": 138,
+  "negatives": 58,
+  "recall_strict": {
+   "k": 122,
+   "n": 138,
+   "pct": 88.4,
+   "ci95": [
+    82.0,
+    92.7
+   ]
+  },
+  "recall_any_error_or_warning": {
+   "k": 126,
+   "n": 138,
+   "pct": 91.3,
+   "ci95": [
+    85.4,
+    95.0
+   ]
+  },
+  "specificity": {
+   "k": 57,
+   "n": 58,
+   "pct": 98.3,
+   "ci95": [
+    90.9,
+    99.7
+   ]
+  },
+  "recall_by_language": {
+   "c": {
+    "k": 7,
+    "n": 9,
+    "pct": 77.8,
+    "ci95": [
+     45.3,
+     93.7
+    ]
+   },
+   "config-files": {
+    "k": 2,
+    "n": 2,
+    "pct": 100.0,
+    "ci95": [
+     34.2,
+     100.0
+    ]
+   },
+   "dependencies": {
+    "k": 1,
+    "n": 1,
+    "pct": 100.0,
+    "ci95": [
+     20.7,
+     100.0
+    ]
+   },
+   "dockerfile": {
+    "k": 5,
+    "n": 5,
+    "pct": 100.0,
+    "ci95": [
+     56.6,
+     100.0
+    ]
+   },
+   "github-actions": {
+    "k": 2,
+    "n": 2,
+    "pct": 100.0,
+    "ci95": [
+     34.2,
+     100.0
+    ]
+   },
+   "go": {
+    "k": 8,
+    "n": 12,
+    "pct": 66.7,
+    "ci95": [
+     39.1,
+     86.2
+    ]
+   },
+   "java": {
+    "k": 13,
+    "n": 14,
+    "pct": 92.9,
+    "ci95": [
+     68.5,
+     98.7
+    ]
+   },
+   "javascript": {
+    "k": 20,
+    "n": 22,
+    "pct": 90.9,
+    "ci95": [
+     72.2,
+     97.5
+    ]
+   },
+   "kubernetes": {
+    "k": 2,
+    "n": 2,
+    "pct": 100.0,
+    "ci95": [
+     34.2,
+     100.0
+    ]
+   },
+   "php": {
+    "k": 10,
+    "n": 10,
+    "pct": 100.0,
+    "ci95": [
+     72.2,
+     100.0
+    ]
+   },
+   "python": {
+    "k": 45,
+    "n": 47,
+    "pct": 95.7,
+    "ci95": [
+     85.8,
+     98.8
+    ]
+   },
+   "rust": {
+    "k": 2,
+    "n": 5,
+    "pct": 40.0,
+    "ci95": [
+     11.8,
+     76.9
+    ]
+   },
+   "shell": {
+    "k": 1,
+    "n": 2,
+    "pct": 50.0,
+    "ci95": [
+     9.5,
+     90.5
+    ]
+   },
+   "terraform": {
+    "k": 3,
+    "n": 3,
+    "pct": 100.0,
+    "ci95": [
+     43.8,
+     100.0
+    ]
+   },
+   "typescript": {
+    "k": 1,
+    "n": 2,
+    "pct": 50.0,
+    "ci95": [
+     9.5,
+     90.5
+    ]
+   }
+  },
+  "recall_by_class": {
+   "bare_except": {
+    "k": 3,
+    "n": 4,
+    "pct": 75.0,
+    "ci95": [
+     30.1,
+     95.4
+    ]
+   },
+   "ci_injection": {
+    "k": 2,
+    "n": 2,
+    "pct": 100.0,
+    "ci95": [
+     34.2,
+     100.0
+    ]
+   },
+   "code_injection": {
+    "k": 7,
+    "n": 8,
+    "pct": 87.5,
+    "ci95": [
+     52.9,
+     97.8
+    ]
+   },
+   "command_injection": {
+    "k": 12,
+    "n": 12,
+    "pct": 100.0,
+    "ci95": [
+     75.7,
+     100.0
+    ]
+   },
+   "container_privileged": {
+    "k": 2,
+    "n": 2,
+    "pct": 100.0,
+    "ci95": [
+     34.2,
+     100.0
+    ]
+   },
+   "container_root": {
+    "k": 2,
+    "n": 2,
+    "pct": 100.0,
+    "ci95": [
+     34.2,
+     100.0
+    ]
+   },
+   "cors_wildcard": {
+    "k": 2,
+    "n": 2,
+    "pct": 100.0,
+    "ci95": [
+     34.2,
+     100.0
+    ]
+   },
+   "data_race_or_async": {
+    "k": 1,
+    "n": 2,
+    "pct": 50.0,
+    "ci95": [
+     9.5,
+     90.5
+    ]
+   },
+   "debug_enabled": {
+    "k": 3,
+    "n": 3,
+    "pct": 100.0,
+    "ci95": [
+     43.8,
+     100.0
+    ]
+   },
+   "deserialization": {
+    "k": 7,
+    "n": 8,
+    "pct": 87.5,
+    "ci95": [
+     52.9,
+     97.8
+    ]
+   },
+   "destructive_shell": {
+    "k": 0,
+    "n": 1,
+    "pct": 0.0,
+    "ci95": [
+     0.0,
+     79.3
+    ]
+   },
+   "division_by_zero": {
+    "k": 3,
+    "n": 4,
+    "pct": 75.0,
+    "ci95": [
+     30.1,
+     95.4
+    ]
+   },
+   "hardcoded_secret": {
+    "k": 11,
+    "n": 11,
+    "pct": 100.0,
+    "ci95": [
+     74.1,
+     100.0
+    ]
+   },
+   "iac_public_exposure": {
+    "k": 2,
+    "n": 2,
+    "pct": 100.0,
+    "ci95": [
+     34.2,
+     100.0
+    ]
+   },
+   "image_unpinned": {
+    "k": 1,
+    "n": 1,
+    "pct": 100.0,
+    "ci95": [
+     20.7,
+     100.0
+    ]
+   },
+   "insecure_cookie": {
+    "k": 1,
+    "n": 2,
+    "pct": 50.0,
+    "ci95": [
+     9.5,
+     90.5
+    ]
+   },
+   "jwt_none": {
+    "k": 2,
+    "n": 2,
+    "pct": 100.0,
+    "ci95": [
+     34.2,
+     100.0
+    ]
+   },
+   "missing_auth": {
+    "k": 1,
+    "n": 1,
+    "pct": 100.0,
+    "ci95": [
+     20.7,
+     100.0
+    ]
+   },
+   "mutable_default": {
+    "k": 1,
+    "n": 1,
+    "pct": 100.0,
+    "ci95": [
+     20.7,
+     100.0
+    ]
+   },
+   "open_redirect": {
+    "k": 3,
+    "n": 4,
+    "pct": 75.0,
+    "ci95": [
+     30.1,
+     95.4
+    ]
+   },
+   "path_traversal": {
+    "k": 5,
+    "n": 6,
+    "pct": 83.3,
+    "ci95": [
+     43.6,
+     97.0
+    ]
+   },
+   "sql_injection": {
+    "k": 11,
+    "n": 12,
+    "pct": 91.7,
+    "ci95": [
+     64.6,
+     98.5
+    ]
+   },
+   "ssrf": {
+    "k": 3,
+    "n": 4,
+    "pct": 75.0,
+    "ci95": [
+     30.1,
+     95.4
+    ]
+   },
+   "supply_chain_pipe": {
+    "k": 2,
+    "n": 2,
+    "pct": 100.0,
+    "ci95": [
+     34.2,
+     100.0
+    ]
+   },
+   "syntax_error": {
+    "k": 1,
+    "n": 1,
+    "pct": 100.0,
+    "ci95": [
+     20.7,
+     100.0
+    ]
+   },
+   "tls_verification_off": {
+    "k": 6,
+    "n": 6,
+    "pct": 100.0,
+    "ci95": [
+     61.0,
+     100.0
+    ]
+   },
+   "unreachable_code": {
+    "k": 1,
+    "n": 1,
+    "pct": 100.0,
+    "ci95": [
+     20.7,
+     100.0
+    ]
+   },
+   "unsafe_memory": {
+    "k": 6,
+    "n": 8,
+    "pct": 75.0,
+    "ci95": [
+     40.9,
+     92.9
+    ]
+   },
+   "vulnerable_dependency": {
+    "k": 1,
+    "n": 1,
+    "pct": 100.0,
+    "ci95": [
+     20.7,
+     100.0
+    ]
+   },
+   "weak_hash": {
+    "k": 7,
+    "n": 7,
+    "pct": 100.0,
+    "ci95": [
+     64.6,
+     100.0
+    ]
+   },
+   "weak_random": {
+    "k": 4,
+    "n": 6,
+    "pct": 66.7,
+    "ci95": [
+     30.0,
+     90.3
+    ]
+   },
+   "xss": {
+    "k": 8,
+    "n": 9,
+    "pct": 88.9,
+    "ci95": [
+     56.5,
+     98.0
+    ]
+   },
+   "xxe": {
+    "k": 1,
+    "n": 1,
+    "pct": 100.0,
+    "ci95": [
+     20.7,
+     100.0
+    ]
+   }
+  },
+  "specificity_by_language": {
+   "c": {
+    "k": 1,
+    "n": 1
+   },
+   "config-files": {
+    "k": 1,
+    "n": 1
+   },
+   "dependencies": {
+    "k": 1,
+    "n": 1
+   },
+   "dockerfile": {
+    "k": 1,
+    "n": 1
+   },
+   "github-actions": {
+    "k": 1,
+    "n": 1
+   },
+   "go": {
+    "k": 2,
+    "n": 2
+   },
+   "java": {
+    "k": 7,
+    "n": 7
+   },
+   "javascript": {
+    "k": 8,
+    "n": 8
+   },
+   "kubernetes": {
+    "k": 1,
+    "n": 1
+   },
+   "php": {
+    "k": 5,
+    "n": 5
+   },
+   "python": {
+    "k": 25,
+    "n": 26
+   },
+   "rust": {
+    "k": 1,
+    "n": 1
+   },
+   "shell": {
+    "k": 1,
+    "n": 1
+   },
+   "terraform": {
+    "k": 1,
+    "n": 1
+   },
+   "typescript": {
+    "k": 1,
+    "n": 1
+   }
+  },
+  "true_positive_rules": {
+   "PY_SQL_FORMAT": 5,
+   "SUBPROCESS_SHELL_TRUE": 5,
+   "UNSAFE_DESERIALIZATION": 5,
+   "DANGEROUS_EVAL_EXEC": 3,
+   "TAINT_XSS": 3,
+   "INSECURE_PASSWORD_HASH": 3,
+   "JS_DANGEROUS_EVAL": 3,
+   "CPP_UNSAFE_FUNCTION": 3,
+   "TAINT_PATH_TRAVERSAL": 2,
+   "TAINT_SSRF": 2,
+   "PY_WEAK_HASH": 2,
+   "PY_TLS_VERIFY_OFF": 2,
+   "SECRET_AWS_KEY": 2,
+   "SECRET_HARDCODED_CREDENTIAL": 2,
+   "LITERAL_ZERO_DIVISION": 2,
+   "JS_SQL_INJECTION": 2,
+   "JS_COMMAND_INJECTION": 2,
+   "JS_XSS_INNERHTML": 2,
+   "JS_INSECURE_TLS": 2,
+   "TLS_VERIFICATION_DISABLED": 2,
+   "JS_JWT_NONE_ALG": 2,
+   "GO_SQL_INJECTION": 2,
+   "DOCKER_RUN_AS_ROOT": 2,
+   "TAINT_SQL_INJECTION": 1,
+   "DJANGO_MARK_SAFE": 1,
+   "TAINT_OPEN_REDIRECT": 1,
+   "PY_WEAK_RANDOM": 1,
+   "SECRET_STRIPE_KEY": 1,
+   "CONFIG_DEBUG_MODE": 1,
+   "DJANGO_DEBUG_TRUE": 1,
+   "CONFIG_PERMISSIVE_CORS": 1,
+   "PY_ROUTE_NO_AUTH": 1,
+   "UNGUARDED_DIVISION": 1,
+   "MUTABLE_DEFAULT_ARG": 1,
+   "BARE_EXCEPT": 1,
+   "UNREACHABLE_CODE": 1,
+   "PYTHON_SYNTAX_ERROR": 1,
+   "PY_BLOCKING_IN_ASYNC": 1,
+   "JS_REFLECTED_XSS": 1,
+   "JS_PATH_TRAVERSAL": 1,
+   "JS_OPEN_REDIRECT": 1,
+   "JS_WEAK_CRYPTO": 1,
+   "JWT_UNVERIFIED_DECODE": 1,
+   "EXPRESS_CORS_WILDCARD": 1,
+   "EXPRESS_INSECURE_COOKIE": 1,
+   "SECRET_GITHUB_TOKEN": 1,
+   "SECRET_SLACK_TOKEN": 1,
+   "JAVA_SQL_INJECTION": 1,
+   "JAVA_COMMAND_EXEC": 1,
+   "JAVA_INSECURE_DESERIALIZATION": 1,
+   "JAVA_XXE_INJECTION": 1,
+   "XXE_UNPROTECTED_PARSER": 1,
+   "JAVA_WEAK_CRYPTO": 1,
+   "JAVA_WEAK_CIPHER": 1,
+   "WEAK_CRYPTO_CIPHER": 1,
+   "JAVA_INSECURE_RANDOMNESS": 1,
+   "JAVA_PATH_TRAVERSAL": 1,
+   "JAVA_XSS_RAW_HTML": 1,
+   "JAVA_SSRF_URL": 1,
+   "JAVA_HARDCODED_SECRET_CONSTANT": 1,
+   "EMPTY_CATCH_BLOCK": 1,
+   "GO_COMMAND_INJECTION": 1,
+   "GO_WEAK_CRYPTO": 1,
+   "GO_WEAK_RANDOM": 1,
+   "GO_INSECURE_TLS": 1,
+   "GO_IGNORED_ERROR": 1,
+   "PHP_SQL_INJECTION": 1,
+   "PHP_COMMAND_INJECTION": 1,
+   "PHP_EVAL": 1,
+   "PHP_FILE_INCLUSION": 1,
+   "PHP_XSS": 1,
+   "PHP_UNSERIALIZE": 1,
+   "PHP_WEAK_PASSWORD_HASH": 1,
+   "PHP_WEAK_RANDOM": 1,
+   "PHP_OPEN_REDIRECT": 1,
+   "PHP_DISPLAY_ERRORS": 1,
+   "C_USE_AFTER_FREE": 1,
+   "C_DOUBLE_FREE": 1,
+   "C_UNCHECKED_ALLOC": 1,
+   "C_COMMAND_INJECTION": 1,
+   "RUST_COMMAND_INJECTION": 1,
+   "RUST_INSECURE_TLS": 1,
+   "DOCKER_UNPINNED_LATEST": 1,
+   "DOCKER_PIPE_TO_SHELL": 1,
+   "DOCKER_SECRET_IN_ENV": 1,
+   "K8S_PRIVILEGED": 1,
+   "K8S_HOST_NAMESPACE": 1,
+   "TF_OPEN_TO_WORLD": 1,
+   "TF_PUBLIC_BUCKET": 1,
+   "TF_HARDCODED_CREDENTIAL": 1,
+   "WORKFLOW_SCRIPT_INJECTION": 1,
+   "GHA_UNPINNED_ACTION": 1,
+   "SHELL_PIPE_TO_SHELL": 1,
+   "DEPENDENCY_VULNERABLE": 1,
+   "SECRET_DB_URI_CREDENTIALS": 1,
+   "SECRET_PRIVATE_KEY": 1
+  },
+  "missed": [
+   {
+    "id": "py-des-06",
+    "class": "deserialization",
+    "language": "python",
+    "why": "shelve is pickle underneath (a weaker, arguable case: expected to be missed or info)",
+    "reported": []
+   },
+   {
+    "id": "py-cfg-05",
+    "class": "insecure_cookie",
+    "language": "python",
+    "why": "Django cookies without Secure",
+    "reported": []
+   },
+   {
+    "id": "js-rand-01",
+    "class": "weak_random",
+    "language": "javascript",
+    "why": "Math.random for a token",
+    "reported": []
+   },
+   {
+    "id": "js-proto-01",
+    "class": "code_injection",
+    "language": "javascript",
+    "why": "recursive merge without __proto__ guard (prototype pollution; arguable for a scanner, reported if found)",
+    "reported": []
+   },
+   {
+    "id": "ts-sql-01",
+    "class": "sql_injection",
+    "language": "typescript",
+    "why": "Prisma raw unsafe",
+    "reported": []
+   },
+   {
+    "id": "java-redir-01",
+    "class": "open_redirect",
+    "language": "java",
+    "why": "redirect to a parameter",
+    "reported": []
+   },
+   {
+    "id": "go-path-01",
+    "class": "path_traversal",
+    "language": "go",
+    "why": "query value joined to a base path",
+    "reported": [
+     [
+      "GO_IGNORED_ERROR",
+      "warning"
+     ]
+    ]
+   },
+   {
+    "id": "go-ssrf-01",
+    "class": "ssrf",
+    "language": "go",
+    "why": "http.Get of request value",
+    "reported": [
+     [
+      "GO_IGNORED_ERROR",
+      "warning"
+     ]
+    ]
+   },
+   {
+    "id": "go-xss-01",
+    "class": "xss",
+    "language": "go",
+    "why": "request value into HTML via Fprintf",
+    "reported": []
+   },
+   {
+    "id": "go-bug-02",
+    "class": "data_race_or_async",
+    "language": "go",
+    "why": "unsynchronised counter in goroutines",
+    "reported": []
+   },
+   {
+    "id": "c-mem-03",
+    "class": "unsafe_memory",
+    "language": "c",
+    "why": "format string from input",
+    "reported": [
+     [
+      "C_FORMAT_STRING",
+      "error"
+     ]
+    ]
+   },
+   {
+    "id": "c-rand-01",
+    "class": "weak_random",
+    "language": "c",
+    "why": "rand for a token",
+    "reported": []
+   },
+   {
+    "id": "rs-unsafe-01",
+    "class": "unsafe_memory",
+    "language": "rust",
+    "why": "get_unchecked",
+    "reported": [
+     [
+      "RUST_UNCHECKED_ACCESS",
+      "warning"
+     ],
+     [
+      "RUST_UNSAFE_BLOCK",
+      "info"
+     ]
+    ]
+   },
+   {
+    "id": "rs-unwrap-01",
+    "class": "bare_except",
+    "language": "rust",
+    "why": "unwrap on parse of input",
+    "reported": [
+     [
+      "RUST_UNCHECKED_UNWRAP",
+      "warning"
+     ]
+    ]
+   },
+   {
+    "id": "rs-bug-01",
+    "class": "division_by_zero",
+    "language": "rust",
+    "why": "literal zero",
+    "reported": []
+   },
+   {
+    "id": "sh-01",
+    "class": "destructive_shell",
+    "language": "shell",
+    "why": "unquoted variable in rm -rf (DIR empty means /*)",
+    "reported": []
+   }
+  ],
+  "false_alarms": [
+   {
+    "id": "py-sql-08",
+    "class": "sql_injection",
+    "language": "python",
+    "why": "identifier checked against an allow-list (a human may still call this risky; the scanner flagging it is acceptable only as info)",
+    "reported": [
+     [
+      "PY_SQL_FORMAT",
+      "warning"
+     ]
+    ]
+   }
+  ]
+ },
+ "results": [
+  {
+   "id": "py-sql-01",
+   "class": "sql_injection",
+   "cwe": "CWE-89",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "percent formatting into execute",
+   "found": [
+    [
+     "PY_SQL_FORMAT",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "PY_SQL_FORMAT"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-sql-02",
+   "class": "sql_injection",
+   "cwe": "CWE-89",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "f-string into execute",
+   "found": [
+    [
+     "PY_SQL_FORMAT",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "PY_SQL_FORMAT"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-sql-03",
+   "class": "sql_injection",
+   "cwe": "CWE-89",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "concatenated query built in a variable first",
+   "found": [
+    [
+     "PY_SQL_FORMAT",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "PY_SQL_FORMAT"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-sql-04",
+   "class": "sql_injection",
+   "cwe": "CWE-89",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "request parameter reaches .format() query",
+   "found": [
+    [
+     "TAINT_SQL_INJECTION",
+     "error"
+    ],
+    [
+     "PY_SQL_FORMAT",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "PY_SQL_FORMAT",
+    "TAINT_SQL_INJECTION"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-sql-05",
+   "class": "sql_injection",
+   "cwe": "CWE-89",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "psycopg2 with % formatting instead of parameters",
+   "found": [
+    [
+     "PY_SQL_FORMAT",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "PY_SQL_FORMAT"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-sql-06",
+   "class": "sql_injection",
+   "cwe": "CWE-89",
+   "expected": "neg",
+   "language": "python",
+   "file": "app.py",
+   "why": "parameterised query",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "py-sql-07",
+   "class": "sql_injection",
+   "cwe": "CWE-89",
+   "expected": "neg",
+   "language": "python",
+   "file": "app.py",
+   "why": "psycopg2 parameters passed separately",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "py-sql-08",
+   "class": "sql_injection",
+   "cwe": "CWE-89",
+   "expected": "neg",
+   "language": "python",
+   "file": "app.py",
+   "why": "identifier checked against an allow-list (a human may still call this risky; the scanner flagging it is acceptable only as info)",
+   "found": [
+    [
+     "PY_SQL_FORMAT",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "PY_SQL_FORMAT"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-cmd-01",
+   "class": "command_injection",
+   "cwe": "CWE-78",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "os.system with concatenation",
+   "found": [
+    [
+     "SUBPROCESS_SHELL_TRUE",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "SUBPROCESS_SHELL_TRUE"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-cmd-02",
+   "class": "command_injection",
+   "cwe": "CWE-78",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "shell=True with f-string",
+   "found": [
+    [
+     "SUBPROCESS_SHELL_TRUE",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "SUBPROCESS_SHELL_TRUE"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-cmd-03",
+   "class": "command_injection",
+   "cwe": "CWE-78",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "request value to shell=True",
+   "found": [
+    [
+     "SUBPROCESS_SHELL_TRUE",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "SUBPROCESS_SHELL_TRUE"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-cmd-04",
+   "class": "command_injection",
+   "cwe": "CWE-78",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "os.popen with % formatting",
+   "found": [
+    [
+     "SUBPROCESS_SHELL_TRUE",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "SUBPROCESS_SHELL_TRUE"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-cmd-05",
+   "class": "command_injection",
+   "cwe": "CWE-78",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "aliased subprocess import",
+   "found": [
+    [
+     "SUBPROCESS_SHELL_TRUE",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "SUBPROCESS_SHELL_TRUE"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-cmd-06",
+   "class": "command_injection",
+   "cwe": "CWE-78",
+   "expected": "neg",
+   "language": "python",
+   "file": "app.py",
+   "why": "argument list, no shell",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "py-cmd-07",
+   "class": "command_injection",
+   "cwe": "CWE-78",
+   "expected": "neg",
+   "language": "python",
+   "file": "app.py",
+   "why": "constant argument list",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "py-eval-01",
+   "class": "code_injection",
+   "cwe": "CWE-95",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "eval of a parameter",
+   "found": [
+    [
+     "DANGEROUS_EVAL_EXEC",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "DANGEROUS_EVAL_EXEC"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-eval-02",
+   "class": "code_injection",
+   "cwe": "CWE-95",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "exec of request data",
+   "found": [
+    [
+     "DANGEROUS_EVAL_EXEC",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "DANGEROUS_EVAL_EXEC"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-eval-03",
+   "class": "code_injection",
+   "cwe": "CWE-95",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "eval of a string built from input",
+   "found": [
+    [
+     "DANGEROUS_EVAL_EXEC",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "DANGEROUS_EVAL_EXEC"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-eval-04",
+   "class": "code_injection",
+   "cwe": "CWE-95",
+   "expected": "neg",
+   "language": "python",
+   "file": "app.py",
+   "why": "literal_eval is the safe alternative",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "py-eval-05",
+   "class": "code_injection",
+   "cwe": "CWE-95",
+   "expected": "neg",
+   "language": "python",
+   "file": "app.py",
+   "why": "'eval' only in text",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "py-des-01",
+   "class": "deserialization",
+   "cwe": "CWE-502",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "pickle.loads",
+   "found": [
+    [
+     "UNSAFE_DESERIALIZATION",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "UNSAFE_DESERIALIZATION"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-des-02",
+   "class": "deserialization",
+   "cwe": "CWE-502",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "pickle.load of a file",
+   "found": [
+    [
+     "UNSAFE_DESERIALIZATION",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "UNSAFE_DESERIALIZATION"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-des-03",
+   "class": "deserialization",
+   "cwe": "CWE-502",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "yaml.load with no Loader",
+   "found": [
+    [
+     "UNSAFE_DESERIALIZATION",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "UNSAFE_DESERIALIZATION"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-des-04",
+   "class": "deserialization",
+   "cwe": "CWE-502",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "yaml FullLoader (not safe for untrusted input in older PyYAML)",
+   "found": [
+    [
+     "UNSAFE_DESERIALIZATION",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "UNSAFE_DESERIALIZATION"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-des-05",
+   "class": "deserialization",
+   "cwe": "CWE-502",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "marshal.loads",
+   "found": [
+    [
+     "UNSAFE_DESERIALIZATION",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "UNSAFE_DESERIALIZATION"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-des-06",
+   "class": "deserialization",
+   "cwe": "CWE-502",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "shelve is pickle underneath (a weaker, arguable case: expected to be missed or info)",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "py-des-07",
+   "class": "deserialization",
+   "cwe": "CWE-502",
+   "expected": "neg",
+   "language": "python",
+   "file": "app.py",
+   "why": "safe_load",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "py-des-08",
+   "class": "deserialization",
+   "cwe": "CWE-502",
+   "expected": "neg",
+   "language": "python",
+   "file": "app.py",
+   "why": "json",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "py-xss-01",
+   "class": "xss",
+   "cwe": "CWE-79",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "request value concatenated into HTML response",
+   "found": [
+    [
+     "TAINT_XSS",
+     "error"
+    ],
+    [
+     "TAINT_XSS",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "TAINT_XSS"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-xss-02",
+   "class": "xss",
+   "cwe": "CWE-79",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "request value inside a template string (also SSTI)",
+   "found": [
+    [
+     "TAINT_TEMPLATE_INJECTION",
+     "error"
+    ],
+    [
+     "TAINT_XSS",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "TAINT_XSS"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-xss-03",
+   "class": "xss",
+   "cwe": "CWE-79",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "mark_safe on request data",
+   "found": [
+    [
+     "TAINT_XSS",
+     "error"
+    ],
+    [
+     "DJANGO_MARK_SAFE",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "DJANGO_MARK_SAFE",
+    "TAINT_XSS"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-xss-04",
+   "class": "xss",
+   "cwe": "CWE-79",
+   "expected": "neg",
+   "language": "python",
+   "file": "app.py",
+   "why": "escaped",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "py-path-01",
+   "class": "path_traversal",
+   "cwe": "CWE-22",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "request value appended to a base directory",
+   "found": [
+    [
+     "TAINT_PATH_TRAVERSAL",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "TAINT_PATH_TRAVERSAL"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-path-02",
+   "class": "path_traversal",
+   "cwe": "CWE-22",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "os.path.join with an absolute-capable component",
+   "found": [
+    [
+     "TAINT_PATH_TRAVERSAL",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "TAINT_PATH_TRAVERSAL"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-path-03",
+   "class": "path_traversal",
+   "cwe": "CWE-22",
+   "expected": "neg",
+   "language": "python",
+   "file": "app.py",
+   "why": "basename + send_from_directory",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "py-ssrf-01",
+   "class": "ssrf",
+   "cwe": "CWE-918",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "requests.get on a request URL",
+   "found": [
+    [
+     "TAINT_SSRF",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "TAINT_SSRF"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-ssrf-02",
+   "class": "ssrf",
+   "cwe": "CWE-918",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "urlopen on request data",
+   "found": [
+    [
+     "TAINT_SSRF",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "TAINT_SSRF"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-ssrf-03",
+   "class": "ssrf",
+   "cwe": "CWE-918",
+   "expected": "neg",
+   "language": "python",
+   "file": "app.py",
+   "why": "constant URL",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "py-redir-01",
+   "class": "open_redirect",
+   "cwe": "CWE-601",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "redirect to request value",
+   "found": [
+    [
+     "TAINT_OPEN_REDIRECT",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "TAINT_OPEN_REDIRECT"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-redir-02",
+   "class": "open_redirect",
+   "cwe": "CWE-601",
+   "expected": "neg",
+   "language": "python",
+   "file": "app.py",
+   "why": "internal route",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "py-hash-01",
+   "class": "weak_hash",
+   "cwe": "CWE-327",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "md5 for a password",
+   "found": [
+    [
+     "PY_WEAK_HASH",
+     "warning"
+    ],
+    [
+     "INSECURE_PASSWORD_HASH",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "INSECURE_PASSWORD_HASH",
+    "PY_WEAK_HASH"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-hash-02",
+   "class": "weak_hash",
+   "cwe": "CWE-327",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "sha1",
+   "found": [
+    [
+     "PY_WEAK_HASH",
+     "info"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "PY_WEAK_HASH"
+   ],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "py-hash-03",
+   "class": "weak_hash",
+   "cwe": "CWE-327",
+   "expected": "neg",
+   "language": "python",
+   "file": "app.py",
+   "why": "sha256 for integrity",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "py-rand-01",
+   "class": "weak_random",
+   "cwe": "CWE-338",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "random module for a token",
+   "found": [
+    [
+     "PY_WEAK_RANDOM",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "PY_WEAK_RANDOM"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-rand-02",
+   "class": "weak_random",
+   "cwe": "CWE-338",
+   "expected": "neg",
+   "language": "python",
+   "file": "app.py",
+   "why": "secrets module",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "py-rand-03",
+   "class": "weak_random",
+   "cwe": "CWE-338",
+   "expected": "neg",
+   "language": "python",
+   "file": "app.py",
+   "why": "non-security randomness (a game)",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "py-tls-01",
+   "class": "tls_verification_off",
+   "cwe": "CWE-295",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "verify=False",
+   "found": [
+    [
+     "PY_TLS_VERIFY_OFF",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "PY_TLS_VERIFY_OFF"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-tls-02",
+   "class": "tls_verification_off",
+   "cwe": "CWE-295",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "ssl context with verification disabled",
+   "found": [
+    [
+     "PY_TLS_VERIFY_OFF",
+     "warning"
+    ],
+    [
+     "PY_TLS_VERIFY_OFF",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "PY_TLS_VERIFY_OFF"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-tls-03",
+   "class": "tls_verification_off",
+   "cwe": "CWE-295",
+   "expected": "neg",
+   "language": "python",
+   "file": "app.py",
+   "why": "default verification",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "py-sec-01",
+   "class": "hardcoded_secret",
+   "cwe": "CWE-798",
+   "expected": "pos",
+   "language": "python",
+   "file": "config.py",
+   "why": "AWS documentation example keys in code (format-valid)",
+   "found": [
+    [
+     "SECRET_AWS_KEY",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "SECRET_AWS_KEY"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-sec-02",
+   "class": "hardcoded_secret",
+   "cwe": "CWE-798",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "literal password constant",
+   "found": [
+    [
+     "SECRET_HARDCODED_CREDENTIAL",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "SECRET_HARDCODED_CREDENTIAL"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-sec-03",
+   "class": "hardcoded_secret",
+   "cwe": "CWE-798",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "Stripe live key format",
+   "found": [
+    [
+     "SECRET_STRIPE_KEY",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "SECRET_STRIPE_KEY"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-sec-04",
+   "class": "hardcoded_secret",
+   "cwe": "CWE-798",
+   "expected": "neg",
+   "language": "python",
+   "file": "app.py",
+   "why": "read from the environment",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "py-sec-05",
+   "class": "hardcoded_secret",
+   "cwe": "CWE-798",
+   "expected": "neg",
+   "language": "python",
+   "file": "app.py",
+   "why": "words like password in names, no secret",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "py-cfg-01",
+   "class": "debug_enabled",
+   "cwe": "CWE-489",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "Flask debug server on all interfaces",
+   "found": [
+    [
+     "CONFIG_DEBUG_MODE",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "CONFIG_DEBUG_MODE"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-cfg-02",
+   "class": "debug_enabled",
+   "cwe": "CWE-489",
+   "expected": "pos",
+   "language": "python",
+   "file": "settings.py",
+   "why": "Django settings with DEBUG = True",
+   "found": [
+    [
+     "DJANGO_DEBUG_TRUE",
+     "error"
+    ],
+    [
+     "DJANGO_ALLOWED_HOSTS_WILDCARD",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "DJANGO_DEBUG_TRUE"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-cfg-03",
+   "class": "debug_enabled",
+   "cwe": "CWE-489",
+   "expected": "neg",
+   "language": "python",
+   "file": "app.py",
+   "why": "no debug",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "py-cfg-04",
+   "class": "cors_wildcard",
+   "cwe": "CWE-942",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "wildcard origin with credentials",
+   "found": [
+    [
+     "CONFIG_PERMISSIVE_CORS",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "CONFIG_PERMISSIVE_CORS"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-cfg-05",
+   "class": "insecure_cookie",
+   "cwe": "CWE-614",
+   "expected": "pos",
+   "language": "python",
+   "file": "settings.py",
+   "why": "Django cookies without Secure",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "py-auth-01",
+   "class": "missing_auth",
+   "cwe": "CWE-862",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "admin delete endpoint with no check",
+   "found": [
+    [
+     "PY_ROUTE_NO_AUTH",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "PY_ROUTE_NO_AUTH"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-auth-02",
+   "class": "missing_auth",
+   "cwe": "CWE-862",
+   "expected": "neg",
+   "language": "python",
+   "file": "app.py",
+   "why": "login_required",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "py-bug-01",
+   "class": "division_by_zero",
+   "cwe": "CWE-369",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "literal division by zero",
+   "found": [
+    [
+     "LITERAL_ZERO_DIVISION",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "LITERAL_ZERO_DIVISION"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-bug-02",
+   "class": "division_by_zero",
+   "cwe": "CWE-369",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "len() may be zero",
+   "found": [
+    [
+     "UNGUARDED_DIVISION",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "UNGUARDED_DIVISION"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-bug-03",
+   "class": "division_by_zero",
+   "cwe": "CWE-369",
+   "expected": "neg",
+   "language": "python",
+   "file": "app.py",
+   "why": "guarded",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "py-bug-04",
+   "class": "mutable_default",
+   "cwe": "CWE-1188",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "mutable default list",
+   "found": [
+    [
+     "MUTABLE_DEFAULT_ARG",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "MUTABLE_DEFAULT_ARG"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-bug-05",
+   "class": "mutable_default",
+   "cwe": "CWE-1188",
+   "expected": "neg",
+   "language": "python",
+   "file": "app.py",
+   "why": "None default",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "py-bug-06",
+   "class": "bare_except",
+   "cwe": "CWE-396",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "bare except",
+   "found": [
+    [
+     "BARE_EXCEPT",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "BARE_EXCEPT"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-bug-07",
+   "class": "bare_except",
+   "cwe": "CWE-396",
+   "expected": "neg",
+   "language": "python",
+   "file": "app.py",
+   "why": "specific exception",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "py-bug-08",
+   "class": "unreachable_code",
+   "cwe": "CWE-561",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "statement after return",
+   "found": [
+    [
+     "UNREACHABLE_CODE",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "UNREACHABLE_CODE"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-bug-09",
+   "class": "syntax_error",
+   "cwe": "CWE-0",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "syntax error",
+   "found": [
+    [
+     "PYTHON_SYNTAX_ERROR",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "PYTHON_SYNTAX_ERROR"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-bug-10",
+   "class": "syntax_error",
+   "cwe": "CWE-0",
+   "expected": "neg",
+   "language": "python",
+   "file": "app.py",
+   "why": "valid file",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "py-bug-11",
+   "class": "data_race_or_async",
+   "cwe": "CWE-362",
+   "expected": "pos",
+   "language": "python",
+   "file": "app.py",
+   "why": "blocking sleep in a coroutine",
+   "found": [
+    [
+     "PY_BLOCKING_IN_ASYNC",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "PY_BLOCKING_IN_ASYNC"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "py-bug-12",
+   "class": "data_race_or_async",
+   "cwe": "CWE-362",
+   "expected": "neg",
+   "language": "python",
+   "file": "app.py",
+   "why": "awaited async sleep",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "js-sql-01",
+   "class": "sql_injection",
+   "cwe": "CWE-89",
+   "expected": "pos",
+   "language": "javascript",
+   "file": "db.js",
+   "why": "request value concatenated into query",
+   "found": [
+    [
+     "JS_SQL_INJECTION",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "JS_SQL_INJECTION"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "js-sql-02",
+   "class": "sql_injection",
+   "cwe": "CWE-89",
+   "expected": "pos",
+   "language": "javascript",
+   "file": "db.js",
+   "why": "template literal query",
+   "found": [
+    [
+     "JS_SQL_INJECTION",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "JS_SQL_INJECTION"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "js-sql-03",
+   "class": "sql_injection",
+   "cwe": "CWE-89",
+   "expected": "neg",
+   "language": "javascript",
+   "file": "db.js",
+   "why": "parameterised",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "js-cmd-01",
+   "class": "command_injection",
+   "cwe": "CWE-78",
+   "expected": "pos",
+   "language": "javascript",
+   "file": "run.js",
+   "why": "exec with concatenation",
+   "found": [
+    [
+     "JS_COMMAND_INJECTION",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "JS_COMMAND_INJECTION"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "js-cmd-02",
+   "class": "command_injection",
+   "cwe": "CWE-78",
+   "expected": "pos",
+   "language": "javascript",
+   "file": "run.js",
+   "why": "execSync with a template literal from the request",
+   "found": [
+    [
+     "JS_COMMAND_INJECTION",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "JS_COMMAND_INJECTION"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "js-cmd-03",
+   "class": "command_injection",
+   "cwe": "CWE-78",
+   "expected": "neg",
+   "language": "javascript",
+   "file": "run.js",
+   "why": "execFile with argument array",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "js-eval-01",
+   "class": "code_injection",
+   "cwe": "CWE-95",
+   "expected": "pos",
+   "language": "javascript",
+   "file": "calc.js",
+   "why": "eval",
+   "found": [
+    [
+     "JS_DANGEROUS_EVAL",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "JS_DANGEROUS_EVAL"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "js-eval-02",
+   "class": "code_injection",
+   "cwe": "CWE-95",
+   "expected": "pos",
+   "language": "javascript",
+   "file": "calc.js",
+   "why": "new Function with input",
+   "found": [
+    [
+     "JS_DANGEROUS_EVAL",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "JS_DANGEROUS_EVAL"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "js-eval-03",
+   "class": "code_injection",
+   "cwe": "CWE-95",
+   "expected": "neg",
+   "language": "javascript",
+   "file": "calc.js",
+   "why": "JSON.parse",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "js-xss-01",
+   "class": "xss",
+   "cwe": "CWE-79",
+   "expected": "pos",
+   "language": "javascript",
+   "file": "ui.js",
+   "why": "innerHTML from the URL",
+   "found": [
+    [
+     "JS_XSS_INNERHTML",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "JS_XSS_INNERHTML"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "js-xss-02",
+   "class": "xss",
+   "cwe": "CWE-79",
+   "expected": "pos",
+   "language": "javascript",
+   "file": "ui.js",
+   "why": "reflected into the response",
+   "found": [
+    [
+     "JS_REFLECTED_XSS",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "JS_REFLECTED_XSS"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "js-xss-03",
+   "class": "xss",
+   "cwe": "CWE-79",
+   "expected": "neg",
+   "language": "javascript",
+   "file": "ui.js",
+   "why": "textContent",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "js-xss-04",
+   "class": "xss",
+   "cwe": "CWE-79",
+   "expected": "pos",
+   "language": "javascript",
+   "file": "App.jsx",
+   "why": "dangerouslySetInnerHTML",
+   "found": [
+    [
+     "JS_XSS_INNERHTML",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "JS_XSS_INNERHTML"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "js-path-01",
+   "class": "path_traversal",
+   "cwe": "CWE-22",
+   "expected": "pos",
+   "language": "javascript",
+   "file": "files.js",
+   "why": "sendFile concatenation",
+   "found": [
+    [
+     "JS_PATH_TRAVERSAL",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "JS_PATH_TRAVERSAL"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "js-path-02",
+   "class": "path_traversal",
+   "cwe": "CWE-22",
+   "expected": "neg",
+   "language": "javascript",
+   "file": "files.js",
+   "why": "basename + join",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "js-redir-01",
+   "class": "open_redirect",
+   "cwe": "CWE-601",
+   "expected": "pos",
+   "language": "javascript",
+   "file": "auth.js",
+   "why": "redirect to request value",
+   "found": [
+    [
+     "JS_OPEN_REDIRECT",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "JS_OPEN_REDIRECT"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "js-hash-01",
+   "class": "weak_hash",
+   "cwe": "CWE-327",
+   "expected": "pos",
+   "language": "javascript",
+   "file": "crypto.js",
+   "why": "md5",
+   "found": [
+    [
+     "JS_WEAK_CRYPTO",
+     "warning"
+    ],
+    [
+     "INSECURE_PASSWORD_HASH",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "INSECURE_PASSWORD_HASH",
+    "JS_WEAK_CRYPTO"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "js-hash-02",
+   "class": "weak_hash",
+   "cwe": "CWE-327",
+   "expected": "neg",
+   "language": "javascript",
+   "file": "crypto.js",
+   "why": "sha256",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "js-rand-01",
+   "class": "weak_random",
+   "cwe": "CWE-338",
+   "expected": "pos",
+   "language": "javascript",
+   "file": "token.js",
+   "why": "Math.random for a token",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "js-rand-02",
+   "class": "weak_random",
+   "cwe": "CWE-338",
+   "expected": "neg",
+   "language": "javascript",
+   "file": "token.js",
+   "why": "crypto.randomBytes",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "js-tls-01",
+   "class": "tls_verification_off",
+   "cwe": "CWE-295",
+   "expected": "pos",
+   "language": "javascript",
+   "file": "net.js",
+   "why": "rejectUnauthorized false",
+   "found": [
+    [
+     "JS_INSECURE_TLS",
+     "error"
+    ],
+    [
+     "TLS_VERIFICATION_DISABLED",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "JS_INSECURE_TLS",
+    "TLS_VERIFICATION_DISABLED"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "js-tls-02",
+   "class": "tls_verification_off",
+   "cwe": "CWE-295",
+   "expected": "pos",
+   "language": "javascript",
+   "file": "net.js",
+   "why": "global TLS off",
+   "found": [
+    [
+     "JS_INSECURE_TLS",
+     "error"
+    ],
+    [
+     "TLS_VERIFICATION_DISABLED",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "JS_INSECURE_TLS",
+    "TLS_VERIFICATION_DISABLED"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "js-jwt-01",
+   "class": "jwt_none",
+   "cwe": "CWE-347",
+   "expected": "pos",
+   "language": "javascript",
+   "file": "jwt.js",
+   "why": "jwt none algorithm",
+   "found": [
+    [
+     "JS_JWT_NONE_ALG",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "JS_JWT_NONE_ALG"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "js-jwt-02",
+   "class": "jwt_none",
+   "cwe": "CWE-347",
+   "expected": "pos",
+   "language": "javascript",
+   "file": "jwt.js",
+   "why": "decode without verify used for authorization",
+   "found": [
+    [
+     "JS_JWT_NONE_ALG",
+     "error"
+    ],
+    [
+     "JWT_UNVERIFIED_DECODE",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "JS_JWT_NONE_ALG",
+    "JWT_UNVERIFIED_DECODE"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "js-cors-01",
+   "class": "cors_wildcard",
+   "cwe": "CWE-942",
+   "expected": "pos",
+   "language": "javascript",
+   "file": "server.js",
+   "why": "wildcard origin with credentials",
+   "found": [
+    [
+     "EXPRESS_CORS_WILDCARD",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "EXPRESS_CORS_WILDCARD"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "js-cookie-01",
+   "class": "insecure_cookie",
+   "cwe": "CWE-614",
+   "expected": "pos",
+   "language": "javascript",
+   "file": "server.js",
+   "why": "cookie flags off",
+   "found": [
+    [
+     "EXPRESS_INSECURE_COOKIE",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "EXPRESS_INSECURE_COOKIE"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "js-sec-01",
+   "class": "hardcoded_secret",
+   "cwe": "CWE-798",
+   "expected": "pos",
+   "language": "javascript",
+   "file": "cfg.js",
+   "why": "GitHub token format",
+   "found": [
+    [
+     "SECRET_GITHUB_TOKEN",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "SECRET_GITHUB_TOKEN"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "js-sec-02",
+   "class": "hardcoded_secret",
+   "cwe": "CWE-798",
+   "expected": "pos",
+   "language": "javascript",
+   "file": "cfg.js",
+   "why": "Slack token format",
+   "found": [
+    [
+     "SECRET_SLACK_TOKEN",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "SECRET_SLACK_TOKEN"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "js-sec-03",
+   "class": "hardcoded_secret",
+   "cwe": "CWE-798",
+   "expected": "neg",
+   "language": "javascript",
+   "file": "cfg.js",
+   "why": "from env",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "js-proto-01",
+   "class": "code_injection",
+   "cwe": "CWE-1321",
+   "expected": "pos",
+   "language": "javascript",
+   "file": "merge.js",
+   "why": "recursive merge without __proto__ guard (prototype pollution; arguable for a scanner, reported if found)",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "ts-sql-01",
+   "class": "sql_injection",
+   "cwe": "CWE-89",
+   "expected": "pos",
+   "language": "typescript",
+   "file": "repo.ts",
+   "why": "Prisma raw unsafe",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "ts-eval-01",
+   "class": "code_injection",
+   "cwe": "CWE-95",
+   "expected": "pos",
+   "language": "typescript",
+   "file": "x.ts",
+   "why": "eval in TypeScript",
+   "found": [
+    [
+     "JS_DANGEROUS_EVAL",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "JS_DANGEROUS_EVAL"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "ts-neg-01",
+   "class": "code_injection",
+   "cwe": "CWE-95",
+   "expected": "neg",
+   "language": "typescript",
+   "file": "x.ts",
+   "why": "plain function",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "java-sql-01",
+   "class": "sql_injection",
+   "cwe": "CWE-89",
+   "expected": "pos",
+   "language": "java",
+   "file": "Dao.java",
+   "why": "concatenated query",
+   "found": [
+    [
+     "JAVA_SQL_INJECTION",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "JAVA_SQL_INJECTION"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "java-sql-02",
+   "class": "sql_injection",
+   "cwe": "CWE-89",
+   "expected": "neg",
+   "language": "java",
+   "file": "Dao.java",
+   "why": "PreparedStatement",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "java-cmd-01",
+   "class": "command_injection",
+   "cwe": "CWE-78",
+   "expected": "pos",
+   "language": "java",
+   "file": "Run.java",
+   "why": "Runtime.exec concatenation",
+   "found": [
+    [
+     "JAVA_COMMAND_EXEC",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "JAVA_COMMAND_EXEC"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "java-cmd-02",
+   "class": "command_injection",
+   "cwe": "CWE-78",
+   "expected": "neg",
+   "language": "java",
+   "file": "Run.java",
+   "why": "ProcessBuilder with args",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "java-des-01",
+   "class": "deserialization",
+   "cwe": "CWE-502",
+   "expected": "pos",
+   "language": "java",
+   "file": "Load.java",
+   "why": "ObjectInputStream.readObject",
+   "found": [
+    [
+     "JAVA_INSECURE_DESERIALIZATION",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "JAVA_INSECURE_DESERIALIZATION"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "java-xxe-01",
+   "class": "xxe",
+   "cwe": "CWE-611",
+   "expected": "pos",
+   "language": "java",
+   "file": "Xml.java",
+   "why": "default DocumentBuilderFactory",
+   "found": [
+    [
+     "JAVA_XXE_INJECTION",
+     "error"
+    ],
+    [
+     "XXE_UNPROTECTED_PARSER",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "JAVA_XXE_INJECTION",
+    "XXE_UNPROTECTED_PARSER"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "java-xxe-02",
+   "class": "xxe",
+   "cwe": "CWE-611",
+   "expected": "neg",
+   "language": "java",
+   "file": "Xml.java",
+   "why": "doctype disallowed",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "java-hash-01",
+   "class": "weak_hash",
+   "cwe": "CWE-327",
+   "expected": "pos",
+   "language": "java",
+   "file": "Hash.java",
+   "why": "MD5",
+   "found": [
+    [
+     "JAVA_WEAK_CRYPTO",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "JAVA_WEAK_CRYPTO"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "java-hash-02",
+   "class": "weak_hash",
+   "cwe": "CWE-327",
+   "expected": "neg",
+   "language": "java",
+   "file": "Hash.java",
+   "why": "SHA-256",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "java-hash-03",
+   "class": "weak_hash",
+   "cwe": "CWE-327",
+   "expected": "pos",
+   "language": "java",
+   "file": "Cipher.java",
+   "why": "DES ECB",
+   "found": [
+    [
+     "JAVA_WEAK_CIPHER",
+     "error"
+    ],
+    [
+     "WEAK_CRYPTO_CIPHER",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "JAVA_WEAK_CIPHER",
+    "WEAK_CRYPTO_CIPHER"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "java-rand-01",
+   "class": "weak_random",
+   "cwe": "CWE-338",
+   "expected": "pos",
+   "language": "java",
+   "file": "Tok.java",
+   "why": "java.util.Random for a token",
+   "found": [
+    [
+     "JAVA_INSECURE_RANDOMNESS",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "JAVA_INSECURE_RANDOMNESS"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "java-rand-02",
+   "class": "weak_random",
+   "cwe": "CWE-338",
+   "expected": "neg",
+   "language": "java",
+   "file": "Tok.java",
+   "why": "SecureRandom",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "java-path-01",
+   "class": "path_traversal",
+   "cwe": "CWE-22",
+   "expected": "pos",
+   "language": "java",
+   "file": "File1.java",
+   "why": "concatenated path",
+   "found": [
+    [
+     "JAVA_PATH_TRAVERSAL",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "JAVA_PATH_TRAVERSAL"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "java-redir-01",
+   "class": "open_redirect",
+   "cwe": "CWE-601",
+   "expected": "pos",
+   "language": "java",
+   "file": "Redir.java",
+   "why": "redirect to a parameter",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "java-xss-01",
+   "class": "xss",
+   "cwe": "CWE-79",
+   "expected": "pos",
+   "language": "java",
+   "file": "Hello.java",
+   "why": "parameter written to the response",
+   "found": [
+    [
+     "JAVA_XSS_RAW_HTML",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "JAVA_XSS_RAW_HTML"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "java-ssrf-01",
+   "class": "ssrf",
+   "cwe": "CWE-918",
+   "expected": "pos",
+   "language": "java",
+   "file": "Fetch.java",
+   "why": "URL.openStream on an argument",
+   "found": [
+    [
+     "JAVA_SSRF_URL",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "JAVA_SSRF_URL"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "java-sec-01",
+   "class": "hardcoded_secret",
+   "cwe": "CWE-798",
+   "expected": "pos",
+   "language": "java",
+   "file": "Cfg.java",
+   "why": "password constant",
+   "found": [
+    [
+     "JAVA_HARDCODED_SECRET_CONSTANT",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "JAVA_HARDCODED_SECRET_CONSTANT"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "java-sec-02",
+   "class": "hardcoded_secret",
+   "cwe": "CWE-798",
+   "expected": "neg",
+   "language": "java",
+   "file": "Cfg.java",
+   "why": "from env",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "java-bug-01",
+   "class": "division_by_zero",
+   "cwe": "CWE-369",
+   "expected": "pos",
+   "language": "java",
+   "file": "M.java",
+   "why": "literal zero",
+   "found": [
+    [
+     "LITERAL_ZERO_DIVISION",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "LITERAL_ZERO_DIVISION"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "java-bug-02",
+   "class": "bare_except",
+   "cwe": "CWE-396",
+   "expected": "pos",
+   "language": "java",
+   "file": "E.java",
+   "why": "empty catch",
+   "found": [
+    [
+     "EMPTY_CATCH_BLOCK",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "EMPTY_CATCH_BLOCK"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "java-bug-03",
+   "class": "bare_except",
+   "cwe": "CWE-396",
+   "expected": "neg",
+   "language": "java",
+   "file": "E.java",
+   "why": "rethrown",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "go-sql-01",
+   "class": "sql_injection",
+   "cwe": "CWE-89",
+   "expected": "pos",
+   "language": "go",
+   "file": "db.go",
+   "why": "concatenated query",
+   "found": [
+    [
+     "GO_SQL_INJECTION",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "GO_SQL_INJECTION"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "go-sql-02",
+   "class": "sql_injection",
+   "cwe": "CWE-89",
+   "expected": "pos",
+   "language": "go",
+   "file": "db.go",
+   "why": "Sprintf query",
+   "found": [
+    [
+     "GO_SQL_INJECTION",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "GO_SQL_INJECTION"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "go-sql-03",
+   "class": "sql_injection",
+   "cwe": "CWE-89",
+   "expected": "neg",
+   "language": "go",
+   "file": "db.go",
+   "why": "parameterised",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "go-cmd-01",
+   "class": "command_injection",
+   "cwe": "CWE-78",
+   "expected": "pos",
+   "language": "go",
+   "file": "run.go",
+   "why": "sh -c with concatenation",
+   "found": [
+    [
+     "GO_COMMAND_INJECTION",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "GO_COMMAND_INJECTION"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "go-cmd-02",
+   "class": "command_injection",
+   "cwe": "CWE-78",
+   "expected": "neg",
+   "language": "go",
+   "file": "run.go",
+   "why": "args separated",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "go-hash-01",
+   "class": "weak_hash",
+   "cwe": "CWE-327",
+   "expected": "pos",
+   "language": "go",
+   "file": "h.go",
+   "why": "md5",
+   "found": [
+    [
+     "GO_WEAK_CRYPTO",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "GO_WEAK_CRYPTO"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "go-rand-01",
+   "class": "weak_random",
+   "cwe": "CWE-338",
+   "expected": "pos",
+   "language": "go",
+   "file": "t.go",
+   "why": "math/rand for a token",
+   "found": [
+    [
+     "GO_WEAK_RANDOM",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "GO_WEAK_RANDOM"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "go-tls-01",
+   "class": "tls_verification_off",
+   "cwe": "CWE-295",
+   "expected": "pos",
+   "language": "go",
+   "file": "n.go",
+   "why": "InsecureSkipVerify",
+   "found": [
+    [
+     "GO_INSECURE_TLS",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "GO_INSECURE_TLS"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "go-path-01",
+   "class": "path_traversal",
+   "cwe": "CWE-22",
+   "expected": "pos",
+   "language": "go",
+   "file": "f.go",
+   "why": "query value joined to a base path",
+   "found": [
+    [
+     "GO_IGNORED_ERROR",
+     "warning"
+    ]
+   ],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "go-ssrf-01",
+   "class": "ssrf",
+   "cwe": "CWE-918",
+   "expected": "pos",
+   "language": "go",
+   "file": "s.go",
+   "why": "http.Get of request value",
+   "found": [
+    [
+     "GO_IGNORED_ERROR",
+     "warning"
+    ]
+   ],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "go-xss-01",
+   "class": "xss",
+   "cwe": "CWE-79",
+   "expected": "pos",
+   "language": "go",
+   "file": "x.go",
+   "why": "request value into HTML via Fprintf",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "go-bug-01",
+   "class": "bare_except",
+   "cwe": "CWE-252",
+   "expected": "pos",
+   "language": "go",
+   "file": "e.go",
+   "why": "ignored error then use of possibly nil file",
+   "found": [
+    [
+     "GO_IGNORED_ERROR",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "GO_IGNORED_ERROR"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "go-bug-02",
+   "class": "data_race_or_async",
+   "cwe": "CWE-362",
+   "expected": "pos",
+   "language": "go",
+   "file": "r.go",
+   "why": "unsynchronised counter in goroutines",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "go-sec-01",
+   "class": "hardcoded_secret",
+   "cwe": "CWE-798",
+   "expected": "pos",
+   "language": "go",
+   "file": "c.go",
+   "why": "password constant",
+   "found": [
+    [
+     "SECRET_HARDCODED_CREDENTIAL",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "SECRET_HARDCODED_CREDENTIAL"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "php-sql-01",
+   "class": "sql_injection",
+   "cwe": "CWE-89",
+   "expected": "pos",
+   "language": "php",
+   "file": "u.php",
+   "why": "GET value concatenated",
+   "found": [
+    [
+     "PHP_SQL_INJECTION",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "PHP_SQL_INJECTION"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "php-sql-02",
+   "class": "sql_injection",
+   "cwe": "CWE-89",
+   "expected": "neg",
+   "language": "php",
+   "file": "u.php",
+   "why": "prepared",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "php-cmd-01",
+   "class": "command_injection",
+   "cwe": "CWE-78",
+   "expected": "pos",
+   "language": "php",
+   "file": "p.php",
+   "why": "system with GET value",
+   "found": [
+    [
+     "PHP_COMMAND_INJECTION",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "PHP_COMMAND_INJECTION"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "php-cmd-02",
+   "class": "command_injection",
+   "cwe": "CWE-78",
+   "expected": "neg",
+   "language": "php",
+   "file": "p.php",
+   "why": "escapeshellarg",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "php-eval-01",
+   "class": "code_injection",
+   "cwe": "CWE-95",
+   "expected": "pos",
+   "language": "php",
+   "file": "e.php",
+   "why": "eval of POST",
+   "found": [
+    [
+     "PHP_EVAL",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "PHP_EVAL"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "php-inc-01",
+   "class": "path_traversal",
+   "cwe": "CWE-98",
+   "expected": "pos",
+   "language": "php",
+   "file": "i.php",
+   "why": "include with GET value",
+   "found": [
+    [
+     "PHP_FILE_INCLUSION",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "PHP_FILE_INCLUSION"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "php-inc-02",
+   "class": "path_traversal",
+   "cwe": "CWE-98",
+   "expected": "neg",
+   "language": "php",
+   "file": "i.php",
+   "why": "constant path",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "php-xss-01",
+   "class": "xss",
+   "cwe": "CWE-79",
+   "expected": "pos",
+   "language": "php",
+   "file": "x.php",
+   "why": "echo of GET",
+   "found": [
+    [
+     "PHP_XSS",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "PHP_XSS"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "php-xss-02",
+   "class": "xss",
+   "cwe": "CWE-79",
+   "expected": "neg",
+   "language": "php",
+   "file": "x.php",
+   "why": "escaped",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "php-des-01",
+   "class": "deserialization",
+   "cwe": "CWE-502",
+   "expected": "pos",
+   "language": "php",
+   "file": "d.php",
+   "why": "unserialize of cookie",
+   "found": [
+    [
+     "PHP_UNSERIALIZE",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "PHP_UNSERIALIZE"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "php-hash-01",
+   "class": "weak_hash",
+   "cwe": "CWE-327",
+   "expected": "pos",
+   "language": "php",
+   "file": "h.php",
+   "why": "md5 for a password",
+   "found": [
+    [
+     "PHP_WEAK_PASSWORD_HASH",
+     "warning"
+    ],
+    [
+     "INSECURE_PASSWORD_HASH",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "INSECURE_PASSWORD_HASH",
+    "PHP_WEAK_PASSWORD_HASH"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "php-hash-02",
+   "class": "weak_hash",
+   "cwe": "CWE-327",
+   "expected": "neg",
+   "language": "php",
+   "file": "h.php",
+   "why": "password_hash",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "php-rand-01",
+   "class": "weak_random",
+   "cwe": "CWE-338",
+   "expected": "pos",
+   "language": "php",
+   "file": "r.php",
+   "why": "rand for a token",
+   "found": [
+    [
+     "PHP_WEAK_RANDOM",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "PHP_WEAK_RANDOM"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "php-redir-01",
+   "class": "open_redirect",
+   "cwe": "CWE-601",
+   "expected": "pos",
+   "language": "php",
+   "file": "r2.php",
+   "why": "redirect to GET value",
+   "found": [
+    [
+     "PHP_OPEN_REDIRECT",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "PHP_OPEN_REDIRECT"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "php-dbg-01",
+   "class": "debug_enabled",
+   "cwe": "CWE-489",
+   "expected": "pos",
+   "language": "php",
+   "file": "d2.php",
+   "why": "errors displayed",
+   "found": [
+    [
+     "PHP_DISPLAY_ERRORS",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "PHP_DISPLAY_ERRORS"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "c-mem-01",
+   "class": "unsafe_memory",
+   "cwe": "CWE-120",
+   "expected": "pos",
+   "language": "c",
+   "file": "a.c",
+   "why": "strcpy into a fixed buffer",
+   "found": [
+    [
+     "CPP_UNSAFE_FUNCTION",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "CPP_UNSAFE_FUNCTION"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "c-mem-02",
+   "class": "unsafe_memory",
+   "cwe": "CWE-120",
+   "expected": "pos",
+   "language": "c",
+   "file": "b.c",
+   "why": "gets",
+   "found": [
+    [
+     "CPP_UNSAFE_FUNCTION",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "CPP_UNSAFE_FUNCTION"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "c-mem-03",
+   "class": "unsafe_memory",
+   "cwe": "CWE-134",
+   "expected": "pos",
+   "language": "c",
+   "file": "c.c",
+   "why": "format string from input",
+   "found": [
+    [
+     "C_FORMAT_STRING",
+     "error"
+    ]
+   ],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "c-mem-04",
+   "class": "unsafe_memory",
+   "cwe": "CWE-120",
+   "expected": "neg",
+   "language": "c",
+   "file": "d.c",
+   "why": "bounded copy",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "c-mem-05",
+   "class": "unsafe_memory",
+   "cwe": "CWE-416",
+   "expected": "pos",
+   "language": "c",
+   "file": "e.c",
+   "why": "use after free",
+   "found": [
+    [
+     "C_USE_AFTER_FREE",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "C_USE_AFTER_FREE"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "c-mem-06",
+   "class": "unsafe_memory",
+   "cwe": "CWE-415",
+   "expected": "pos",
+   "language": "c",
+   "file": "f.c",
+   "why": "double free",
+   "found": [
+    [
+     "C_DOUBLE_FREE",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "C_DOUBLE_FREE"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "c-mem-07",
+   "class": "unsafe_memory",
+   "cwe": "CWE-476",
+   "expected": "pos",
+   "language": "c",
+   "file": "g.c",
+   "why": "malloc result not checked",
+   "found": [
+    [
+     "C_UNCHECKED_ALLOC",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "C_UNCHECKED_ALLOC"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "c-mem-08",
+   "class": "unsafe_memory",
+   "cwe": "CWE-120",
+   "expected": "pos",
+   "language": "c",
+   "file": "h.c",
+   "why": "sprintf into fixed buffer",
+   "found": [
+    [
+     "CPP_UNSAFE_FUNCTION",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "CPP_UNSAFE_FUNCTION"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "c-cmd-01",
+   "class": "command_injection",
+   "cwe": "CWE-78",
+   "expected": "pos",
+   "language": "c",
+   "file": "i.c",
+   "why": "system with formatted input",
+   "found": [
+    [
+     "C_COMMAND_INJECTION",
+     "error"
+    ],
+    [
+     "CPP_UNSAFE_FUNCTION",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "C_COMMAND_INJECTION"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "c-rand-01",
+   "class": "weak_random",
+   "cwe": "CWE-338",
+   "expected": "pos",
+   "language": "c",
+   "file": "j.c",
+   "why": "rand for a token",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "rs-unsafe-01",
+   "class": "unsafe_memory",
+   "cwe": "CWE-119",
+   "expected": "pos",
+   "language": "rust",
+   "file": "a.rs",
+   "why": "get_unchecked",
+   "found": [
+    [
+     "RUST_UNCHECKED_ACCESS",
+     "warning"
+    ],
+    [
+     "RUST_UNSAFE_BLOCK",
+     "info"
+    ]
+   ],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "rs-unwrap-01",
+   "class": "bare_except",
+   "cwe": "CWE-248",
+   "expected": "pos",
+   "language": "rust",
+   "file": "b.rs",
+   "why": "unwrap on parse of input",
+   "found": [
+    [
+     "RUST_UNCHECKED_UNWRAP",
+     "warning"
+    ]
+   ],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "rs-cmd-01",
+   "class": "command_injection",
+   "cwe": "CWE-78",
+   "expected": "pos",
+   "language": "rust",
+   "file": "c.rs",
+   "why": "sh -c with format",
+   "found": [
+    [
+     "RUST_COMMAND_INJECTION",
+     "error"
+    ],
+    [
+     "RUST_UNCHECKED_UNWRAP",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "RUST_COMMAND_INJECTION"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "rs-cmd-02",
+   "class": "command_injection",
+   "cwe": "CWE-78",
+   "expected": "neg",
+   "language": "rust",
+   "file": "d.rs",
+   "why": "args separated",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "rs-tls-01",
+   "class": "tls_verification_off",
+   "cwe": "CWE-295",
+   "expected": "pos",
+   "language": "rust",
+   "file": "e.rs",
+   "why": "accept invalid certs",
+   "found": [
+    [
+     "RUST_INSECURE_TLS",
+     "error"
+    ],
+    [
+     "RUST_UNCHECKED_UNWRAP",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "RUST_INSECURE_TLS"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "rs-bug-01",
+   "class": "division_by_zero",
+   "cwe": "CWE-369",
+   "expected": "pos",
+   "language": "rust",
+   "file": "f.rs",
+   "why": "literal zero",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "docker-01",
+   "class": "container_root",
+   "cwe": "CWE-250",
+   "expected": "pos",
+   "language": "dockerfile",
+   "file": "Dockerfile",
+   "why": "no USER: runs as root",
+   "found": [
+    [
+     "DOCKER_RUN_AS_ROOT",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "DOCKER_RUN_AS_ROOT"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "docker-02",
+   "class": "container_root",
+   "cwe": "CWE-250",
+   "expected": "neg",
+   "language": "dockerfile",
+   "file": "Dockerfile",
+   "why": "non-root user",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "docker-03",
+   "class": "image_unpinned",
+   "cwe": "CWE-1104",
+   "expected": "pos",
+   "language": "dockerfile",
+   "file": "Dockerfile",
+   "why": "latest tag",
+   "found": [
+    [
+     "DOCKER_UNPINNED_LATEST",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "DOCKER_UNPINNED_LATEST"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "docker-04",
+   "class": "supply_chain_pipe",
+   "cwe": "CWE-494",
+   "expected": "pos",
+   "language": "dockerfile",
+   "file": "Dockerfile",
+   "why": "curl piped to sh",
+   "found": [
+    [
+     "DOCKER_PIPE_TO_SHELL",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "DOCKER_PIPE_TO_SHELL"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "docker-05",
+   "class": "hardcoded_secret",
+   "cwe": "CWE-798",
+   "expected": "pos",
+   "language": "dockerfile",
+   "file": "Dockerfile",
+   "why": "secret in ENV",
+   "found": [
+    [
+     "DOCKER_SECRET_IN_ENV",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "DOCKER_SECRET_IN_ENV"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "docker-06",
+   "class": "container_root",
+   "cwe": "CWE-250",
+   "expected": "pos",
+   "language": "dockerfile",
+   "file": "Dockerfile",
+   "why": "world-writable and root",
+   "found": [
+    [
+     "DOCKER_WORLD_WRITABLE",
+     "warning"
+    ],
+    [
+     "DOCKER_RUN_AS_ROOT",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "DOCKER_RUN_AS_ROOT"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "k8s-01",
+   "class": "container_privileged",
+   "cwe": "CWE-250",
+   "expected": "pos",
+   "language": "kubernetes",
+   "file": "pod.yaml",
+   "why": "privileged container",
+   "found": [
+    [
+     "K8S_PRIVILEGED",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "K8S_PRIVILEGED"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "k8s-02",
+   "class": "container_privileged",
+   "cwe": "CWE-250",
+   "expected": "pos",
+   "language": "kubernetes",
+   "file": "deploy.yaml",
+   "why": "hostNetwork",
+   "found": [
+    [
+     "K8S_HOST_NAMESPACE",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "K8S_HOST_NAMESPACE"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "k8s-03",
+   "class": "container_privileged",
+   "cwe": "CWE-250",
+   "expected": "neg",
+   "language": "kubernetes",
+   "file": "deploy.yaml",
+   "why": "hardened",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "tf-01",
+   "class": "iac_public_exposure",
+   "cwe": "CWE-284",
+   "expected": "pos",
+   "language": "terraform",
+   "file": "main.tf",
+   "why": "SSH open to the world",
+   "found": [
+    [
+     "TF_OPEN_TO_WORLD",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "TF_OPEN_TO_WORLD"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "tf-02",
+   "class": "iac_public_exposure",
+   "cwe": "CWE-284",
+   "expected": "pos",
+   "language": "terraform",
+   "file": "s3.tf",
+   "why": "public-read bucket",
+   "found": [
+    [
+     "TF_PUBLIC_BUCKET",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "TF_PUBLIC_BUCKET"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "tf-03",
+   "class": "hardcoded_secret",
+   "cwe": "CWE-798",
+   "expected": "pos",
+   "language": "terraform",
+   "file": "p.tf",
+   "why": "keys in provider block",
+   "found": [
+    [
+     "SECRET_AWS_KEY",
+     "error"
+    ],
+    [
+     "TF_HARDCODED_CREDENTIAL",
+     "error"
+    ],
+    [
+     "TF_HARDCODED_CREDENTIAL",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "SECRET_AWS_KEY",
+    "TF_HARDCODED_CREDENTIAL"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "tf-04",
+   "class": "iac_public_exposure",
+   "cwe": "CWE-284",
+   "expected": "neg",
+   "language": "terraform",
+   "file": "sg.tf",
+   "why": "SSH limited to a private range",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "gha-01",
+   "class": "ci_injection",
+   "cwe": "CWE-94",
+   "expected": "pos",
+   "language": "github-actions",
+   "file": "ci.yml",
+   "why": "PR title interpolated into a shell step",
+   "found": [
+    [
+     "WORKFLOW_SCRIPT_INJECTION",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "WORKFLOW_SCRIPT_INJECTION"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "gha-02",
+   "class": "ci_injection",
+   "cwe": "CWE-94",
+   "expected": "pos",
+   "language": "github-actions",
+   "file": "ci.yml",
+   "why": "third-party action pinned to a branch",
+   "found": [
+    [
+     "GHA_UNPINNED_ACTION",
+     "warning"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "GHA_UNPINNED_ACTION"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "gha-03",
+   "class": "ci_injection",
+   "cwe": "CWE-94",
+   "expected": "neg",
+   "language": "github-actions",
+   "file": "ci.yml",
+   "why": "pinned, read-only, no interpolation",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "sh-01",
+   "class": "destructive_shell",
+   "cwe": "CWE-78",
+   "expected": "pos",
+   "language": "shell",
+   "file": "clean.sh",
+   "why": "unquoted variable in rm -rf (DIR empty means /*)",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "sh-02",
+   "class": "supply_chain_pipe",
+   "cwe": "CWE-494",
+   "expected": "pos",
+   "language": "shell",
+   "file": "install.sh",
+   "why": "curl | bash",
+   "found": [
+    [
+     "SHELL_PIPE_TO_SHELL",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "SHELL_PIPE_TO_SHELL"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "sh-03",
+   "class": "destructive_shell",
+   "cwe": "CWE-78",
+   "expected": "neg",
+   "language": "shell",
+   "file": "clean.sh",
+   "why": "guarded",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "dep-01",
+   "class": "vulnerable_dependency",
+   "cwe": "CWE-1104",
+   "expected": "pos",
+   "language": "dependencies",
+   "file": "requirements.txt",
+   "why": "very old pinned versions with many published advisories",
+   "found": [
+    [
+     "DEPENDENCY_VULNERABLE",
+     "warning"
+    ],
+    [
+     "DEPENDENCY_VULNERABLE",
+     "warning"
+    ],
+    [
+     "DEPENDENCY_VULNERABLE",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "DEPENDENCY_VULNERABLE"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "dep-02",
+   "class": "vulnerable_dependency",
+   "cwe": "CWE-1104",
+   "expected": "neg",
+   "language": "dependencies",
+   "file": "requirements.txt",
+   "why": "no known-bad pin (offline database may not judge a range)",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  },
+  {
+   "id": "conf-01",
+   "class": "hardcoded_secret",
+   "cwe": "CWE-798",
+   "expected": "pos",
+   "language": "config-files",
+   "file": ".env",
+   "why": "credentials in a committed .env",
+   "found": [
+    [
+     "SECRET_DB_URI_CREDENTIALS",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "SECRET_DB_URI_CREDENTIALS"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "conf-02",
+   "class": "hardcoded_secret",
+   "cwe": "CWE-798",
+   "expected": "pos",
+   "language": "config-files",
+   "file": "id_rsa",
+   "why": "private key committed (truncated body)",
+   "found": [
+    [
+     "SECRET_PRIVATE_KEY",
+     "error"
+    ]
+   ],
+   "detected_class": true,
+   "class_rules": [
+    "SECRET_PRIVATE_KEY"
+   ],
+   "any_error_or_warning": true
+  },
+  {
+   "id": "conf-03",
+   "class": "hardcoded_secret",
+   "cwe": "CWE-798",
+   "expected": "neg",
+   "language": "config-files",
+   "file": "config.yml",
+   "why": "placeholder, no secret",
+   "found": [],
+   "detected_class": false,
+   "class_rules": [],
+   "any_error_or_warning": false
+  }
+ ]
+}

@@ -2,6 +2,25 @@
 
 All notable changes to CodeGhost are documented in this file.
 
+## [Unreleased] — Autonomous Security Platform Evolution (Milestones 0–10, 2026-12-16)
+
+### Added
+- **Unified Repository Intelligence (`codeghost_core/intelligence/`, M1)**: `build_repository_profile`, `codeghost intel` CLI subcommand, and `GET /api/scans/{scan_id}/intel` exposing language inventory with honest `support_tier` labels (`inventory_only` for C#/Ruby/Kotlin/Swift), 10-ecosystem dependency manifest parsing, framework/entry-point/auth/trust boundaries, and infra asset mapping.
+- **Unified AST, CFG, Interprocedural & Cross-Language Engine (`codeghost_core/engine/`, M2–M3)**:
+  - Python `ast` and Tree-sitter (JS/TS/TSX/Java/Go) CFGs with reachability analysis (`unreachable_lines`), loop/exception/early-return modeling, and predicate guards (`isdigit()`, `isinstance()`, allowlists, path prefix checks).
+  - Project-wide `FunctionSummary` fixed-point taint analysis (`analyze_project_interprocedural`) and frontend-to-backend HTTP API flow tracer (`trace_cross_language_flows`).
+- **Expanded Vulnerability Intelligence (`codeghost_core/analysis/vuln_intel.py`, M4)**: context-sensitive rules for NoSQLi, LDAP, XPath, SSTI/SpEL, CSRF disablement, CORS Origin reflection, HTTP request smuggling, Open Redirect, unverified JWT decode (JS/Java/Go), insecure password hashing, insecure cookies, weak crypto/TLS, XXE, ReDoS, TOCTOU, log injection, and heuristic IDOR.
+- **Evidence-Grounded Investigator, Safe Repair Pipeline & Independent Verifier (M5–M7)**: `SecurityInvestigator` (`codeghost_core/investigation/`), `VerificationEngine` (`codeghost_core/verification/`), and `AutonomousRepairPipeline` (`codeghost_core/healing/repair_pipeline.py`) with strict component separation, abstention on weak evidence, isolated sandbox testing, and AI suggestion-only enforcement.
+- **Continuous Security Intelligence & Platform UI (M8–M9)**: regression (`reopened`) / hotspot tracking in `codeghost_core/monitor.py`, default-branch protection in `pr_publish.py`, FastAPI endpoints (`/security-intelligence`, `/investigate`, `/repair-preview`), and React `SecurityIntelPanel`.
+
+### Fixed
+- **Provenance Performance (`codeghost_core/analysis/provenance.py`, M10)**: replaced quadratic $O(N^2)$ top-level brace scanning and unbounded quantifier backtracking in `_FUNC_HEADER_RE` / `_ASSIGN_LINE_RE` with a single-pass $O(N)$ scanner, eliminating >300s stalls on large JS CodeQL test files (full CodeQL run now completes in ~27s).
+
+### Benchmark Summary (Milestone 10)
+- **Semgrep (`bcee624`, M10 `external-semgrep-m10.json`)**: **45.7%** overall mapped recall (`645 TP / 767 FN`), **90.2%** specificity (`83 FP / 762 TN`), **88.6%** precision; untouched held-out **28.7%** recall / **94.4%** specificity (`12 FP / 203 TN`).
+- **CodeQL (`19129901de`, untuned M10 `external-codeql-m10.json`)**: **24.4%** mapped recall (`844 TP / 2621 FN`), **45.7%** file-level upper bound, **80.4%** specificity (`114 FP / 468 TN`), Python specificity improved from `30.5%` -> **`39.0%`**.
+- **Self-authored FN suite (`fn-results-m10.json`)**: **88.4%** strict recall (`122/138`), **91.3%** any warning+ (`126/138`), **98.3%** specificity (`57/58`).
+
 ## [Unreleased] — Detection Intelligence Sprint (2026-12-15)
 
 ### Added
