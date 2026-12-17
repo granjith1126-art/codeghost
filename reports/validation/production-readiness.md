@@ -1,13 +1,12 @@
 # Production-readiness assessment
 
-Date: 2026-12-15. Based only on experiments executed for this milestone and earlier ones recorded in `reports/validation/`.
-Updated after the post-benchmark sprint (2026-12-15). Test suite: 474 passed, 2 network tests deselected, on Linux and (471 passed, 3 skipped) on Windows in CI. CI on the latest commit is green on Linux and Windows.
+Date: 2026-12-16 (Milestones 0–10 update). Based only on experiments executed and recorded in `reports/validation/`.
 
 ## Verdict
 
 | Use | Ready? | Why |
 |---|---|---|
-| **Scanner** (find problems, report, SARIF, PR review comments, monitoring) as an advisory tool | **Yes, with caveats** | **Semgrep labelled tests (v4): 45.0% recall on the labelled line (28.3% on the untouched held-out split, 48.6% dev), 68.3% file-level, 91.2% specificity (94.4% held-out), 21.4% incl. unmapped.** **CodeQL one-shot (untuned): 24.0% mapped recall (87.9% precision, 80.2% specificity; 11.0% incl. 4,121 unmapped CWEs).** Self-authored recall (88.4% / 94.9% held-out) is not an independent rate; heuristic rules have noise |
+| **Scanner** (find problems, report, SARIF, PR review comments, monitoring) as an advisory tool | **Yes, with caveats** | **Semgrep (`external-semgrep-m10.json`): 45.7% mapped recall (28.7% untouched held-out, 49.4% dev), 68.5% file-level upper bound, 90.2% specificity (94.4% held-out).** **CodeQL (`external-codeql-m10.json`, untuned): 24.4% mapped recall (88.1% precision, 80.4% specificity; Python specificity 39.0% up from 30.5%).** Self-authored FN recall is 88.4% strict (98.3% specificity) |
 | **Rule-based fixes** with human review of the diff | **Yes, with caveats** | Small set of deterministic fixes; the review found and fixed two defects (import placed above a shebang, debug flag) |
 | **Local-model fixes** | **No (suggestions only)** | Of 13 model patches that passed automatic verification, 1 was correct by hand review (1.5B: 0 of 7, 3B: 1 of 6); 11 of the 13 targeted code that was not a bug. Stricter checks added in the sprint refuse all 12 wrong patches; on the same snapshot each model now has 2 verified patches, both reviewed correct (n = 2, one reviewer). No model was promoted (`repair-quality.md`) |
 | **`fix --pr` and Action `pr` mode against GitHub** | **Yes, except the fork path** | Real PR created on a disposable repo, rerun returns the same PR, a foreign branch is never overwritten; the Action created a new PR with the setting on, failed clearly with it off, and its artifact contents were inspected. The real Action run exposed and fixed a bug (the workflow token reports no permissions). Not run: the fork path on GitHub (`github-action.md`) |

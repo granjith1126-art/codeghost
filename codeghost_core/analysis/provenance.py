@@ -404,9 +404,9 @@ class BracedScope:
 _FUNC_HEADER_RE = re.compile(
     r"(?:"
     r"\bfunc\s*(?:\([^)]*\)\s*)?[A-Za-z_]\w*\s*\([^)]*\)(?:\s*(?:\([^)]*\)|[A-Za-z0-9_.*\[\]]+))?"
-    r"|\b(?:async\s+)?function\s*\*?\s*(?:[A-Za-z_$][\w$]*)?\s*\([^)]*\)(?:\s*:\s*[\w.<>\[\]|&\s]+)?"
-    r"|(?:[A-Za-z_][\w$.<>\[\]]*\s+)+[A-Za-z_$][\w$]*\s*\([^)]*\)\s*(?:throws\s+[\w.,\s]+)?"
-    r"|\([^)]*\)\s*(?::\s*[\w.<>\[\]|&\s]+)?=>"
+    r"|\b(?:async\s+)?function\s*\*?\s*(?:[A-Za-z_$][\w$]*)?\s*\([^)]*\)(?:\s*:\s*[\w.<>\[\]|&\s]{1,80})?"
+    r"|(?:[A-Za-z_][\w$.<>\[\]]*\s+){1,6}[A-Za-z_$][\w$]*\s*\([^)]*\)(?:\s+throws\s+[\w.,\s]{1,80})?"
+    r"|\([^)]*\)\s*(?::\s*[\w.<>\[\]|&\s]{1,80})?=>"
     r"|[A-Za-z_$][\w$]*\s*=>"
     r")\s*$",
     re.S,
@@ -414,11 +414,11 @@ _FUNC_HEADER_RE = re.compile(
 
 _PARAM_DECL_SPLIT = re.compile(r"@\w+(?:\([^)]*\))?\s*")
 _ASSIGN_LINE_RE = re.compile(
-    r"^(?:(?:(?:const|let|var|final)\s+)*(?:[A-Za-z_][\w.<>\[\]]*\s+)?)?"
-    r"([A-Za-z_$][\w$]*)\s*(\+=|:=|=)(?!=)\s*(.+?)\s*;?\s*$",
+    r"^(?:(?:const|let|var|final)\s+)?(?:[A-Za-z_][\w.<>\[\]]*\s+)?"
+    r"([A-Za-z_$][\w$]*)\s*(\+=|:=|=)(?!=)\s*(.+)$",
     re.S,
 )
-_APPEND_RE = re.compile(r"^([A-Za-z_$][\w$]*)\.append\s*\((.+)\)\s*;?\s*$", re.S)
+_APPEND_RE = re.compile(r"^([A-Za-z_$][\w$]*)\.append\s*\((.+)\)\s*;?$", re.S)
 
 
 def _parse_params(sig: str, language: str) -> FrozenSet[str]:
@@ -486,7 +486,7 @@ def _split_top_statements(code: str, masked: str, start_idx: int, end_idx: int) 
                 out.append((off, c_txt, m_txt))
             stmt_start = idx + 1
         elif p == 0 and b == 0 and c == 0 and ch == "\n":
-            seg = masked[stmt_start:idx].rstrip()
+            seg = masked[max(stmt_start, idx - 64) : idx].rstrip()
             if seg and not seg.endswith(("+", ",", ".", "(", "[", "=", "?", ":", "&&", "||")):
                 # Peek next non-space char to keep chained `.foo()` intact
                 k = idx + 1
@@ -544,29 +544,38 @@ def extract_braced_scopes(
         items: List[Assignment] = []
         for off, c_stmt, m_stmt in _split_top_statements(code, masked, start_idx, end_idx):
             ln = prep.line_of(off)
-            am = _ASSIGN_LINE_RE.match(c_stmt)
+            c_clean = c_stmt.strip().rstrip(";").strip()
+            if len(c_clean) > 4000:
+                continue
+            am = _ASSIGN_LINE_RE.match(c_clean)
             if am:
                 var, op, rhs = am.group(1), am.group(2), am.group(3).strip()
-                mm = _ASSIGN_LINE_RE.match(m_stmt)
+                m_clean = m_stmt.strip().rstrip(";").strip()
+                mm = _ASSIGN_LINE_RE.match(m_clean) if len(m_clean) <= 4000 else None
                 rhs_m = mm.group(3).strip() if mm else prepare_text(rhs, language).masked
                 items.append(Assignment(ln, var, "+=" if op == "+=" else "=", rhs, rhs_m))
                 continue
-            ap = _APPEND_RE.match(c_stmt)
+            ap = _APPEND_RE.match(c_clean)
             if ap:
                 var, rhs = ap.group(1), ap.group(2).strip()
                 items.append(Assignment(ln, var, "append", rhs, prepare_text(rhs, language).masked))
         return tuple(items)
 
-    # Top-level assignments (constants, globals)
+    # Top-level assignments (constants, globals) in single linear O(N) pass
     top_buf_start = 0
-    for idx, ch in enumerate(masked):
-        if ch == "{":
+    idx = 0
+    while idx < n:
+        if masked[idx] == "{":
             if idx > top_buf_start:
                 file_assigns.extend(collect_assigns(top_buf_start, idx))
             close_b = _match_delimiter(masked, idx, "{", "}")
-            top_buf_start = (close_b + 1) if close_b >= 0 else n
-    # Simpler single-pass top-level assignment capture for module constants
-    if not func_starts:
+            if close_b <= idx:
+                break
+            top_buf_start = close_b + 1
+            idx = top_buf_start
+            continue
+        idx += 1
+    if not func_starts and top_buf_start == 0:
         file_assigns = list(collect_assigns(0, n))
 
     if file_assigns:
