@@ -174,14 +174,16 @@ def check_js(text: str, lines: List[str], emit: Emit) -> None:
                     send("JS_DANGEROUS_EVAL", "error", "security", f"jQuery.globalEval() runs dynamic script ({prov.evidence}) (CWE-79/95).", c.line)
 
         if has_jwt:
-            is_jwt_recv = bool(re.search(r"(?:^|\.)(?:jwt|jsonwebtoken)$|^jose$|^njwt$", recv_low)) or (not c.receiver and c.method in ("sign", "verify", "encode", "decode") and "jsonwebtoken" in text)
+            is_jwt_recv = bool(re.search(r"(?:^|\.)(?:jwt|jsonwebtoken)$|^jose$|^njwt$", recv_low)) or (not c.receiver and c.method in ("sign", "verify", "encode", "decode") and ("jsonwebtoken" in text or "jose" in text))
             if (is_jwt_recv or "signjwt" in recv_low) and c.method in ("sign", "verify", "encode") and len(c.args) >= 1:
                 sec_arg = c.args[0] if (c.method == "sign" and len(c.args) == 1) else (c.args[1] if len(c.args) >= 2 else "")
-                m_enc = re.search(r"TextEncoder\s*\([^)]*\)\s*\.\s*encode\s*\(\s*([^)]+)\s*\)", sec_arg)
+                m_enc = re.search(r"(?:TextEncoder\s*\([^)]*\)\s*\.\s*encode|Buffer\.from|createSecretKey\s*\(\s*Buffer\.from)\s*\(\s*(['\"`][^'\"`]+['\"`]|[A-Za-z_$][\w$]*)", sec_arg)
                 if m_enc:
                     sec_arg = m_enc.group(1)
                 if sec_arg:
                     lit, desc = _resolve_literal(sec_arg, sc, c.line)
+                    if not lit:
+                        lit, desc = _resolve_literal(sec_arg, scopes[0] if scopes else sc, c.line)
                     if lit and len(lit) >= 3 and "BEGIN PUBLIC KEY" not in lit and not _secrets.PLACEHOLDER.search(lit):
                         send(
                             "SECRET_JWT", "error", "security",
@@ -335,6 +337,14 @@ def check_go(text: str, lines: List[str], emit: Emit) -> None:
                     c.line,
                 )
 
+        if '"text/template"' in text and '"html/template"' not in text and c.method in ("Execute", "ExecuteTemplate") and len(c.args) >= 2:
+            if re.search(r"\bhttp\.ResponseWriter\b", text) and re.search(r"\b(?:w|rw|writer|resp)\b", c.args[0]):
+                send(
+                    "GO_UNESCAPED_HTML", "warning", "security",
+                    "text/template renders HTTP response without HTML auto-escaping; use html/template (CWE-79).",
+                    c.line,
+                )
+
         if "jwt" in text.lower():
             if c.method == "SignedString" and c.args:
                 m_b = re.match(r"^\[\]byte\s*\(\s*(.+?)\s*\)$", c.args[0])
@@ -387,11 +397,14 @@ def check_django(rel_path: str, text: str, lines: List[str], emit: Emit) -> None
             emit("DJANGO_MARK_SAFE", "warning", "security", "mark_safe() on a variable skips HTML escaping, which allows XSS (CWE-79).", idx)
 
 
-def check_python_sql(text: str, lines: List[str], emit: Emit) -> None:
-    try:
-        tree = ast.parse(text)
-    except (SyntaxError, ValueError):
-        tree = None
+def check_python_sql(text: str, lines: List[str], emit: Emit, *, ast_tree: Optional[ast.AST] = None) -> None:
+    if ast_tree is not None:
+        tree = ast_tree
+    else:
+        try:
+            tree = ast.parse(text)
+        except (SyntaxError, ValueError):
+            tree = None
     if tree is not None:
         for line_no, evidence in _prov.py_find_sql_issues(tree):
             emit("PY_SQL_FORMAT", "warning", "security", f"SQL is built dynamically ({evidence}); use query parameters (CWE-89).", line_no)

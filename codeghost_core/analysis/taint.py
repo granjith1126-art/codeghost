@@ -337,7 +337,15 @@ class _Analyzer:
         if name.startswith("subprocess.") and name.split(".")[-1] in SUBPROCESS_FUNCS:
             if any(k.arg == "shell" and isinstance(k.value, ast.Constant) and k.value.value is True for k in call.keywords):
                 return "TAINT_COMMAND_INJECTION", "a shell command", arg0
+            if isinstance(arg0, (ast.List, ast.Tuple)) and len(arg0.elts) >= 3:
+                b0 = arg0.elts[0].value if isinstance(arg0.elts[0], ast.Constant) and isinstance(arg0.elts[0].value, str) else ""
+                f1 = arg0.elts[1].value if isinstance(arg0.elts[1], ast.Constant) and isinstance(arg0.elts[1].value, str) else ""
+                if b0.replace("\\", "/").rsplit("/", 1)[-1].lower() in ("sh", "bash", "zsh", "dash", "cmd", "cmd.exe", "powershell", "pwsh") and f1 in ("-c", "/c", "-Command"):
+                    return "TAINT_COMMAND_INJECTION", "a shell command", ast.Tuple(elts=list(arg0.elts[2:]), ctx=ast.Load())
             return None
+        if name.startswith(("os.spawn", "os.exec", "os.posix_spawn")) or name in ("pty.spawn", "asyncio.create_subprocess_shell"):
+            tgt = ast.Tuple(elts=list(call.args[1:] if name.startswith("os.spawn") and len(call.args) >= 2 else call.args), ctx=ast.Load())
+            return "TAINT_COMMAND_INJECTION", "a process command", tgt
         if name == "yaml.load" and any(k.arg == "Loader" and any(s in (qualname(k.value) or "") for s in ("Safe", "BaseLoader")) for k in call.keywords):
             return None
         if name in SINKS:

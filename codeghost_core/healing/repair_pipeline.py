@@ -322,7 +322,11 @@ def _ast_python_repair_candidates(text: str, line_no: int, rule_id: str) -> List
                 ok_split = True
                 for val in arg0.values:
                     if isinstance(val, ast.Constant) and isinstance(val.value, str):
-                        items.extend(repr(tok) for tok in val.value.split() if tok)
+                        try:
+                            toks = shlex.split(val.value)
+                        except ValueError:
+                            toks = val.value.split()
+                        items.extend(repr(tok) for tok in toks if tok)
                     elif isinstance(val, ast.FormattedValue):
                         # Strip redundant shlex.quote(x) -> x when switching away from shell=True
                         inner = val.value
@@ -349,6 +353,113 @@ def _ast_python_repair_candidates(text: str, line_no: int, rule_id: str) -> List
                 if need_shlex:
                     patched = _ensure_python_import(patched, "shlex")
                 out.append(("deterministic:subprocess_no_shell", patched))
+                break
+
+    elif rule_id in ("PY_SQL_FORMAT", "TAINT_SQL_INJECTION"):
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call) or node.lineno != line_no or not node.args:
+                continue
+            q = ast.unparse(node.func)
+            if not q.endswith((".execute", ".executemany")) and q != "execute":
+                continue
+            sql_arg = node.args[0]
+            stmt_parts: List[str] = []
+            params: List[str] = []
+
+            def _collect_sql(n: ast.AST) -> bool:
+                if isinstance(n, ast.Constant) and isinstance(n.value, str):
+                    stmt_parts.append(n.value)
+                    return True
+                if isinstance(n, ast.JoinedStr):
+                    for part in n.values:
+                        if isinstance(part, ast.Constant) and isinstance(part.value, str):
+                            stmt_parts.append(part.value)
+                        elif isinstance(part, ast.FormattedValue):
+                            stmt_parts.append("?")
+                            params.append(ast.unparse(part.value))
+                        else:
+                            return False
+                    return True
+                if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Add):
+                    return _collect_sql(n.left) and _collect_sql(n.right)
+                stmt_parts.append("?")
+                params.append(ast.unparse(n))
+                return True
+
+            if _collect_sql(sql_arg) and params:
+                raw_sql = "".join(stmt_parts)
+                # Strip accidental SQL quotes surrounding placeholder `'?'` -> `?`
+                clean_sql = re.sub(r"'\s*\?\s*'|\"\s*\?\s*\"", "?", raw_sql)
+                s_off = _line_col_to_offset(text, node.lineno, node.col_offset)
+                e_off = _line_col_to_offset(text, node.end_lineno, node.end_col_offset)
+                param_tuple = f"({', '.join(params)},)" if len(params) == 1 else f"({', '.join(params)})"
+                out.append(("deterministic:ast_sql_parameterize", text[:s_off] + f"{q}({clean_sql!r}, {param_tuple})" + text[e_off:]))
+                break
+
+    elif rule_id in ("TAINT_XSS", "DJANGO_MARK_SAFE"):
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and node.lineno == line_no and ast.unparse(node.func).rsplit(".", 1)[-1] == "mark_safe" and node.args:
+                arg0 = node.args[0]
+                s_off = _line_col_to_offset(text, node.lineno, node.col_offset)
+                e_off = _line_col_to_offset(text, node.end_lineno, node.end_col_offset)
+                patched = text[:s_off] + f"html.escape(str({ast.unparse(arg0)}))" + text[e_off:]
+                out.append(("deterministic:ast_html_escape_mark_safe", _ensure_python_import(patched, "html")))
+                break
+            if isinstance(node, ast.JoinedStr) and node.lineno == line_no:
+                new_parts: List[str] = []
+                changed_xss = False
+                for part in node.values:
+                    if isinstance(part, ast.Constant) and isinstance(part.value, str):
+                        new_parts.append(part.value)
+                    elif isinstance(part, ast.FormattedValue):
+                        new_parts.append(f"{{html.escape(str({ast.unparse(part.value)}))}}")
+                        changed_xss = True
+                if changed_xss:
+                    s_off = _line_col_to_offset(text, node.lineno, node.col_offset)
+                    e_off = _line_col_to_offset(text, node.end_lineno, node.end_col_offset)
+                    patched = text[:s_off] + 'f"' + "".join(new_parts).replace('"', '\\"') + '"' + text[e_off:]
+                    out.append(("deterministic:ast_html_escape_fstring", _ensure_python_import(patched, "html")))
+                    break
+
+    elif rule_id in ("PY_WEAK_HASH", "WEAK_HASH"):
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and node.lineno == line_no:
+                q = ast.unparse(node.func)
+                if q in ("hashlib.md5", "hashlib.sha1"):
+                    s_off = _line_col_to_offset(text, node.func.lineno, node.func.col_offset)
+                    e_off = _line_col_to_offset(text, node.func.end_lineno, node.func.end_col_offset)
+                    out.append(("deterministic:ast_sha256", text[:s_off] + "hashlib.sha256" + text[e_off:]))
+                    break
+
+    elif rule_id == "PY_WEAK_RANDOM":
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and node.lineno == line_no:
+                q = ast.unparse(node.func)
+                if q in ("random.choice", "random.getrandbits", "random.randbelow"):
+                    rep = "secrets.randbits" if q == "random.getrandbits" else f"secrets.{q.split('.')[-1]}"
+                    s_off = _line_col_to_offset(text, node.func.lineno, node.func.col_offset)
+                    e_off = _line_col_to_offset(text, node.func.end_lineno, node.func.end_col_offset)
+                    out.append(("deterministic:ast_secrets", _ensure_python_import(text[:s_off] + rep + text[e_off:], "secrets")))
+                    break
+
+    elif rule_id == "CONFIG_DEBUG_MODE":
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and node.lineno == line_no:
+                for kw in node.keywords:
+                    if kw.arg == "debug" and isinstance(kw.value, ast.Constant) and kw.value.value is True:
+                        s_off = _line_col_to_offset(text, kw.value.lineno, kw.value.col_offset)
+                        e_off = _line_col_to_offset(text, kw.value.end_lineno, kw.value.end_col_offset)
+                        out.append(("deterministic:ast_debug_false", text[:s_off] + "False" + text[e_off:]))
+                        break
+
+    elif rule_id == "TAINT_PATH_TRAVERSAL":
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and node.lineno == line_no and ast.unparse(node.func) == "os.path.join" and len(node.args) >= 2:
+                last = node.args[-1]
+                s_off = _line_col_to_offset(text, last.lineno, last.col_offset)
+                e_off = _line_col_to_offset(text, last.end_lineno, last.end_col_offset)
+                patched = text[:s_off] + f"os.path.basename({ast.unparse(last)})" + text[e_off:]
+                out.append(("deterministic:ast_path_basename", _ensure_python_import(patched, "os")))
                 break
 
     return out

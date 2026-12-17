@@ -330,6 +330,7 @@ def _propagate_with_summaries(
     summaries: Dict[str, FunctionSummary],
     *,
     param_mode: bool = False,
+    resolve_cache: Optional[Dict[Tuple[str, str, str], Optional[str]]] = None,
 ) -> Tuple[Dict[int, Dict[str, _VarState]], Dict[int, Dict[str, _VarState]], List[Tuple[int, str, CallSite, Dict[str, _VarState]]]]:
     """Evaluate CFG blocks for ``fn_ir``. Returns (in_states, out_states, reachable_calls_with_env)."""
     entry_env: Dict[str, _VarState] = {}
@@ -357,6 +358,7 @@ def _propagate_with_summaries(
 
     assigns_by_blk: Dict[int, List] = {}
     calls_by_blk: Dict[int, List[CallSite]] = {}
+    calls_by_line: Dict[int, List[CallSite]] = {}
     for asg in fn_ir.assignments:
         if asg.line in fn_ir.unreachable_lines:
             continue
@@ -366,19 +368,26 @@ def _propagate_with_summaries(
     for call in fn_ir.calls:
         if call.line in fn_ir.unreachable_lines:
             continue
+        calls_by_line.setdefault(call.line, []).append(call)
         blk = fn_ir.block_for_line(call.line)
         if blk and blk.reachable:
             calls_by_blk.setdefault(blk.id, []).append(call)
 
+    def _resolve_cached(call: CallSite) -> Optional[str]:
+        if resolve_cache is None:
+            return resolve_callee_fid(fn_ir, call, idx)
+        ckey = (fn_ir.file_path, call.full_name, call.callee)
+        if ckey not in resolve_cache:
+            resolve_cache[ckey] = resolve_callee_fid(fn_ir, call, idx)
+        return resolve_cache[ckey]
+
     def _eval_rhs_with_calls(expr: str, env: Dict[str, _VarState], line: int) -> _VarState:
         st = _eval_expr_taint(expr, env, line)
         # Inspect direct or nested calls on `line` invoking a known summarized callee returning taint or transformed param!
-        for call in fn_ir.calls:
-            if call.line != line:
-                continue
+        for call in calls_by_line.get(line, ()):
             if call.full_name not in expr and call.callee not in expr:
                 continue
-            tgt_fid = resolve_callee_fid(fn_ir, call, idx)
+            tgt_fid = _resolve_cached(call)
             if not tgt_fid or tgt_fid not in summaries:
                 continue
             csum = summaries[tgt_fid]
@@ -457,20 +466,40 @@ def _propagate_with_summaries(
     return in_states, out_states, call_envs
 
 
-def compute_function_summaries(idx: ProjectIRIndex, *, max_rounds: int = 4) -> Dict[str, FunctionSummary]:
-    """Compute bottom-up fixed-point summaries for all functions in ``idx``."""
+def compute_function_summaries(
+    idx: ProjectIRIndex,
+    *,
+    max_rounds: int = 4,
+    resolve_cache: Optional[Dict[Tuple[str, str, str], Optional[str]]] = None,
+) -> Dict[str, FunctionSummary]:
+    """Compute bottom-up fixed-point summaries using dirty-callee worklist propagation."""
     summaries: Dict[str, FunctionSummary] = {
         fid: FunctionSummary(fid=fid, function_name=fn.qualified_name, file_path=fn.file_path)
         for fid, fn in idx.functions.items()
     }
+    if resolve_cache is None:
+        resolve_cache = {}
+    callers_of: Dict[str, Set[str]] = {}
+    for fid, fn in idx.functions.items():
+        for c in fn.calls:
+            ckey = (fn.file_path, c.full_name, c.callee)
+            if ckey not in resolve_cache:
+                resolve_cache[ckey] = resolve_callee_fid(fn, c, idx)
+            tgt = resolve_cache[ckey]
+            if tgt and tgt != fid and tgt in idx.functions:
+                callers_of.setdefault(tgt, set()).add(fid)
 
     param_idx_of_tag = re.compile(r"^__param_(\d+):")
+    active_fids: Sequence[str] = list(idx.functions.keys())
 
     for _round in range(max_rounds):
-        changed = False
-        for fid, fn in idx.functions.items():
+        changed_fids: Set[str] = set()
+        for fid in active_fids:
+            fn = idx.functions[fid]
             fsum = summaries[fid]
-            _, out_states, call_envs = _propagate_with_summaries(fn, idx, summaries, param_mode=True)
+            _, out_states, call_envs = _propagate_with_summaries(
+                fn, idx, summaries, param_mode=True, resolve_cache=resolve_cache,
+            )
 
             # 1. Parameter -> direct or transitive sink
             for _, _, call, env in call_envs:
@@ -506,7 +535,7 @@ def compute_function_summaries(idx: ProjectIRIndex, *, max_rounds: int = 4) -> D
                                 bucket = fsum.param_to_sinks.setdefault(pidx, [])
                                 if ss not in bucket:
                                     bucket.append(ss)
-                                    changed = True
+                                    changed_fids.add(fid)
                                 break
 
                 # Transitive sink via callee summary
@@ -536,7 +565,7 @@ def compute_function_summaries(idx: ProjectIRIndex, *, max_rounds: int = 4) -> D
                                         bucket = fsum.param_to_sinks.setdefault(outer_pidx, [])
                                         if merged_ss not in bucket:
                                             bucket.append(merged_ss)
-                                            changed = True
+                                            changed_fids.add(fid)
 
             # 2. Parameter -> return / returns_taint / return sanitizers
             exit_envs = [out_states[b.id] for b in fn.blocks if b.reachable and b.id in out_states]
@@ -576,7 +605,7 @@ def compute_function_summaries(idx: ProjectIRIndex, *, max_rounds: int = 4) -> D
                     san, _ = _sanitized_cwes_for_expr(r_expr)
                     if san and not fsum.return_sanitized_cwes >= san:
                         fsum.return_sanitized_cwes.update(san)
-                        changed = True
+                        changed_fids.add(fid)
                     continue
 
                 m_p = param_idx_of_tag.match(rst.source_expr)
@@ -585,7 +614,7 @@ def compute_function_summaries(idx: ProjectIRIndex, *, max_rounds: int = 4) -> D
                     prev_s = fsum.param_to_return.get(pidx)
                     if prev_s is None or prev_s != rst.sanitized_cwes:
                         fsum.param_to_return[pidx] = set(rst.sanitized_cwes)
-                        changed = True
+                        changed_fids.add(fid)
                 elif REQUEST_INPUT_RE.search(rst.source_expr) or "entry(" in " ".join(rst.path):
                     if not fsum.returns_taint:
                         fsum.returns_taint = True
@@ -593,22 +622,27 @@ def compute_function_summaries(idx: ProjectIRIndex, *, max_rounds: int = 4) -> D
                         fsum.return_source_expr = rst.source_expr
                         fsum.return_sanitized_cwes = set(rst.sanitized_cwes)
                         fsum.return_path = list(rst.path)
-                        changed = True
-        if not changed:
+                        changed_fids.add(fid)
+        if not changed_fids:
             break
+        next_active = {caller for cfid in changed_fids for caller in callers_of.get(cfid, ())}
+        if not next_active:
+            break
+        active_fids = sorted(next_active)
 
     return summaries
 
 
 def _analyze_index(idx: ProjectIRIndex) -> Tuple[Dict[str, FunctionSummary], List[DataFlowFinding]]:
     """Run summary computation + cross-function finding extraction on ``idx``."""
-    summaries = compute_function_summaries(idx)
+    resolve_cache: Dict[Tuple[str, str, str], Optional[str]] = {}
+    summaries = compute_function_summaries(idx, resolve_cache=resolve_cache)
     findings: List[DataFlowFinding] = []
     seen: Set[Tuple[str, str, int, str]] = set()
 
     # Check both function call-sites and top-level Express/Go route middleware chains
     for fid, fn in idx.functions.items():
-        _, _, call_envs = _propagate_with_summaries(fn, idx, summaries, param_mode=False)
+        _, _, call_envs = _propagate_with_summaries(fn, idx, summaries, param_mode=False, resolve_cache=resolve_cache)
         for blk_id, file_path, call, env in call_envs:
             # 1. Direct sink at call-site (with summary-enriched RHS taint)
             sink_info = _classify_sink(call, fn.language)

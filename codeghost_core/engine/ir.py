@@ -101,14 +101,22 @@ class FunctionIR:
     assignments: List[AssignmentIR] = field(default_factory=list)
     returns: List[Tuple[int, str]] = field(default_factory=list)
     source_text: str = ""
+    _line_block_cache: Optional[Dict[int, CFGBlock]] = field(default=None, repr=False, compare=False)
 
     def reachable_blocks(self) -> List[CFGBlock]:
         return [b for b in self.blocks if b.reachable]
 
     def block_for_line(self, line: int) -> Optional[CFGBlock]:
-        for b in self.blocks:
-            if line in b.stmt_lines:
-                return b
+        cache = self._line_block_cache
+        if cache is None:
+            cache = {}
+            for b in self.blocks:
+                for sln in b.stmt_lines:
+                    cache.setdefault(sln, b)
+            self._line_block_cache = cache
+        hit = cache.get(line)
+        if hit is not None:
+            return hit
         for b in self.blocks:
             if b.start_line <= line <= b.end_line and b.id != 0:
                 return b
