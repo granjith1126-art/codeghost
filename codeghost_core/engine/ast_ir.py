@@ -8,6 +8,7 @@ JavaScript, TypeScript, TSX, Java, and Go use the repository's Tree-sitter parse
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
@@ -109,7 +110,12 @@ def _py_collect_calls_and_assigns(
                 for tgt in node.targets:
                     tname = _py_unparse(tgt)
                     assigns.append(AssignmentIR(target=tname, value_expr=val, line=ln, block_id=_blk_id(ln), kind="assign"))
-                    if isinstance(tgt, ast.Name):
+                    if isinstance(tgt, (ast.Tuple, ast.List)):
+                        for elt in tgt.elts:
+                            if isinstance(elt, ast.Name) and elt.id != "_":
+                                assigns.append(AssignmentIR(target=elt.id, value_expr=val, line=ln, block_id=_blk_id(ln), kind="assign"))
+                                symbols.append(SymbolDef(name=elt.id, kind="local", scope_id=scope_id, line=ln, value_expr=val, is_constant=is_const))
+                    elif isinstance(tgt, ast.Name):
                         symbols.append(SymbolDef(name=tgt.id, kind="local", scope_id=scope_id, line=ln, value_expr=val, is_constant=is_const))
             elif isinstance(node, ast.AnnAssign) and node.value is not None:
                 tname = _py_unparse(node.target)
@@ -320,8 +326,14 @@ def _ts_collect_calls_and_assigns(
         ln = node.start_point[0] + 1
         ntype = node.type
 
-        if ntype in ("call_expression", "method_invocation"):
-            if ntype == "method_invocation":
+        if ntype in ("call_expression", "method_invocation", "object_creation_expression"):
+            if ntype == "object_creation_expression":
+                type_n = node.child_by_field_name("type")
+                args_n = node.child_by_field_name("arguments")
+                full = _ts_text(type_n, src_bytes).strip().split("<", 1)[0]
+                recv = ""
+                callee = full.rsplit(".", 1)[-1]
+            elif ntype == "method_invocation":
                 obj_n = node.child_by_field_name("object")
                 name_n = node.child_by_field_name("name")
                 args_n = node.child_by_field_name("arguments")
@@ -362,8 +374,11 @@ def _ts_collect_calls_and_assigns(
             if lhs is not None and rhs is not None:
                 tname = _ts_text(lhs, src_bytes).strip()
                 val = " ".join(_ts_text(rhs, src_bytes).split())
-                assigns.append(AssignmentIR(target=tname, value_expr=val, line=ln, block_id=_blk_id(ln), kind="assign"))
-                symbols.append(SymbolDef(name=tname, kind="local", scope_id=scope_id, line=ln, value_expr=val))
+                # Split Go multi-value assignments (`val, err := helper(x)`) into individual targets
+                parts = [p.strip() for p in tname.split(",") if p.strip() and p.strip() != "_"] if "," in tname else [tname]
+                for part in parts:
+                    assigns.append(AssignmentIR(target=part, value_expr=val, line=ln, block_id=_blk_id(ln), kind="assign"))
+                    symbols.append(SymbolDef(name=part, kind="local", scope_id=scope_id, line=ln, value_expr=val))
         elif ntype == "return_statement":
             txt = " ".join(_ts_text(node, src_bytes).split())
             if txt.startswith("return"):
@@ -398,9 +413,44 @@ def _extract_ts_module(rel_path: str, source: str, language: str) -> ModuleIR:
         nonlocal anon_counter
         ntype = node.type
         if ntype in _TS_IMPORT_TYPES:
-            txt = " ".join(_ts_text(node, src_bytes).split())
             ln = node.start_point[0] + 1
+            if language == "go":
+                # Collect every import_spec inside an import block or single import_declaration
+                specs = [sub for sub in _ts_walk(node) if sub.type == "import_spec"]
+                if specs:
+                    for sp in specs:
+                        alias_n = sp.child_by_field_name("name")
+                        path_n = sp.child_by_field_name("path")
+                        pkg_path = _ts_text(path_n, src_bytes).strip().strip('"`') if path_n is not None else ""
+                        if pkg_path:
+                            alias = _ts_text(alias_n, src_bytes).strip() if alias_n is not None else pkg_path.rsplit("/", 1)[-1]
+                            mod.imports.append(ImportBinding(local_name=alias, module_path=pkg_path, symbol_name="*", line=sp.start_point[0] + 1))
+                    return
+            txt = " ".join(_ts_text(node, src_bytes).split())
+            if language == "java":
+                m_imp = re.match(r"import\s+(?:static\s+)?([\w.]+)\s*;", txt)
+                if m_imp:
+                    fq = m_imp.group(1)
+                    mod.imports.append(ImportBinding(local_name=fq.rsplit(".", 1)[-1], module_path=fq, symbol_name="*", line=ln))
+                    return
             mod.imports.append(ImportBinding(local_name=txt[:80], module_path=txt, symbol_name="*", line=ln))
+            return
+
+        if language == "java" and ntype == "field_declaration":
+            type_n = node.child_by_field_name("type")
+            ftyp = _ts_text(type_n, src_bytes).strip().split("<", 1)[0] if type_n is not None else ""
+            if ftyp:
+                for sub in node.children:
+                    if sub.type == "variable_declarator":
+                        vname_n = sub.child_by_field_name("name")
+                        if vname_n is not None:
+                            mod.symbols.append(SymbolDef(
+                                name=_ts_text(vname_n, src_bytes).strip(),
+                                kind="field",
+                                scope_id=class_prefix.rstrip(".") or "<module>",
+                                line=node.start_point[0] + 1,
+                                type_hint=ftyp,
+                            ))
             return
 
         if ntype in ("class_declaration",):
@@ -417,6 +467,19 @@ def _extract_ts_module(rel_path: str, source: str, language: str) -> ModuleIR:
             qname = f"{class_prefix}{name}"
             params = _ts_extract_params(node, src_bytes, language)
             blocks, edges, unreachable = build_ts_cfg(node, src_bytes)
+            decs: List[str] = []
+            if language == "java":
+                for ch in node.children:
+                    if ch.type == "modifiers":
+                        for mod_sub in ch.children:
+                            if mod_sub.type in ("annotation", "marker_annotation"):
+                                decs.append(_ts_text(mod_sub, src_bytes).strip())
+                pnode = node.child_by_field_name("parameters")
+                if pnode is not None:
+                    ptxt = _ts_text(pnode, src_bytes)
+                    for ann in ("@RequestParam", "@PathVariable", "@RequestBody", "@RequestHeader", "@CookieValue"):
+                        if ann in ptxt:
+                            decs.append(f"route:{ann}")
             fn_ir = FunctionIR(
                 name=name,
                 qualified_name=qname,
@@ -427,6 +490,7 @@ def _extract_ts_module(rel_path: str, source: str, language: str) -> ModuleIR:
                 params=params,
                 is_async=("async " in _ts_text(node, src_bytes)[:30]),
                 is_method=bool(class_prefix) or ntype in ("method_definition", "method_declaration"),
+                decorators=tuple(decs),
                 blocks=blocks,
                 edges=edges,
                 unreachable_lines=unreachable,

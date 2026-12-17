@@ -30,7 +30,8 @@ SANITIZERS = {
     "shlex.quote", "pipes.quote", "quote", "urllib.parse.quote", "urllib.parse.quote_plus", "html.escape", "escape",
     "markupsafe.escape", "cgi.escape", "os.path.basename", "basename", "secure_filename", "werkzeug.utils.secure_filename",
     "bleach.clean", "uuid.UUID", "UUID", "Decimal", "decimal.Decimal", "ipaddress.ip_address", "re.escape",
-    "url_for", "flask.url_for", "is_safe_url", "django.utils.http.url_has_allowed_host_and_scheme", "os.path.commonpath",
+    "url_for", "flask.url_for", "is_safe_url", "is_safe_redirect_url", "django.utils.http.url_has_allowed_host_and_scheme",
+    "os.path.commonpath", "pathvalidate.sanitize_filename", "pathvalidate.sanitize_filepath",
 }
 _SANITIZER_NAME = re.compile(r"(sanitiz|escap|quote|validat|clean|safe_|is_safe|whitelist|allowlist)", re.I)
 _ROUTE_DECORATORS = {"route", "get", "post", "put", "delete", "patch", "api_route", "websocket"}
@@ -42,16 +43,25 @@ SINKS: Dict[str, Tuple[str, str]] = {
     "subprocess.getstatusoutput": ("TAINT_COMMAND_INJECTION", "a shell command"),
     "eval": ("TAINT_CODE_INJECTION", "eval()"), "exec": ("TAINT_CODE_INJECTION", "exec()"),
     "__import__": ("TAINT_CODE_INJECTION", "a dynamic import"), "importlib.import_module": ("TAINT_CODE_INJECTION", "a dynamic import"),
-    "open": ("TAINT_PATH_TRAVERSAL", "a file path"), "os.remove": ("TAINT_PATH_TRAVERSAL", "a file path"),
-    "os.unlink": ("TAINT_PATH_TRAVERSAL", "a file path"), "os.rmdir": ("TAINT_PATH_TRAVERSAL", "a file path"),
-    "os.rename": ("TAINT_PATH_TRAVERSAL", "a file path"), "shutil.rmtree": ("TAINT_PATH_TRAVERSAL", "a file path"),
-    "shutil.copy": ("TAINT_PATH_TRAVERSAL", "a file path"), "shutil.move": ("TAINT_PATH_TRAVERSAL", "a file path"),
-    "send_file": ("TAINT_PATH_TRAVERSAL", "a file path"),
+    "open": ("TAINT_PATH_TRAVERSAL", "a file path"), "io.open": ("TAINT_PATH_TRAVERSAL", "a file path"),
+    "os.remove": ("TAINT_PATH_TRAVERSAL", "a file path"), "os.unlink": ("TAINT_PATH_TRAVERSAL", "a file path"),
+    "os.rmdir": ("TAINT_PATH_TRAVERSAL", "a file path"), "os.rename": ("TAINT_PATH_TRAVERSAL", "a file path"),
+    "os.makedirs": ("TAINT_PATH_TRAVERSAL", "a file path"), "os.listdir": ("TAINT_PATH_TRAVERSAL", "a file path"),
+    "shutil.rmtree": ("TAINT_PATH_TRAVERSAL", "a file path"), "shutil.copy": ("TAINT_PATH_TRAVERSAL", "a file path"),
+    "shutil.copyfile": ("TAINT_PATH_TRAVERSAL", "a file path"), "shutil.move": ("TAINT_PATH_TRAVERSAL", "a file path"),
+    "send_file": ("TAINT_PATH_TRAVERSAL", "a file path"), "flask.send_file": ("TAINT_PATH_TRAVERSAL", "a file path"),
     "requests.get": ("TAINT_SSRF", "an outgoing request URL"), "requests.post": ("TAINT_SSRF", "an outgoing request URL"),
     "requests.put": ("TAINT_SSRF", "an outgoing request URL"), "requests.delete": ("TAINT_SSRF", "an outgoing request URL"),
-    "requests.head": ("TAINT_SSRF", "an outgoing request URL"), "httpx.get": ("TAINT_SSRF", "an outgoing request URL"),
-    "httpx.post": ("TAINT_SSRF", "an outgoing request URL"), "urllib.request.urlopen": ("TAINT_SSRF", "an outgoing request URL"),
-    "urlopen": ("TAINT_SSRF", "an outgoing request URL"),
+    "requests.patch": ("TAINT_SSRF", "an outgoing request URL"), "requests.head": ("TAINT_SSRF", "an outgoing request URL"),
+    "requests.options": ("TAINT_SSRF", "an outgoing request URL"), "requests.request": ("TAINT_SSRF", "an outgoing request URL"),
+    "httpx.get": ("TAINT_SSRF", "an outgoing request URL"), "httpx.post": ("TAINT_SSRF", "an outgoing request URL"),
+    "httpx.put": ("TAINT_SSRF", "an outgoing request URL"), "httpx.delete": ("TAINT_SSRF", "an outgoing request URL"),
+    "httpx.request": ("TAINT_SSRF", "an outgoing request URL"),
+    "urllib.request.urlopen": ("TAINT_SSRF", "an outgoing request URL"), "urlopen": ("TAINT_SSRF", "an outgoing request URL"),
+    "urllib3.PoolManager": ("TAINT_SSRF", "an outgoing request URL"),
+    "http.client.HTTPConnection": ("TAINT_SSRF", "an outgoing request URL"),
+    "http.client.HTTPSConnection": ("TAINT_SSRF", "an outgoing request URL"),
+    "aiohttp.ClientSession.get": ("TAINT_SSRF", "an outgoing request URL"),
     "redirect": ("TAINT_OPEN_REDIRECT", "a redirect target"),
     "pickle.loads": ("TAINT_DESERIALIZATION", "pickle"), "pickle.load": ("TAINT_DESERIALIZATION", "pickle"),
     "marshal.loads": ("TAINT_DESERIALIZATION", "marshal"), "dill.loads": ("TAINT_DESERIALIZATION", "dill"),
@@ -60,6 +70,8 @@ SINKS: Dict[str, Tuple[str, str]] = {
     "Markup": ("TAINT_XSS", "HTML marked safe"), "mark_safe": ("TAINT_XSS", "HTML marked safe"),
     "sqlalchemy.text": ("TAINT_SQL_INJECTION", "a SQL query"), "text": ("TAINT_SQL_INJECTION", "a SQL query"),
 }
+_PATH_METHOD_SINKS = {"read_text", "read_bytes", "write_text", "write_bytes", "extractall"}
+_SSRF_REQ_METHODS = {"get", "post", "put", "delete", "patch", "head", "request"}
 SQL_METHODS = {"execute", "executemany", "executescript", "raw", "extra", "mogrify"}
 SUBPROCESS_FUNCS = {"run", "call", "check_call", "check_output", "Popen"}
 # taint rule -> the older pattern rule that already reports the same call (it gets upgraded instead of duplicated)
@@ -243,6 +255,12 @@ class _Analyzer:
             for _ in range(2):
                 self.run(st.body, env, summ, depth + 1)
             self.run(st.orelse, env, summ, depth + 1)
+        elif isinstance(st, ast.Assert):
+            try:
+                guards = parse_predicate_guards(ast.unparse(st.test), st.lineno)
+                self._clear_guard_vars(env, guards, keep_negated=False)
+            except Exception:
+                pass
         elif isinstance(st, ast.If):
             a, b = dict(env), dict(env)
             try:
@@ -294,7 +312,26 @@ class _Analyzer:
     # ---------------------------------------------------------------- sinks
     def _sink_of(self, call: ast.Call) -> Optional[Tuple[str, str, ast.AST]]:
         name = qualname(call.func)
-        arg0 = call.args[0] if call.args else next((k.value for k in call.keywords if k.arg in ("sql", "query", "command", "cmd", "args", "url", "path")), None)
+        kw_map = {k.arg: k.value for k in call.keywords if k.arg}
+        # receiver-only Path/TarFile methods (`path_obj.read_text()`, `tf.extractall()`)
+        if isinstance(call.func, ast.Attribute) and call.func.attr in _PATH_METHOD_SINKS:
+            return "TAINT_PATH_TRAVERSAL", "a file path", call.func.value
+        # request(method, url, ...) puts URL at arg index 1
+        last = name.rsplit(".", 1)[-1] if name else (call.func.attr if isinstance(call.func, ast.Attribute) else "")
+        if last == "request" and (name.startswith(("requests.", "httpx.", "session.", "client.")) or "pool" in name.lower()):
+            url_arg = kw_map.get("url") or (call.args[1] if len(call.args) >= 2 else (call.args[0] if call.args else None))
+            if url_arg is not None:
+                return "TAINT_SSRF", "an outgoing request URL", url_arg
+        if isinstance(call.func, ast.Attribute) and last in _SSRF_REQ_METHODS and name.startswith(("session.", "http_client.", "aiohttp.")):
+            url_arg = kw_map.get("url") or (call.args[0] if call.args else None)
+            if url_arg is not None:
+                return "TAINT_SSRF", "an outgoing request URL", url_arg
+        if name in ("shutil.copy", "shutil.copyfile", "shutil.move") and len(call.args) >= 2:
+            # Check both src and dst paths
+            return "TAINT_PATH_TRAVERSAL", "a file path", ast.Tuple(elts=list(call.args[:2]), ctx=ast.Load())
+        arg0 = call.args[0] if call.args else next((kw_map[k] for k in ("sql", "query", "command", "cmd", "args", "url", "uri", "path", "filename") if k in kw_map), None)
+        if name in ("requests.get", "requests.post", "requests.put", "requests.delete", "requests.patch", "requests.head", "requests.request", "httpx.get", "httpx.post", "httpx.put", "httpx.delete"):
+            arg0 = kw_map.get("url") or (call.args[1] if name.endswith(".request") and len(call.args) >= 2 else (call.args[0] if call.args else None))
         if arg0 is None:
             return None
         if name.startswith("subprocess.") and name.split(".")[-1] in SUBPROCESS_FUNCS:
@@ -306,7 +343,6 @@ class _Analyzer:
         if name in SINKS:
             rule, what = SINKS[name]
             return rule, what, arg0
-        last = name.rsplit(".", 1)[-1] if name else (call.func.attr if isinstance(call.func, ast.Attribute) else "")
         if isinstance(call.func, ast.Attribute) and last in SQL_METHODS:
             return "TAINT_SQL_INJECTION", "a SQL query", arg0
         short = name.rsplit(".", 1)[-1]
