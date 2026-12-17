@@ -2,6 +2,21 @@
 
 All notable changes to CodeGhost are documented in this file.
 
+## [Unreleased] — CodeGhost 2.0 Maximum Performance Engineering Initiative (2026-12-17)
+
+### Added & Improved
+- **Program Dependence Graph & Slicing (`codeghost_core/engine/pdg.py`)**: added `ProgramDependenceGraph` combining CFG control edges and def-use data edges with `backward_slice(sink_line)`.
+- **Engine Throughput & Incremental Scan Cache (`codeghost_core/analysis/scan_cache.py`, `ir.py`, `ast_ir.py`, `interprocedural.py`, `universal_scanner.py`)**: added O(1) `FunctionIR.block_for_line` cache, single-parse Python AST sharing across all analyzers, `calls_by_line` + dirty-callee worklist propagation in `compute_function_summaries`, and crash-safe `IncrementalScanCache` (`cache_dir` parameter on `scan_repository_all_files`, **2.09x** warm speedup on `132` files with identical findings).
+- **Expanded Multi-Language Detection (`py_security.py`, `taint.py`, `semantics.py`, `vuln_intel.py`, `langrules.py`, `langrules_ext.py`)**: Python `os.spawn*`/`os.exec*`/`pty.spawn`/shell `-c` argv arrays, Flask non-HTML `render_template`, `HTTPConnection` SSRF; Java `GroovyShell` RCE, empty `X509TrustManager` / always-true `HostnameVerifier` (`TLS_VERIFICATION_DISABLED`), Servlet CORS headers, PrintWriter/ResponseEntity HTML XSS; JS `Buffer.from` JWT secrets & `path.join` traversal; Go `text/template` HTTP XSS & function-scoped `math/rand`; PHP WordPress `wp_remote_*` SSRF & Laravel raw SQL.
+- **Expanded Repair Pipeline & Extended Oracle (`repair_pipeline.py`, `benchmarks/repair/extended_cases.py`)**: added AST synthesizers for Python SQL parameterization, `html.escape` XSS, `sha256` hashing, `secrets` RNG, `debug=False`, `os.path.basename` path hardening, and `shlex.split` inside f-string subprocess repairs; verified **`15/15` (100.0%)** extended oracle cases (**`35/38` = `92.1%`** combined with original 23).
+- **Feedback Gating & PSI Drift Monitoring (`codeghost_core/monitoring/feedback.py`)**: atomic `FeedbackStore` requiring independent held-out regression pass + verified event threshold (`approve_rule_promotion`) and `compute_psi_drift()`.
+
+### Measured Before/After (Phase 0 Baseline → CodeGhost 2.0)
+- **Semgrep (`bcee624`)**: **47.1% → 52.4%** recall (`665 → 740 TP`, +75 TP), **70.3% → 77.3%** file-level upper bound, **87.9%** specificity/precision; untouched held-out **29.1% → 33.5%** recall (`73 → 84 TP`), `92.6%` specificity.
+- **CodeQL (`19129901de`, untouched)**: **31.7% → 32.1%** recall (`1,099 → 1,113 TP`), **63.7% → 65.9%** file-level upper bound, **88.1%** precision (`0` added FP).
+- **Pytest Full Suite**: **`526 passed, 6 skipped, 2 deselected`** (`tests/test_codeghost_2_platform.py` added); CLI install smoke **`14/14`**.
+- Full report: [`reports/max_opt/final_codeghost_2_report.md`](reports/max_opt/final_codeghost_2_report.md).
+
 ## [Unreleased] — Milestone 11: Detection Recall & Cross-Language Intelligence (2026-12-17)
 
 ### Added & Improved

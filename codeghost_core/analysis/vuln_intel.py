@@ -229,6 +229,38 @@ def check_vulnerability_intelligence(
             send("CSRF_PROTECTION_DISABLED", "warning", "security",
                  "Spring Security CSRF protection is explicitly disabled (CWE-352).",
                  _ln(m.start()))
+        # GroovyShell / ScriptEngine dynamic code evaluation (CWE-94/95)
+        for m in re.finditer(r"\b(?:GroovyShell\s*\([^)]*\)\s*\.\s*(?:evaluate|parse)|(?:shell|groovy\w*)\.(?:evaluate|parse)|Eval\.me|engine\.eval)\s*\(([^;\n]{1,200})", code):
+            args = m.group(1).strip()
+            if not _PURE_STR_ARG_RE.match(args) and not re.match(r'^"[^"]*"$', args):
+                send("DANGEROUS_EVAL_EXEC", "error", "security",
+                     "Dynamic Groovy / ScriptEngine evaluation executes untrusted code (CWE-94/95).",
+                     _ln(m.start()))
+        # Empty X509TrustManager or always-true HostnameVerifier (CWE-295)
+        for m in re.finditer(r"\bpublic\s+void\s+check(?:Client|Server)Trusted\s*\([^)]*\)\s*(?:throws[^{]*)?\{\s*\}", code):
+            send("TLS_VERIFICATION_DISABLED", "error", "security",
+                 "X509TrustManager implements an empty certificate check, trusting all TLS certificates (CWE-295).",
+                 _ln(m.start()))
+        for m in re.finditer(r"\bNoopHostnameVerifier\.INSTANCE\b|\bpublic\s+boolean\s+verify\s*\([^)]*\)\s*\{\s*return\s+true\s*;\s*\}", code):
+            send("TLS_VERIFICATION_DISABLED", "error", "security",
+                 "HostnameVerifier accepts every certificate hostname unconditionally (CWE-295).",
+                 _ln(m.start()))
+        # Servlet/Filter/Spring CORS wildcard or addAllowedOrigin("*")
+        for m in re.finditer(r"""\.(?:setHeader|addHeader)\s*\(\s*["']Access-Control-Allow-Origin["']\s*,\s*["']\*["']\s*\)|\.addAllowedOrigin\s*\(\s*["']\*["']\s*\)""", code, re.I):
+            ln_c = _ln(m.start())
+            if ("JAVA_CORS_WILDCARD", ln_c) not in already:
+                send("JAVA_CORS_WILDCARD", "warning", "security",
+                     "HTTP CORS header Access-Control-Allow-Origin allows wildcard '*' (CWE-942).",
+                     ln_c)
+        # PrintWriter / Servlet / Spring ResponseEntity HTML concatenation XSS
+        for m in re.finditer(r"""\b(?:getWriter\(\)\.(?:write|println|print|printf|format)|writer\.(?:write|println|print)|ResponseEntity\.ok)\s*\(([^;\n]{1,220})""", code):
+            arg_txt = m.group(1).strip()
+            if ("+" in arg_txt or "String.format" in arg_txt) and "<" in arg_txt and not re.search(r"escapeHtml|htmlEscape|encodeForHtml|forHtml", code):
+                ln_x = _ln(m.start())
+                if not any((r, ln_x) in already for r in ("JAVA_XSS_RAW_HTML", "TAINT_XSS")):
+                    send("JAVA_XSS_RAW_HTML", "error", "security",
+                         "Unescaped dynamic HTML written to HTTP response (CWE-79).",
+                         ln_x)
 
     # 5. CORS dynamic Origin reflection
     for m in _CORS_ORIGIN_REFLECT_RE.finditer(code):
@@ -423,9 +455,14 @@ def check_vulnerability_intelligence(
             if c.full_name == "http.ServeFile" and len(c.args) >= 3:
                 path_arg = c.args[2]
             elif (m_name in ("readFile", "readFileSync", "writeFile", "writeFileSync", "createReadStream", "createWriteStream", "sendFile", "download", "ReadFile", "WriteFile", "Open", "OpenFile", "Create", "readAllBytes", "readString", "newInputStream", "newBufferedReader")
-                  and re.search(r"\b(?:fs|fs\.promises|res|os|ioutil|files)\b", recv_low)) or (c.full_name in ("Paths.get", "Path.of")):
+                  and re.search(r"\b(?:fs|fs\.promises|res|response|reply|os|ioutil|files)\b", recv_low)) or (c.full_name in ("Paths.get", "Path.of", "path.join", "path.resolve")):
                 if c.args:
-                    path_arg = c.args[1] if len(c.args) >= 2 and c.full_name in ("Paths.get", "Path.of") else c.args[0]
+                    if c.full_name in ("res.sendFile", "response.sendFile") and len(c.args) >= 2 and "root:" in c.args[1]:
+                        path_arg = None
+                    elif c.full_name in ("Paths.get", "Path.of", "path.join", "path.resolve"):
+                        path_arg = c.args[1] if len(c.args) >= 2 else c.args[0]
+                    else:
+                        path_arg = c.args[0]
 
             if path_arg and not (_PURE_STR_ARG_RE.match(path_arg) or re.match(r"""^['"][^'"${}]+['"]$""", path_arg)):
                 sc = scope_for_line(braced_scopes, c.line)

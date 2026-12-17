@@ -136,13 +136,16 @@ def _py_collect_calls_and_assigns(
     return calls, assigns, symbols, returns
 
 
-def _extract_python_module(rel_path: str, source: str) -> ModuleIR:
+def _extract_python_module(rel_path: str, source: str, ast_tree: Optional[ast.AST] = None) -> ModuleIR:
     mod = ModuleIR(file_path=rel_path, language="python", parse_backend="python_ast")
-    try:
-        tree = ast.parse(source)
-    except SyntaxError as exc:
-        mod.errors.append(f"SyntaxError line {exc.lineno}: {exc.msg}")
-        return mod
+    if ast_tree is not None:
+        tree = ast_tree
+    else:
+        try:
+            tree = ast.parse(source)
+        except SyntaxError as exc:
+            mod.errors.append(f"SyntaxError line {exc.lineno}: {exc.msg}")
+            return mod
 
     # Module-level imports & top-level statements
     top_stmts: List[ast.AST] = []
@@ -522,11 +525,11 @@ def _extract_ts_module(rel_path: str, source: str, language: str) -> ModuleIR:
     return mod
 
 
-def parse_module_ir(rel_path: str, source: str, language: str) -> ModuleIR:
+def parse_module_ir(rel_path: str, source: str, language: str, *, ast_tree: Optional[ast.AST] = None) -> ModuleIR:
     """Parse ``source`` into a unified ``ModuleIR`` with CFGs, symbols, calls, and assignments."""
     lang = language.lower()
     if lang == "python":
-        return _extract_python_module(rel_path, source)
+        return _extract_python_module(rel_path, source, ast_tree=ast_tree)
     if lang in ("javascript", "typescript", "tsx", "java", "go"):
         return _extract_ts_module(rel_path, source, lang)
     return ModuleIR(file_path=rel_path, language=lang, parse_backend="fallback")

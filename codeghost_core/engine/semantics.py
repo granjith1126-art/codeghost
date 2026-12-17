@@ -221,6 +221,17 @@ def _python_shell_true(call: CallSite) -> bool:
     return False
 
 
+def _python_shell_argv(call: CallSite) -> Optional[str]:
+    """Return payload arg when `subprocess.run(["sh", "-c", payload])` invokes a shell interpreter."""
+    if not call.args:
+        return None
+    arg0 = call.args[0].strip()
+    if not (arg0.startswith("[") and arg0.endswith("]")):
+        return None
+    m_sh = re.match(r"""^\[\s*['"](?:[^'"]*[/\\])?(?:sh|bash|zsh|dash|ksh|cmd|cmd\.exe|powershell|pwsh)['"]\s*,\s*['"](?:-c|/c|-Command)['"]\s*,\s*(.+?)\s*(?:,\s*[^]]+)?\]$""", arg0)
+    return m_sh.group(1).strip() if m_sh else None
+
+
 def _is_safe_parameterized_sql(call: CallSite) -> bool:
     if len(call.args) < 2:
         # Prepare-then-execute pattern e.g. prepareStatement("SELECT ... ?") without string concat
@@ -238,9 +249,9 @@ def _classify_sink(call: CallSite, language: str) -> Optional[Tuple[str, str, st
     full = call.full_name
     callee = call.callee
 
-    if full in _CMD_SINKS or callee == "system" and call.receiver == "os":
-        if language == "python" and callee in ("run", "Popen", "call", "check_output", "check_call"):
-            if not _python_shell_true(call) and call.args and call.args[0].strip().startswith("["):
+    if full in _CMD_SINKS or (callee == "system" and call.receiver == "os") or full.startswith(("os.spawn", "os.exec", "os.posix_spawn")) or full in ("pty.spawn", "asyncio.create_subprocess_shell"):
+        if language == "python" and callee in ("run", "Popen", "call", "check_output", "check_call", "create_subprocess_exec"):
+            if not _python_shell_true(call) and not _python_shell_argv(call) and call.args and call.args[0].strip().startswith("["):
                 return None
         return ("ENG-CMDI-001", "CWE-78", "cmdi", "error")
 
@@ -320,6 +331,14 @@ def _sink_payload_exprs(call: CallSite, cat: str) -> List[str]:
 
     if cat == "open_redirect" and call.full_name == "http.Redirect" and len(call.args) >= 3:
         return [call.args[2]]
+
+    if cat == "cmdi":
+        sh_arg = _python_shell_argv(call)
+        if sh_arg:
+            return [sh_arg]
+        if call.full_name.startswith("os.spawn") and len(call.args) >= 2:
+            return list(call.args[1:])
+        return list(call.args[:2]) if call.args else []
 
     if call.args:
         return [call.args[0]]

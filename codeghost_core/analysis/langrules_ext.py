@@ -109,6 +109,10 @@ def check_php(text: str, lines: List[str], emit: Emit) -> None:
             emit("PHP_UNSAFE_UPLOAD", "warning", "security", "An uploaded file is stored without checking its name or type, so a script can be uploaded (CWE-434).", idx)
         if re.search(r"\b(?:file_get_contents|fopen|curl_setopt|curl_init|readfile|file)\s*\(\s*(?:" + SUPER_ITEM + r"|\$\w+\s*[,)])", line) and tainted:
             emit("PHP_SSRF_OR_PATH", "error", "security", "A file or URL is opened straight from request input (path traversal or server-side request forgery, CWE-22/918).", idx)
+        if re.search(r"\b(?:wp_remote_get|wp_remote_post|wp_remote_head|wp_remote_request)\s*\(\s*(?:[^)]*\$_(?:GET|POST|REQUEST)|\$\w+)", line) and "wp_safe_remote_" not in line:
+            emit("PHP_SSRF_OR_PATH", "warning", "security", "WordPress outbound HTTP call uses unvalidated URL (use wp_safe_remote_*) (CWE-918).", idx)
+        if re.search(r"\b(?:DB::raw|DB::select|whereRaw|selectRaw|orderByRaw|havingRaw)\s*\([^;]*\$\w+", line) and not re.search(r"\?\s*,\s*\[", line):
+            emit("PHP_SQL_INJECTION", "error", "security", "Laravel raw SQL query interpolates a PHP variable; use parameter bindings (CWE-89).", idx)
         if re.search(r"header\s*\(\s*['\"]Location:\s*['\"]?\s*\.?\s*(?:" + SUPER_ITEM + r"|\$\w+)", line, re.I) and tainted:
             emit("PHP_OPEN_REDIRECT", "error", "security", "The redirect target comes straight from the request (CWE-601).", idx)
 
@@ -150,9 +154,10 @@ def check_go_ext(text: str, lines: List[str], emit: Emit) -> None:
                 emit("GO_SERVER_NO_TIMEOUT", "warning", "security", "This http.Server sets no ReadHeaderTimeout/ReadTimeout (slowloris, CWE-400).", idx)
         if re.search(r"\b\w+\s*,\s*_\s*:?=\s*(?:http\.(?:Get|Post|Head|NewRequest)|os\.(?:Open|Create|ReadFile)|sql\.Open|net\.Dial|json\.Marshal)\s*\(", line):
             emit("GO_IGNORED_ERROR", "warning", "reliability", "The error from this call is thrown away with '_'; the value can be nil and cause a panic or silent data loss.", idx)
-        if re.search(r"\brand\.(?:Intn?|Int63|Int31|Read|Uint32|Uint64|Float64)\s*\(", line) and re.search(r'"math/rand"', text) and TOKEN_CONTEXT.search(
-                "\n".join(lines[max(0, idx - 4):idx + 1])):
-            emit("GO_WEAK_RANDOM", "warning", "security", "math/rand is predictable; use crypto/rand for tokens, passwords and ids (CWE-338).", idx)
+        if re.search(r"\brand\.(?:Intn?|Int63|Int31|Read|Uint32|Uint64|Float64)\s*\(", line) and re.search(r'"math/rand"', text):
+            fn_ctx = "\n".join(lines[max(0, idx - 12):min(n, idx + 4)])
+            if TOKEN_CONTEXT.search(fn_ctx) or "rand.Read(" in line:
+                emit("GO_WEAK_RANDOM", "warning", "security", "math/rand is predictable; use crypto/rand for tokens, passwords and ids (CWE-338).", idx)
 
 
 # --------------------------------------------------------------------------------------------------------------------- C
@@ -294,13 +299,16 @@ def _dotted(node: ast.AST) -> Optional[str]:
     return None
 
 
-def check_py_async(text: str, lines: List[str], emit: Emit) -> None:
+def check_py_async(text: str, lines: List[str], emit: Emit, *, ast_tree: Optional[ast.AST] = None) -> None:
     if "async " not in text and "asyncio" not in text:
         return
-    try:
-        tree = ast.parse(text)
-    except (SyntaxError, ValueError, RecursionError):
-        return
+    if ast_tree is not None:
+        tree = ast_tree
+    else:
+        try:
+            tree = ast.parse(text)
+        except (SyntaxError, ValueError, RecursionError):
+            return
     async_names: Set[str] = {n.name for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef)}
     sync_names: Set[str] = {n.name for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)}
     coroutine_only = async_names - sync_names

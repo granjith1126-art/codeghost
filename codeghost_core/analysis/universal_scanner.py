@@ -404,21 +404,30 @@ def _check_universal_text(rel_path: str, file_type: str, raw: bytes, errors: Lis
     return text
 
 
-def _check_python(rel_path: str, text: str, lines: List[str], errors: List[FileErrorRecord]) -> None:
-    try:
-        tree = ast.parse(text, filename=rel_path)
-    except (SyntaxError, IndentationError, ValueError) as exc:
-        lineno = getattr(exc, "lineno", None) or 1
-        col = getattr(exc, "offset", None) or 1
-        msg = getattr(exc, "msg", None) or str(exc)
-        errors.append(
-            FileErrorRecord(
-                rel_path, "python", lineno, col, "error", "syntax", "PYTHON_SYNTAX_ERROR",
-                f"Python syntax error: {msg}",
-                _line_snippet(lines, lineno),
+def _check_python(
+    rel_path: str,
+    text: str,
+    lines: List[str],
+    errors: List[FileErrorRecord],
+    ast_tree: Optional[ast.AST] = None,
+) -> Optional[ast.AST]:
+    if ast_tree is not None:
+        tree = ast_tree
+    else:
+        try:
+            tree = ast.parse(text, filename=rel_path)
+        except (SyntaxError, IndentationError, ValueError) as exc:
+            lineno = getattr(exc, "lineno", None) or 1
+            col = getattr(exc, "offset", None) or 1
+            msg = getattr(exc, "msg", None) or str(exc)
+            errors.append(
+                FileErrorRecord(
+                    rel_path, "python", lineno, col, "error", "syntax", "PYTHON_SYNTAX_ERROR",
+                    f"Python syntax error: {msg}",
+                    _line_snippet(lines, lineno),
+                )
             )
-        )
-        return
+            return None
 
     # Precompute parent links, parameter names, and per-variable assignments once per file (O(N), not O(N^2))
     parents_map = _parents(tree)
@@ -588,6 +597,7 @@ def _check_python(rel_path: str, text: str, lines: List[str], errors: List[FileE
 
     if not _is_test_path(rel_path):
         _merge_taint_flows(rel_path, tree, lines, errors)
+    return tree
 
 
 def _merge_taint_flows(rel_path: str, tree: ast.AST, lines: List[str], errors: List[FileErrorRecord]) -> None:
@@ -1383,17 +1393,18 @@ def detect_file_errors(
         for ln, entry, version, dep in scan_deps(deps):
             _dependency_finding(rel_path, file_type, ln, entry, version, lines, errors, locked_dep=dep if dep.locked else None)
 
+    py_tree: Optional[ast.AST] = None
     if file_type == "python":
-        _check_python(rel_path, text, lines, errors)
+        py_tree = _check_python(rel_path, text, lines, errors)
         from codeghost_core.analysis import langrules
         _emit = _lang_emit(rel_path, file_type, lines, errors)
         langrules.check_django(rel_path, text, lines, _emit)
         if not _is_test_path(rel_path):
-            langrules.check_python_sql(text, lines, _emit)
+            langrules.check_python_sql(text, lines, _emit, ast_tree=py_tree)
             from codeghost_core.analysis import py_security
-            py_security.check_python_security(text, lines, _emit)
+            py_security.check_python_security(text, lines, _emit, ast_tree=py_tree)
             from codeghost_core.analysis import langrules_ext
-            langrules_ext.check_py_async(text, lines, _emit)
+            langrules_ext.check_py_async(text, lines, _emit, ast_tree=py_tree)
             from codeghost_core.analysis import security_ext
             security_ext.check_authz_py(text, lines, _emit)
     elif file_type in ("php", "phtml", "php3", "php4", "php5", "php7", "inc") and not _is_test_path(rel_path) and not _is_vendored_or_minified(rel_path, lines):
@@ -1443,7 +1454,7 @@ def detect_file_errors(
         )
 
     if file_type in ("python", "javascript", "typescript", "tsx", "java", "go") and not _is_test_path(rel_path) and not _is_vendored_or_minified(rel_path, lines):
-        _apply_engine_cfg_and_calibration(rel_path, file_type, text, lines, errors)
+        _apply_engine_cfg_and_calibration(rel_path, file_type, text, lines, errors, ast_tree=py_tree)
 
     _downgrade_example_findings(rel_path, errors)
     _calibrate_confidences(rel_path, errors)
@@ -1475,13 +1486,13 @@ _DF_CAT_TO_EQUIV = {
 
 
 def _apply_engine_cfg_and_calibration(
-    rel_path: str, file_type: str, text: str, lines: List[str], errors: List[FileErrorRecord]
+    rel_path: str, file_type: str, text: str, lines: List[str], errors: List[FileErrorRecord], *, ast_tree: Optional[ast.AST] = None
 ) -> None:
     """Apply M2 AST/CFG reachability pruning and upgrade/add high-confidence semantic dataflow findings."""
     try:
         from codeghost_core.engine.ast_ir import parse_module_ir
         from codeghost_core.engine.interprocedural import analyze_module_interprocedural
-        mod = parse_module_ir(rel_path, text, file_type)
+        mod = parse_module_ir(rel_path, text, file_type, ast_tree=ast_tree)
         unreachable: Set[int] = set()
         for fn in mod.functions:
             unreachable.update(fn.unreachable_lines)
@@ -1796,11 +1807,16 @@ def scan_repository_all_files(
     repo: Path,
     skip_polyglot_languages: Optional[Set[str]] = None,
     commit_counts_by_file: Optional[Dict[str, int]] = None,
+    cache_dir: Optional[Path] = None,
 ) -> RepoScanReport:
     """Walk every file in ``repo``, classify file types, identify errors, and extract polyglot functions."""
     repo = Path(repo).resolve()
     _prepare_java_context(repo)
     ast_mgr = ASTParserManager()
+    cache = None
+    if cache_dir is not None:
+        from codeghost_core.analysis.scan_cache import IncrementalScanCache
+        cache = IncrementalScanCache(Path(cache_dir) / "scan_cache.json")
     file_types: Counter = Counter()
     errors_by_type: Counter = Counter()
     inventory: List[FileInventoryRecord] = []
@@ -1855,7 +1871,17 @@ def scan_repository_all_files(
                 inventory.append(FileInventoryRecord(rel, "binary", size, None, "binary"))
                 continue
 
-            detected_type, line_count, file_errs = detect_file_errors(rel, raw, ast_manager=ast_mgr)
+            if cache is not None:
+                fhash = cache.digest(raw)
+                cached = cache.get(rel, fhash)
+                if cached is not None:
+                    detected_type, line_count, raw_errs = cached
+                    file_errs = [FileErrorRecord(**e_dict) for e_dict in raw_errs]
+                else:
+                    detected_type, line_count, file_errs = detect_file_errors(rel, raw, ast_manager=ast_mgr)
+                    cache.put(rel, fhash, detected_type, line_count, file_errs)
+            else:
+                detected_type, line_count, file_errs = detect_file_errors(rel, raw, ast_manager=ast_mgr)
             file_types[detected_type] += 1
             text = raw.decode("utf-8", errors="replace")
             if ast_mgr.is_language_supported(detected_type):
@@ -1882,6 +1908,8 @@ def scan_repository_all_files(
             )
 
     _merge_project_interprocedural(repo, parsed_text_files, all_errors, errors_by_file, errors_by_type, inventory)
+    if cache is not None:
+        cache.save()
 
     polyglot_fns = extract_polyglot_functions(
         repo=repo,

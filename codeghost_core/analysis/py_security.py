@@ -129,11 +129,14 @@ def _py_dynamic_html(node: ast.AST, al: Dict[str, str], vars_map: Dict[str, ast.
     return None
 
 
-def check_python_security(text: str, lines: List[str], emit: Emit) -> None:
-    try:
-        tree = ast.parse(text)
-    except (SyntaxError, ValueError):
-        return
+def check_python_security(text: str, lines: List[str], emit: Emit, *, ast_tree: Optional[ast.AST] = None) -> None:
+    if ast_tree is not None:
+        tree = ast_tree
+    else:
+        try:
+            tree = ast.parse(text)
+        except (SyntaxError, ValueError):
+            return
     al = _aliases(tree)
     emitted: Set[Tuple[str, int]] = set()
 
@@ -217,6 +220,26 @@ def check_python_security(text: str, lines: List[str], emit: Emit) -> None:
             # --- operating-system commands that always run through a shell
             if name in ("os.system", "os.popen") and node.args and not is_const(node.args[0]):
                 send("SUBPROCESS_SHELL_TRUE", "error", "security", f"'{name}()' runs its argument in a shell; a value inside it can inject commands (CWE-78). Use subprocess.run([...]) with a list.", line)
+            # --- os.spawn* / os.exec* / os.posix_spawn* / pty.spawn / asyncio.create_subprocess_shell
+            if (
+                name.startswith(("os.spawn", "os.exec", "os.posix_spawn"))
+                or name in ("pty.spawn", "asyncio.create_subprocess_shell", "subprocess.getoutput", "subprocess.getstatusoutput")
+            ) and node.args:
+                vmap_cmd, _ = _scope_maps(line)
+                cmd_args = node.args[1:] if name.startswith("os.spawn") and len(node.args) >= 2 else node.args
+                if cmd_args and any(not _is_quoted_or_const(a, vmap_cmd) and not (_dotted(a).startswith("os.P_")) for a in cmd_args):
+                    send("SUBPROCESS_SHELL_TRUE", "error", "security", f"'{name}()' executes dynamic process arguments without shell-free list isolation (CWE-78).", line)
+            # --- subprocess array invoking a shell interpreter (`subprocess.run(["sh", "-c", user_cmd])`)
+            if name.startswith("subprocess.") or name == "asyncio.create_subprocess_exec":
+                arg0 = node.args[0] if node.args else kw.get("args")
+                vmap_cmd, smap_cmd = _scope_maps(line)
+                if isinstance(arg0, (ast.List, ast.Tuple)) and len(arg0.elts) >= 3:
+                    bin_str = _py_str_const(arg0.elts[0], smap_cmd) or ""
+                    flag_str = _py_str_const(arg0.elts[1], smap_cmd) or ""
+                    bin_base = bin_str.replace("\\", "/").rsplit("/", 1)[-1].lower()
+                    if bin_base in ("sh", "bash", "zsh", "dash", "ksh", "cmd", "cmd.exe", "powershell", "pwsh") and flag_str in ("-c", "/c", "-Command"):
+                        if not all(_is_quoted_or_const(e, vmap_cmd) for e in arg0.elts[2:]):
+                            send("SUBPROCESS_SHELL_TRUE", "error", "security", f"'{name}([\"{bin_base}\", \"{flag_str}\", ...])' invokes a shell on dynamic input (CWE-78).", line)
             # --- subprocess through an alias: sp.call("..." + x, shell=True)
             if name.startswith("subprocess.") and _dotted(node.func).split(".")[0] != "subprocess":
                 sh = kw.get("shell")
@@ -307,6 +330,19 @@ def check_python_security(text: str, lines: List[str], emit: Emit) -> None:
                     send("TAINT_XSS", "warning", "security", "Jinja2 Environment explicitly disables autoescape=False (CWE-79).", ae.lineno)
             if (name == "jinja2.Template" or short == "Template" and "jinja2" in text) and _py_bool(kw.get("autoescape")) is False:
                 send("TAINT_XSS", "warning", "security", "Jinja2 Template explicitly disables autoescape (CWE-79).", line)
+            # --- Flask render_template() on non-HTML/XML extensions bypasses autoescape
+            if (name in ("flask.render_template", "render_template") or short == "render_template") and node.args and (node.keywords or len(node.args) > 1):
+                _, smap_tpl = _scope_maps(line)
+                tpl_name = _py_str_const(node.args[0], smap_tpl)
+                if tpl_name and "." in tpl_name:
+                    tpl_ext = "." + tpl_name.rsplit(".", 1)[-1].lower()
+                    if tpl_ext not in (".html", ".htm", ".xhtml", ".xml", ".j2", ".jinja", ".jinja2"):
+                        send("TAINT_XSS", "warning", "security", f"Flask render_template('{tpl_name}') skips HTML auto-escaping on non-HTML extension '{tpl_ext}' (CWE-79).", line)
+            # --- SSRF: host-position interpolation (`f"http://{host}/..."`) & http.client.HTTPConnection(host)
+            if name in ("http.client.HTTPConnection", "http.client.HTTPSConnection", "httplib.HTTPConnection", "httplib.HTTPSConnection") and node.args:
+                vmap_http, _ = _scope_maps(line)
+                if not _is_quoted_or_const(node.args[0], vmap_http):
+                    send("TAINT_SSRF", "warning", "security", f"'{name}()' connects to a dynamically supplied host without allowlist validation (CWE-918).", line)
 
             # --- Flask/Django HTTP response with raw formatted HTML
             vmap, smap = _scope_maps(line)

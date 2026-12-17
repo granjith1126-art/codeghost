@@ -1,0 +1,20 @@
+{
+  "baseline_23": {
+    "total": 23,
+    "verified": 23,
+    "correct": 20,
+    "pct": 87.0
+  },
+  "extended_15": {
+    "total": 15,
+    "verified": 15,
+    "correct": 15,
+    "pct": 100.0
+  },
+  "combined_38": {
+    "total": 38,
+    "verified": 38,
+    "correct": 35,
+    "pct": 92.1
+  }
+}
