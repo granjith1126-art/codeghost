@@ -13,7 +13,14 @@ from __future__ import annotations
 import re
 from typing import Callable, Iterable, List, Optional, Sequence, Set, Tuple
 
-from codeghost_core.analysis.provenance import REQUEST_INPUT_RE, prepare_text
+from codeghost_core.analysis.provenance import (
+    REQUEST_INPUT_RE,
+    analyze_braced_expr,
+    extract_braced_scopes,
+    find_calls,
+    prepare_text,
+    scope_for_line,
+)
 
 Emit = Callable[..., None]
 
@@ -83,26 +90,46 @@ _TLS_OFF_MULTI_RE = re.compile(
 )
 
 _XXE_JAVA_FACTORY_RE = re.compile(
-    r"\b(?:DocumentBuilderFactory|SAXParserFactory|XMLInputFactory|SchemaFactory|TransformerFactory)\.new(?:Instance|Factory)\s*\("
+    r"\b(?:DocumentBuilderFactory|SAXParserFactory|XMLInputFactory|SchemaFactory|TransformerFactory|SAXTransformerFactory)\.(?:newInstance|newFactory|newDefaultInstance)\s*\("
 )
 _XXE_JAVA_SINK_RE = re.compile(
-    r"\b(?:\w+\.(?:newDocumentBuilder|newSAXParser|createXMLStreamReader|createXMLEventReader)|XMLReaderFactory\.createXMLReader|new\s+(?:SAXBuilder|SAXReader)\s*\()"
+    r"\b(?:\w+\.(?:newDocumentBuilder|newSAXParser|createXMLStreamReader|createXMLEventReader|newTransformer|newValidator)|"
+    r"XMLReaderFactory\.createXMLReader|JAXBContext\.newInstance\b[^;]{0,80}\.createUnmarshaller|"
+    r"new\s+(?:SAXBuilder|SAXReader|Jaxb2Marshaller)\s*\()"
 )
 _XXE_JAVA_SAFE_RE = re.compile(
-    r"disallow-doctype-decl|FEATURE_SECURE_PROCESSING|ACCESS_EXTERNAL_DTD|IS_SUPPORTING_EXTERNAL_ENTITIES|SUPPORT_DTD\s*,\s*false|external-general-entities"
+    r"disallow-doctype-decl|DISALLOW_DOCTYPE_DECL|FEATURE_SECURE_PROCESSING|ACCESS_EXTERNAL_DTD|"
+    r"IS_SUPPORTING_EXTERNAL_ENTITIES|SUPPORT_DTD\s*,\s*false|external-general-entities\s*,\s*false|"
+    r"external-parameter-entities\s*,\s*false|setExpandEntityReferences\s*\(\s*false\s*\)|"
+    r"setSupportDtd\s*\(\s*false\s*\)|setProcessExternalEntities\s*\(\s*false\s*\)|"
+    r"DEFAULT_PARSER_SAFE"
 )
-_XXE_PY_NODE_RE = re.compile(r"\bXMLParser\s*\([^)]*resolve_entities\s*=\s*True|\bparseXml\s*\([^)]*noent\s*:\s*true")
+_XXE_PY_NODE_RE = re.compile(r"\bXMLParser\s*\([^)]*resolve_entities\s*=\s*True|\bparseXml(?:String)?\s*\([^)]{0,180}noent\s*:\s*true", re.S)
 _XXE_PY_STDLIB_RE = re.compile(
-    r"\b(?:ET|ElementTree|minidom|pulldom|sax|lxml\.etree|etree)\.(?:parse|fromstring|parseString|XMLParser|iterparse)\s*\(([^;\n]{1,180})"
+    r"\b(?:ET|ElementTree|cElementTree|minidom|pulldom|sax|lxml\.etree|etree|xmltodict)\.(?:parse|fromstring|parseString|XML|XMLParser|iterparse|make_parser)\s*\(([^;\n]{0,180})"
 )
+_XXE_LIBXML_IMPORT_RE = re.compile(
+    r"""\b(?:const|let|var)\s+(\w+)\s*=\s*require\s*\(\s*['"]libxmljs2?['"]\s*\)|import\s+(?:\*\s+as\s+)?(\w+)\s+from\s+['"]libxmljs2?['"]"""
+)
+_XXE_PHP_RE = re.compile(
+    r"\b(?:simplexml_load_string|simplexml_load_file)\s*\(([^;]{1,220})|\$\w+\s*->\s*(?:loadXML|load|XML|open)\s*\(([^;]{1,220})"
+)
+_XXE_GO_RE = re.compile(r"\bXMLParseNoEnt\b|\blibxml2\.(?:Parse|ParseString|ParseReader)\s*\(")
 _SSRF_MULTI_RE = re.compile(
-    r"""\b(?:fetch|axios\.(?:get|post|put|request)|got|http\.(?:Get|Post|NewRequest|get)|https\.get|new\s+URL|restTemplate\.(?:getForObject|getForEntity|exchange))\s*\(([^;\n]{1,200})"""
+    r"""\b(?:fetch|axios\.(?:get|post|put|delete|request)|got(?:\.(?:get|post))?|http\.(?:Get|Post|Head|NewRequest|NewRequestWithContext|get|request)|https\.(?:get|request)|new\s+URL|restTemplate\.(?:getForObject|getForEntity|postForObject|exchange)|webClient\.\w+|Jsoup\.connect|HttpRequest\.newBuilder|URI\.create)\s*\(([^;\n]{1,220})"""
 )
-_SSRF_SAFE_RE = re.compile(r"\b(?:ALLOWED_HOSTS|ALLOWED_DOMAINS|allowedHosts|allowlist|whitelist|urlparse|new\s+URL\([^)]+\)\.host)\b")
+_SSRF_SAFE_RE = re.compile(
+    r"\b(?:ALLOWED_HOSTS|ALLOWED_DOMAINS|allowedHosts|allowlist|whitelist|urlparse|isSafeUrl|validateUrl|"
+    r"isLoopbackAddress|isSiteLocalAddress|IsPrivate|IsLoopback|new\s+URL\([^)]+\)\.host)\b"
+)
 _PATH_MULTI_RE = re.compile(
-    r"""\b(?:fs\.(?:readFile|readFileSync|createReadStream|writeFileSync)|res\.(?:sendFile|download)|os\.(?:Open|ReadFile|Create)|ioutil\.ReadFile|Files\.(?:readAllBytes|readString|newInputStream)|new\s+FileInputStream)\s*\(([^;\n]{1,200})"""
+    r"""\b(?:fs\.(?:promises\.)?(?:readFile|readFileSync|writeFile|writeFileSync|createReadStream|createWriteStream|unlink|readdir)|res\.(?:sendFile|download)|os\.(?:Open|OpenFile|ReadFile|WriteFile|Create|Remove)|ioutil\.(?:ReadFile|WriteFile)|http\.ServeFile|Files\.(?:readAllBytes|readString|write|newInputStream|newBufferedReader|copy|move)|new\s+(?:FileInputStream|FileOutputStream|FileReader|FileWriter)|Paths\.get|Path\.of)\s*\(([^;\n]{1,220})"""
 )
-_PATH_SAFE_RE = re.compile(r"\b(?:path\.basename|filepath\.Base|HasPrefix|startsWith|is_relative_to|commonpath|FilenameUtils\.getName|ALLOWED_FILES)\b")
+_PATH_SAFE_RE = re.compile(
+    r"\b(?:path\.basename|filepath\.Base|filepath\.Rel|is_relative_to|commonpath|FilenameUtils\.getName|ALLOWED_FILES)\b|"
+    r"(?:getCanonicalPath|toRealPath|\.resolve\([^)]*\)|\.normalize\(\)|filepath\.Clean\([^)]*\))\s*\.\s*startsWith\b|"
+    r"strings\.HasPrefix\s*\([^,]+clean[^,]*,|strings\.HasPrefix\s*\([^,]+,\s*(?:[^,\n]*(?:PathSeparator|[/\\][\"']))"
+)
 
 _REDOS_NESTED_QUANT_RE = re.compile(
     r"""(?:re\.compile|new\s+RegExp|Pattern\.compile|regexp\.Compile)\s*\(\s*r?['"`][^'"`\n]*\([^)]*[+*][^)]*\)[+*?]"""
@@ -281,53 +308,157 @@ def check_vulnerability_intelligence(
                  _ln(m.start()))
 
     # 10. XXE, SSRF, Path Traversal, ReDoS, TOCTOU, Log Injection, Heuristic IDOR
-    if file_type == "java" and not _XXE_JAVA_SAFE_RE.search(code):
+    if file_type == "java":
+        def _java_local_xxe_safe(ln_no: int) -> bool:
+            # Scan backwards/forwards within enclosing brace method scope (don't bleed into sibling methods!)
+            start = max(0, ln_no - 1)
+            depth = 0
+            while start > 0:
+                ln_txt = lines[start - 1]
+                depth += ln_txt.count("}") - ln_txt.count("{")
+                if depth < 0 and re.search(r"\)\s*(?:throws\s+[\w.,\s]+)?\{", ln_txt):
+                    break
+                if start < ln_no - 1 and re.match(r"^\s*(?:(?:public|private|protected|static)\s+)*[\w<>.\[\]]+\s+\w+\s*\([^;]*\)\s*(?:throws|\{)", ln_txt):
+                    break
+                start -= 1
+            end = ln_no
+            bdepth = 1
+            while end < len(lines) and end < ln_no + 30:
+                bdepth += lines[end].count("{") - lines[end].count("}")
+                end += 1
+                if bdepth <= 0:
+                    break
+            win = "\n".join(lines[max(0, start - 1):end])
+            return bool(_XXE_JAVA_SAFE_RE.search(win))
+
         for pat in (_XXE_JAVA_FACTORY_RE, _XXE_JAVA_SINK_RE):
             for m in pat.finditer(code):
                 ln = _ln(m.start())
+                if _java_local_xxe_safe(ln):
+                    continue
                 if not any((r, ln) in already for r in ("JAVA_XXE_INJECTION",)):
                     send("XXE_UNPROTECTED_PARSER", "error", "security",
                          "Java XML parser instantiated/used without disabling DOCTYPE and external entities (CWE-611).",
                          ln)
-    elif file_type == "python" and "defusedxml" not in code and "resolve_entities=False" not in code:
-        for m in _XXE_PY_STDLIB_RE.finditer(code):
-            arg = m.group(1).strip()
-            if not _PURE_STR_ARG_RE.match(arg) and (REQUEST_INPUT_RE.search(code) or re.match(r"^[A-Za-z_]\w*", arg)):
-                send("XXE_UNPROTECTED_PARSER", "warning", "security",
-                     "XML parser parses dynamic input without defusedxml or resolve_entities=False (CWE-611).",
-                     _ln(m.start()))
     elif file_type in ("javascript", "typescript", "tsx"):
-        for m in re.finditer(r"\blibxmljs\.(?:parseXml|parseXmlString)\s*\(([^;\n]{1,180})", code):
+        xml_aliases = {"libxmljs", "libxmljs2"}
+        for m_imp in _XXE_LIBXML_IMPORT_RE.finditer(code):
+            alias = m_imp.group(1) or m_imp.group(2)
+            if alias:
+                xml_aliases.add(alias)
+        alias_pat = "|".join(re.escape(a) for a in sorted(xml_aliases))
+        for m in re.finditer(rf"\b(?:{alias_pat})\.(?:parseXml|parseXmlString|SaxParser|SaxPushParser)\s*\(([^;]{{0,220}})", code, re.S):
             if "noent: false" not in m.group(1):
                 send("XXE_UNPROTECTED_PARSER", "error", "security",
                      "libxmljs XML parser called without disabling external entities (noent: false) (CWE-611).",
                      _ln(m.start()))
+        for m in re.finditer(r"\bnew\s+(?:expat|nodeExpat)\.Parser\s*\(", code):
+            send("XXE_UNPROTECTED_PARSER", "warning", "security",
+                 "node-expat XML parser invoked without disabling external entities (CWE-611).",
+                 _ln(m.start()))
+    elif file_type == "php":
+        has_entity_disable = "libxml_disable_entity_loader(true)" in code or "libxml_disable_entity_loader( true )" in code
+        for m in _XXE_PHP_RE.finditer(code):
+            args = m.group(1) or m.group(2) or ""
+            if "LIBXML_NOENT" in args:
+                send("XXE_UNPROTECTED_PARSER", "error", "security",
+                     "PHP XML parser enables LIBXML_NOENT entity expansion, risking XXE (CWE-611).",
+                     _ln(m.start()))
+            elif not has_entity_disable and "LIBXML_NONET" not in args and re.search(r"\$\w+", args):
+                send("XXE_UNPROTECTED_PARSER", "warning", "security",
+                     "PHP XML parser loads dynamic XML without libxml_disable_entity_loader(true) or LIBXML_NONET (CWE-611).",
+                     _ln(m.start()))
+    elif file_type == "go":
+        for m in _XXE_GO_RE.finditer(code):
+            send("XXE_UNPROTECTED_PARSER", "error", "security",
+                 "Go libxml2 parser enables external entity expansion (XMLParseNoEnt) (CWE-611).",
+                 _ln(m.start()))
 
     for m in _XXE_PY_NODE_RE.finditer(code):
         send("XXE_UNPROTECTED_PARSER", "error", "security",
              "XML parser explicitly enables external entity resolution (CWE-611).",
              _ln(m.start()))
 
-    # 10b. Multi-language SSRF & Path Traversal when provenance shows request/untrusted URL or file path
-    if file_type in ("javascript", "typescript", "tsx", "go", "java") and not _SSRF_SAFE_RE.search(code):
-        for m in _SSRF_MULTI_RE.finditer(code):
-            arg = m.group(1).strip()
-            if _PURE_STR_ARG_RE.match(arg) or re.match(r"""^['"][^'"${}]+['"]""", arg):
-                continue
-            if REQUEST_INPUT_RE.search(arg) or (REQUEST_INPUT_RE.search(code) and re.search(r"\+|`|\$\{|fmt\.Sprintf", arg)):
-                ln = _ln(m.start())
-                if not any((r, ln) in already for r in ("TAINT_SSRF", "JAVA_SSRF_URL")):
-                    send("TAINT_SSRF", "warning", "security",
-                         "Outbound HTTP request uses a dynamically built/request-derived URL without an explicit host allowlist (CWE-918).",
-                         ln)
+    # 10b. Multi-language SSRF & Path Traversal via expression + variable-chain provenance
+    if file_type in ("javascript", "typescript", "tsx", "go", "java"):
+        braced_scopes = extract_braced_scopes(text, file_type, prepared=prep)
+        braced_calls = find_calls(text, file_type, prepared=prep)
 
-    if file_type in ("javascript", "typescript", "tsx", "go", "java") and not _PATH_SAFE_RE.search(code):
+        def _is_bypassable_path_guard(fn_src: str) -> bool:
+            if re.search(r"getAbsolutePath\s*\(\s*\)\s*\.\s*startsWith\b", fn_src) and not re.search(r"\bgetCanonicalPath|normalize\b", fn_src):
+                return True
+            if re.search(r"\.replace(?:All)?\s*\(\s*['\"](?:\\.\\./|\.\./)['\"]", fn_src) and not _PATH_SAFE_RE.search(fn_src):
+                return True
+            return False
+
+        for c in braced_calls:
+            recv_low = c.receiver.lower()
+            m_name = c.method
+            ssrf_arg: Optional[str] = None
+            if c.full_name in ("http.Get", "http.Post", "http.Head", "https.get", "fetch", "got", "URI.create", "Jsoup.connect", "http.NewRequest", "http.NewRequestWithContext") or (
+                m_name in ("get", "post", "put", "delete", "request", "getForObject", "getForEntity", "postForObject", "exchange", "uri")
+                and re.search(r"\b(?:axios|got|resttemplate|webclient|http|https|fetch)\b", recv_low or m_name)
+            ) or (m_name in ("openConnection", "openStream")):
+                if c.full_name == "http.NewRequestWithContext" and len(c.args) >= 3:
+                    ssrf_arg = c.args[2]
+                elif m_name in ("NewRequest", "request") and len(c.args) >= 2:
+                    ssrf_arg = c.args[1]
+                elif m_name in ("openConnection", "openStream") and c.receiver:
+                    ssrf_arg = c.receiver
+                elif c.args:
+                    ssrf_arg = c.args[0]
+
+            if ssrf_arg and not (_PURE_STR_ARG_RE.match(ssrf_arg) or re.match(r"""^['"][^'"${}]+['"]$""", ssrf_arg)):
+                sc = scope_for_line(braced_scopes, c.line)
+                fn_src = "\n".join(lines[max(0, (sc.start_line if sc else c.line) - 1):(sc.end_line if sc else c.line + 1)])
+                if not _SSRF_SAFE_RE.search(fn_src) and not _SSRF_SAFE_RE.search(code):
+                    prov = analyze_braced_expr(ssrf_arg, sc, c.line, language=file_type, context_kind="ssrf")
+                    if (prov.has_request_input or REQUEST_INPUT_RE.search(ssrf_arg)) and not prov.is_sanitized and not prov.is_numeric_safe:
+                        if not any((r, c.line) in already for r in ("TAINT_SSRF", "JAVA_SSRF_URL")):
+                            send("TAINT_SSRF", "warning", "security",
+                                 f"Outbound HTTP request uses request-derived URL ({prov.evidence}) without an explicit host allowlist (CWE-918).",
+                                 c.line)
+
+            path_arg: Optional[str] = None
+            if c.full_name == "http.ServeFile" and len(c.args) >= 3:
+                path_arg = c.args[2]
+            elif (m_name in ("readFile", "readFileSync", "writeFile", "writeFileSync", "createReadStream", "createWriteStream", "sendFile", "download", "ReadFile", "WriteFile", "Open", "OpenFile", "Create", "readAllBytes", "readString", "newInputStream", "newBufferedReader")
+                  and re.search(r"\b(?:fs|fs\.promises|res|os|ioutil|files)\b", recv_low)) or (c.full_name in ("Paths.get", "Path.of")):
+                if c.args:
+                    path_arg = c.args[1] if len(c.args) >= 2 and c.full_name in ("Paths.get", "Path.of") else c.args[0]
+
+            if path_arg and not (_PURE_STR_ARG_RE.match(path_arg) or re.match(r"""^['"][^'"${}]+['"]$""", path_arg)):
+                sc = scope_for_line(braced_scopes, c.line)
+                fn_src = "\n".join(lines[max(0, (sc.start_line if sc else c.line) - 1):(sc.end_line if sc else c.line + 1)])
+                has_safe = bool(_PATH_SAFE_RE.search(fn_src)) and not _is_bypassable_path_guard(fn_src)
+                if not has_safe:
+                    prov = analyze_braced_expr(path_arg, sc, c.line, language=file_type, context_kind="path")
+                    if (prov.has_request_input or REQUEST_INPUT_RE.search(path_arg)) and not prov.is_sanitized and not prov.is_numeric_safe:
+                        if not any((r, c.line) in already for r in ("JS_PATH_TRAVERSAL", "JAVA_PATH_TRAVERSAL", "TAINT_PATH_TRAVERSAL")):
+                            send("TAINT_PATH_TRAVERSAL", "warning", "security",
+                                 f"Filesystem path derives from request input ({prov.evidence}) without canonical containment verification (CWE-22).",
+                                 c.line)
+
+        if not _SSRF_SAFE_RE.search(code):
+            for m in _SSRF_MULTI_RE.finditer(code):
+                arg = m.group(1).strip()
+                if _PURE_STR_ARG_RE.match(arg) or re.match(r"""^['"][^'"${}]+['"]""", arg):
+                    continue
+                if REQUEST_INPUT_RE.search(arg) or (REQUEST_INPUT_RE.search(code) and re.search(r"\+|`|\$\{|fmt\.Sprintf", arg)):
+                    ln = _ln(m.start())
+                    if not any((r, ln) in already for r in ("TAINT_SSRF", "JAVA_SSRF_URL", "ENG-SSRF-001")):
+                        send("TAINT_SSRF", "warning", "security",
+                             "Outbound HTTP request uses a dynamically built/request-derived URL without an explicit host allowlist (CWE-918).",
+                             ln)
+
         for m in _PATH_MULTI_RE.finditer(code):
             arg = m.group(1).strip()
             if _PURE_STR_ARG_RE.match(arg) or re.match(r"""^['"][^'"${}]+['"]""", arg):
                 continue
-            if REQUEST_INPUT_RE.search(arg) or (REQUEST_INPUT_RE.search(code) and re.search(r"\b(?:join|Join|concat)\b|\+|\$\{", code)):
-                ln = _ln(m.start())
+            ln = _ln(m.start())
+            win = "\n".join(lines[max(0, ln - 10):min(len(lines), ln + 3)])
+            has_local_safe = bool(_PATH_SAFE_RE.search(win)) and not _is_bypassable_path_guard(win)
+            if not has_local_safe and (REQUEST_INPUT_RE.search(arg) or (REQUEST_INPUT_RE.search(code) and re.search(r"\b(?:join|Join|concat)\b|\+|\$\{", code))):
                 if not any((r, ln) in already for r in ("JS_PATH_TRAVERSAL", "JAVA_PATH_TRAVERSAL", "TAINT_PATH_TRAVERSAL")):
                     send("TAINT_PATH_TRAVERSAL", "warning", "security",
                          "Filesystem path derives from request input without basename or canonical prefix containment check (CWE-22).",

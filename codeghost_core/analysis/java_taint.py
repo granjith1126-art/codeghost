@@ -24,8 +24,8 @@ from typing import Dict, Iterable, List, Optional, Set, Tuple
 TOKEN = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])+\'|[A-Za-z_$][\w$]*|\d[\w.]*|\S', re.S)
 
 # kinds of danger a value can still carry (bit mask)
-SQL, CMD, XSS, PATH, LDAP, XPATH, TRUST = 1, 2, 4, 8, 16, 32, 64
-ALL = 127
+SQL, CMD, XSS, PATH, LDAP, XPATH, TRUST, SSRF, REDIR = 1, 2, 4, 8, 16, 32, 64, 128, 256
+ALL = 511
 
 SOURCE_METHODS = {"getParameter", "getParameterValues", "getParameterMap", "getParameterNames", "getHeader", "getHeaders",
                   "getHeaderNames", "getQueryString", "getCookies", "getRequestURI", "getRequestURL", "getPathInfo",
@@ -42,6 +42,8 @@ CLEARS: List[Tuple["re.Pattern[str]", int]] = [
     (re.compile(r"^encodeForLDAP$|^encodeForDN$"), LDAP),
     (re.compile(r"^encodeForXPath$"), XPATH),
     (re.compile(r"^encodeForURL$"), XSS | PATH),
+    (re.compile(r"^(?:getName|FilenameUtils\.getName)$"), PATH),
+    (re.compile(r"^(?:isSafeUrl|validateUrl|isLoopbackAddress|isSiteLocalAddress)$"), SSRF | REDIR),
     (re.compile(r"^(?:parseInt|parseLong|parseDouble|parseFloat|parseBoolean|parseShort|parseByte|hashCode|length|size|equals|equalsIgnoreCase|"
                 r"contains|isEmpty|indexOf|lastIndexOf|startsWith|endsWith|matches|compareTo|containsKey|containsValue|isPresent|ordinal|"
                 r"intValue|longValue|doubleValue|booleanValue|getClass)$"), ALL),
@@ -66,6 +68,8 @@ MESSAGES = {
     "JAVA_LDAP_INJECTION": "User-controlled data reaches an LDAP search filter (CWE-90).",
     "JAVA_XPATH_INJECTION": "User-controlled data reaches an XPath expression (CWE-643).",
     "JAVA_TRUST_BOUNDARY": "User-controlled data is stored in the session without validation (CWE-501).",
+    "JAVA_SSRF_URL": "User-controlled URL flows to an outbound HTTP/network request without host allowlist validation (CWE-918).",
+    "JAVA_OPEN_REDIRECT": "User-controlled target flows to response.sendRedirect() without relative/allowlist validation (CWE-601).",
     "JAVA_INSECURE_COOKIE": "Cookie is sent without the Secure flag (CWE-614).",
     "JAVA_INSECURE_RANDOMNESS": "Non-cryptographic random number generator used in a security-sensitive context; use SecureRandom (CWE-330).",
     "JAVA_WEAK_CRYPTO": "Weak cryptographic hash algorithm (MD5/SHA-1) used (CWE-327).",
@@ -613,6 +617,13 @@ class Analyzer:
         self.saw_request_source = False
         self.sensitive = bool(SENSITIVE_CONTEXT.search(text))
         self.local_classes = {c for c, _ in declared_classes(text)}
+        self.field_types: Dict[str, str] = {}
+        for fm in re.finditer(
+            r"^\s*(?:@[\w.]+(?:\([^)]*\))?\s*)*(?:(?:public|private|protected|final|static)\s+)+([A-Z]\w*)(?:<[^>;\n]+>)?\s+([a-zA-Z_$][\w$]*)\s*(?:=|;)",
+            text,
+            re.M,
+        ):
+            self.field_types.setdefault(fm.group(2), fm.group(1))
         self.ctx: List[dict] = []                # break/continue collectors of the enclosing loops and switches
 
     # ---- public
@@ -635,6 +646,7 @@ class Analyzer:
         self.stack.append(key)
         saved_ctx, self.ctx = self.ctx, []
         st = State()
+        st.types.update(self.field_types)
         for name, typ, mask in zip(m.params, m.param_types, list(arg_taint) + [0] * len(m.params)):
             if "ServletRequest" in typ:
                 st.reqs.add(name)
@@ -1102,7 +1114,19 @@ class Analyzer:
                 self.emit(line, "JAVA_XSS_RAW_HTML")
             elif (is_ctor and t in FILE_CTORS and danger(PATH)) or (prev == "." and ((recv == "Paths" and t == "get") or (recv == "Path" and t == "of")
                                                                                  or recv == "Files") and danger(PATH)):
-                self.emit(line, "JAVA_PATH_TRAVERSAL")
+                if "getcanonicalpath" not in low or not re.search(r"getCanonicalPath\s*\(\s*\)\s*\.\s*startsWith", self.text):
+                    self.emit(line, "JAVA_PATH_TRAVERSAL")
+            elif ((is_ctor and t in ("URL", "HttpGet", "HttpPost", "HttpPut")) or (prev == "." and t in ("create", "newBuilder", "connect", "getForObject", "getForEntity", "postForObject", "exchange"))) and (
+                ("url" in chain.lower() or recv in ("URI", "HttpRequest", "Jsoup", "restTemplate", "webClient") or t in ("URL", "HttpGet", "HttpPost", "HttpPut")) and danger(SSRF)
+            ):
+                if not re.search(r"isLoopbackAddress|isSiteLocalAddress|ALLOWED_HOSTS|allowedHosts", self.text):
+                    self.emit(line, "JAVA_SSRF_URL")
+            elif prev == "." and t in ("openConnection", "openStream") and recv and (st.tainted(recv) & SSRF):
+                if not re.search(r"isLoopbackAddress|isSiteLocalAddress|ALLOWED_HOSTS|allowedHosts", self.text):
+                    self.emit(line, "JAVA_SSRF_URL")
+            elif prev == "." and t == "sendRedirect" and danger(REDIR, 0):
+                if not re.search(r'startsWith\(\s*"/"', self.text):
+                    self.emit(line, "JAVA_OPEN_REDIRECT")
             elif t == "search" and prev == "." and ("ldap" in low or "dircontext" in low) and (danger(LDAP, 0) or danger(LDAP, 1)):
                 self.emit(line, "JAVA_LDAP_INJECTION")
             elif t in ("evaluate", "compile", "selectNodes", "selectSingleNode") and prev == "." and "xpath" in low and danger(XPATH, 0):

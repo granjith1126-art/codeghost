@@ -84,9 +84,23 @@ _JS_JAVA_NUM_GUARD_RE = re.compile(r"^\s*(!\s*)?(?:Number\.is(?:Finite|Integer|S
 _REGEX_TEST_RE = re.compile(r"^\s*(!\s*)?/[\\^][^/]*\$/[a-z]*\.test\(\s*([A-Za-z_$][A-Za-z0-9_$.]*)\s*\)")
 _JAVA_CONTAINS_RE = re.compile(r"^\s*(!\s*)?([A-Za-z_][A-Za-z0-9_.]*)\.(?:contains|containsKey|includes|has)\s*\(\s*([A-Za-z_$][A-Za-z0-9_$.]*)\s*\)")
 _STARTSWITH_GUARD_RE = re.compile(
-    r"^\s*(!\s*|not\s+)?([A-Za-z_$][A-Za-z0-9_$.]*(?:\([^)]*\))?)\.(?:startswith|startsWith)\s*\("
+    r"^\s*(!\s*|not\s+)?([A-Za-z_$][A-Za-z0-9_$.]*(?:\([^)]*\))?(?:\.[A-Za-z_$][A-Za-z0-9_$.]*(?:\([^)]*\))?)*)\.(?:startswith|startsWith)\s*\(([^)]+)\)"
 )
-_STRINGS_PREFIX_CALL_RE = re.compile(r"^\s*(!\s*)?strings\.HasPrefix\s*\(\s*([A-Za-z_][A-Za-z0-9_.]*)\s*,")
+_STRINGS_PREFIX_CALL_RE = re.compile(r"^\s*(!\s*)?strings\.HasPrefix\s*\(\s*([^,]+)\s*,\s*([^)]+)\)")
+_CANONICAL_PATH_HINT_RE = re.compile(
+    r"\b(?:realpath|abspath|resolve|getCanonicalPath|normalize|toRealPath|Clean|Rel|commonpath|is_relative_to)\b"
+)
+_UNSAFE_ABS_PATH_ONLY_RE = re.compile(r"\bgetAbsolutePath\b")
+_SSRF_ALLOWLIST_GUARD_RE = re.compile(
+    r"""\b(?:urlparse\s*\(\s*([A-Za-z_]\w*)\s*\)\.(?:netloc|hostname|scheme)\s+(not\s+in|in)\b|"""
+    r"""(?:ALLOWED_HOSTS|ALLOWED_DOMAINS|allowedHosts|allowlist|whitelist)\s*\.\s*(?:contains|includes|has)\s*\(\s*([A-Za-z_$][\w$.]*)(?:\.(?:getHost|hostname|host)\s*\(?\)?)?|"""
+    r"""(!\s*)?(?:ipaddress\.|ip\.)?(?:is_private|is_loopback|is_link_local|is_multicast|IsPrivate|IsLoopback|isLoopbackAddress|isSiteLocalAddress)\b|"""
+    r"""(!\s*|not\s+)?(?:is_safe_url|isSafeUrl|validate_url|validateUrl|checkUrl)\s*\(\s*([A-Za-z_$][\w$.]*))""",
+    re.I,
+)
+_PATH_REL_CONTAINMENT_RE = re.compile(
+    r"""^\s*(!\s*|not\s+)?(?:Path\s*\(\s*([A-Za-z_]\w*)\s*\)\.resolve\(\)\.is_relative_to|([A-Za-z_]\w*)(?:\.resolve\(\))?\.is_relative_to|os\.path\.commonpath\s*\(\s*\[[^,\]]*,\s*([A-Za-z_]\w*)|filepath\.Rel\s*\([^,]+,\s*([A-Za-z_]\w*))"""
+)
 _BASE_IDENT_RE = re.compile(r"([A-Za-z_$][A-Za-z0-9_$]*)$")
 
 
@@ -176,28 +190,87 @@ def parse_predicate_guards(cond_text: str, line: int) -> List[PredicateGuard]:
 
     m = _STARTSWITH_GUARD_RE.match(cond)
     if m:
-        expr = m.group(2)
-        ident_m = _BASE_IDENT_RE.search(expr)
-        var = ident_m.group(1) if ident_m else expr
-        guards.append(PredicateGuard(
-            var_name=var,
-            guard_kind="path_prefix",
-            negated=bool(m.group(1)),
-            raw_condition=cond,
-            line=line,
-            neutralizes_cwes=("path_traversal", "open_redirect", "ssrf"),
-        ))
+        neg, expr, prefix_arg = bool(m.group(1)), m.group(2), m.group(3)
+        # Skip bypassable `file.getAbsolutePath().startsWith(base)` when not canonicalized
+        if _UNSAFE_ABS_PATH_ONLY_RE.search(cond) and not _CANONICAL_PATH_HINT_RE.search(cond):
+            pass
+        else:
+            inner_call = re.search(r"\b(?:realpath|abspath|resolve|getCanonicalPath|normalize|toRealPath|Clean)\s*\(\s*([A-Za-z_$][\w$.]*)", expr)
+            ident_m = _BASE_IDENT_RE.search(expr.split("(")[0])
+            var = inner_call.group(1) if inner_call else (ident_m.group(1) if ident_m else expr)
+            # Trailing separator or canonical call prevents `/base_secret` sibling bypasses
+            is_canon_path = bool(
+                _CANONICAL_PATH_HINT_RE.search(cond)
+                or re.search(r"""[/\\]['"]\s*$|\b(?:sep|separator)\b""", prefix_arg)
+            )
+            cwes = ("path_traversal", "open_redirect", "ssrf") if is_canon_path else ("open_redirect", "ssrf")
+            guards.append(PredicateGuard(
+                var_name=var,
+                guard_kind="path_prefix",
+                negated=neg,
+                raw_condition=cond,
+                line=line,
+                neutralizes_cwes=cwes,
+            ))
 
     m = _STRINGS_PREFIX_CALL_RE.match(cond)
     if m:
+        neg, target_expr, prefix_arg = bool(m.group(1)), m.group(2).strip(), m.group(3).strip()
+        inner_call = re.search(r"\b(?:Clean|Abs|Rel)\s*\(\s*([A-Za-z_][\w.]*)", target_expr)
+        var = inner_call.group(1) if inner_call else target_expr
+        has_canon = bool(_CANONICAL_PATH_HINT_RE.search(target_expr) or re.search(r"""[/\\]["']|\bPathSeparator\b""", prefix_arg))
         guards.append(PredicateGuard(
-            var_name=m.group(2),
+            var_name=var,
             guard_kind="path_prefix",
-            negated=bool(m.group(1)),
+            negated=neg,
             raw_condition=cond,
             line=line,
-            neutralizes_cwes=("path_traversal", "open_redirect", "ssrf"),
+            neutralizes_cwes=("path_traversal", "open_redirect", "ssrf") if has_canon else ("open_redirect", "ssrf"),
         ))
+
+    m = _PATH_REL_CONTAINMENT_RE.match(cond)
+    if m:
+        var = m.group(2) or m.group(3) or m.group(4) or m.group(5) or ""
+        if var:
+            guards.append(PredicateGuard(
+                var_name=var,
+                guard_kind="canonical_containment",
+                negated=bool(m.group(1)),
+                raw_condition=cond,
+                line=line,
+                neutralizes_cwes=("path_traversal",),
+            ))
+
+    m = _SSRF_ALLOWLIST_GUARD_RE.search(cond)
+    if m:
+        if m.group(1):
+            guards.append(PredicateGuard(
+                var_name=m.group(1),
+                guard_kind="ssrf_allowlist",
+                negated=(m.group(2).lower() == "not in"),
+                raw_condition=cond,
+                line=line,
+                neutralizes_cwes=("ssrf", "open_redirect"),
+            ))
+        elif m.group(3):
+            v = m.group(3).split(".")[0]
+            guards.append(PredicateGuard(
+                var_name=v,
+                guard_kind="ssrf_allowlist",
+                negated=cond.lstrip().startswith("!"),
+                raw_condition=cond,
+                line=line,
+                neutralizes_cwes=("ssrf", "open_redirect"),
+            ))
+        elif m.group(6):
+            guards.append(PredicateGuard(
+                var_name=m.group(6).split(".")[0],
+                guard_kind="ssrf_validator",
+                negated=bool(m.group(5)),
+                raw_condition=cond,
+                line=line,
+                neutralizes_cwes=("ssrf", "open_redirect"),
+            ))
 
     return guards
 

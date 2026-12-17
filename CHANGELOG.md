@@ -2,6 +2,20 @@
 
 All notable changes to CodeGhost are documented in this file.
 
+## [Unreleased] — Milestone 11: Detection Recall & Cross-Language Intelligence (2026-12-17)
+
+### Added & Improved
+- **XXE Detection (`vuln_intel.py`, `py_security.py`, `universal_scanner.py`)**: enclosing-method brace-scoped Java XXE across `DocumentBuilderFactory`, `SAXParserFactory`, `XMLInputFactory`, `TransformerFactory`, `SchemaFactory`, `SAXBuilder`, `SAXReader`, and `Jaxb2Marshaller`; Python AST alias-aware XXE for `lxml.etree`, `xml.sax`, `minidom`, `pulldom`, `ElementTree`, and zero-arg `XMLParser()`; aliased JS `libxmljs2` / `node-expat`, PHP `LIBXML_NOENT`, and Go `XMLParseNoEnt`.
+- **SSRF & Path Traversal Provenance (`engine/semantics.py`, `engine/cfg.py`, `analysis/taint.py`, `analysis/vuln_intel.py`)**: multi-arg/keyword/receiver sink extraction (`http.NewRequest`, `http.NewRequestWithContext`, `requests.request`, `url.openConnection`, `pathlib.Path.read_text/write_text`, `http.ServeFile`, `new File(base, p)`), expression provenance for SSRF/Path across JS/TS/Go/Java, and canonical containment vs bypassable guard checks (`getCanonicalPath`/`is_relative_to`/`commonpath`/`filepath.Rel` vs `getAbsolutePath().startsWith` / `.replace("../", "")`).
+- **Go & Java Interprocedural Taint (`engine/ast_ir.py`, `engine/interprocedural.py`, `analysis/java_taint.py`, `analysis/universal_scanner.py`)**: Go multi-value LHS splitting, `go.mod` + Go package directory index (`go_pkg_files`), Java `object_creation_expression` + Spring annotation (`@GetMapping`/`@RequestParam`) + class field DI type extraction, and `JAVA_SSRF_URL`/`JAVA_OPEN_REDIRECT` in `java_taint.py`; wired `analyze_module_interprocedural` and `analyze_texts_interprocedural` into repository scans.
+- **Python False-Positive Reduction (`engine/semantics.py`, `analysis/py_security.py`, `analysis/universal_scanner.py`)**: scoped `w`/`r`/`c` route heuristics strictly to Go, function-scoped Python `var_exprs`/`str_consts` maps, numeric-safe & pre-escaped XSS filtering, and recursive `shlex.quote` variable resolution for `SUBPROCESS_SHELL_TRUE`.
+
+### Measured Before/After (Phase 6/7 → Milestone 11)
+- **Semgrep (`bcee624`)**: **46.4% → 47.1%** recall (`655 → 665 TP`), **68.5% → 70.3%** file-level upper bound, **89.6%** specificity; untouched held-out **28.7% → 29.1%** recall / **94.4%** specificity (`12 FP`, zero added held-out FPs).
+- **CodeQL (`19129901de`, untouched)**: **27.8% → 31.7%** recall (`965 → 1,099 TP`, +134 TP), **52.2% → 63.7%** file-level upper bound, **87.3% → 87.9%** precision; Python specificity **39.0% → 47.5%** (+8.5 pts), XXE **3.0% → 14.2%**, SSRF **13.5% → 23.3%**, Path Traversal **28.0% → 44.5%**, Java **14.2% → 19.6%**.
+- **Pytest Full Suite**: **`521 passed, 6 skipped, 2 deselected`** (`tests/test_m11_detection_and_taint.py` added).
+- Report: [`reports/performance/milestone_11_report.md`](reports/performance/milestone_11_report.md).
+
 ## [Unreleased] — Performance Improvement Program (Phases 0–7, 2026-12-17)
 
 ### Added & Improved

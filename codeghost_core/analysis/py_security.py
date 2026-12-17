@@ -95,7 +95,7 @@ def _py_has_html_escape(node: ast.AST, al: Dict[str, str], vars_map: Optional[Di
     if isinstance(node, ast.Call):
         fn_name = _resolve(node.func, al)
         short = fn_name.rsplit(".", 1)[-1]
-        if fn_name in _HTML_ESCAPERS or short in ("escape", "html_escape", "clean"):
+        if fn_name in _HTML_ESCAPERS or short in ("escape", "html_escape", "clean", "int", "float", "bool", "len", "round", "abs", "UUID"):
             return True
     if isinstance(node, ast.Constant):
         return True
@@ -108,23 +108,24 @@ def _py_has_html_escape(node: ast.AST, al: Dict[str, str], vars_map: Optional[Di
 
 def _py_dynamic_html(node: ast.AST, al: Dict[str, str], vars_map: Dict[str, ast.AST]) -> Optional[str]:
     """Return concrete evidence when ``node`` dynamically builds HTML without escaping."""
-    if _py_has_html_escape(node, al):
+    if _py_has_html_escape(node, al, vars_map):
         return None
     if isinstance(node, ast.Name) and node.id in vars_map:
         sub = vars_map[node.id]
         if sub is not node:
-            res = _py_dynamic_html(sub, al, {})
+            res = _py_dynamic_html(sub, al, vars_map)
             if res:
                 return f"via '{node.id}': {res}"
     const_text = " ".join(n.value for n in ast.walk(node) if isinstance(n, ast.Constant) and isinstance(n.value, str))
     if not _HTML_TAG_RE.search(const_text):
         return None
-    if isinstance(node, ast.JoinedStr) and any(isinstance(v, ast.FormattedValue) and not _py_has_html_escape(v.value, al) for v in node.values):
+    if isinstance(node, ast.JoinedStr) and any(isinstance(v, ast.FormattedValue) and not _py_has_html_escape(v.value, al, vars_map) for v in node.values):
         return "unescaped f-string HTML interpolation"
     if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Mod, ast.Add)):
         return "unescaped HTML string formatting/concatenation"
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "format":
-        return "unescaped HTML .format() interpolation"
+        if any(not _py_has_html_escape(a, al, vars_map) for a in node.args):
+            return "unescaped HTML .format() interpolation"
     return None
 
 
@@ -142,15 +143,30 @@ def check_python_security(text: str, lines: List[str], emit: Emit) -> None:
             emit(rule, severity, category, message, ln)
 
     funcs: Dict[int, str] = {}
+    func_has_web_input: Dict[str, bool] = {}
+    fn_var_exprs: Dict[str, Dict[str, ast.AST]] = {"": {}}
+    fn_str_consts: Dict[str, Dict[str, str]] = {"": {}}
     for fn in ast.walk(tree):
         if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            fn_src = ast.get_source_segment(text, fn) or ""
+            is_web = bool(fn.decorator_list) or any(a.arg in ("request", "req") for a in fn.args.args) or "request." in fn_src or "input(" in fn_src
+            func_has_web_input[fn.name] = is_web
+            f_vars = fn_var_exprs.setdefault(fn.name, {})
+            f_consts = fn_str_consts.setdefault(fn.name, {})
             for n in ast.walk(fn):
                 if hasattr(n, "lineno"):
                     funcs[n.lineno] = fn.name
+                if isinstance(n, (ast.Assign, ast.AnnAssign)):
+                    tgts = n.targets if isinstance(n, ast.Assign) else [n.target]
+                    for t in tgts:
+                        if isinstance(t, ast.Name) and n.value is not None:
+                            f_vars[t.id] = n.value
+                            if isinstance(n.value, ast.Constant) and isinstance(n.value.value, str):
+                                f_consts[t.id] = n.value.value
     assigned: Dict[int, str] = {}
     str_consts: Dict[str, str] = {}
     var_exprs: Dict[str, ast.AST] = {}
-    for n in ast.walk(tree):
+    for n in tree.body:
         if isinstance(n, (ast.Assign, ast.AnnAssign)):
             targets = n.targets if isinstance(n, ast.Assign) else [n.target]
             names = " ".join(_dotted(t) for t in targets)
@@ -162,6 +178,34 @@ def check_python_security(text: str, lines: List[str], emit: Emit) -> None:
             for sub in ast.walk(n):
                 if hasattr(sub, "lineno"):
                     assigned.setdefault(sub.lineno, names)
+    for n in ast.walk(tree):
+        if isinstance(n, (ast.Assign, ast.AnnAssign)):
+            targets = n.targets if isinstance(n, ast.Assign) else [n.target]
+            names = " ".join(_dotted(t) for t in targets)
+            for sub in ast.walk(n):
+                if hasattr(sub, "lineno"):
+                    assigned.setdefault(sub.lineno, names)
+
+    def _scope_maps(ln_no: int) -> Tuple[Dict[str, ast.AST], Dict[str, str]]:
+        fn_nm = funcs.get(ln_no, "")
+        if fn_nm and fn_nm in fn_var_exprs:
+            return ({**var_exprs, **fn_var_exprs[fn_nm]}, {**str_consts, **fn_str_consts[fn_nm]})
+        return (var_exprs, str_consts)
+
+    def _is_quoted_or_const(val_node: ast.AST, vmap: Dict[str, ast.AST], depth: int = 0) -> bool:
+        if depth > 4:
+            return False
+        if _is_const(val_node):
+            return True
+        if isinstance(val_node, ast.Call):
+            q = _resolve(val_node.func, al)
+            if q in ("shlex.quote", "pipes.quote", "shlex.join", "int", "float", "bool", "len") or _dotted(val_node.func).rsplit(".", 1)[-1] in ("quote", "escape"):
+                return True
+        if isinstance(val_node, ast.Name) and val_node.id in vmap:
+            return _is_quoted_or_const(vmap[val_node.id], vmap, depth + 1)
+        if isinstance(val_node, ast.JoinedStr):
+            return all(isinstance(v, ast.Constant) or (isinstance(v, ast.FormattedValue) and _is_quoted_or_const(v.value, vmap, depth + 1)) for v in val_node.values)
+        return False
 
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
@@ -177,12 +221,9 @@ def check_python_security(text: str, lines: List[str], emit: Emit) -> None:
             if name.startswith("subprocess.") and _dotted(node.func).split(".")[0] != "subprocess":
                 sh = kw.get("shell")
                 arg0 = node.args[0] if node.args else kw.get("args")
-                has_quote = isinstance(arg0, ast.JoinedStr) and all(
-                    isinstance(v, ast.Constant) or (isinstance(v, ast.FormattedValue) and isinstance(v.value, ast.Call) and _dotted(v.value.func).rsplit(".", 1)[-1] in ("quote", "escape"))
-                    for v in arg0.values
-                )
-                is_safe_join = isinstance(arg0, ast.Call) and _resolve(arg0.func, al) in ("shlex.join", "shlex.quote", "pipes.quote")
-                if isinstance(sh, ast.Constant) and sh.value is True and (arg0 is None or (not _is_const(arg0) and not has_quote and not is_safe_join)):
+                vmap, _ = _scope_maps(line)
+                is_safe_arg0 = arg0 is not None and _is_quoted_or_const(arg0, vmap)
+                if isinstance(sh, ast.Constant) and sh.value is True and (arg0 is None or not is_safe_arg0):
                     send("SUBPROCESS_SHELL_TRUE", "error", "security", f"'{name}(..., shell=True)' enables shell command injection.", line)
 
             # --- weak hashes
@@ -220,6 +261,42 @@ def check_python_security(text: str, lines: List[str], emit: Emit) -> None:
             if name in ("marshal.load", "marshal.loads"):
                 send("UNSAFE_DESERIALIZATION", "warning", "security", f"'{name}()' on untrusted input can crash or corrupt the interpreter (CWE-502).", line)
 
+            # --- Python XXE via aliased/imported stdlib or lxml XML parsers
+            _XML_UNSAFE_PARSERS = {
+                "lxml.etree.fromstring", "lxml.etree.parse", "lxml.etree.XML", "lxml.etree.iterparse",
+                "lxml.etree.XMLParser", "xml.sax.parse", "xml.sax.parseString", "xml.sax.make_parser",
+                "xml.dom.pulldom.parse", "xml.dom.pulldom.parseString",
+                "xml.dom.minidom.parse", "xml.dom.minidom.parseString",
+                "xml.etree.ElementTree.fromstring", "xml.etree.ElementTree.parse",
+                "xml.etree.cElementTree.fromstring", "xml.etree.cElementTree.parse",
+                "xmltodict.parse",
+            }
+            if name in _XML_UNSAFE_PARSERS and "defusedxml" not in text:
+                if name == "lxml.etree.XMLParser":
+                    res_ent = kw.get("resolve_entities")
+                    if not (isinstance(res_ent, ast.Constant) and res_ent.value is False):
+                        send("XXE_UNPROTECTED_PARSER", "warning", "security",
+                             "lxml XMLParser() permits external entities unless resolve_entities=False (CWE-611).", line)
+                elif name == "xml.sax.make_parser":
+                    if "feature_external_ges" not in text:
+                        send("XXE_UNPROTECTED_PARSER", "warning", "security",
+                             "xml.sax.make_parser() enables external entities unless feature_external_ges is disabled (CWE-611).", line)
+                elif node.args:
+                    _, smap_xml = _scope_maps(line)
+                    arg0 = node.args[0]
+                    is_static = _is_const(arg0) or (
+                        isinstance(arg0, ast.Name) and arg0.id in smap_xml
+                        and not any(tok in ctx.lower() for tok in ("req", "request", "input", "upload", "xml_body"))
+                    )
+                    parser_kw = kw.get("parser")
+                    safe_parser_kw = (
+                        isinstance(parser_kw, ast.Call)
+                        and any(k.arg == "resolve_entities" and isinstance(k.value, ast.Constant) and k.value.value is False for k in parser_kw.keywords)
+                    ) or "resolve_entities=False" in text
+                    if not is_static and not safe_parser_kw:
+                        send("XXE_UNPROTECTED_PARSER", "warning", "security",
+                             f"'{name}()' parses non-constant XML without defusedxml or resolve_entities=False (CWE-611).", line)
+
             # --- Jinja2 autoescape disabled or omitted (XSS)
             short = parts[-1]
             if name == "jinja2.Environment" or short == "Environment" and "jinja2" in text:
@@ -232,22 +309,23 @@ def check_python_security(text: str, lines: List[str], emit: Emit) -> None:
                 send("TAINT_XSS", "warning", "security", "Jinja2 Template explicitly disables autoescape (CWE-79).", line)
 
             # --- Flask/Django HTTP response with raw formatted HTML
+            vmap, smap = _scope_maps(line)
             if short in ("make_response", "Response", "HttpResponse", "HTMLResponse") and node.args:
-                ct = _py_str_const(kw.get("content_type") or kw.get("mimetype"), str_consts) or ""
+                ct = _py_str_const(kw.get("content_type") or kw.get("mimetype"), smap) or ""
                 if "json" not in ct.lower() and "text/plain" not in ct.lower():
-                    ev = _py_dynamic_html(node.args[0], al, var_exprs)
+                    ev = _py_dynamic_html(node.args[0], al, vmap)
                     if ev:
                         send("TAINT_XSS", "error", "security", f"Dynamic unescaped HTML passed to {short}() ({ev}) (CWE-79).", line)
 
             # --- Markup / mark_safe multi-line or expression check
             if name in ("markupsafe.Markup", "flask.Markup", "Markup", "django.utils.safestring.mark_safe", "mark_safe") and node.args:
-                if not _py_has_html_escape(node.args[0], al, var_exprs):
+                if not _py_has_html_escape(node.args[0], al, vmap):
                     send("DJANGO_MARK_SAFE", "warning", "security", f"'{short}()' disables HTML escaping on a dynamic expression (CWE-79).", line)
 
             # --- JWT hardcoded secret & unverified decode / none algorithm / ignored exp
             if ("jwt" in name.lower() or al.get(parts[0], "") == "jwt") and short in ("encode", "decode"):
                 key_node = kw.get("key") or (node.args[1] if len(node.args) >= 2 else None)
-                key_lit = _py_str_const(key_node, str_consts)
+                key_lit = _py_str_const(key_node, smap)
                 if key_lit and len(key_lit) >= 3 and "BEGIN PUBLIC KEY" not in key_lit and not _secrets.PLACEHOLDER.search(key_lit):
                     send("SECRET_JWT", "error", "security", f"Hardcoded JWT signing secret passed to {name}() ({_secrets.redact(key_lit)}) (CWE-798).", line)
                 if short == "decode":
@@ -290,10 +368,11 @@ def check_python_security(text: str, lines: List[str], emit: Emit) -> None:
                         send("CONFIG_PERMISSIVE_CORS", "warning", "security", "Access-Control-Allow-Origin set to wildcard '*' (CWE-942).", node.lineno)
 
         elif isinstance(node, ast.Return) and node.value is not None:
-            # --- Returning formatted HTML from a handler function
+            # --- Returning formatted HTML from a web route/request handler function
             fn_nm = funcs.get(node.lineno, "")
-            if fn_nm and ("@app." in text or "@router." in text or "flask" in text or "django" in text or "fastapi" in text):
-                ev = _py_dynamic_html(node.value, al, var_exprs)
+            if fn_nm and func_has_web_input.get(fn_nm, False) and ("@app." in text or "@router." in text or "flask" in text or "django" in text or "fastapi" in text):
+                vmap, _ = _scope_maps(node.lineno)
+                ev = _py_dynamic_html(node.value, al, vmap)
                 if ev:
                     send("TAINT_XSS", "warning", "security", f"Handler returns unescaped HTML ({ev}) (CWE-79).", node.lineno)
 

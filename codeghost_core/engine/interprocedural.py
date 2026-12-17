@@ -28,9 +28,11 @@ from codeghost_core.engine.semantics import (
     _apply_guards,
     _classify_sink,
     _eval_expr_taint,
+    _fn_has_java_canonical_path_guard,
     _is_entry_route,
     _merge_states,
     _sanitized_cwes_for_expr,
+    _sink_payload_exprs,
 )
 
 SUPPORTED_IR_LANGUAGES = {"python", "javascript", "typescript", "tsx", "java", "go"}
@@ -72,6 +74,9 @@ class ProjectIRIndex:
     functions: Dict[str, FunctionIR] = field(default_factory=dict)     # fid -> FunctionIR
     by_name: Dict[str, List[str]] = field(default_factory=dict)        # short name -> [fid]
     module_stem_map: Dict[str, str] = field(default_factory=dict)      # normalized stem -> file_path
+    go_module_name: str = ""
+    go_pkg_files: Dict[str, List[str]] = field(default_factory=dict)   # pkg path or rel dir -> [rel_path]
+    field_types: Dict[Tuple[str, str], str] = field(default_factory=dict)  # (rel_path, field_name) -> type_hint
 
 
 def _stem_variants(rel_path: str) -> List[str]:
@@ -87,12 +92,62 @@ def _stem_variants(rel_path: str) -> List[str]:
     return [v for v in variants if v]
 
 
+def _parse_go_module_name(root: Path) -> str:
+    go_mod = root / "go.mod"
+    if not go_mod.is_file():
+        return ""
+    try:
+        for line in go_mod.read_text(encoding="utf-8", errors="replace").splitlines():
+            m_gm = re.match(r"^\s*module\s+(\S+)", line)
+            if m_gm:
+                return m_gm.group(1).strip()
+    except OSError:
+        pass
+    return ""
+
+
+def _add_module_to_index(idx: ProjectIRIndex, rel: str, mod: ModuleIR) -> None:
+    idx.modules[rel] = mod
+    for st in _stem_variants(rel):
+        idx.module_stem_map.setdefault(st, rel)
+    if mod.language == "go":
+        rel_dir = Path(rel).parent.as_posix()
+        pkg_keys = {rel_dir, rel_dir.rsplit("/", 1)[-1]}
+        if idx.go_module_name:
+            pkg_keys.add(idx.go_module_name if rel_dir == "." else f"{idx.go_module_name}/{rel_dir}")
+        for pk in pkg_keys:
+            if pk:
+                idx.go_pkg_files.setdefault(pk, []).append(rel)
+    if mod.language == "java":
+        for sym in mod.symbols:
+            if sym.kind == "field" and sym.type_hint:
+                idx.field_types[(rel, sym.name)] = sym.type_hint
+    for fn in mod.functions:
+        fid = f"{rel}::{fn.qualified_name}"
+        idx.functions[fid] = fn
+        idx.by_name.setdefault(fn.name, []).append(fid)
+        if fn.qualified_name != fn.name:
+            idx.by_name.setdefault(fn.qualified_name, []).append(fid)
+
+
+def build_index_from_texts(repo: Path, text_files: Sequence[Tuple[str, str, str]]) -> ProjectIRIndex:
+    """Build a ``ProjectIRIndex`` from already-loaded ``(rel_path, language, text)`` entries without re-walking disk."""
+    root = Path(repo).resolve()
+    idx = ProjectIRIndex(root=root, go_module_name=_parse_go_module_name(root))
+    for rel, lang, text in text_files:
+        if lang.lower() not in SUPPORTED_IR_LANGUAGES:
+            continue
+        mod = parse_module_ir(rel, text, lang.lower())
+        _add_module_to_index(idx, rel, mod)
+    return idx
+
+
 def build_project_index(repo: Path, *, max_files: int = 4000) -> ProjectIRIndex:
     from codeghost_core.analysis.universal_scanner import BINARY_EXTENSIONS, MAX_FILE_BYTES, SKIP_SCAN_DIRS
     from codeghost_core.intelligence.detector import is_generated_or_excluded, resolve_language
 
     root = Path(repo).resolve()
-    idx = ProjectIRIndex(root=root)
+    idx = ProjectIRIndex(root=root, go_module_name=_parse_go_module_name(root))
     count = 0
 
     for dirpath, dirs, filenames in os.walk(root):
@@ -126,15 +181,7 @@ def build_project_index(repo: Path, *, max_files: int = 4000) -> ProjectIRIndex:
 
             count += 1
             mod = parse_module_ir(rel, text, lang)
-            idx.modules[rel] = mod
-            for st in _stem_variants(rel):
-                idx.module_stem_map.setdefault(st, rel)
-            for fn in mod.functions:
-                fid = f"{rel}::{fn.qualified_name}"
-                idx.functions[fid] = fn
-                idx.by_name.setdefault(fn.name, []).append(fid)
-                if fn.qualified_name != fn.name:
-                    idx.by_name.setdefault(fn.qualified_name, []).append(fid)
+            _add_module_to_index(idx, rel, mod)
     return idx
 
 
@@ -208,6 +255,17 @@ def resolve_callee_fid(caller_fn: FunctionIR, call: CallSite, idx: ProjectIRInde
                     cand = f"{tgt_file}::{callee}"
                     if cand in idx.functions:
                         return cand
+                # Go package import resolution (`store.FindUser` -> files in imported pkg dir)
+                if caller_fn.language == "go" and imp.module_path in idx.go_pkg_files:
+                    for gf in idx.go_pkg_files[imp.module_path]:
+                        cand = f"{gf}::{callee}"
+                        if cand in idx.functions:
+                            return cand
+                # Java explicit class import (`import pkg.UserService;` -> `UserService.findUser`)
+                if caller_fn.language == "java":
+                    cls_hint = imp.local_name
+                    for cand in idx.by_name.get(f"{cls_hint}.{callee}", []):
+                        return cand
             # JS/TS ES import or require line in imp.module_path
             if imp.module_path:
                 m_js = re.search(r"""from\s+['"]([^'"]+)['"]|require\(\s*['"]([^'"]+)['"]\s*\)""", imp.module_path)
@@ -217,15 +275,50 @@ def resolve_callee_fid(caller_fn: FunctionIR, call: CallSite, idx: ProjectIRInde
                     if tgt_file and f"{tgt_file}::{callee}" in idx.functions:
                         return f"{tgt_file}::{callee}"
 
+    # 3b. Go same-package sibling file resolution (all .go files in same directory share package scope)
+    if caller_fn.language == "go":
+        pkg_dir = Path(caller_fn.file_path).parent.as_posix()
+        for gf in idx.go_pkg_files.get(pkg_dir, ()):
+            cand = f"{gf}::{callee}"
+            if cand in idx.functions:
+                return cand
+        if call.receiver:
+            # Receiver matches imported pkg suffix or Go struct method `Type.callee`
+            for pk, gfiles in idx.go_pkg_files.items():
+                if pk.rsplit("/", 1)[-1] == call.receiver.split(".")[0]:
+                    for gf in gfiles:
+                        cand = f"{gf}::{callee}"
+                        if cand in idx.functions:
+                            return cand
+
+    # 3c. Java field/bean type resolution (`userService.find(x)` via declared `UserService userService`)
+    if caller_fn.language == "java" and call.receiver:
+        r_head = call.receiver.split(".")[0]
+        if r_head[:1].isupper():
+            cls_cands = idx.by_name.get(f"{r_head}.{callee}", [])
+            if len(cls_cands) == 1:
+                return cls_cands[0]
+        ftyp = idx.field_types.get((caller_fn.file_path, r_head))
+        if ftyp:
+            cands = idx.by_name.get(f"{ftyp}.{callee}", [])
+            if len(cands) == 1:
+                return cands[0]
+            # Interface / suffix match e.g. UserService -> UserServiceImpl or unique callee in ftyp file
+            for fid in idx.by_name.get(callee, []):
+                if Path(idx.functions[fid].file_path).stem.lower() == ftyp.lower():
+                    return fid
+
     # 4. Receiver matches another file stem (e.g. `dbHelpers.fetchUser` or `helpers.run`)
     if call.receiver:
         rname = call.receiver.split(".")[-1]
         tgt_file = idx.module_stem_map.get(rname)
         if tgt_file and f"{tgt_file}::{callee}" in idx.functions:
             return f"{tgt_file}::{callee}"
+        for cand in idx.by_name.get(f"{rname}.{callee}", []):
+            return cand
 
     # 5. Unique project-wide function match (skip very generic names like `get`/`run` unless unique and non-stdlib)
-    cands = idx.by_name.get(full) or (idx.by_name.get(callee) if not call.receiver and len(callee) >= 4 else None)
+    cands = idx.by_name.get(full) or (idx.by_name.get(callee) if (not call.receiver or caller_fn.language == "java") and len(callee) >= 4 else None)
     if cands and len(cands) == 1:
         return cands[0]
     return None
@@ -279,33 +372,33 @@ def _propagate_with_summaries(
 
     def _eval_rhs_with_calls(expr: str, env: Dict[str, _VarState], line: int) -> _VarState:
         st = _eval_expr_taint(expr, env, line)
-        # Check if RHS invokes a known summarized callee returning taint or transformed param!
-        m = re.match(r"^\s*(?:await\s+)?([A-Za-z_$.][A-Za-z0-9_$.]*)\s*\((.*)\)\s*$", expr)
-        if m:
-            cname = m.group(1)
-            for call in fn_ir.calls:
-                if call.line == line and call.full_name == cname:
-                    tgt_fid = resolve_callee_fid(fn_ir, call, idx)
-                    if tgt_fid and tgt_fid in summaries:
-                        csum = summaries[tgt_fid]
-                        if csum.returns_taint:
-                            return _VarState(
-                                tainted=True,
-                                source_line=csum.return_source_line or line,
-                                source_expr=csum.return_source_expr or cname,
-                                sanitized_cwes=set(csum.return_sanitized_cwes),
-                                path=list(csum.return_path) + [f"ret({cname})@{line}"],
-                            )
-                        for pidx, added_san in csum.param_to_return.items():
-                            if pidx < len(call.args):
-                                arg_st = _eval_expr_taint(call.args[pidx], env, line)
-                                if arg_st.tainted:
-                                    arg_st.sanitized_cwes.update(added_san)
-                                    arg_st.path.append(f"via({cname})@{line}")
-                                    return arg_st
-                        # If helper returns a purely sanitized value without propagating raw taint
-                        if csum.return_sanitized_cwes and not csum.param_to_return:
-                            return _VarState(tainted=False, sanitized_cwes=set(csum.return_sanitized_cwes))
+        # Inspect direct or nested calls on `line` invoking a known summarized callee returning taint or transformed param!
+        for call in fn_ir.calls:
+            if call.line != line:
+                continue
+            if call.full_name not in expr and call.callee not in expr:
+                continue
+            tgt_fid = resolve_callee_fid(fn_ir, call, idx)
+            if not tgt_fid or tgt_fid not in summaries:
+                continue
+            csum = summaries[tgt_fid]
+            if csum.returns_taint:
+                return _VarState(
+                    tainted=True,
+                    source_line=csum.return_source_line or line,
+                    source_expr=csum.return_source_expr or call.full_name,
+                    sanitized_cwes=set(csum.return_sanitized_cwes),
+                    path=list(csum.return_path) + [f"ret({call.full_name})@{line}"],
+                )
+            for pidx, added_san in csum.param_to_return.items():
+                if pidx < len(call.args):
+                    arg_st = _eval_expr_taint(call.args[pidx], env, line)
+                    if arg_st.tainted:
+                        arg_st.sanitized_cwes.update(added_san)
+                        arg_st.path.append(f"via({call.full_name})@{line}")
+                        return arg_st
+            if csum.return_sanitized_cwes and not csum.param_to_return and not st.tainted:
+                return _VarState(tainted=False, sanitized_cwes=set(csum.return_sanitized_cwes))
         return st
 
     in_states: Dict[int, Dict[str, _VarState]] = {0: entry_env}
@@ -382,20 +475,21 @@ def compute_function_summaries(idx: ProjectIRIndex, *, max_rounds: int = 4) -> D
             # 1. Parameter -> direct or transitive sink
             for _, _, call, env in call_envs:
                 sink_info = _classify_sink(call, fn.language)
-                if sink_info is not None and call.args:
+                if sink_info is not None:
                     rule_id, cwe, cat, sev = sink_info
-                    arg0 = call.args[0]
-                    st = _eval_expr_taint(arg0, env, call.line)
-                    if st.tainted and cat not in st.sanitized_cwes:
-                        m_p = param_idx_of_tag.match(st.source_expr)
-                        if m_p:
-                            if cat == "sqli" and call.callee in ("execute", "query", "raw") and not re.search(
-                                r"(?:select|insert|update|delete|from|where|sql|stmt)",
-                                f"{arg0} {' '.join(st.path)}",
-                                re.I,
-                            ):
-                                pass
-                            else:
+                    for target_arg in _sink_payload_exprs(call, cat):
+                        if cat == "path_traversal" and _fn_has_java_canonical_path_guard(fn, call):
+                            continue
+                        st = _eval_expr_taint(target_arg, env, call.line)
+                        if st.tainted and cat not in st.sanitized_cwes:
+                            m_p = param_idx_of_tag.match(st.source_expr)
+                            if m_p:
+                                if cat == "sqli" and call.callee in ("execute", "query", "raw") and not re.search(
+                                    r"(?:select|insert|update|delete|from|where|sql|stmt)",
+                                    f"{target_arg} {' '.join(st.path)}",
+                                    re.I,
+                                ):
+                                    continue
                                 pidx = int(m_p.group(1))
                                 ss = SinkSummary(
                                     rule_id=rule_id,
@@ -413,6 +507,7 @@ def compute_function_summaries(idx: ProjectIRIndex, *, max_rounds: int = 4) -> D
                                 if ss not in bucket:
                                     bucket.append(ss)
                                     changed = True
+                                break
 
                 # Transitive sink via callee summary
                 tgt_fid = resolve_callee_fid(fn, call, idx)
@@ -450,23 +545,33 @@ def compute_function_summaries(idx: ProjectIRIndex, *, max_rounds: int = 4) -> D
                 if r_line in fn.unreachable_lines:
                     continue
                 rst = _eval_expr_taint(r_expr, combined_env, r_line)
-                # Direct call inside return expression e.g. `return get_user()` or `return helper(param)`
-                m_ret_call = re.match(r"^\s*(?:await\s+)?([A-Za-z_$.][A-Za-z0-9_$.]*)\s*\((.*)\)\s*$", r_expr)
-                if m_ret_call and not rst.tainted:
-                    cname = m_ret_call.group(1)
-                    for call in fn.calls:
-                        if call.line == r_line and call.full_name == cname:
-                            tgt = resolve_callee_fid(fn, call, idx)
-                            if tgt and tgt in summaries:
-                                csum = summaries[tgt]
-                                if csum.returns_taint:
-                                    rst = _VarState(
-                                        tainted=True,
-                                        source_line=csum.return_source_line or r_line,
-                                        source_expr=csum.return_source_expr or cname,
-                                        sanitized_cwes=set(csum.return_sanitized_cwes),
-                                        path=list(csum.return_path) + [f"ret({cname})@{r_line}"],
-                                    )
+                # Inspect callee summaries invoked inside `return ...` (direct or nested)
+                for call in fn.calls:
+                    if call.line != r_line:
+                        continue
+                    if call.full_name not in r_expr and call.callee not in r_expr:
+                        continue
+                    tgt = resolve_callee_fid(fn, call, idx)
+                    if not tgt or tgt not in summaries:
+                        continue
+                    csum = summaries[tgt]
+                    if csum.returns_taint:
+                        rst = _VarState(
+                            tainted=True,
+                            source_line=csum.return_source_line or r_line,
+                            source_expr=csum.return_source_expr or call.full_name,
+                            sanitized_cwes=set(csum.return_sanitized_cwes),
+                            path=list(csum.return_path) + [f"ret({call.full_name})@{r_line}"],
+                        )
+                        break
+                    for pidx, added_san in csum.param_to_return.items():
+                        if pidx < len(call.args):
+                            ast_p = _eval_expr_taint(call.args[pidx], combined_env, r_line)
+                            if ast_p.tainted:
+                                ast_p.sanitized_cwes.update(added_san)
+                                ast_p.path.append(f"ret_via({call.full_name})@{r_line}")
+                                rst = ast_p
+                                break
                 if not rst.tainted:
                     san, _ = _sanitized_cwes_for_expr(r_expr)
                     if san and not fsum.return_sanitized_cwes >= san:
@@ -495,52 +600,50 @@ def compute_function_summaries(idx: ProjectIRIndex, *, max_rounds: int = 4) -> D
     return summaries
 
 
-def analyze_project_interprocedural(
-    repo: Path,
-    *,
-    max_files: int = 4000,
-) -> Tuple[ProjectIRIndex, Dict[str, FunctionSummary], List[DataFlowFinding]]:
-    """Run full M3 interprocedural taint analysis across all modules in ``repo``."""
-    idx = build_project_index(repo, max_files=max_files)
+def _analyze_index(idx: ProjectIRIndex) -> Tuple[Dict[str, FunctionSummary], List[DataFlowFinding]]:
+    """Run summary computation + cross-function finding extraction on ``idx``."""
     summaries = compute_function_summaries(idx)
     findings: List[DataFlowFinding] = []
     seen: Set[Tuple[str, str, int, str]] = set()
 
-    # Check both function call-sites and top-level Express route middleware chains
+    # Check both function call-sites and top-level Express/Go route middleware chains
     for fid, fn in idx.functions.items():
         _, _, call_envs = _propagate_with_summaries(fn, idx, summaries, param_mode=False)
         for blk_id, file_path, call, env in call_envs:
             # 1. Direct sink at call-site (with summary-enriched RHS taint)
             sink_info = _classify_sink(call, fn.language)
-            if sink_info is not None and call.args:
+            if sink_info is not None:
                 rule_id, cwe, cat, sev = sink_info
-                arg0 = call.args[0]
-                st = _eval_expr_taint(arg0, env, call.line)
-                if st.tainted and cat not in st.sanitized_cwes:
-                    if not (cat == "sqli" and call.callee in ("execute", "query", "raw") and not re.search(
-                        r"(?:select|insert|update|delete|from|where|sql|stmt)",
-                        f"{arg0} {st.source_expr} {' '.join(st.path)}",
-                        re.I,
-                    )):
-                        key = (rule_id, file_path, call.line, call.full_name)
-                        if key not in seen:
-                            seen.add(key)
-                            findings.append(DataFlowFinding(
-                                rule_id=rule_id,
-                                cwe=cwe,
-                                category=cat,
-                                severity=sev,
-                                file_path=file_path,
-                                line=call.line,
-                                function_name=fn.qualified_name,
-                                source_line=st.source_line,
-                                source_expr=st.source_expr,
-                                sink_expr=call.raw_expr[:120],
-                                message=f"Tainted data from {st.source_expr} ({file_path}:{st.source_line}) flows to {cat} sink '{call.full_name}'",
-                                confidence=0.90 if len(st.path) > 1 else 0.82,
-                                path_steps=tuple(st.path + [f"sink:{call.full_name}@{file_path}:{call.line}"]),
-                                evidence={"cfg_block": blk_id, "interprocedural": True},
-                            ))
+                for target_arg in _sink_payload_exprs(call, cat):
+                    if cat == "path_traversal" and _fn_has_java_canonical_path_guard(fn, call):
+                        continue
+                    st = _eval_expr_taint(target_arg, env, call.line)
+                    if st.tainted and cat not in st.sanitized_cwes:
+                        if not (cat == "sqli" and call.callee in ("execute", "query", "raw") and not re.search(
+                            r"(?:select|insert|update|delete|from|where|sql|stmt)",
+                            f"{target_arg} {st.source_expr} {' '.join(st.path)}",
+                            re.I,
+                        )):
+                            key = (rule_id, file_path, call.line, call.full_name)
+                            if key not in seen:
+                                seen.add(key)
+                                findings.append(DataFlowFinding(
+                                    rule_id=rule_id,
+                                    cwe=cwe,
+                                    category=cat,
+                                    severity=sev,
+                                    file_path=file_path,
+                                    line=call.line,
+                                    function_name=fn.qualified_name,
+                                    source_line=st.source_line,
+                                    source_expr=st.source_expr,
+                                    sink_expr=call.raw_expr[:120],
+                                    message=f"Tainted data from {st.source_expr} ({file_path}:{st.source_line}) flows to {cat} sink '{call.full_name}'",
+                                    confidence=0.90 if len(st.path) > 1 else 0.82,
+                                    path_steps=tuple(st.path + [f"sink:{call.full_name}@{file_path}:{call.line}"]),
+                                    evidence={"cfg_block": blk_id, "interprocedural": True},
+                                ))
+                                break
 
             # 2. Interprocedural call from tainted source -> helper param_to_sinks
             tgt_fid = resolve_callee_fid(fn, call, idx)
@@ -589,30 +692,35 @@ def analyze_project_interprocedural(
                             },
                         ))
 
-    # 3. Express/Router top-level callback handler links: `app.get('/path', middleware..., handler)`
+    # 3. Express/Router & Go http/chi/gin callback handler links: `app.get('/path', handler)` or `http.HandleFunc("/path", handler)`
     for mod in idx.modules.values():
-        if mod.language not in ("javascript", "typescript", "tsx"):
+        if mod.language not in ("javascript", "typescript", "tsx", "go"):
             continue
-        for call in mod.top_level_calls:
-            if call.callee in ("get", "post", "put", "delete", "patch", "use") and len(call.args) >= 2:
+        all_route_calls = list(mod.top_level_calls)
+        if mod.language == "go":
+            for fn in mod.functions:
+                if fn.name == "main" or "route" in fn.name.lower():
+                    all_route_calls.extend(fn.calls)
+        for call in all_route_calls:
+            if call.callee in ("get", "post", "put", "delete", "patch", "use", "HandleFunc", "GET", "POST", "PUT", "DELETE") and len(call.args) >= 2:
                 route_arg = call.args[0]
                 if not re.match(r"""^['"`]/""", route_arg):
                     continue
                 for handler_arg in call.args[1:]:
-                    hname = handler_arg.strip()
+                    hname = handler_arg.strip().split(".")[-1]
                     if not re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$]*", hname):
                         continue
                     hfid = f"{mod.file_path}::{hname}"
                     if hfid not in summaries:
-                        # check imported handler files
                         cands = idx.by_name.get(hname, [])
                         if len(cands) == 1:
                             hfid = cands[0]
                     if hfid in summaries:
                         csum = summaries[hfid]
                         for pidx, sinks in csum.param_to_sinks.items():
-                            # first param of Express route handler is `(req, res)`
-                            if pidx == 0:
+                            # first param of Express `(req, res)` or `(c *gin.Context)`, or second param `(w, r)` in Go net/http
+                            expected_pidx = 1 if (mod.language == "go" and pidx == 1) else 0
+                            if pidx == expected_pidx:
                                 for s in sinks:
                                     key = (s.rule_id, s.sink_file, s.sink_line, s.sink_expr)
                                     if key in seen:
@@ -627,7 +735,7 @@ def analyze_project_interprocedural(
                                         line=s.sink_line,
                                         function_name=f"route({route_arg}) -> {csum.function_name}",
                                         source_line=call.line,
-                                        source_expr=f"Express route {route_arg}",
+                                        source_expr=f"HTTP route {route_arg}",
                                         sink_expr=s.sink_expr,
                                         message=f"HTTP route {route_arg} ({mod.file_path}:{call.line}) invokes handler {csum.function_name}() reaching {s.category} sink",
                                         confidence=0.87,
@@ -636,4 +744,44 @@ def analyze_project_interprocedural(
                                     ))
 
     findings.sort(key=lambda f: (f.file_path, f.line, f.rule_id))
+    return summaries, findings
+
+
+def analyze_module_interprocedural(mod: ModuleIR) -> List[DataFlowFinding]:
+    """Run M3 interprocedural summary + route flow analysis within a single parsed ``ModuleIR``."""
+    if not mod.functions:
+        return []
+    idx = ProjectIRIndex(root=Path("."))
+    idx.modules[mod.file_path] = mod
+    for sym in mod.symbols:
+        if sym.kind == "field" and sym.type_hint:
+            idx.field_types[(mod.file_path, sym.name)] = sym.type_hint
+    for fn in mod.functions:
+        fid = f"{mod.file_path}::{fn.qualified_name}"
+        idx.functions[fid] = fn
+        idx.by_name.setdefault(fn.name, []).append(fid)
+        if fn.qualified_name != fn.name:
+            idx.by_name.setdefault(fn.qualified_name, []).append(fid)
+    _, findings = _analyze_index(idx)
+    return findings
+
+
+def analyze_texts_interprocedural(
+    repo: Path,
+    text_files: Sequence[Tuple[str, str, str]],
+) -> Tuple[ProjectIRIndex, Dict[str, FunctionSummary], List[DataFlowFinding]]:
+    """Run M3 interprocedural taint analysis from already-loaded text buffers."""
+    idx = build_index_from_texts(repo, text_files)
+    summaries, findings = _analyze_index(idx)
+    return idx, summaries, findings
+
+
+def analyze_project_interprocedural(
+    repo: Path,
+    *,
+    max_files: int = 4000,
+) -> Tuple[ProjectIRIndex, Dict[str, FunctionSummary], List[DataFlowFinding]]:
+    """Run full M3 interprocedural taint analysis across all modules in ``repo``."""
+    idx = build_project_index(repo, max_files=max_files)
+    summaries, findings = _analyze_index(idx)
     return idx, summaries, findings

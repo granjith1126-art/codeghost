@@ -29,9 +29,9 @@ _CWE_SANITIZERS: Tuple[Tuple[re.Pattern[str], Tuple[str, ...], str], ...] = (
     (NUMERIC_SAFE_CALL_RE, ("sqli", "cmdi", "xss", "path_traversal", "open_redirect", "ssrf", "ldap", "xpath", "ssti", "log_injection"), "numeric_cast"),
     (HTML_SANITIZER_RE, ("xss",), "html_escape"),
     (re.compile(r"\b(?:shlex\.quote|pipes\.quote|escapeshellarg|escapeshellcmd)\s*\("), ("cmdi",), "shell_quote"),
-    (re.compile(r"\b(?:os\.path\.basename|path\.basename|filepath\.Base|FilenameUtils\.getName)\s*\("), ("path_traversal",), "basename_strip"),
-    (re.compile(r"\b(?:urllib\.parse\.quote|encodeURIComponent|url\.QueryEscape|URLEncoder\.encode)\s*\("), ("open_redirect", "ssrf", "xss"), "url_encode"),
-    (re.compile(r"\.test\s*\([^)]+\)\s*\?|\b(?:is_safe_url|url_for|url_has_allowed_host_and_scheme)\b"), ("open_redirect",), "redirect_guard"),
+    (re.compile(r"\b(?:os\.path\.basename|path\.basename|filepath\.Base|FilenameUtils\.getName|secure_filename)\s*\("), ("path_traversal",), "basename_strip"),
+    (re.compile(r"\b(?:urllib\.parse\.quote|encodeURIComponent|url\.QueryEscape|URLEncoder\.encode)\s*\("), ("open_redirect", "xss"), "url_encode"),
+    (re.compile(r"\.test\s*\([^)]+\)\s*\?|\b(?:is_safe_url|isSafeUrl|url_for|url_has_allowed_host_and_scheme|validate_url|validateUrl)\b"), ("open_redirect", "ssrf"), "redirect_ssrf_guard"),
     (re.compile(r"\b(?:re\.sub\s*\([^,]*\[\\r\\n\]|\.replace\(['\"]\\n['\"]|\.replace\(['\"]\\r['\"]|sanitizeLog)\b"), ("log_injection",), "log_newline_strip"),
     (re.compile(r"\b(?:json\.loads|yaml\.safe_load|SafeLoader|CSafeLoader)\b"), ("deserialization",), "safe_loader"),
 )
@@ -65,9 +65,16 @@ _CMD_SINKS = {
 }
 
 _SSRF_METHODS = {
-    "requests.get", "requests.post", "requests.put", "requests.request",
-    "httpx.get", "httpx.post", "httpx.request", "urllib.request.urlopen", "urlopen",
-    "fetch", "axios.get", "axios.post", "axios.request", "http.Get", "http.Post",
+    "requests.get", "requests.post", "requests.put", "requests.delete", "requests.patch", "requests.head", "requests.request",
+    "session.get", "session.post", "session.put", "session.delete", "session.request",
+    "httpx.get", "httpx.post", "httpx.put", "httpx.delete", "httpx.request",
+    "urllib.request.urlopen", "urlopen", "urllib3.PoolManager().request",
+    "http.client.HTTPConnection", "http.client.HTTPSConnection",
+    "fetch", "axios", "axios.get", "axios.post", "axios.put", "axios.delete", "axios.request",
+    "got", "got.get", "got.post", "http.request", "https.request", "https.get",
+    "http.Get", "http.Post", "http.Head", "http.NewRequest", "http.NewRequestWithContext", "client.Do", "net.Dial",
+    "restTemplate.getForObject", "restTemplate.getForEntity", "restTemplate.postForObject", "restTemplate.exchange",
+    "HttpRequest.newBuilder", "URI.create", "Jsoup.connect", "openConnection", "openStream",
 }
 
 _XSS_METHODS = {
@@ -76,8 +83,17 @@ _XSS_METHODS = {
 }
 
 _PATH_METHODS = {
-    "open", "send_file", "send_from_directory", "readFile", "readFileSync", "createReadStream",
-    "res.sendFile", "res.download", "os.Open", "os.ReadFile", "ioutil.ReadFile", "Files.readString",
+    "open", "io.open", "send_file", "send_from_directory", "shutil.copy", "shutil.copyfile", "shutil.move", "shutil.rmtree",
+    "os.remove", "os.unlink", "os.makedirs", "pathlib.Path", "Path",
+    "read_text", "read_bytes", "write_text", "write_bytes", "extractall",
+    "readFile", "readFileSync", "writeFile", "writeFileSync", "createReadStream", "createWriteStream",
+    "fs.readFile", "fs.readFileSync", "fs.writeFile", "fs.writeFileSync",
+    "fs.promises.readFile", "fs.promises.writeFile", "fs.createReadStream", "fs.unlink",
+    "res.sendFile", "res.download",
+    "os.Open", "os.OpenFile", "os.ReadFile", "os.WriteFile", "os.Create", "os.Remove", "os.RemoveAll",
+    "ioutil.ReadFile", "ioutil.WriteFile", "http.ServeFile",
+    "Files.readString", "Files.readAllBytes", "Files.write", "Files.newInputStream", "Files.newBufferedReader",
+    "Files.copy", "Files.move", "Paths.get", "Path.of", "File", "FileInputStream", "FileOutputStream", "FileReader", "FileWriter",
 }
 
 _DESER_METHODS = {
@@ -233,13 +249,18 @@ def _classify_sink(call: CallSite, language: str) -> Optional[Tuple[str, str, st
             return None
         return ("ENG-SQLI-001", "CWE-89", "sqli", "error")
 
-    if full in _SSRF_METHODS or callee in ("urlopen",):
+    if full in _SSRF_METHODS or callee in ("urlopen", "openConnection", "openStream"):
         return ("ENG-SSRF-001", "CWE-918", "ssrf", "warning")
 
     if full in _XSS_METHODS or callee in ("render_template_string", "mark_safe"):
         return ("ENG-XSS-001", "CWE-79", "xss", "error")
 
-    if full in _PATH_METHODS or callee in ("send_file", "sendFile", "readFileSync"):
+    if full in _PATH_METHODS or callee in (
+        "send_file", "sendFile", "readFileSync", "writeFileSync", "ServeFile",
+        "readAllBytes", "newInputStream", "FileInputStream", "FileOutputStream",
+    ):
+        return ("ENG-PATH-001", "CWE-22", "path_traversal", "error")
+    if callee in ("read_text", "read_bytes", "write_text", "write_bytes") and call.receiver:
         return ("ENG-PATH-001", "CWE-22", "path_traversal", "error")
 
     if full in _DESER_METHODS:
@@ -247,7 +268,7 @@ def _classify_sink(call: CallSite, language: str) -> Optional[Tuple[str, str, st
             return None
         return ("ENG-DESER-001", "CWE-502", "deserialization", "error")
 
-    if full in _REDIRECT_METHODS or (callee == "sendRedirect" and call.receiver):
+    if full in _REDIRECT_METHODS or callee in ("sendRedirect", "Redirect"):
         return ("ENG-REDIR-001", "CWE-601", "open_redirect", "warning")
 
     if full in _LOG_METHODS:
@@ -256,10 +277,63 @@ def _classify_sink(call: CallSite, language: str) -> Optional[Tuple[str, str, st
     return None
 
 
+def _fn_has_java_canonical_path_guard(fn_ir: FunctionIR, call: CallSite) -> bool:
+    """In Java, `new File(base, name)` is safe when the enclosing method canonicalizes and checks base prefix."""
+    if fn_ir.language != "java" or call.callee != "File":
+        return False
+    src = fn_ir.source_text or ""
+    return bool(re.search(r"(?:getCanonicalPath|toRealPath|\.normalize)\s*\(\s*\)\s*\.\s*startsWith\s*\(", src))
+
+
+def _sink_payload_exprs(call: CallSite, cat: str) -> List[str]:
+    """Return candidate expressions feeding ``call`` (args, keyword url/path, or receiver)."""
+    exprs: List[str] = []
+    if cat == "ssrf":
+        if call.full_name.endswith(".NewRequestWithContext") and len(call.args) >= 3:
+            exprs.append(call.args[2])
+        elif call.callee in ("request", "NewRequest") and len(call.args) >= 2:
+            exprs.append(call.args[1])
+        for k, v in call.kw_args:
+            if k in ("url", "uri", "endpoint", "target"):
+                exprs.append(v)
+        if not exprs and call.args:
+            exprs.append(call.args[0])
+        if call.receiver and call.callee in ("openConnection", "openStream"):
+            exprs.append(call.receiver)
+        return [e for e in exprs if e]
+
+    if cat == "path_traversal":
+        if call.callee in ("read_text", "read_bytes", "write_text", "write_bytes", "open") and call.receiver and not call.args:
+            return [call.receiver]
+        if call.full_name == "http.ServeFile" and len(call.args) >= 3:
+            return [call.args[2]]
+        if call.callee in ("send_from_directory", "File", "get", "of", "copy", "copyfile", "move") and len(call.args) >= 2:
+            exprs.extend(call.args)
+        elif call.args:
+            exprs.append(call.args[0])
+        for k, v in call.kw_args:
+            if k in ("path", "filename", "file", "dst", "src"):
+                exprs.append(v)
+        if call.receiver and call.callee == "extractall":
+            exprs.append(call.receiver)
+        return [e for e in exprs if e]
+
+    if cat == "open_redirect" and call.full_name == "http.Redirect" and len(call.args) >= 3:
+        return [call.args[2]]
+
+    if call.args:
+        return [call.args[0]]
+    return []
+
+
 def _is_entry_route(fn_ir: FunctionIR) -> bool:
     if any(_ROUTE_DECORATOR_HINT.search(d) for d in fn_ir.decorators):
         return True
-    if any(p in ("req", "request", "ctx", "c", "w", "r") for p in fn_ir.params):
+    if fn_ir.language == "go" and any(p in ("w", "r", "c", "ctx") for p in fn_ir.params):
+        return True
+    if fn_ir.language in ("javascript", "typescript", "tsx") and any(p in ("req", "request", "ctx") for p in fn_ir.params):
+        return True
+    if fn_ir.language in ("python", "java") and any(p in ("req", "request", "httpServletRequest", "servletRequest") for p in fn_ir.params):
         return True
     return False
 
@@ -365,47 +439,52 @@ def analyze_function_flow(
             else:
                 call: CallSite = obj
                 sink_info = _classify_sink(call, fn_ir.language)
-                if sink_info is None or not call.args:
+                if sink_info is None:
                     continue
                 rule_id, cwe, cat, sev = sink_info
-                # Check first relevant argument (all args for cmd/ssrf/redirect/sql)
-                target_arg = call.args[0]
-                arg_state = _eval_expr_taint(target_arg, env, call.line)
-                if not arg_state.tainted:
+                payloads = _sink_payload_exprs(call, cat)
+                if not payloads:
                     continue
-                if cat in arg_state.sanitized_cwes:
-                    continue
-                # Additional SQL keyword check when callee is generic `execute`/`query`
-                if cat == "sqli" and call.callee in ("execute", "query", "raw") and not re.search(
-                    r"(?:select|insert|update|delete|from|where|sql|stmt)",
-                    f"{target_arg} {arg_state.source_expr} {' '.join(arg_state.path)}",
-                    re.I,
-                ):
-                    continue
-                fkey = (rule_id, call.line, call.full_name)
-                if fkey in seen_findings:
-                    continue
-                seen_findings.add(fkey)
-                findings.append(DataFlowFinding(
-                    rule_id=rule_id,
-                    cwe=cwe,
-                    category=cat,
-                    severity=sev,
-                    file_path=fn_ir.file_path,
-                    line=call.line,
-                    function_name=fn_ir.qualified_name,
-                    source_line=arg_state.source_line,
-                    source_expr=arg_state.source_expr,
-                    sink_expr=call.raw_expr[:120],
-                    message=f"Tainted data from {arg_state.source_expr} (line {arg_state.source_line}) flows to {cat} sink '{call.full_name}' without {cat}-specific sanitization",
-                    confidence=0.88 if arg_state.path else 0.78,
-                    path_steps=tuple(arg_state.path + [f"sink:{call.full_name}@{call.line}"]),
-                    evidence={
-                        "cfg_block": blk.id,
-                        "guards_active": [g.raw_condition for g in blk.guards_in],
-                        "unreachable_lines_skipped": len(fn_ir.unreachable_lines),
-                    },
-                ))
+                for target_arg in payloads:
+                    if cat == "path_traversal" and _fn_has_java_canonical_path_guard(fn_ir, call):
+                        continue
+                    arg_state = _eval_expr_taint(target_arg, env, call.line)
+                    if not arg_state.tainted:
+                        continue
+                    if cat in arg_state.sanitized_cwes:
+                        continue
+                    # Additional SQL keyword check when callee is generic `execute`/`query`
+                    if cat == "sqli" and call.callee in ("execute", "query", "raw") and not re.search(
+                        r"(?:select|insert|update|delete|from|where|sql|stmt)",
+                        f"{target_arg} {arg_state.source_expr} {' '.join(arg_state.path)}",
+                        re.I,
+                    ):
+                        continue
+                    fkey = (rule_id, call.line, call.full_name)
+                    if fkey in seen_findings:
+                        break
+                    seen_findings.add(fkey)
+                    findings.append(DataFlowFinding(
+                        rule_id=rule_id,
+                        cwe=cwe,
+                        category=cat,
+                        severity=sev,
+                        file_path=fn_ir.file_path,
+                        line=call.line,
+                        function_name=fn_ir.qualified_name,
+                        source_line=arg_state.source_line,
+                        source_expr=arg_state.source_expr,
+                        sink_expr=call.raw_expr[:120],
+                        message=f"Tainted data from {arg_state.source_expr} (line {arg_state.source_line}) flows to {cat} sink '{call.full_name}' without {cat}-specific sanitization",
+                        confidence=0.88 if arg_state.path else 0.78,
+                        path_steps=tuple(arg_state.path + [f"sink:{call.full_name}@{call.line}"]),
+                        evidence={
+                            "cfg_block": blk.id,
+                            "guards_active": [g.raw_condition for g in blk.guards_in],
+                            "unreachable_lines_skipped": len(fn_ir.unreachable_lines),
+                        },
+                    ))
+                    break
 
     return findings
 
