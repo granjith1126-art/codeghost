@@ -186,8 +186,7 @@ def check_c_ext(text: str, lines: List[str], emit: Emit) -> None:
         m = re.search(r"\b(memcpy|memmove|memset|strncpy|strncat|snprintf|fgets|read|recv)\s*\(([^;]*)\bsizeof\s*\(\s*(\w+)\s*\)", line)
         if m and m.group(3) in pointers and m.group(3) not in arrays:
             emit("C_SIZEOF_POINTER", "warning", "security", f"sizeof({m.group(3)}) is the size of a pointer (4 or 8 bytes), not of the buffer it points to (CWE-467).", idx)
-        m = re.search(r"\bmalloc\s*\(\s*([A-Za-z_][\w.>-]*)\s*\*\s*([^;]+?)\s*\)\s*;", line)
-        if m and not re.search(r"SIZE_MAX|__builtin_mul_overflow|calloc|checked", "\n".join(lines[max(0, idx - 4):idx])):
+        if re.search(r"\bmalloc\s*\(\s*([A-Za-z_][\w.>-]*)\s*\*\s*([^;]+?)\s*\)\s*;", line) and not re.search(r"SIZE_MAX|__builtin_mul_overflow|calloc|checked", "\n".join(lines[max(0, idx - 4):idx])):
             emit("C_ALLOC_OVERFLOW", "warning", "security", "The size of this allocation is a multiplication that can overflow and allocate too little (CWE-190); calloc(count, size) checks it.", idx)
     for span in _function_spans(lines):
         body = list(span)
@@ -244,6 +243,8 @@ def check_rust_ext(text: str, lines: List[str], emit: Emit) -> None:
             emit("RUST_COMMAND_INJECTION", "error", "security", "A shell command line is assembled from variables (CWE-78); pass the program and its arguments separately.", idx)
         if re.search(r"\b(?:query|execute|query_as|query_one|prepare)\s*\(\s*&?format!\s*\(", line) or (re.search(r"format!\s*\(\s*\"[^\"]*\b(?:SELECT|INSERT|UPDATE|DELETE)\b", line, re.I) and re.search(r"\{\}|\{:", line)):
             emit("RUST_SQL_FORMAT", "error", "security", "SQL is built with format!(); use bound parameters (CWE-89).", idx)
+        if re.search(r"\b(?:fs::read|fs::read_to_string|fs::write|File::open)\s*\(\s*&?format!\s*\(", line) and "canonicalize" not in text:
+            emit("RUST_PATH_TRAVERSAL", "warning", "security", "Filesystem path built via format!() without canonicalize() containment check (CWE-22).", idx)
 
 
 # ------------------------------------------------------------------------------------------------------------------ TS / JS

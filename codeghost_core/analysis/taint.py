@@ -30,6 +30,7 @@ SANITIZERS = {
     "shlex.quote", "pipes.quote", "quote", "urllib.parse.quote", "urllib.parse.quote_plus", "html.escape", "escape",
     "markupsafe.escape", "cgi.escape", "os.path.basename", "basename", "secure_filename", "werkzeug.utils.secure_filename",
     "bleach.clean", "uuid.UUID", "UUID", "Decimal", "decimal.Decimal", "ipaddress.ip_address", "re.escape",
+    "url_for", "flask.url_for", "is_safe_url", "django.utils.http.url_has_allowed_host_and_scheme", "os.path.commonpath",
 }
 _SANITIZER_NAME = re.compile(r"(sanitiz|escap|quote|validat|clean|safe_|is_safe|whitelist|allowlist)", re.I)
 _ROUTE_DECORATORS = {"route", "get", "post", "put", "delete", "patch", "api_route", "websocket"}
@@ -300,7 +301,7 @@ class _Analyzer:
             if any(k.arg == "shell" and isinstance(k.value, ast.Constant) and k.value.value is True for k in call.keywords):
                 return "TAINT_COMMAND_INJECTION", "a shell command", arg0
             return None
-        if name == "yaml.load" and any(k.arg == "Loader" and "Safe" in (qualname(k.value) or "") for k in call.keywords):
+        if name == "yaml.load" and any(k.arg == "Loader" and any(s in (qualname(k.value) or "") for s in ("Safe", "BaseLoader")) for k in call.keywords):
             return None
         if name in SINKS:
             rule, what = SINKS[name]

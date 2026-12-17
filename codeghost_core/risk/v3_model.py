@@ -88,15 +88,39 @@ def monotone_vector(features: Sequence[str]) -> List[int]:
 
 
 def lgbm(seed: int = 42, n_estimators: int = 300, num_leaves: int = 15, monotone: Optional[List[int]] = None, min_child: int = 200):
-    from lightgbm import LGBMClassifier
+    try:
+        from lightgbm import LGBMClassifier
+        return LGBMClassifier(
+            n_estimators=n_estimators, learning_rate=0.03, num_leaves=num_leaves, min_child_samples=min_child, subsample=0.8,
+            subsample_freq=1, colsample_bytree=0.7, reg_lambda=5.0, n_jobs=2, random_state=seed, verbose=-1, max_bin=63,
+            **({"monotone_constraints": monotone, "monotone_constraints_method": "advanced"} if monotone else {}),
+        )
+    except ImportError:
+        return hgb(seed=seed, max_iter=n_estimators, monotone=monotone, min_samples_leaf=min_child)
 
-    # Settings chosen in advance and never tuned on the held-out projects. Small leaves and strong
-    # regularisation: with ~10 projects, deeper trees learn each project's quirks. Unweighted classes keep the
-    # probabilities meaningful.
-    return LGBMClassifier(
-        n_estimators=n_estimators, learning_rate=0.03, num_leaves=num_leaves, min_child_samples=min_child, subsample=0.8,
-        subsample_freq=1, colsample_bytree=0.7, reg_lambda=5.0, n_jobs=2, random_state=seed, verbose=-1, max_bin=63,
-        **({"monotone_constraints": monotone, "monotone_constraints_method": "advanced"} if monotone else {}),
+
+def hgb(seed: int = 42, max_iter: int = 250, monotone: Optional[List[int]] = None, min_samples_leaf: int = 60):
+    from sklearn.ensemble import HistGradientBoostingClassifier
+    return HistGradientBoostingClassifier(
+        max_iter=max_iter,
+        learning_rate=0.04,
+        max_depth=4,
+        min_samples_leaf=min_samples_leaf,
+        l2_regularization=5.0,
+        random_state=seed,
+        **({"monotonic_cst": monotone} if monotone else {}),
+    )
+
+
+def rf_model(seed: int = 42, n_estimators: int = 200, min_samples_leaf: int = 10):
+    from sklearn.ensemble import RandomForestClassifier
+    return RandomForestClassifier(
+        n_estimators=n_estimators,
+        min_samples_leaf=min_samples_leaf,
+        max_features="sqrt",
+        class_weight="balanced_subsample",
+        n_jobs=2,
+        random_state=seed,
     )
 
 
@@ -152,21 +176,33 @@ def fit_spec(spec: Spec, df: pd.DataFrame, seed: int = 42) -> Fitted:
         from codeghost_core.risk.v2_model import make_model
         return Fitted(spec, [make_model("logistic_regression").fit(X, y)])
     mono = monotone_vector(spec.features) if spec.monotone else None
-    return Fitted(spec, [lgbm(seed, spec.n_estimators, spec.num_leaves, mono).fit(X, y)])
+    min_leaf = max(5, min(60, len(df) // 25))
+    if spec.kind == "hgb":
+        return Fitted(spec, [hgb(seed, spec.n_estimators, mono, min_samples_leaf=min_leaf).fit(X, y)])
+    if spec.kind == "rf":
+        return Fitted(spec, [rf_model(seed, spec.n_estimators, min_samples_leaf=max(3, min_leaf // 3)).fit(X, y)])
+    return Fitted(spec, [lgbm(seed, spec.n_estimators, spec.num_leaves, mono, min_child=min_leaf).fit(X, y)])
 
 
 def fit_calibrator(spec: Spec, df: pd.DataFrame, seed: int = 42) -> IsotonicRegression:
-    """Isotonic map from raw scores to observed bug rates, learned from predictions on projects the model had not seen.
-
-    Out-of-fold predictions come from a split by whole repository, so the calibrator corrects the over-confidence that
-    appears on a new project rather than the in-sample confidence."""
-    from sklearn.model_selection import GroupKFold
+    """Isotonic map from raw scores to observed bug rates, learned out-of-fold without leakage."""
+    from sklearn.model_selection import GroupKFold, StratifiedKFold
 
     groups = df["repo"].to_numpy()
     y = df["label"].to_numpy(int)
+    n_groups = len(np.unique(groups))
     oof = np.zeros(len(y))
-    for tr, va in GroupKFold(n_splits=min(4, len(np.unique(groups)))).split(df, y, groups):
-        oof[va] = fit_spec(spec, df.iloc[tr], seed).predict(df.iloc[va])
+    if n_groups >= 2:
+        splits = GroupKFold(n_splits=min(4, n_groups)).split(df, y, groups)
+    else:
+        n_pos = int(y.sum())
+        n_splits = max(2, min(4, n_pos))
+        splits = StratifiedKFold(n_splits=n_splits, shuffle=False).split(df, y)
+    for tr, va in splits:
+        if len(np.unique(y[tr])) < 2:
+            oof[va] = float(y[tr].mean())
+        else:
+            oof[va] = fit_spec(spec, df.iloc[tr], seed).predict(df.iloc[va])
     return IsotonicRegression(out_of_bounds="clip", y_min=0.0, y_max=1.0).fit(oof, y)
 
 

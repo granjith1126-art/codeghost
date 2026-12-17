@@ -53,7 +53,7 @@ _HTTP_SMUGGLE_RE = re.compile(r"\binsecureHTTPParser\s*:\s*true\b")
 _OPEN_REDIRECT_RE = re.compile(
     r"""\b(?:res\.redirect|response\.sendRedirect|http\.Redirect|flask\.redirect|redirect)\s*\(([^)\n]{1,180})\)"""
 )
-_REDIRECT_SAFE_RE = re.compile(r"""\b(?:url_for|is_safe_url|url_has_allowed_host_and_scheme|startsWith\s*\(\s*['"]/['"]|ALLOWED_HOSTS|ALLOWLIST)\b""")
+_REDIRECT_SAFE_RE = re.compile(r"""\b(?:url_for|is_safe_url|url_has_allowed_host_and_scheme|startsWith\s*\(\s*['"]/['"]|ALLOWED_HOSTS|ALLOWLIST)\b|\.test\s*\([^)]+\)\s*\?""")
 
 _JWT_JS_DECODE_RE = re.compile(r"\b(?:jwt|jsonwebtoken)\.decode\s*\(")
 _JWT_JAVA_UNSIGNED_RE = re.compile(r"\.parseClaimsJwt\s*\(")
@@ -82,9 +82,27 @@ _TLS_OFF_MULTI_RE = re.compile(
     r"""\brejectUnauthorized\s*:\s*false\b|NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*['"]0['"]|\bInsecureSkipVerify\s*:\s*true\b"""
 )
 
-_XXE_JAVA_FACTORY_RE = re.compile(r"\b(?:DocumentBuilderFactory|SAXParserFactory|XMLInputFactory|TransformerFactory)\.newInstance\s*\(")
-_XXE_JAVA_SAFE_RE = re.compile(r"disallow-doctype-decl|FEATURE_SECURE_PROCESSING|ACCESS_EXTERNAL_DTD|XMLConstants\.FEATURE_SECURE_PROCESSING")
+_XXE_JAVA_FACTORY_RE = re.compile(
+    r"\b(?:DocumentBuilderFactory|SAXParserFactory|XMLInputFactory|SchemaFactory|TransformerFactory)\.new(?:Instance|Factory)\s*\("
+)
+_XXE_JAVA_SINK_RE = re.compile(
+    r"\b(?:\w+\.(?:newDocumentBuilder|newSAXParser|createXMLStreamReader|createXMLEventReader)|XMLReaderFactory\.createXMLReader|new\s+(?:SAXBuilder|SAXReader)\s*\()"
+)
+_XXE_JAVA_SAFE_RE = re.compile(
+    r"disallow-doctype-decl|FEATURE_SECURE_PROCESSING|ACCESS_EXTERNAL_DTD|IS_SUPPORTING_EXTERNAL_ENTITIES|SUPPORT_DTD\s*,\s*false|external-general-entities"
+)
 _XXE_PY_NODE_RE = re.compile(r"\bXMLParser\s*\([^)]*resolve_entities\s*=\s*True|\bparseXml\s*\([^)]*noent\s*:\s*true")
+_XXE_PY_STDLIB_RE = re.compile(
+    r"\b(?:ET|ElementTree|minidom|pulldom|sax|lxml\.etree|etree)\.(?:parse|fromstring|parseString|XMLParser|iterparse)\s*\(([^;\n]{1,180})"
+)
+_SSRF_MULTI_RE = re.compile(
+    r"""\b(?:fetch|axios\.(?:get|post|put|request)|got|http\.(?:Get|Post|NewRequest|get)|https\.get|new\s+URL|restTemplate\.(?:getForObject|getForEntity|exchange))\s*\(([^;\n]{1,200})"""
+)
+_SSRF_SAFE_RE = re.compile(r"\b(?:ALLOWED_HOSTS|ALLOWED_DOMAINS|allowedHosts|allowlist|whitelist|urlparse|new\s+URL\([^)]+\)\.host)\b")
+_PATH_MULTI_RE = re.compile(
+    r"""\b(?:fs\.(?:readFile|readFileSync|createReadStream|writeFileSync)|res\.(?:sendFile|download)|os\.(?:Open|ReadFile|Create)|ioutil\.ReadFile|Files\.(?:readAllBytes|readString|newInputStream)|new\s+FileInputStream)\s*\(([^;\n]{1,200})"""
+)
+_PATH_SAFE_RE = re.compile(r"\b(?:path\.basename|filepath\.Base|HasPrefix|startsWith|is_relative_to|commonpath|FilenameUtils\.getName|ALLOWED_FILES)\b")
 
 _REDOS_NESTED_QUANT_RE = re.compile(
     r"""(?:re\.compile|new\s+RegExp|Pattern\.compile|regexp\.Compile)\s*\(\s*r?['"`][^'"`\n]*\([^)]*[+*][^)]*\)[+*?]"""
@@ -262,16 +280,58 @@ def check_vulnerability_intelligence(
                  "Go http.Cookie configured with HttpOnly: false or Secure: false (CWE-614/1004).",
                  _ln(m.start()))
 
-    # 10. XXE, ReDoS, TOCTOU, Log Injection, Heuristic IDOR
+    # 10. XXE, SSRF, Path Traversal, ReDoS, TOCTOU, Log Injection, Heuristic IDOR
     if file_type == "java" and not _XXE_JAVA_SAFE_RE.search(code):
-        for m in _XXE_JAVA_FACTORY_RE.finditer(code):
-            send("XXE_UNPROTECTED_PARSER", "error", "security",
-                 "Java XML parser factory instantiated without disabling DOCTYPE/external entities (CWE-611).",
-                 _ln(m.start()))
+        for pat in (_XXE_JAVA_FACTORY_RE, _XXE_JAVA_SINK_RE):
+            for m in pat.finditer(code):
+                ln = _ln(m.start())
+                if not any((r, ln) in already for r in ("JAVA_XXE_INJECTION",)):
+                    send("XXE_UNPROTECTED_PARSER", "error", "security",
+                         "Java XML parser instantiated/used without disabling DOCTYPE and external entities (CWE-611).",
+                         ln)
+    elif file_type == "python" and "defusedxml" not in code and "resolve_entities=False" not in code:
+        for m in _XXE_PY_STDLIB_RE.finditer(code):
+            arg = m.group(1).strip()
+            if not _PURE_STR_ARG_RE.match(arg) and (REQUEST_INPUT_RE.search(code) or re.match(r"^[A-Za-z_]\w*", arg)):
+                send("XXE_UNPROTECTED_PARSER", "warning", "security",
+                     "XML parser parses dynamic input without defusedxml or resolve_entities=False (CWE-611).",
+                     _ln(m.start()))
+    elif file_type in ("javascript", "typescript", "tsx"):
+        for m in re.finditer(r"\blibxmljs\.(?:parseXml|parseXmlString)\s*\(([^;\n]{1,180})", code):
+            if "noent: false" not in m.group(1):
+                send("XXE_UNPROTECTED_PARSER", "error", "security",
+                     "libxmljs XML parser called without disabling external entities (noent: false) (CWE-611).",
+                     _ln(m.start()))
+
     for m in _XXE_PY_NODE_RE.finditer(code):
         send("XXE_UNPROTECTED_PARSER", "error", "security",
              "XML parser explicitly enables external entity resolution (CWE-611).",
              _ln(m.start()))
+
+    # 10b. Multi-language SSRF & Path Traversal when provenance shows request/untrusted URL or file path
+    if file_type in ("javascript", "typescript", "tsx", "go", "java") and not _SSRF_SAFE_RE.search(code):
+        for m in _SSRF_MULTI_RE.finditer(code):
+            arg = m.group(1).strip()
+            if _PURE_STR_ARG_RE.match(arg) or re.match(r"""^['"][^'"${}]+['"]""", arg):
+                continue
+            if REQUEST_INPUT_RE.search(arg) or (REQUEST_INPUT_RE.search(code) and re.search(r"\+|`|\$\{|fmt\.Sprintf", arg)):
+                ln = _ln(m.start())
+                if not any((r, ln) in already for r in ("TAINT_SSRF", "JAVA_SSRF_URL")):
+                    send("TAINT_SSRF", "warning", "security",
+                         "Outbound HTTP request uses a dynamically built/request-derived URL without an explicit host allowlist (CWE-918).",
+                         ln)
+
+    if file_type in ("javascript", "typescript", "tsx", "go", "java") and not _PATH_SAFE_RE.search(code):
+        for m in _PATH_MULTI_RE.finditer(code):
+            arg = m.group(1).strip()
+            if _PURE_STR_ARG_RE.match(arg) or re.match(r"""^['"][^'"${}]+['"]""", arg):
+                continue
+            if REQUEST_INPUT_RE.search(arg) or (REQUEST_INPUT_RE.search(code) and re.search(r"\b(?:join|Join|concat)\b|\+|\$\{", code)):
+                ln = _ln(m.start())
+                if not any((r, ln) in already for r in ("JS_PATH_TRAVERSAL", "JAVA_PATH_TRAVERSAL", "TAINT_PATH_TRAVERSAL")):
+                    send("TAINT_PATH_TRAVERSAL", "warning", "security",
+                         "Filesystem path derives from request input without basename or canonical prefix containment check (CWE-22).",
+                         ln)
 
     for m in _REDOS_NESTED_QUANT_RE.finditer(code):
         send("REDOS_CATASTROPHIC_BACKTRACKING", "warning", "security",

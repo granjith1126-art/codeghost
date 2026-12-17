@@ -31,6 +31,7 @@ _CWE_SANITIZERS: Tuple[Tuple[re.Pattern[str], Tuple[str, ...], str], ...] = (
     (re.compile(r"\b(?:shlex\.quote|pipes\.quote|escapeshellarg|escapeshellcmd)\s*\("), ("cmdi",), "shell_quote"),
     (re.compile(r"\b(?:os\.path\.basename|path\.basename|filepath\.Base|FilenameUtils\.getName)\s*\("), ("path_traversal",), "basename_strip"),
     (re.compile(r"\b(?:urllib\.parse\.quote|encodeURIComponent|url\.QueryEscape|URLEncoder\.encode)\s*\("), ("open_redirect", "ssrf", "xss"), "url_encode"),
+    (re.compile(r"\.test\s*\([^)]+\)\s*\?|\b(?:is_safe_url|url_for|url_has_allowed_host_and_scheme)\b"), ("open_redirect",), "redirect_guard"),
     (re.compile(r"\b(?:re\.sub\s*\([^,]*\[\\r\\n\]|\.replace\(['\"]\\n['\"]|\.replace\(['\"]\\r['\"]|sanitizeLog)\b"), ("log_injection",), "log_newline_strip"),
     (re.compile(r"\b(?:json\.loads|yaml\.safe_load|SafeLoader|CSafeLoader)\b"), ("deserialization",), "safe_loader"),
 )

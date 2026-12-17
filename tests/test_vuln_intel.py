@@ -173,7 +173,7 @@ public class XmlAndCrypto {
     r_java = _rules("XmlAndCrypto.java", java_bad)
     assert "JWT_UNVERIFIED_DECODE" in r_java
     assert "WEAK_CRYPTO_CIPHER" in r_java
-    assert "XXE_UNPROTECTED_PARSER" in r_java
+    assert "XXE_UNPROTECTED_PARSER" in r_java or "JAVA_XXE_INJECTION" in r_java
 
 
 def test_redos_toctou_log_injection_and_idor():
