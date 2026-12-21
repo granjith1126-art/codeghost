@@ -110,3 +110,24 @@ def test_cli_cache_dir_gives_identical_findings(tmp_path):
     assert (cache / "scan_cache.json").is_file()
     warm2 = run(tmp_path / "o3", "--cache-dir", str(cache))
     assert cold == warm1 == warm2
+
+
+def test_fingerprint_covers_every_package_the_scanner_imports():
+    """The scanner imports intelligence, risk and models too: a change there must also invalidate the cache."""
+    import codeghost_core.analysis.universal_scanner as us
+    import codeghost_core.risk.features as rf
+    pkg = Path(scan_cache.__file__).resolve().parent.parent
+    assert Path(rf.__file__).resolve().is_relative_to(pkg)
+    hashed = {p.relative_to(pkg).parts[0] for p in pkg.rglob("*.py") if "__pycache__" not in p.parts}
+    assert {"analysis", "engine", "ingestion", "intelligence", "risk", "models"} <= hashed
+    assert us is not None
+
+
+def test_allow_major_upgrades_setting_invalidates_entries(tmp_path, monkeypatch):
+    repo, cache = _repo(tmp_path), tmp_path / "c"
+    (repo / "requirements.txt").write_text("django==1.11.0\n")
+    monkeypatch.delenv("CODEGHOST_ALLOW_MAJOR_UPGRADES", raising=False)
+    _same_cold_and_warm(repo, cache)
+    monkeypatch.setenv("CODEGHOST_ALLOW_MAJOR_UPGRADES", "1")
+    assert scan_cache.settings_fingerprint() == "major=1"
+    _same_cold_and_warm(repo, cache)

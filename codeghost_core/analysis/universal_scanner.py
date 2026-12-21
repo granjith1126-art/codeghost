@@ -1832,7 +1832,7 @@ def scan_repository_all_files(
     if cache_dir is not None:
         from codeghost_core.analysis import scan_cache as _sc
         cache = _sc.IncrementalScanCache(Path(cache_dir) / "scan_cache.json")
-        base_ctx = _sc.context_fingerprint(_sc.scanner_fingerprint(), _sc.vulnerability_db_fingerprint())
+        base_ctx = _sc.base_context()
         java_ctx = _sc.context_fingerprint(base_ctx, _JAVA_CONTEXT_FP)
     file_types: Counter = Counter()
     errors_by_type: Counter = Counter()

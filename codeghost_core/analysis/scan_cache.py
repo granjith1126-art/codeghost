@@ -3,8 +3,9 @@
 A file's findings depend on more than its own bytes, so an entry is reused only when all of these match:
 
 * the file's content hash;
-* the scanner itself: a hash of the analysis and engine source code (a CodeGhost upgrade or a rule change invalidates
-  every entry, with no version string to remember to bump);
+* the scanner itself: a hash of every CodeGhost source file (a CodeGhost upgrade or a rule change invalidates every
+  entry, with no version string to remember to bump; the scanner imports from several packages, so all are hashed);
+* settings that change findings: ``CODEGHOST_ALLOW_MAJOR_UPGRADES`` (dependency fix advice);
 * the offline vulnerability database (dependency findings change when ``update-db`` runs);
 * for Java files, the repository's Java context: every ``.java`` and ``.properties`` file, because the Java taint
   analysis follows helpers in other files and resolves ``getProperty("...")`` values (see ``_prepare_java_context``).
@@ -29,14 +30,22 @@ JAVA_CONTEXT_SUFFIXES = (".java", ".jsp")
 
 @lru_cache(maxsize=1)
 def scanner_fingerprint() -> str:
-    """Hash of the code that produces findings (analysis, engine, ingestion packages)."""
+    """Hash of the code that produces findings: every .py file of the codeghost_core package. The scanner imports
+    from analysis, engine, ingestion, intelligence, risk and models, and that list grows; hashing the whole package
+    costs a few milliseconds once per process and cannot miss one."""
     pkg = Path(__file__).resolve().parent.parent
     h = hashlib.sha256(SCANNER_CACHE_FORMAT.encode())
-    for sub in ("analysis", "engine", "ingestion"):
-        for p in sorted((pkg / sub).rglob("*.py")):
-            h.update(p.relative_to(pkg).as_posix().encode())
-            h.update(p.read_bytes())
+    for p in sorted(pkg.rglob("*.py")):
+        if "__pycache__" in p.parts:
+            continue
+        h.update(p.relative_to(pkg).as_posix().encode())
+        h.update(p.read_bytes())
     return h.hexdigest()
+
+
+def settings_fingerprint() -> str:
+    """Environment settings that change what a file's findings say."""
+    return "major=" + os.environ.get("CODEGHOST_ALLOW_MAJOR_UPGRADES", "").lower()
 
 
 def vulnerability_db_fingerprint() -> str:
@@ -46,6 +55,11 @@ def vulnerability_db_fingerprint() -> str:
         return f"{path}:{path.stat().st_mtime_ns}:{path.stat().st_size}" if path.is_file() else "none"
     except Exception:
         return "unknown"
+
+
+def base_context() -> str:
+    """The context every cache entry depends on: scanner code, vulnerability database and settings."""
+    return context_fingerprint(scanner_fingerprint(), vulnerability_db_fingerprint(), settings_fingerprint())
 
 
 def context_fingerprint(*parts: str) -> str:

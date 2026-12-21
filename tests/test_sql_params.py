@@ -106,3 +106,20 @@ def test_pipeline_and_cli_rule_use_qmark_in_a_sqlite_repository():
     db.execute("CREATE TABLE u (id TEXT)")
     db.execute("INSERT INTO u VALUES ('7')")
     assert ns["find"](db, "7") == [("7",)] and ns["find"](db, "' OR '1'='1") == []
+
+
+def test_files_using_asyncpg_sqlalchemy_or_an_orm_are_not_given_a_db_api_rewrite():
+    """asyncpg wants $1 and *args, SQLAlchemy 2 wants text(): a repository-wide '%s' or '?' would break them."""
+    for lib in ("import asyncpg", "from sqlalchemy import create_engine", "import databases"):
+        src = f"{lib}\nasync def f(c, x):\n    await c.execute(f\"SELECT * FROM t WHERE a = '{{x}}'\")\n"
+        call = next(n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Call) and ast.unparse(n.func).endswith("execute"))
+        for hint in ("format", "qmark", None):
+            assert parameterize_call(src, call, hint) is None, (lib, hint)
+        assert sql_binding_problems(src.replace("'{x}'\")", "$1\", x)"), "format") == []
+    from codeghost_core.healing.langfix import _fix_py_sql
+    lines = ["import asyncpg", "async def f(c, x):", "    await c.execute(f\"SELECT * FROM t WHERE a = {x}\")"]
+    assert _fix_py_sql(lines, 2, {"_sql_paramstyle": "format"}, "py") is None
+
+
+def test_aiosqlite_uses_qmark():
+    assert detect_paramstyle("import aiosqlite\n") == "qmark"

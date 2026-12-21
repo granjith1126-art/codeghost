@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -148,9 +149,25 @@ def docker_command(kind: str, workdir: Path, inner: List[str], install: List[str
                      "python -m pip install -q --disable-pip-version-check --root-user-action=ignore "
                      + ("--user " if pip_user else "") + "pytest")
     script = " && ".join(x for x in (bootstrap, shlex.join(install) if install else "", shlex.join(inner)) if x)
-    return ["docker", "run", "--rm", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--memory", memory,
+    name = f"codeghost-{uuid.uuid4().hex[:12]}"           # so a timed-out run can be removed (see run_in_docker)
+    return ["docker", "run", "--rm", "--name", name, "--label", "codeghost=test-run", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--memory", memory,
             "--pids-limit", "512", *user, "-e", "HOME=/work/.codeghost-home", "-v", f"{workdir}:/work", "-w", "/work",
             docker_image(kind), "sh", "-c", script]
+
+
+def run_in_docker(cmd: List[str], cwd: str, timeout: int, runner: Callable = None) -> "subprocess.CompletedProcess":
+    """Run a ``docker_command`` and, if it times out, remove the container. Killing the ``docker run`` client does not
+    stop the container: a test stuck in a loop would keep running (and using CPU) after CodeGhost gave up on it."""
+    runner = runner or run_with_tree_kill
+    try:
+        return runner(cmd, cwd, os.environ.copy(), timeout)
+    except subprocess.TimeoutExpired:
+        if "--name" in cmd:
+            try:
+                subprocess.run(["docker", "rm", "-f", cmd[cmd.index("--name") + 1]], capture_output=True, timeout=60)
+            except (OSError, subprocess.SubprocessError):
+                pass
+        raise
 
 
 def docker_image(kind: str) -> str:
@@ -171,7 +188,7 @@ def run_suite(workdir: Path, suite: Suite, timeout: int = 600, sandbox: str = "n
                 res.note = "Docker is not installed, so the tests were not run (--sandbox docker)."
                 return res
             cmd = docker_command(suite.kind, workdir, command, suite.install if install_deps else [])
-            proc = runner(cmd, str(workdir), os.environ.copy(), timeout)
+            proc = run_in_docker(cmd, str(workdir), timeout, runner)
         else:
             env = _env(workdir)
             if install_deps and suite.install:
