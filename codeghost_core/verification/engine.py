@@ -324,7 +324,7 @@ class VerificationEngine:
         ``sandbox="none"`` and ``"docker"`` do and do not contain)."""
         from codeghost_core.healing.isolation import confined_env, copy_without_escaping_links
         from codeghost_core.healing.runner import run_with_tree_kill
-        from codeghost_core.healing.test_gate import docker_command
+        from codeghost_core.healing.test_gate import docker_command, run_in_docker
 
         ignore = shutil.ignore_patterns(".git", "node_modules", ".venv", "venv", "__pycache__", "dist", "build")
         with tempfile.TemporaryDirectory(prefix="codeghost-verify-") as tmp:
@@ -345,7 +345,7 @@ class VerificationEngine:
                         reasons.append("Docker is not installed, so the isolated tests could not run (sandbox=docker).")
                         return False
                     cmd = docker_command("pytest", sandbox_dir, [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"], [])
-                    proc = run_with_tree_kill(cmd, str(sandbox_dir), os.environ.copy(), timeout_sec)
+                    proc = run_in_docker(cmd, str(sandbox_dir), timeout_sec)
                 else:
                     proc = run_with_tree_kill([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"],
                                               str(sandbox_dir), confined_env(sandbox_dir), timeout_sec)

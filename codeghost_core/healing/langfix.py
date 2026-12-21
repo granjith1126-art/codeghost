@@ -374,6 +374,9 @@ def _fix_py_sql(lines: List[str], i: int, f: dict, ft: str) -> Edit:
     args = split_args(inner)
     if len(args) != 1:
         return None
+    from codeghost_core.healing.sql_params import uses_other_sql_library
+    if uses_other_sql_library("\n".join(lines)):            # asyncpg/SQLAlchemy/ORM execute(): not a DB-API call
+        return None
     style = _sql_style("\n".join(lines), "py", f.get("_sql_paramstyle"))
     ph = lambda n: style                                    # noqa: E731  (positional placeholder)
     expr = args[0]

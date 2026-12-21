@@ -209,7 +209,7 @@ def test_incremental_scan_cache_equivalence_and_speedup(tmp_path: Path):
 
     from codeghost_core.analysis import scan_cache as sc
     cache = IncrementalScanCache(cache_dir / "scan_cache.json")
-    ctx = sc.context_fingerprint(sc.scanner_fingerprint(), sc.vulnerability_db_fingerprint())
+    ctx = sc.base_context()
     assert cache.get("app.py", cache.digest((repo / "app.py").read_bytes()), ctx) is not None
 
 

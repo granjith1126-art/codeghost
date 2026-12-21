@@ -21,16 +21,20 @@ import ast
 import re
 from typing import List, Optional, Tuple
 
-QMARK_DRIVERS = {"sqlite3"}
+QMARK_DRIVERS = {"sqlite3", "aiosqlite"}
 FORMAT_DRIVERS = {"django", "psycopg2", "psycopg", "pymysql", "MySQLdb", "mysql", "pg8000", "aiopg", "aiomysql", "pgdb"}
+
+# Libraries whose execute() does not take a DB-API (sql, tuple) pair in either style: asyncpg wants $1 and *args,
+# SQLAlchemy 2 wants text() with named binds, the ORMs have their own APIs. A file importing one is never repaired
+# with the repository's DB-API style, because its execute() may be this library's.
+OTHER_SQL_LIBS = {"asyncpg", "sqlalchemy", "sqlmodel", "databases", "peewee", "pony", "tortoise", "records", "psycopg_pool"}
 
 _IDENT_CONTEXT = re.compile(
     r"(?:\bFROM|\bJOIN|\bINTO|\bUPDATE|\bTABLE|\bORDER\s+BY|\bGROUP\s+BY|\bLIMIT|\bOFFSET|\bIN\s*\(|\bAS|\.)\s*$", re.I)
 _EXEC_NAMES = (".execute", ".executemany")
 
 
-def detect_paramstyle(text: str) -> Optional[str]:
-    """``"qmark"``, ``"format"`` or None from the database modules a Python file imports (None if none or both kinds)."""
+def _imported_modules(text: str) -> Optional[set]:
     try:
         tree = ast.parse(text)
     except SyntaxError:
@@ -41,6 +45,20 @@ def detect_paramstyle(text: str) -> Optional[str]:
             mods.update(a.name.split(".")[0] for a in node.names)
         elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
             mods.add(node.module.split(".")[0])
+    return mods
+
+
+def uses_other_sql_library(text: str) -> bool:
+    """True when the file imports a database library that is not a plain DB-API driver (see OTHER_SQL_LIBS)."""
+    mods = _imported_modules(text)
+    return bool(mods and mods & OTHER_SQL_LIBS)
+
+
+def detect_paramstyle(text: str) -> Optional[str]:
+    """``"qmark"``, ``"format"`` or None from the database modules a Python file imports (None if none or both kinds)."""
+    mods = _imported_modules(text)
+    if not mods:
+        return None
     q, f = bool(mods & QMARK_DRIVERS), bool(mods & FORMAT_DRIVERS)
     if q == f:
         return None
@@ -209,6 +227,8 @@ def parameterize_call(text: str, call: ast.Call, fallback_style: Optional[str] =
     func = ast.unparse(call.func)
     if not func.endswith(_EXEC_NAMES) or len(call.args) != 1 or call.keywords:
         return None
+    if uses_other_sql_library(text):
+        return None
     style = detect_paramstyle(text) or fallback_style
     if style is None:
         return None
@@ -251,6 +271,8 @@ def sql_binding_problems(text: str, fallback_style: Optional[str] = None) -> Lis
     try:
         tree = ast.parse(text)
     except SyntaxError:
+        return []
+    if uses_other_sql_library(text):
         return []
     style = detect_paramstyle(text) or fallback_style
     problems: List[str] = []

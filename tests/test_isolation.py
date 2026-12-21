@@ -104,3 +104,33 @@ def test_docker_verifier_run_has_no_host_secret(tmp_path, monkeypatch):
     reasons = []
     ok = VerificationEngine()._run_isolated_tests(repo, "m.py", "x = 1\n", timeout_sec=600, reasons=reasons, sandbox="docker")
     assert ok, reasons
+
+
+def test_docker_timeout_removes_the_container(monkeypatch):
+    """Killing the `docker run` client leaves the container running; run_in_docker must remove it by name."""
+    from codeghost_core.healing import test_gate
+    removed = []
+
+    def slow(cmd, cwd, env, timeout):
+        raise subprocess.TimeoutExpired(cmd, timeout)
+
+    real_run = subprocess.run
+    monkeypatch.setattr(test_gate.subprocess, "run",
+                        lambda c, **k: removed.append(c) if c[:3] == ["docker", "rm", "-f"] else real_run(c, **k))
+    cmd = test_gate.docker_command("pytest", Path("/tmp/x"), [sys.executable, "-m", "pytest"], [])
+    name = cmd[cmd.index("--name") + 1]
+    with pytest.raises(subprocess.TimeoutExpired):
+        test_gate.run_in_docker(cmd, "/tmp", 1, runner=slow)
+    assert removed == [["docker", "rm", "-f", name]]
+
+
+@pytest.mark.skipif(not _docker_ready(), reason="needs a running Docker daemon")
+def test_real_docker_timeout_leaves_no_container(tmp_path):
+    from codeghost_core.healing import test_gate
+    cmd = test_gate.docker_command("pytest", tmp_path, ["python", "-c", "import time; time.sleep(300)"], [])
+    cmd[-1] = "sleep 300"                                   # no pytest bootstrap needed for this check
+    name = cmd[cmd.index("--name") + 1]
+    with pytest.raises(subprocess.TimeoutExpired):
+        test_gate.run_in_docker(cmd, str(tmp_path), 5)
+    left = subprocess.run(["docker", "ps", "-q", "--filter", f"name={name}"], capture_output=True, text=True).stdout
+    assert left.strip() == ""
