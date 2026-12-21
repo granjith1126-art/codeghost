@@ -242,6 +242,9 @@ def check_vulnerability_intelligence(
         # GroovyShell / ScriptEngine dynamic code evaluation (CWE-94/95)
         for m in re.finditer(r"\b(?:GroovyShell\s*\([^)]*\)\s*\.\s*(?:evaluate|parse)|(?:shell|groovy\w*)\.(?:evaluate|parse)|Eval\.me|engine\.eval)\s*\(([^;\n]{1,200})", code):
             args = m.group(1).strip()
+            ident = re.match(r"^([A-Za-z_]\w*)\s*\)", args)
+            if ident and _java_var_is_only_literal(code, ident.group(1)):
+                continue                                   # the script is a hard-coded string constant
             if not _PURE_STR_ARG_RE.match(args) and not re.match(r'^"[^"]*"$', args):
                 send("DANGEROUS_EVAL_EXEC", "error", "security",
                      "Dynamic Groovy / ScriptEngine evaluation executes untrusted code (CWE-94/95).",
@@ -594,3 +597,9 @@ def check_vulnerability_intelligence(
                 send("HEURISTIC_IDOR_MISSING_AUTHZ", "info", "security",
                      "Object-ID route handler performs direct data access without visible authentication/ownership guard (heuristic CWE-639/862).",
                      ln)
+
+
+def _java_var_is_only_literal(code: str, name: str) -> bool:
+    """True when every assignment to ``name`` in the file is a plain string literal (and there is at least one)."""
+    assigns = re.findall(rf"\b{re.escape(name)}\s*=(?!=)\s*([^;]+);", code)
+    return bool(assigns) and all(re.fullmatch(r'"(?:[^"\\]|\\.)*"', a.strip()) for a in assigns)

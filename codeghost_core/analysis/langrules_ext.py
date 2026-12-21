@@ -111,7 +111,8 @@ def check_php(text: str, lines: List[str], emit: Emit) -> None:
             emit("PHP_SSRF_OR_PATH", "error", "security", "A file or URL is opened straight from request input (path traversal or server-side request forgery, CWE-22/918).", idx)
         if re.search(r"\b(?:wp_remote_get|wp_remote_post|wp_remote_head|wp_remote_request)\s*\(\s*(?:[^)]*\$_(?:GET|POST|REQUEST)|\$\w+)", line) and "wp_safe_remote_" not in line:
             emit("PHP_SSRF_OR_PATH", "warning", "security", "WordPress outbound HTTP call uses unvalidated URL (use wp_safe_remote_*) (CWE-918).", idx)
-        if re.search(r"\b(?:DB::raw|DB::select|whereRaw|selectRaw|orderByRaw|havingRaw)\s*\([^;]*\$\w+", line) and not re.search(r"\?\s*,\s*\[", line):
+        if re.search(r"\b(?:DB::raw|DB::select|whereRaw|selectRaw|orderByRaw|havingRaw)\s*\([^;]*\$\w+", line) and not re.search(r"\?\s*,\s*\[", line) \
+                and not re.search(r"""\b(?:DB::raw|DB::select|whereRaw|selectRaw|orderByRaw|havingRaw)\s*\(\s*(?:'[^']*'|"[^"$]*")\s*,\s*\[""", line):
             emit("PHP_SQL_INJECTION", "error", "security", "Laravel raw SQL query interpolates a PHP variable; use parameter bindings (CWE-89).", idx)
         if re.search(r"header\s*\(\s*['\"]Location:\s*['\"]?\s*\.?\s*(?:" + SUPER_ITEM + r"|\$\w+)", line, re.I) and tainted:
             emit("PHP_OPEN_REDIRECT", "error", "security", "The redirect target comes straight from the request (CWE-601).", idx)
@@ -154,9 +155,10 @@ def check_go_ext(text: str, lines: List[str], emit: Emit) -> None:
                 emit("GO_SERVER_NO_TIMEOUT", "warning", "security", "This http.Server sets no ReadHeaderTimeout/ReadTimeout (slowloris, CWE-400).", idx)
         if re.search(r"\b\w+\s*,\s*_\s*:?=\s*(?:http\.(?:Get|Post|Head|NewRequest)|os\.(?:Open|Create|ReadFile)|sql\.Open|net\.Dial|json\.Marshal)\s*\(", line):
             emit("GO_IGNORED_ERROR", "warning", "reliability", "The error from this call is thrown away with '_'; the value can be nil and cause a panic or silent data loss.", idx)
-        if re.search(r"\brand\.(?:Intn?|Int63|Int31|Read|Uint32|Uint64|Float64)\s*\(", line) and re.search(r'"math/rand"', text):
+        if re.search(r"\b\w+\.(?:Intn?|Int63|Int31|Read|Uint32|Uint64|Float64)\s*\(", line) and _go_math_rand_alias(text) \
+                and re.search(rf"\b{_go_math_rand_alias(text)}\.(?:Intn?|Int63|Int31|Read|Uint32|Uint64|Float64)\s*\(", line):
             fn_ctx = "\n".join(lines[max(0, idx - 12):min(n, idx + 4)])
-            if TOKEN_CONTEXT.search(fn_ctx) or "rand.Read(" in line:
+            if TOKEN_CONTEXT.search(fn_ctx) or f"{_go_math_rand_alias(text)}.Read(" in line:
                 emit("GO_WEAK_RANDOM", "warning", "security", "math/rand is predictable; use crypto/rand for tokens, passwords and ids (CWE-338).", idx)
 
 
@@ -586,3 +588,12 @@ def check_java_provenance(
                     f"Unescaped HTML string returned ({prov.evidence}) (CWE-79).",
                     ln,
                 )
+
+
+def _go_math_rand_alias(text: str) -> str:
+    """The identifier math/rand is imported as ('' when it is not imported). ``mrand "math/rand"`` -> 'mrand'."""
+    m = re.search(r'(?m)^\s*(?:import\s+)?(\w+\s+)?"math/rand(?:/v2)?"', text)
+    if not m:
+        return ""
+    alias = (m.group(1) or "").strip()
+    return alias if alias and alias != "_" else ("rand" if not alias else "")
