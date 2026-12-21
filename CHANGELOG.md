@@ -2,6 +2,26 @@
 
 All notable changes to CodeGhost are documented in this file.
 
+## [Unreleased] — Stabilization: correctness defects and honest reporting (2026-12-21)
+
+### Fixed
+- **Extended repair oracle `cmdi_portable_py` was invalid on Linux** (its `;` payload is a shell syntax error, so the unfixed code passed). The injected command now uses `&`, valid in `sh` and `cmd.exe`. The `tests` workflow, red on Linux at `119a091` and `1acdb49`, now also runs on Windows.
+- **SQL repair placeholders** (`codeghost_core/healing/sql_params.py`): `?` for sqlite3, `%s` for psycopg2/psycopg/pymysql/MySQLdb/mysql.connector/pg8000/aiopg/aiomysql, from the file's import or else the repository's; no automatic repair when the driver is unknown, for identifiers, `IN (...)` lists or a bare query variable. `LIKE '%{n}%'` becomes `LIKE ?` with `'%' + str(n) + '%'`. Literal `%` is doubled for `%s` drivers. The CLI rule fix uses the same driver detection.
+- **Verifier** refuses SQL that would fail at run time (`REJECTED_RUNTIME_SQL`): wrong placeholder style, placeholder inside a quoted literal, placeholder/parameter count mismatch.
+- **Incremental scan cache** returned stale Java findings after a `.properties` or helper change. Entries are now also keyed on the scanner source, the OSV database and (Java) all `.java`/`.properties` files; deleted and renamed files are dropped; `--cache-dir` added to `scan`/`fix`.
+- **Verifier test run isolation**: allow-listed environment (no tokens), HOME/temp inside the throwaway copy, escaping symlinks removed, process-tree timeout, optional Docker.
+- **`--sandbox docker`** installs pytest when the image lacks it; before, every Python gate was silently skipped. `CODEGHOST_DOCKER_IMAGE_<KIND>` overrides the image.
+- **False positives** found by reading dev-partition Semgrep sites (`scripts/list_external_fps.py`, held-out never listed): `os.spawn*e`/`exec*e` environment treated as argv, Groovy scripts held in literal-only variables, Go `crypto/rand` mistaken for an aliased `math/rand`, Laravel raw SQL with a bindings array.
+
+### Measured (Cycle 2 → this release)
+- **Semgrep**: 53.0% recall unchanged (748 TP); false positives **96 → 87** (dev 80 → 73, held-out 16 → 14); specificity 88.6% → 89.7%; held-out recall 34.3%, specificity 92.6% → 93.5%.
+- **CodeQL** (now a development set): unchanged, 32.9% recall, 148 FP, 74.6% specificity.
+- Self-authored suites, repair suites and oracle validation unchanged. Report: [`reports/validation/stabilization-report.md`](reports/validation/stabilization-report.md).
+
+### Known limitations
+- With `sandbox="none"`, a repository's tests still run as you; only `--sandbox docker` keeps them away from host files.
+- False positives remain above `v4` (87 vs 74); open causes are listed in the stabilization report.
+
 ## [Unreleased] — Cycle 2: External Precision, XXE/SSRF & Repair Hardening (2026-12-21)
 
 ### Added & Improved
