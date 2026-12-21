@@ -83,7 +83,7 @@ def test_parsers_and_docker_command():
     assert p == {"p::TestA"} and f == {"p::TestB"}
     cmd = docker_command("pytest", Path("/tmp/w"), [sys.executable, "-m", "pytest"], [sys.executable, "-m", "pip", "install", "x"])
     assert cmd[:2] == ["docker", "run"] and "--cap-drop" in cmd and "no-new-privileges" in cmd and "--memory" in cmd
-    assert cmd[-1].startswith("python -m pip install x && python -m pytest")
+    assert "pip install -q --disable-pip-version-check --root-user-action=ignore pytest && python -m pip install x && python -m pytest" in cmd[-1]
 
 
 import pytest
