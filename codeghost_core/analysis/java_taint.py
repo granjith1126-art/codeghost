@@ -26,6 +26,24 @@ TOKEN = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])+
 # kinds of danger a value can still carry (bit mask)
 SQL, CMD, XSS, PATH, LDAP, XPATH, TRUST, SSRF, REDIR = 1, 2, 4, 8, 16, 32, 64, 128, 256
 ALL = 511
+# "Unknown" twins of the kinds above (kind << 9): the value comes from somewhere the analysis cannot see (a parameter
+# with no caller in the repository, a field, the result of a library call). An unknown value is never reported on its
+# own; it only stops a sink from being *proven safe*, which is what lets a pattern finding be withdrawn (see safe_sinks).
+UNK_SHIFT = 9
+UNK = ALL << UNK_SHIFT
+RULE_KIND = {"JAVA_SQL_INJECTION": SQL, "JAVA_COMMAND_EXEC": CMD, "JAVA_XSS_RAW_HTML": XSS, "JAVA_PATH_TRAVERSAL": PATH,
+             "JAVA_LDAP_INJECTION": LDAP, "JAVA_XPATH_INJECTION": XPATH, "JAVA_TRUST_BOUNDARY": TRUST,
+             "JAVA_SSRF_URL": SSRF, "JAVA_OPEN_REDIRECT": REDIR}
+# library calls whose result depends only on the receiver and the arguments (no new outside data)
+PURE_CALLS = {"toString", "trim", "strip", "split", "substring", "subSequence", "toLowerCase", "toUpperCase", "replace",
+              "replaceAll", "replaceFirst", "concat", "format", "valueOf", "join", "charAt", "getBytes", "intern", "append",
+              "insert", "reverse", "toCharArray", "repeat", "stripLeading", "stripTrailing", "copyValueOf", "asList", "of",
+              "toArray", "iterator", "next", "hasNext", "keySet", "values", "entrySet", "getKey", "getValue", "clone",
+              "decode", "encode", "getName",
+              # element access: the element carries the container's taint (an unknown container is already unknown)
+              "get", "remove", "elementAt", "firstElement", "lastElement", "poll", "peek", "pop", "getFirst", "getLast",
+              "removeFirst", "removeLast", "pollFirst", "pollLast", "element", "getOrDefault", "subList", "stream"}
+JAVA_KEYWORD_VALUES = {"null", "true", "false", "this", "super", "class", "void"}
 
 SOURCE_METHODS = {"getParameter", "getParameterValues", "getParameterMap", "getParameterNames", "getHeader", "getHeaders",
                   "getHeaderNames", "getQueryString", "getCookies", "getRequestURI", "getRequestURL", "getPathInfo",
@@ -117,18 +135,23 @@ class State:
     reqs: Set[str] = field(default_factory=set)
     cookies: Dict[str, bool] = field(default_factory=dict)     # cookie variable -> Secure flag set
     types: Dict[str, str] = field(default_factory=dict)        # variable -> declared class name
+    known: Set[str] = field(default_factory=set)               # parameters, locals and constant fields seen in this method
 
     def copy(self) -> "State":
         return State(dict(self.taint), dict(self.consts), {k: list(v) for k, v in self.lists.items()},
                      {k: dict(v) for k, v in self.maps.items()}, set(self.writers), set(self.sessions), set(self.reqs),
-                     dict(self.cookies), dict(self.types))
+                     dict(self.cookies), dict(self.types), set(self.known))
 
     def tainted(self, name: str) -> int:
         if name in self.lists:
             return _or(self.lists[name])
         if name in self.maps:
             return _or(self.maps[name].values())
-        return self.taint.get(name, 0)
+        if name in self.taint:
+            return self.taint[name]
+        if name in self.known or name in JAVA_KEYWORD_VALUES or name[:1].isupper():
+            return 0                                           # a clean local, a keyword, or a class name (Integer.MAX_VALUE)
+        return UNK                                             # a field or anything else this method does not define
 
     def merge(self, others: List["State"]) -> "State":
         """State after paths that may each have run: taint is the union, constants survive only when all agree."""
@@ -139,6 +162,7 @@ class State:
             out.writers |= o.writers
             out.sessions |= o.sessions
             out.reqs |= o.reqs
+            out.known |= o.known
             for k, v in o.types.items():
                 out.types.setdefault(k, v)
             out.consts = {k: v for k, v in out.consts.items() if k in o.consts and o.consts[k] == v}
@@ -570,6 +594,24 @@ class RepoIndex:
         self.subtypes: Dict[str, List[str]] = {}
         self._analyzers: Dict[str, "Analyzer"] = {}
         self.depth = 0
+        self.summaries: Dict[Tuple, List[int]] = {}     # method -> union of the argument taint its callers pass
+        self.collecting = False
+        self.prepassed = False
+
+    def prepass(self) -> None:
+        """Run every entry point of every file once to learn what each method's callers pass it (see Analyzer.collect).
+        A method that is called somewhere is then analysed with that, instead of with unknown parameters."""
+        called = called_names(self.texts.values())
+        self.collecting = True
+        try:
+            for path in list(self.texts):
+                try:
+                    self.analyzer(path).collect(called)
+                except RecursionError:
+                    continue
+        finally:
+            self.collecting = False
+        self.prepassed = True
 
     def add(self, path: str, text: str) -> None:
         self.texts[path] = text
@@ -596,6 +638,23 @@ class RepoIndex:
             an = self.analyzer(path)
             out += [(an, m) for m in an.by_name.get(name, ()) if len(m.params) == argc]
         return out if len(out) <= 6 else []
+
+
+def called_names(texts: Iterable[str]) -> Dict[str, int]:
+    """How many times each name is called (call-like uses minus definitions) across the given sources."""
+    uses: Dict[str, int] = {}
+    for text in texts:
+        ts = tokenize(text)
+        for i in range(len(ts) - 1):
+            if ts[i + 1][0] == "(" and re.match(r"[A-Za-z_$]", ts[i][0]):
+                uses[ts[i][0]] = uses.get(ts[i][0], 0) + 1
+        for m in find_methods(ts):
+            uses[m.name] = uses.get(m.name, 0) - 1
+    return uses
+
+
+def _method_key(path: Optional[str], m: "Method") -> Tuple:
+    return (path, m.name, len(m.params), m.body[0][1] if m.body else 0)
 
 
 class Analyzer:
@@ -625,12 +684,64 @@ class Analyzer:
         ):
             self.field_types.setdefault(fm.group(2), fm.group(1))
         self.ctx: List[dict] = []                # break/continue collectors of the enclosing loops and switches
+        self.kind_eval: Dict[Tuple[int, int], int] = {}   # (line, kind) -> union of the taint reaching a sink there
+        self.recording = False
+        self.local_summaries: Dict[Tuple, List[int]] = {}
+        self.local_collecting = False
+        self.const_fields: Dict[str, object] = {}
+        for fm in re.finditer(r"\bstatic\s+final\s+(?:String|int|long|boolean|char|double|float|short|byte)\s+([A-Za-z_$][\w$]*)\s*=\s*"
+                              r"(\"(?:\\.|[^\"\\\n])*\"|-?\d+[lLfFdD]?|true|false|'[^']*')\s*;", text):
+            lit = fm.group(2)
+            self.const_fields[fm.group(1)] = lit[1:-1] if lit.startswith('"') else lit
 
     # ---- public
     def run(self) -> List[Tuple[int, str]]:
-        for m in self.methods:
-            self.call(m, [0] * len(m.params), top=True)
+        if self.index is None or not self.index.prepassed:
+            self.collect(called_names([self.text]))
+        self.memo.clear()
+        self.found.clear()
+        self.kind_eval.clear()
+        self.recording = True
+        try:
+            for m in self.methods:
+                self.call(m, self.entry_taint(m), top=True)
+        finally:
+            self.recording = False
         return sorted(self.found)
+
+    def _summaries(self) -> Dict[Tuple, List[int]]:
+        return self.index.summaries if self.index is not None and self.index.prepassed or (self.index is not None and self.index.collecting) \
+            else self.local_summaries
+
+    def _collecting(self) -> bool:
+        return self.local_collecting or (self.index is not None and self.index.collecting)
+
+    def entry_taint(self, m: "Method") -> List[int]:
+        """Parameters of a method analysed on its own: what its callers pass, when it has callers; unknown otherwise."""
+        got = self._summaries().get(_method_key(self.path, m))
+        return list(got) if got is not None else [UNK] * len(m.params)
+
+    def collect(self, called: Dict[str, int]) -> None:
+        """Walk the entry points (no parameters, or never called) so that every call reached records its argument taint."""
+        self.local_collecting = self.index is None or not self.index.collecting
+        try:
+            for m in self.methods:
+                if not m.params or called.get(m.name, 0) <= 0:
+                    self.call(m, [UNK] * len(m.params), top=True)
+        finally:
+            self.local_collecting = False
+            self.memo.clear()
+            self.found.clear()
+
+    def safe_sinks(self) -> Dict[str, Set[int]]:
+        """rule id -> lines where every value reaching that kind of sink is known and clean (a constant, a sanitised or a
+        numeric value). A pattern finding on such a line is a false positive."""
+        out: Dict[str, Set[int]] = {}
+        for rule, kind in RULE_KIND.items():
+            lines = {ln for (ln, k), mask in self.kind_eval.items() if k == kind}
+            bad = {ln for (ln, k), mask in self.kind_eval.items() if k == kind and mask & (kind | kind << UNK_SHIFT)}
+            out[rule] = lines - bad
+        return out
 
     def emit(self, line: int, rule: str) -> None:
         if not self.quiet:
@@ -638,6 +749,12 @@ class Analyzer:
 
     # ---- methods
     def call(self, m: Method, arg_taint: List[int], top: bool = False) -> int:
+        if not top and self._collecting():
+            summ = self._summaries()
+            k = _method_key(self.path, m)
+            prev = summ.get(k)
+            cur = list(arg_taint) + [0] * (len(m.params) - len(arg_taint))
+            summ[k] = cur[:len(m.params)] if prev is None else [a | b for a, b in zip(prev, cur)]
         key = (id(m), tuple(arg_taint), top, self.quiet > 0)
         if key in self.memo:
             return self.memo[key]
@@ -647,6 +764,10 @@ class Analyzer:
         saved_ctx, self.ctx = self.ctx, []
         st = State()
         st.types.update(self.field_types)
+        st.known.update(self.const_fields)
+        st.known.update(m.params)
+        for fname, val in self.const_fields.items():
+            st.consts.setdefault(fname, val)
         for name, typ, mask in zip(m.params, m.param_types, list(arg_taint) + [0] * len(m.params)):
             if "ServletRequest" in typ:
                 st.reqs.add(name)
@@ -703,6 +824,7 @@ class Analyzer:
             st.consts.clear()
             if kind == "foreach":
                 mask = self.expr_taint(s[2], st)
+                st.known.add(s[1])
                 if mask:
                     st.taint[s[1]] = mask
                 else:
@@ -819,20 +941,40 @@ class Analyzer:
             elif t in ")]}":
                 depth -= 1
             elif depth == 0 and t in ("=", "+=", "-=", "*=", "/=", "|=", "&=", "^=", "%=") and k > 0:
+                prev = ts[k - 1][0]
+                nxt = ts[k + 1][0] if k + 1 < len(ts) else ""
+                if t == "=" and (prev in ("!", "=") or nxt == "="):
+                    break                                # a comparison (== or !=), not an assignment
                 eq = k
                 break
         if eq is None:
+            if any(t[0] == "(" for t in ts) and ts[0][0] not in ("super", "this"):
+                self.expr_taint(ts, st)               # a call statement: follow it so sinks inside the callee see the arguments
             self.expr_effects(ts, st)
             return
         lhs, op, rhs = ts[:eq], ts[eq][0], ts[eq + 1:]
+        if op == "=":                                # the tokenizer splits  x += v  into  x + = v : keep the compound meaning
+            cut = eq
+            while cut > 1 and ts[cut - 1][0] in ("+", "-", "*", "/", "%", "&", "|", "^", "<", ">"):
+                cut -= 1
+            if cut < eq:
+                lhs, op = ts[:cut], "".join(a[0] for a in ts[cut:eq]) + "="
         idents = [a[0] for a in lhs if re.match(r"[A-Za-z_$]", a[0])]
         if not idents:
             return
+        c_array_decl = len(lhs) >= 4 and lhs[-1][0] == "]" and lhs[-2][0] == "[" and re.match(r"[A-Za-z_$]", lhs[-3][0])
+        if c_array_decl:                             # the C-style declaration  String names[] = v
+            lhs = lhs[:-2]
         indexed = lhs[-1][0] == "]"                  # arr[i] = v  (but not the declaration  String[] arr = v)
         var = idents[0] if indexed else lhs[-1][0] if re.match(r"[A-Za-z_$]", lhs[-1][0]) else idents[-1]
         mask = self.expr_taint(rhs, st)
         rtxt = [a[0] for a in rhs]
+        field_store = len(lhs) >= 3 and lhs[-2][0] == "." and all(
+            (tok[0] == ".") == (k % 2 == 1) for k, tok in enumerate(lhs))         # obj.f = v / a.b.f = v, not  a.b.Type x = v
+        if field_store and re.match(r"[A-Za-z_$]", lhs[0][0]) and lhs[0][0] != "this" and mask:
+            st.taint[lhs[0][0]] = st.taint.get(lhs[0][0], 0) | mask   # obj.field = v: the object now carries v
         if op == "=" and not indexed:
+            st.known.add(var)
             st.lists.pop(var, None)
             st.maps.pop(var, None)
             new = self._new_type(rhs)
@@ -918,6 +1060,8 @@ class Analyzer:
                 mp[key if key is not None else "*"] = taints[1]
             elif name == "putAll":
                 mp["*"] = _or(taints)
+            elif name in ("load", "loadFromXML"):
+                mp["*"] = mp.get("*", 0) | _or(taints) | UNK     # read from a stream: unknown content
             elif name == "remove" and args:
                 mp.pop(const_eval(args[0], st.consts, self.props), None)
             elif name == "clear":
@@ -978,10 +1122,17 @@ class Analyzer:
         n = len(ts)
         if t == "(":
             close = _match(ts, i, "(", ")")
-            return self.postfix(ts, close + 1, st, self.expr_taint(ts[i + 1:close], st), None, "")
+            inner = ts[i + 1:close]
+            if len(inner) >= 4 and inner[0][0] == "new" and inner[-1][0] == ")" and _match(inner, 2, "(", ")") == len(inner) - 1 \
+                    and inner[1][0][:1].isupper():
+                return self.postfix(ts, close + 1, st, self.expr_taint(inner, st), inner[1][0], inner[1][0])
+            return self.postfix(ts, close + 1, st, self.expr_taint(inner, st), None, "")
         if t == "new":
             j = i + 1
+            new_type = None
             while j < n and (re.match(r"[A-Za-z_$]", ts[j][0]) or ts[j][0] in (".", "<", ">", "?", ",", "&")):
+                if new_type is None and re.match(r"[A-Za-z_$]", ts[j][0]) and (j + 1 >= n or ts[j + 1][0] != "."):
+                    new_type = ts[j][0]                       # (new Helper()).sink(x): the class whose method is called
                 j += 1
             mask = 0
             if j < n and ts[j][0] == "(":
@@ -990,6 +1141,8 @@ class Analyzer:
                 j = close + 1
                 if j < n and ts[j][0] == "{":
                     j = _match(ts, j, "{", "}") + 1
+                elif new_type and new_type[:1].isupper():
+                    return self.postfix(ts, j, st, mask, new_type, new_type)
             elif j < n and ts[j][0] == "[":
                 while j < n and ts[j][0] == "[":
                     j = _match(ts, j, "[", "]") + 1
@@ -1022,6 +1175,10 @@ class Analyzer:
                     mask = self.invoke(first, name, _split_args(ts[i + 3:close]), st, mask, last, qualified=True)
                     first, last, i = None, name, close + 1
                 else:
+                    if first == "this":
+                        mask = st.tainted(name)                    # this.field
+                    elif first and first[:1].isupper() and first not in st.known and first not in st.taint and not name.isupper():
+                        mask |= UNK                                # Other.staticField: set somewhere else
                     last, first, i = name, None, i + 2
             elif t == "[":
                 i = _match(ts, i, "[", "]") + 1
@@ -1077,13 +1234,15 @@ class Analyzer:
                             got = an.call(m, arg_taint)
                         finally:
                             an.quiet -= 1
-                        if got and not _or(arg_taint):
+                        if (got & ALL) and not (_or(arg_taint) & ALL):
                             self.saw_request_source = True          # a helper in another file reads the request
                         out |= got
                     return out
                 finally:
                     self.index.depth -= 1
-        return (recv_taint | _or(arg_taint)) & ~_clear_mask(name)
+        clear = _clear_mask(name)
+        unknown = 0 if (name in PURE_CALLS or clear or (rtype in ("String", "StringBuilder", "StringBuffer"))) else UNK
+        return (recv_taint | _or(arg_taint) | unknown) & ~(clear | clear << UNK_SHIFT)
 
     # ---- sinks
     def check_sinks(self, ts: List[Tuple[str, int]], st: State) -> None:
@@ -1101,8 +1260,14 @@ class Analyzer:
 
             def danger(kind: int, idx: Optional[int] = None) -> bool:
                 if idx is None:
-                    return bool(_or(self.expr_taint(a, st) for a in args) & kind)
-                return idx < len(args) and bool(self.expr_taint(args[idx], st) & kind)
+                    mask = _or(self.expr_taint(a, st) for a in args)
+                elif idx < len(args):
+                    mask = self.expr_taint(args[idx], st)
+                else:
+                    return False
+                if self.recording and not self.quiet:
+                    self.kind_eval[(line, kind)] = self.kind_eval.get((line, kind), 0) | mask
+                return bool(mask & kind)
 
             if t in SQL_SINKS and not is_ctor and prev == "." and ("sql" in low or "jdbc" in low or "hibernate" in low or "entitymanager" in low):
                 if danger(SQL, None if t == "batchUpdate" else 0):
@@ -1233,9 +1398,16 @@ def load_properties(files: Iterable[Tuple[str, str]]) -> Dict[str, str]:
 def analyze(text: str, props: Optional[Dict[str, str]] = None, index: Optional[RepoIndex] = None,
             path: Optional[str] = None) -> Tuple[List[Tuple[int, str]], bool]:
     """([(line, rule_id)], saw_request_source). Never raises: a parse problem simply yields no findings."""
+    hits, saw, _ = analyze_with_safety(text, props, index, path)
+    return hits, saw
+
+
+def analyze_with_safety(text: str, props: Optional[Dict[str, str]] = None, index: Optional[RepoIndex] = None,
+                        path: Optional[str] = None) -> Tuple[List[Tuple[int, str]], bool, Dict[str, Set[int]]]:
+    """Like ``analyze``, plus the sink lines proven safe per rule (see Analyzer.safe_sinks)."""
     try:
         same = index is not None and path in index.texts and index.texts[path] == text       # a fix may have changed the file since indexing
         a = index.analyzer(path) if same else Analyzer(text, props, index, path)
-        return a.run(), a.saw_request_source
+        return a.run(), a.saw_request_source, a.safe_sinks()
     except RecursionError:
-        return [], False
+        return [], False, {}
