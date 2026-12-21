@@ -122,6 +122,15 @@ The most common findings were hard-coded credentials and JWT secrets, vulnerable
 
 Reproduce: `git clone --depth 1 <project>` then `python codeghost.py fix <folder> --out out --no-model`.
 
+## Accuracy on independent data (held-out, never tuned on)
+
+The numbers further down come from datasets CodeGhost was built against. On five public datasets it was **not** built against,
+scoring only a 30% held-out slice with a scorer committed before the run ([`independent-benchmark.md`](reports/validation/independent-benchmark.md)):
+OWASP Benchmark Python TPR 46.8% / FPR 14.9% on covered categories; SecBench.js (real npm packages) 65% of code, command and
+path injection sinks found, no rule for prototype pollution or ReDoS; Juliet Java 49.4% / 46.2% and Juliet C/C++ 5.7% / 6.2%
+(it flags the sink whether or not the data is tainted, so it barely separates vulnerable from fixed code); PrimeVul paired
+real C/C++ CVE fixes 3 of 420 told apart. Read the BenchmarkJava 100% below with this in mind.
+
 ## Accuracy: OWASP BenchmarkJava (Java security rules, no model)
 
 The Java rules and the data-flow (taint) analyzer are scored on [OWASP BenchmarkJava](https://github.com/OWASP-Benchmark/BenchmarkJava): 2,740 servlet test cases (1,415 really vulnerable, 1,325 safe look-alikes) in 11 categories. A case counts as found only when CodeGhost reports a finding of that case's own category on that file. Score = true-positive rate minus false-positive rate (0 is guessing, 1 is perfect).
