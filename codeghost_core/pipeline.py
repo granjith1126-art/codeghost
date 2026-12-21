@@ -192,6 +192,7 @@ def run_fix(
     ask: Optional[Callable] = None,
     ask_all: bool = False,
     reviewer: Optional[Callable] = None,
+    cache_dir: Optional[str] = None,
     log: Callable[[str], None] = lambda msg: None,
 ) -> FixRun:
     """Scan ``target`` (URL, ``owner/repo`` or folder) and fix what can be fixed.
@@ -219,7 +220,8 @@ def run_fix(
 
         language = detect_language(repo)
         log("Reading every file")
-        report = scan_repository_all_files(repo, skip_polyglot_languages=set())
+        report = scan_repository_all_files(repo, skip_polyglot_languages=set(),
+                                           cache_dir=Path(cache_dir) if cache_dir else None)
         findings = [asdict(e) for e in report.errors]
         if history:
             from codeghost_core.analysis.secrets import scan_history

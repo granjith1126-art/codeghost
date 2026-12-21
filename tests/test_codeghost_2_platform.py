@@ -207,8 +207,10 @@ def test_incremental_scan_cache_equivalence_and_speedup(tmp_path: Path):
     sig2 = [(e.file_path, e.line, e.rule_id, e.severity) for e in rep2.errors]
     assert sig1 == sig2
 
+    from codeghost_core.analysis import scan_cache as sc
     cache = IncrementalScanCache(cache_dir / "scan_cache.json")
-    assert cache.get("app.py", cache.digest((repo / "app.py").read_bytes())) is not None
+    ctx = sc.context_fingerprint(sc.scanner_fingerprint(), sc.vulnerability_db_fingerprint())
+    assert cache.get("app.py", cache.digest((repo / "app.py").read_bytes()), ctx) is not None
 
 
 def test_feedback_store_gates_unverified_changes_and_psi_drift(tmp_path: Path):
