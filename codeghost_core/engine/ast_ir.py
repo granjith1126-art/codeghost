@@ -67,10 +67,22 @@ def _py_is_constant_expr(node: ast.AST) -> bool:
     return False
 
 
+def _resolve_py_alias(full: str, alias_map: Optional[Dict[str, str]]) -> str:
+    if not alias_map or not full:
+        return full
+    if full in alias_map:
+        return alias_map[full]
+    head, sep, tail = full.partition(".")
+    if sep and head in alias_map:
+        return f"{alias_map[head]}.{tail}"
+    return full
+
+
 def _py_collect_calls_and_assigns(
     nodes: Sequence[ast.AST],
     fn_ir: Optional[FunctionIR],
     scope_id: str,
+    alias_map: Optional[Dict[str, str]] = None,
 ) -> Tuple[List[CallSite], List[AssignmentIR], List[SymbolDef], List[Tuple[int, str]]]:
     calls: List[CallSite] = []
     assigns: List[AssignmentIR] = []
@@ -90,9 +102,13 @@ def _py_collect_calls_and_assigns(
                 continue
             ln = getattr(node, "lineno", 0)
             if isinstance(node, ast.Call):
-                full = _py_unparse(node.func)
-                callee = node.func.attr if isinstance(node.func, ast.Attribute) else (node.func.id if isinstance(node.func, ast.Name) else full)
-                recv = _py_unparse(node.func.value) if isinstance(node.func, ast.Attribute) else ""
+                raw_full = _py_unparse(node.func)
+                full = _resolve_py_alias(raw_full, alias_map)
+                if "." in full:
+                    recv, _, callee = full.rpartition(".")
+                else:
+                    callee = node.func.attr if isinstance(node.func, ast.Attribute) else (node.func.id if isinstance(node.func, ast.Name) else full)
+                    recv = _py_unparse(node.func.value) if isinstance(node.func, ast.Attribute) else ""
                 args = tuple(_py_unparse(a) for a in node.args)
                 kws = tuple((kw.arg or "**", _py_unparse(kw.value)) for kw in node.keywords)
                 calls.append(CallSite(
@@ -147,6 +163,20 @@ def _extract_python_module(rel_path: str, source: str, ast_tree: Optional[ast.AS
             mod.errors.append(f"SyntaxError line {exc.lineno}: {exc.msg}")
             return mod
 
+    # Build import alias map (`import X as Y`, `from M import Z as W`) before collecting calls
+    alias_map: Dict[str, str] = {}
+    for stmt in ast.walk(tree):
+        if isinstance(stmt, ast.Import):
+            for alias in stmt.names:
+                local = alias.asname or alias.name.split(".")[0]
+                alias_map[local] = alias.name if alias.asname else local
+        elif isinstance(stmt, ast.ImportFrom) and stmt.module:
+            for alias in stmt.names:
+                if alias.name == "*":
+                    continue
+                local = alias.asname or alias.name
+                alias_map[local] = f"{stmt.module}.{alias.name}"
+
     # Module-level imports & top-level statements
     top_stmts: List[ast.AST] = []
 
@@ -198,7 +228,7 @@ def _extract_python_module(rel_path: str, source: str, ast_tree: Optional[ast.AS
                         name=a.arg, kind="param", scope_id=qname, line=a.lineno,
                         type_hint=_py_unparse(a.annotation),
                     ))
-                c, asg, syms, rets = _py_collect_calls_and_assigns(stmt.body, fn_ir, qname)
+                c, asg, syms, rets = _py_collect_calls_and_assigns(stmt.body, fn_ir, qname, alias_map=alias_map)
                 fn_ir.calls = c
                 fn_ir.assignments = asg
                 fn_ir.symbols.extend(syms)
@@ -210,7 +240,7 @@ def _extract_python_module(rel_path: str, source: str, ast_tree: Optional[ast.AS
 
     _visit_top_or_class(tree.body)
     if top_stmts:
-        c, asg, syms, _ = _py_collect_calls_and_assigns(top_stmts, None, "<module>")
+        c, asg, syms, _ = _py_collect_calls_and_assigns(top_stmts, None, "<module>", alias_map=alias_map)
         mod.top_level_calls = c
         mod.top_level_assignments = asg
         mod.symbols.extend(syms)

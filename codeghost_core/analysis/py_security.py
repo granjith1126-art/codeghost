@@ -286,15 +286,18 @@ def check_python_security(text: str, lines: List[str], emit: Emit, *, ast_tree: 
 
             # --- Python XXE via aliased/imported stdlib or lxml XML parsers
             _XML_UNSAFE_PARSERS = {
-                "lxml.etree.fromstring", "lxml.etree.parse", "lxml.etree.XML", "lxml.etree.iterparse",
-                "lxml.etree.XMLParser", "xml.sax.parse", "xml.sax.parseString", "xml.sax.make_parser",
+                "lxml.etree.fromstring", "lxml.etree.fromstringlist", "lxml.etree.parse", "lxml.etree.XML",
+                "lxml.etree.iterparse", "lxml.etree.XMLParser",
+                "xml.sax.parse", "xml.sax.parseString", "xml.sax.make_parser",
                 "xml.dom.pulldom.parse", "xml.dom.pulldom.parseString",
                 "xml.dom.minidom.parse", "xml.dom.minidom.parseString",
                 "xml.etree.ElementTree.fromstring", "xml.etree.ElementTree.parse",
+                "xml.etree.ElementTree.XML", "xml.etree.ElementTree.iterparse",
                 "xml.etree.cElementTree.fromstring", "xml.etree.cElementTree.parse",
-                "xmltodict.parse",
+                "xml.etree.cElementTree.XML", "xmltodict.parse",
             }
-            if name in _XML_UNSAFE_PARSERS and "defusedxml" not in text:
+            if name in _XML_UNSAFE_PARSERS and "defuse_stdlib" not in text:
+                vmap_xml, smap_xml = _scope_maps(line)
                 if name == "lxml.etree.XMLParser":
                     res_ent = kw.get("resolve_entities")
                     if not (isinstance(res_ent, ast.Constant) and res_ent.value is False):
@@ -305,17 +308,18 @@ def check_python_security(text: str, lines: List[str], emit: Emit, *, ast_tree: 
                         send("XXE_UNPROTECTED_PARSER", "warning", "security",
                              "xml.sax.make_parser() enables external entities unless feature_external_ges is disabled (CWE-611).", line)
                 elif node.args:
-                    _, smap_xml = _scope_maps(line)
                     arg0 = node.args[0]
                     is_static = _is_const(arg0) or (
                         isinstance(arg0, ast.Name) and arg0.id in smap_xml
                         and not any(tok in ctx.lower() for tok in ("req", "request", "input", "upload", "xml_body"))
                     )
                     parser_kw = kw.get("parser")
+                    if isinstance(parser_kw, ast.Name) and parser_kw.id in vmap_xml:
+                        parser_kw = vmap_xml[parser_kw.id]
                     safe_parser_kw = (
                         isinstance(parser_kw, ast.Call)
                         and any(k.arg == "resolve_entities" and isinstance(k.value, ast.Constant) and k.value.value is False for k in parser_kw.keywords)
-                    ) or "resolve_entities=False" in text
+                    )
                     if not is_static and not safe_parser_kw:
                         send("XXE_UNPROTECTED_PARSER", "warning", "security",
                              f"'{name}()' parses non-constant XML without defusedxml or resolve_entities=False (CWE-611).", line)
@@ -343,6 +347,39 @@ def check_python_security(text: str, lines: List[str], emit: Emit, *, ast_tree: 
                 vmap_http, _ = _scope_maps(line)
                 if not _is_quoted_or_const(node.args[0], vmap_http):
                     send("TAINT_SSRF", "warning", "security", f"'{name}()' connects to a dynamically supplied host without allowlist validation (CWE-918).", line)
+            elif name in (
+                "requests.get", "requests.post", "requests.put", "requests.delete", "requests.patch", "requests.head", "requests.request",
+                "httpx.get", "httpx.post", "httpx.put", "httpx.delete", "httpx.request",
+                "urllib.request.urlopen", "urlopen",
+            ):
+                url_nd = kw.get("url") or (node.args[1] if name.endswith(".request") and len(node.args) >= 2 else (node.args[0] if node.args else None))
+                if url_nd is not None:
+                    vmap_http, _ = _scope_maps(line)
+                    if isinstance(url_nd, ast.Name) and url_nd.id in vmap_http:
+                        url_nd = vmap_http[url_nd.id]
+                    try:
+                        u_src = ast.unparse(url_nd)
+                    except Exception:
+                        u_src = ""
+                    # Flag dynamic scheme/host interpolation (before authority's trailing '/'), never fixed-host URLs
+                    is_host_interp = False
+                    if isinstance(url_nd, ast.JoinedStr) and url_nd.values:
+                        prefix_str = ""
+                        for part in url_nd.values:
+                            if isinstance(part, ast.Constant) and isinstance(part.value, str):
+                                prefix_str += part.value
+                            elif isinstance(part, ast.FormattedValue):
+                                if re.match(r"^(?:https?://[^/]*|)$", prefix_str):
+                                    is_host_interp = not _is_quoted_or_const(part.value, vmap_http)
+                                break
+                    elif isinstance(url_nd, ast.BinOp) and isinstance(url_nd.op, ast.Add) and isinstance(url_nd.left, ast.Constant) and isinstance(url_nd.left.value, str):
+                        if re.match(r"^https?://[^/]*$", url_nd.left.value):
+                            is_host_interp = not _is_quoted_or_const(url_nd.right, vmap_http)
+                    elif isinstance(url_nd, ast.BinOp) and isinstance(url_nd.op, ast.Mod) and isinstance(url_nd.left, ast.Constant) and isinstance(url_nd.left.value, str):
+                        if re.match(r"^https?://[^/]*%[sd]", url_nd.left.value):
+                            is_host_interp = not _is_quoted_or_const(url_nd.right, vmap_http)
+                    if is_host_interp and not re.search(r"\b(?:ALLOWED|allowlist|whitelist|is_safe)\b", text):
+                        send("TAINT_SSRF", "warning", "security", f"'{name}()' interpolates an unvalidated host into URL ({u_src[:80]}) (CWE-918).", line)
 
             # --- Flask/Django HTTP response with raw formatted HTML
             vmap, smap = _scope_maps(line)

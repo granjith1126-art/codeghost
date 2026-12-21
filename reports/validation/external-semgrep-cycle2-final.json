@@ -1,0 +1,2132 @@
+{
+ "dataset": "Semgrep rule tests (python, javascript, typescript, java, go, php, c)",
+ "commit": "bcee624f7732fd29d7fea9a3256a4aa9d3a9bbe3",
+ "overall_mapped": {
+  "TP": 748,
+  "FN": 664,
+  "FP": 96,
+  "TN": 749,
+  "file_level_recall_upper_bound": 0.78,
+  "recall": 0.53,
+  "recall_ci95": [
+   0.504,
+   0.556
+  ],
+  "specificity": 0.886,
+  "precision_on_labelled_sites": 0.886,
+  "youden": 0.416
+ },
+ "positives_without_a_codeghost_class": 1561,
+ "overall_recall_including_unmapped": 0.252,
+ "per_class": {
+  "code_injection": {
+   "TP": 50,
+   "FN": 37,
+   "FP": 8,
+   "TN": 39,
+   "file_level_recall_upper_bound": 0.724,
+   "recall": 0.575,
+   "recall_ci95": [
+    0.47,
+    0.673
+   ],
+   "specificity": 0.83,
+   "precision_on_labelled_sites": 0.862,
+   "youden": 0.404
+  },
+  "command_injection": {
+   "TP": 125,
+   "FN": 71,
+   "FP": 9,
+   "TN": 90,
+   "file_level_recall_upper_bound": 0.929,
+   "recall": 0.638,
+   "recall_ci95": [
+    0.568,
+    0.702
+   ],
+   "specificity": 0.909,
+   "precision_on_labelled_sites": 0.933,
+   "youden": 0.547
+  },
+  "cors_wildcard": {
+   "TP": 6,
+   "FN": 32,
+   "FP": 0,
+   "TN": 17,
+   "file_level_recall_upper_bound": 0.632,
+   "recall": 0.158,
+   "recall_ci95": [
+    0.074,
+    0.304
+   ],
+   "specificity": 1.0,
+   "precision_on_labelled_sites": 1.0,
+   "youden": 0.158
+  },
+  "debug_enabled": {
+   "TP": 1,
+   "FN": 0,
+   "FP": 0,
+   "TN": 2,
+   "file_level_recall_upper_bound": 1.0,
+   "recall": 1.0,
+   "recall_ci95": [
+    0.207,
+    1
+   ],
+   "specificity": 1.0,
+   "precision_on_labelled_sites": 1.0,
+   "youden": 1.0
+  },
+  "deserialization": {
+   "TP": 20,
+   "FN": 24,
+   "FP": 5,
+   "TN": 20,
+   "file_level_recall_upper_bound": 0.591,
+   "recall": 0.455,
+   "recall_ci95": [
+    0.317,
+    0.599
+   ],
+   "specificity": 0.8,
+   "precision_on_labelled_sites": 0.8,
+   "youden": 0.255
+  },
+  "hardcoded_secret": {
+   "TP": 13,
+   "FN": 40,
+   "FP": 0,
+   "TN": 26,
+   "file_level_recall_upper_bound": 0.566,
+   "recall": 0.245,
+   "recall_ci95": [
+    0.149,
+    0.376
+   ],
+   "specificity": 1.0,
+   "precision_on_labelled_sites": 1.0,
+   "youden": 0.245
+  },
+  "insecure_cookie": {
+   "TP": 8,
+   "FN": 52,
+   "FP": 2,
+   "TN": 76,
+   "file_level_recall_upper_bound": 0.383,
+   "recall": 0.133,
+   "recall_ci95": [
+    0.069,
+    0.242
+   ],
+   "specificity": 0.974,
+   "precision_on_labelled_sites": 0.8,
+   "youden": 0.108
+  },
+  "jwt_none": {
+   "TP": 1,
+   "FN": 8,
+   "FP": 0,
+   "TN": 5,
+   "file_level_recall_upper_bound": 0.222,
+   "recall": 0.111,
+   "recall_ci95": [
+    0.02,
+    0.435
+   ],
+   "specificity": 1.0,
+   "precision_on_labelled_sites": 1.0,
+   "youden": 0.111
+  },
+  "mutable_default": {
+   "TP": 0,
+   "FN": 48,
+   "FP": 0,
+   "TN": 0,
+   "file_level_recall_upper_bound": 1.0,
+   "recall": 0.0,
+   "recall_ci95": [
+    0,
+    0.074
+   ]
+  },
+  "open_redirect": {
+   "TP": 21,
+   "FN": 26,
+   "FP": 12,
+   "TN": 27,
+   "file_level_recall_upper_bound": 0.574,
+   "recall": 0.447,
+   "recall_ci95": [
+    0.314,
+    0.588
+   ],
+   "specificity": 0.692,
+   "precision_on_labelled_sites": 0.636,
+   "youden": 0.139
+  },
+  "path_traversal": {
+   "TP": 26,
+   "FN": 14,
+   "FP": 4,
+   "TN": 19,
+   "file_level_recall_upper_bound": 0.825,
+   "recall": 0.65,
+   "recall_ci95": [
+    0.495,
+    0.779
+   ],
+   "specificity": 0.826,
+   "precision_on_labelled_sites": 0.867,
+   "youden": 0.476
+  },
+  "sql_injection": {
+   "TP": 309,
+   "FN": 78,
+   "FP": 25,
+   "TN": 196,
+   "file_level_recall_upper_bound": 0.946,
+   "recall": 0.798,
+   "recall_ci95": [
+    0.756,
+    0.835
+   ],
+   "specificity": 0.887,
+   "precision_on_labelled_sites": 0.925,
+   "youden": 0.685
+  },
+  "ssrf": {
+   "TP": 42,
+   "FN": 42,
+   "FP": 5,
+   "TN": 28,
+   "file_level_recall_upper_bound": 0.774,
+   "recall": 0.5,
+   "recall_ci95": [
+    0.395,
+    0.605
+   ],
+   "specificity": 0.848,
+   "precision_on_labelled_sites": 0.894,
+   "youden": 0.348
+  },
+  "tls_verification_off": {
+   "TP": 13,
+   "FN": 15,
+   "FP": 0,
+   "TN": 11,
+   "file_level_recall_upper_bound": 0.679,
+   "recall": 0.464,
+   "recall_ci95": [
+    0.295,
+    0.642
+   ],
+   "specificity": 1.0,
+   "precision_on_labelled_sites": 1.0,
+   "youden": 0.464
+  },
+  "unsafe_memory": {
+   "TP": 2,
+   "FN": 13,
+   "FP": 0,
+   "TN": 8,
+   "file_level_recall_upper_bound": 0.2,
+   "recall": 0.133,
+   "recall_ci95": [
+    0.037,
+    0.379
+   ],
+   "specificity": 1.0,
+   "precision_on_labelled_sites": 1.0,
+   "youden": 0.133
+  },
+  "weak_hash": {
+   "TP": 25,
+   "FN": 50,
+   "FP": 2,
+   "TN": 48,
+   "file_level_recall_upper_bound": 0.52,
+   "recall": 0.333,
+   "recall_ci95": [
+    0.237,
+    0.446
+   ],
+   "specificity": 0.96,
+   "precision_on_labelled_sites": 0.926,
+   "youden": 0.293
+  },
+  "weak_random": {
+   "TP": 3,
+   "FN": 6,
+   "FP": 2,
+   "TN": 9,
+   "file_level_recall_upper_bound": 0.667,
+   "recall": 0.333,
+   "recall_ci95": [
+    0.121,
+    0.646
+   ],
+   "specificity": 0.818,
+   "precision_on_labelled_sites": 0.6,
+   "youden": 0.152
+  },
+  "xss": {
+   "TP": 79,
+   "FN": 93,
+   "FP": 20,
+   "TN": 117,
+   "file_level_recall_upper_bound": 0.762,
+   "recall": 0.459,
+   "recall_ci95": [
+    0.387,
+    0.534
+   ],
+   "specificity": 0.854,
+   "precision_on_labelled_sites": 0.798,
+   "youden": 0.313
+  },
+  "xxe": {
+   "TP": 4,
+   "FN": 15,
+   "FP": 2,
+   "TN": 11,
+   "file_level_recall_upper_bound": 0.737,
+   "recall": 0.211,
+   "recall_ci95": [
+    0.085,
+    0.433
+   ],
+   "specificity": 0.846,
+   "precision_on_labelled_sites": 0.667,
+   "youden": 0.057
+  }
+ },
+ "per_language": {
+  "c": {
+   "TP": 2,
+   "FN": 13,
+   "FP": 0,
+   "TN": 8,
+   "file_level_recall_upper_bound": 0.2,
+   "recall": 0.133,
+   "recall_ci95": [
+    0.037,
+    0.379
+   ],
+   "specificity": 1.0,
+   "precision_on_labelled_sites": 1.0,
+   "youden": 0.133,
+   "unmapped_positives": 38
+  },
+  "go": {
+   "TP": 62,
+   "FN": 55,
+   "FP": 14,
+   "TN": 70,
+   "file_level_recall_upper_bound": 0.744,
+   "recall": 0.53,
+   "recall_ci95": [
+    0.44,
+    0.618
+   ],
+   "specificity": 0.833,
+   "precision_on_labelled_sites": 0.816,
+   "youden": 0.363,
+   "unmapped_positives": 112
+  },
+  "java": {
+   "TP": 189,
+   "FN": 96,
+   "FP": 11,
+   "TN": 115,
+   "file_level_recall_upper_bound": 0.856,
+   "recall": 0.663,
+   "recall_ci95": [
+    0.606,
+    0.716
+   ],
+   "specificity": 0.913,
+   "precision_on_labelled_sites": 0.945,
+   "youden": 0.576,
+   "unmapped_positives": 188
+  },
+  "javascript": {
+   "TP": 113,
+   "FN": 114,
+   "FP": 26,
+   "TN": 119,
+   "file_level_recall_upper_bound": 0.718,
+   "recall": 0.498,
+   "recall_ci95": [
+    0.433,
+    0.562
+   ],
+   "specificity": 0.821,
+   "precision_on_labelled_sites": 0.813,
+   "youden": 0.318,
+   "unmapped_positives": 243
+  },
+  "php": {
+   "TP": 35,
+   "FN": 60,
+   "FP": 16,
+   "TN": 50,
+   "file_level_recall_upper_bound": 0.779,
+   "recall": 0.368,
+   "recall_ci95": [
+    0.278,
+    0.469
+   ],
+   "specificity": 0.758,
+   "precision_on_labelled_sites": 0.686,
+   "youden": 0.126,
+   "unmapped_positives": 137
+  },
+  "python": {
+   "TP": 341,
+   "FN": 309,
+   "FP": 24,
+   "TN": 375,
+   "file_level_recall_upper_bound": 0.798,
+   "recall": 0.525,
+   "recall_ci95": [
+    0.486,
+    0.563
+   ],
+   "specificity": 0.94,
+   "precision_on_labelled_sites": 0.934,
+   "youden": 0.464,
+   "unmapped_positives": 757
+  },
+  "typescript": {
+   "TP": 6,
+   "FN": 17,
+   "FP": 5,
+   "TN": 12,
+   "file_level_recall_upper_bound": 0.522,
+   "recall": 0.261,
+   "recall_ci95": [
+    0.125,
+    0.465
+   ],
+   "specificity": 0.706,
+   "precision_on_labelled_sites": 0.545,
+   "youden": -0.033,
+   "unmapped_positives": 86
+  }
+ },
+ "per_rule": {
+  "code_injection:DANGEROUS_EVAL_EXEC": {
+   "tp": 38,
+   "fp": 2,
+   "precision_on_labelled_sites": 0.95
+  },
+  "code_injection:JS_DANGEROUS_EVAL": {
+   "fp": 5,
+   "tp": 11,
+   "precision_on_labelled_sites": 0.688
+  },
+  "code_injection:PHP_EVAL": {
+   "tp": 1,
+   "fp": 1,
+   "precision_on_labelled_sites": 0.5
+  },
+  "command_injection:GO_COMMAND_INJECTION": {
+   "tp": 1,
+   "precision_on_labelled_sites": 1.0
+  },
+  "command_injection:JAVA_COMMAND_EXEC": {
+   "tp": 5,
+   "precision_on_labelled_sites": 1.0
+  },
+  "command_injection:JS_COMMAND_INJECTION": {
+   "tp": 5,
+   "fp": 2,
+   "precision_on_labelled_sites": 0.714
+  },
+  "command_injection:SUBPROCESS_SHELL_TRUE": {
+   "fp": 7,
+   "tp": 110,
+   "precision_on_labelled_sites": 0.94
+  },
+  "command_injection:TAINT_COMMAND_INJECTION": {
+   "tp": 50,
+   "fp": 2,
+   "precision_on_labelled_sites": 0.962
+  },
+  "cors_wildcard:CONFIG_PERMISSIVE_CORS": {
+   "tp": 1,
+   "precision_on_labelled_sites": 1.0
+  },
+  "cors_wildcard:EXPRESS_CORS_WILDCARD": {
+   "tp": 3,
+   "precision_on_labelled_sites": 1.0
+  },
+  "cors_wildcard:JAVA_CORS_WILDCARD": {
+   "tp": 2,
+   "precision_on_labelled_sites": 1.0
+  },
+  "debug_enabled:CONFIG_DEBUG_MODE": {
+   "tp": 1,
+   "precision_on_labelled_sites": 1.0
+  },
+  "deserialization:JAVA_INSECURE_DESERIALIZATION": {
+   "tp": 2,
+   "precision_on_labelled_sites": 1.0
+  },
+  "deserialization:PHP_UNSERIALIZE": {
+   "tp": 1,
+   "fp": 1,
+   "precision_on_labelled_sites": 0.5
+  },
+  "deserialization:TAINT_DESERIALIZATION": {
+   "tp": 3,
+   "precision_on_labelled_sites": 1.0
+  },
+  "deserialization:UNSAFE_DESERIALIZATION": {
+   "fp": 4,
+   "tp": 14,
+   "precision_on_labelled_sites": 0.778
+  },
+  "hardcoded_secret:SECRET_JWT": {
+   "tp": 12,
+   "precision_on_labelled_sites": 1.0
+  },
+  "hardcoded_secret:SECRET_PRIVATE_KEY": {
+   "tp": 1,
+   "precision_on_labelled_sites": 1.0
+  },
+  "insecure_cookie:DJANGO_INSECURE_COOKIE": {
+   "tp": 3,
+   "fp": 2,
+   "precision_on_labelled_sites": 0.6
+  },
+  "insecure_cookie:JAVA_INSECURE_COOKIE": {
+   "tp": 5,
+   "precision_on_labelled_sites": 1.0
+  },
+  "jwt_none:JS_JWT_NONE_ALG": {
+   "tp": 1,
+   "precision_on_labelled_sites": 1.0
+  },
+  "open_redirect:JAVA_OPEN_REDIRECT": {
+   "tp": 1,
+   "precision_on_labelled_sites": 1.0
+  },
+  "open_redirect:JS_OPEN_REDIRECT": {
+   "tp": 2,
+   "precision_on_labelled_sites": 1.0
+  },
+  "open_redirect:PHP_OPEN_REDIRECT": {
+   "tp": 5,
+   "fp": 3,
+   "precision_on_labelled_sites": 0.625
+  },
+  "open_redirect:TAINT_OPEN_REDIRECT": {
+   "tp": 15,
+   "fp": 9,
+   "precision_on_labelled_sites": 0.625
+  },
+  "path_traversal:JAVA_PATH_TRAVERSAL": {
+   "tp": 2,
+   "precision_on_labelled_sites": 1.0
+  },
+  "path_traversal:TAINT_PATH_TRAVERSAL": {
+   "tp": 24,
+   "fp": 4,
+   "precision_on_labelled_sites": 0.857
+  },
+  "sql_injection:GO_SQL_INJECTION": {
+   "tp": 42,
+   "fp": 8,
+   "precision_on_labelled_sites": 0.84
+  },
+  "sql_injection:JAVA_SQL_INJECTION": {
+   "tp": 124,
+   "fp": 4,
+   "precision_on_labelled_sites": 0.969
+  },
+  "sql_injection:JS_SQL_INJECTION": {
+   "tp": 23,
+   "fp": 1,
+   "precision_on_labelled_sites": 0.958
+  },
+  "sql_injection:PHP_SQL_INJECTION": {
+   "tp": 12,
+   "fp": 7,
+   "precision_on_labelled_sites": 0.632
+  },
+  "sql_injection:PY_SQL_FORMAT": {
+   "tp": 97,
+   "fp": 2,
+   "precision_on_labelled_sites": 0.98
+  },
+  "sql_injection:SPRING_QUERY_CONCAT": {
+   "tp": 7,
+   "fp": 1,
+   "precision_on_labelled_sites": 0.875
+  },
+  "sql_injection:TAINT_SQL_INJECTION": {
+   "tp": 34,
+   "fp": 3,
+   "precision_on_labelled_sites": 0.919
+  },
+  "ssrf:JAVA_SSRF_URL": {
+   "tp": 1,
+   "fp": 1,
+   "precision_on_labelled_sites": 0.5
+  },
+  "ssrf:PHP_SSRF_OR_PATH": {
+   "tp": 10,
+   "precision_on_labelled_sites": 1.0
+  },
+  "ssrf:TAINT_SSRF": {
+   "tp": 33,
+   "fp": 4,
+   "precision_on_labelled_sites": 0.892
+  },
+  "tls_verification_off:PY_TLS_VERIFY_OFF": {
+   "tp": 3,
+   "precision_on_labelled_sites": 1.0
+  },
+  "tls_verification_off:TLS_VERIFICATION_DISABLED": {
+   "tp": 10,
+   "precision_on_labelled_sites": 1.0
+  },
+  "unsafe_memory:CPP_UNSAFE_FUNCTION": {
+   "tp": 2,
+   "precision_on_labelled_sites": 1.0
+  },
+  "weak_hash:GO_WEAK_CRYPTO": {
+   "tp": 4,
+   "precision_on_labelled_sites": 1.0
+  },
+  "weak_hash:INSECURE_PASSWORD_HASH": {
+   "fp": 2,
+   "tp": 2,
+   "precision_on_labelled_sites": 0.5
+  },
+  "weak_hash:JAVA_WEAK_CIPHER": {
+   "tp": 4,
+   "precision_on_labelled_sites": 1.0
+  },
+  "weak_hash:JAVA_WEAK_CRYPTO": {
+   "fp": 2,
+   "tp": 5,
+   "precision_on_labelled_sites": 0.714
+  },
+  "weak_hash:PHP_WEAK_PASSWORD_HASH": {
+   "tp": 2,
+   "precision_on_labelled_sites": 1.0
+  },
+  "weak_hash:PY_WEAK_HASH": {
+   "tp": 8,
+   "precision_on_labelled_sites": 1.0
+  },
+  "weak_hash:WEAK_CRYPTO_CIPHER": {
+   "tp": 6,
+   "precision_on_labelled_sites": 1.0
+  },
+  "weak_random:GO_WEAK_RANDOM": {
+   "fp": 2,
+   "precision_on_labelled_sites": 0.0
+  },
+  "weak_random:JAVA_INSECURE_RANDOMNESS": {
+   "tp": 3,
+   "precision_on_labelled_sites": 1.0
+  },
+  "xss:DJANGO_MARK_SAFE": {
+   "tp": 2,
+   "precision_on_labelled_sites": 1.0
+  },
+  "xss:GO_UNESCAPED_HTML": {
+   "tp": 3,
+   "precision_on_labelled_sites": 1.0
+  },
+  "xss:JAVA_XSS_RAW_HTML": {
+   "tp": 4,
+   "fp": 1,
+   "precision_on_labelled_sites": 0.8
+  },
+  "xss:JS_DOCUMENT_WRITE": {
+   "tp": 1,
+   "fp": 1,
+   "precision_on_labelled_sites": 0.5
+  },
+  "xss:JS_REFLECTED_XSS": {
+   "tp": 40,
+   "fp": 6,
+   "precision_on_labelled_sites": 0.87
+  },
+  "xss:JS_XSS_INNERHTML": {
+   "tp": 4,
+   "fp": 3,
+   "precision_on_labelled_sites": 0.571
+  },
+  "xss:PHP_XSS": {
+   "tp": 4,
+   "fp": 4,
+   "precision_on_labelled_sites": 0.5
+  },
+  "xss:TAINT_XSS": {
+   "tp": 31,
+   "fp": 6,
+   "precision_on_labelled_sites": 0.838
+  },
+  "xxe:XXE_UNPROTECTED_PARSER": {
+   "tp": 4,
+   "fp": 2,
+   "precision_on_labelled_sites": 0.667
+  }
+ },
+ "top_unmapped_semgrep_rules": [
+  [
+   "python/insecure-file-permissions",
+   22
+  ],
+  [
+   "python/weak-ssl-version",
+   18
+  ],
+  [
+   "typescript/i18next-key-format",
+   18
+  ],
+  [
+   "python/insufficient-dsa-key-size",
+   14
+  ],
+  [
+   "python/insufficient-rsa-key-size",
+   14
+  ],
+  [
+   "python/nan-injection",
+   14
+  ],
+  [
+   "python/flask-wtf-csrf-disabled",
+   14
+  ],
+  [
+   "php/base-convert-loses-precision",
+   13
+  ],
+  [
+   "python/attr-mutable-initializer",
+   12
+  ],
+  [
+   "python/insufficient-ec-key-size",
+   12
+  ],
+  [
+   "python/logging-error-without-handling",
+   12
+  ],
+  [
+   "java/java-pattern-from-string-parameter",
+   12
+  ],
+  [
+   "python/flask-deprecated-apis",
+   11
+  ],
+  [
+   "python/use-raise-for-status",
+   11
+  ],
+  [
+   "go/unsafe-template-type",
+   11
+  ],
+  [
+   "java/weak-ssl-context",
+   10
+  ],
+  [
+   "java/mongodb-nosqli",
+   10
+  ],
+  [
+   "go/incorrect-default-permission",
+   10
+  ],
+  [
+   "php/symfony-csrf-protection-disabled",
+   10
+  ],
+  [
+   "python/extends-custom-expression",
+   9
+  ],
+  [
+   "python/bad-operator-in-filter",
+   9
+  ],
+  [
+   "python/django-compat-2_0-extra-forms",
+   8
+  ],
+  [
+   "python/duplicate-path-assignment",
+   8
+  ],
+  [
+   "python/insecure-openerdirector-open-ftp",
+   8
+  ],
+  [
+   "python/insecure-openerdirector-open",
+   8
+  ]
+ ],
+ "per_semgrep_rule": {
+  "c/incorrect-use-sscanf-fn": {
+   "FN": 12,
+   "TN": 7
+  },
+  "c/insecure-use-gets-fn": {
+   "TP": 1,
+   "TN": 1
+  },
+  "c/insecure-use-strcat-fn": {
+   "TP": 1,
+   "FN": 1
+  },
+  "go/cookie-missing-httponly": {
+   "FN": 2,
+   "TN": 1
+  },
+  "go/cookie-missing-secure": {
+   "FN": 2,
+   "TN": 1
+  },
+  "go/dangerous-exec-command": {
+   "FN": 5,
+   "TP": 1,
+   "TN": 3
+  },
+  "go/database-sqli": {
+   "TP": 1,
+   "TN": 1,
+   "FP": 1
+  },
+  "go/go-insecure-templates": {
+   "FN": 6,
+   "TN": 1
+  },
+  "go/go-unsafe-deserialization-interface": {
+   "FN": 3,
+   "TN": 4
+  },
+  "go/gosql-sqli": {
+   "TP": 5,
+   "TN": 5,
+   "FP": 1
+  },
+  "go/hardcoded-jwt-key": {
+   "FN": 2
+  },
+  "go/jwt-go-none-algorithm": {
+   "FN": 2,
+   "TN": 1
+  },
+  "go/math-random-used": {
+   "FN": 6,
+   "TN": 8,
+   "FP": 2
+  },
+  "go/open-redirect": {
+   "FN": 2
+  },
+  "go/parsing-external-entities-enabled": {
+   "TP": 1,
+   "FP": 1
+  },
+  "go/path-traversal-inside-zip-extraction": {
+   "FN": 1
+  },
+  "go/pg-orm-sqli": {
+   "FN": 3,
+   "TP": 3,
+   "TN": 8
+  },
+  "go/pg-sqli": {
+   "FN": 4,
+   "TP": 2,
+   "TN": 6,
+   "FP": 1
+  },
+  "go/pgx-sqli": {
+   "TP": 5,
+   "FN": 1,
+   "TN": 6,
+   "FP": 1
+  },
+  "go/raw-html-format": {
+   "TN": 2,
+   "FN": 4
+  },
+  "go/session-cookie-missing-httponly": {
+   "FN": 2
+  },
+  "go/session-cookie-missing-secure": {
+   "FN": 2
+  },
+  "go/string-formatted-query": {
+   "TP": 22,
+   "TN": 7,
+   "FN": 1
+  },
+  "go/tainted-sql-string": {
+   "TP": 5,
+   "FP": 4,
+   "TN": 5,
+   "FN": 2
+  },
+  "go/tainted-url-host": {
+   "TP": 10,
+   "FN": 1,
+   "FP": 3,
+   "TN": 6
+  },
+  "go/unescaped-data-in-htmlattr": {
+   "TP": 1
+  },
+  "go/unescaped-data-in-js": {
+   "TP": 1
+  },
+  "go/unescaped-data-in-url": {
+   "TP": 1
+  },
+  "go/use-filepath-join": {
+   "TN": 5,
+   "FN": 2
+  },
+  "go/use-of-md5": {
+   "TP": 2
+  },
+  "go/use-of-rc4": {
+   "FN": 1
+  },
+  "go/use-of-sha1": {
+   "TP": 2
+  },
+  "go/wip-xss-using-responsewriter-and-printf": {
+   "FN": 1
+  },
+  "java/blowfish-insufficient-key-size": {
+   "FN": 1,
+   "TN": 2
+  },
+  "java/command-injection-formatted-runtime-call": {
+   "FN": 4,
+   "TP": 4,
+   "TN": 2
+  },
+  "java/command-injection-process-builder": {
+   "TP": 1,
+   "FN": 3,
+   "TN": 1
+  },
+  "java/cookie-issecure-false": {
+   "FN": 1,
+   "TN": 1
+  },
+  "java/cookie-missing-httponly": {
+   "TP": 2,
+   "FN": 4,
+   "TN": 4
+  },
+  "java/cookie-missing-secure-flag": {
+   "TP": 2,
+   "TN": 8
+  },
+  "java/cookie-setSecure": {
+   "TP": 1,
+   "TN": 1
+  },
+  "java/dangerous-groovy-shell": {
+   "TP": 11,
+   "TN": 1,
+   "FP": 2,
+   "FN": 4
+  },
+  "java/des-is-deprecated": {
+   "FN": 2,
+   "TN": 2,
+   "TP": 2
+  },
+  "java/find-sql-string-concatenation": {
+   "FN": 2,
+   "TN": 1
+  },
+  "java/formatted-sql-string": {
+   "TN": 5,
+   "TP": 7,
+   "FN": 3,
+   "FP": 2
+  },
+  "java/hibernate-sqli": {
+   "TP": 3,
+   "FN": 2,
+   "TN": 4,
+   "FP": 1
+  },
+  "java/httpservlet-path-traversal": {
+   "TP": 2,
+   "TN": 1
+  },
+  "java/insecure-jms-deserialization": {
+   "FN": 2
+  },
+  "java/insecure-resteasy-deserialization": {
+   "FN": 1,
+   "TN": 1
+  },
+  "java/insecure-trust-manager": {
+   "TP": 10,
+   "FN": 3,
+   "TN": 3
+  },
+  "java/jackson-unsafe-deserialization": {
+   "FN": 3,
+   "TN": 1
+  },
+  "java/java-jwt-hardcoded-secret": {
+   "FN": 2,
+   "TN": 1
+  },
+  "java/java-jwt-none-alg": {
+   "FN": 2,
+   "TN": 1
+  },
+  "java/jax-rs-path-traversal": {
+   "FN": 1,
+   "TN": 1
+  },
+  "java/jdbc-sql-formatted-string": {
+   "TP": 6,
+   "TN": 1
+  },
+  "java/jdbc-sqli": {
+   "TP": 18,
+   "TN": 3
+  },
+  "java/jdo-sqli": {
+   "FN": 5,
+   "TN": 9,
+   "TP": 2
+  },
+  "java/jjwt-none-alg": {
+   "FN": 1,
+   "TN": 1
+  },
+  "java/jpa-sqli": {
+   "TP": 5,
+   "TN": 5
+  },
+  "java/no-direct-response-writer": {
+   "TN": 3,
+   "TP": 2
+  },
+  "java/object-deserialization": {
+   "TP": 2
+  },
+  "java/permissive-cors": {
+   "TP": 2,
+   "FN": 8,
+   "TN": 3
+  },
+  "java/server-dangerous-class-deserialization": {
+   "FN": 1,
+   "TN": 1
+  },
+  "java/server-dangerous-object-deserialization": {
+   "FN": 2,
+   "TN": 2
+  },
+  "java/servletresponse-writer-xss": {
+   "TP": 2,
+   "FP": 1
+  },
+  "java/spring-sqli": {
+   "TP": 57,
+   "TN": 4,
+   "FN": 2
+  },
+  "java/spring-unvalidated-redirect": {
+   "FN": 5,
+   "TN": 1
+  },
+  "java/tainted-html-string": {
+   "FN": 9,
+   "TN": 7
+  },
+  "java/tainted-sql-from-http-request": {
+   "TP": 5,
+   "TN": 1
+  },
+  "java/tainted-sql-string": {
+   "TP": 2,
+   "FP": 2,
+   "TN": 10,
+   "FN": 4
+  },
+  "java/tainted-sqli": {
+   "FN": 1,
+   "TN": 1
+  },
+  "java/tainted-url-host": {
+   "TP": 1,
+   "FP": 1,
+   "TN": 1
+  },
+  "java/turbine-sqli": {
+   "TP": 24,
+   "TN": 6
+  },
+  "java/unvalidated-redirect": {
+   "TP": 2,
+   "FN": 2,
+   "TN": 2
+  },
+  "java/use-of-blowfish": {
+   "TP": 2,
+   "TN": 1
+  },
+  "java/use-of-md5": {
+   "FN": 3,
+   "TN": 4,
+   "TP": 3
+  },
+  "java/use-of-md5-digest-utils": {
+   "FP": 2,
+   "FN": 2,
+   "TN": 2
+  },
+  "java/use-of-rc4": {
+   "TP": 2,
+   "TN": 1
+  },
+  "java/use-of-sha1": {
+   "TP": 2,
+   "FN": 1
+  },
+  "java/vertx-sqli": {
+   "FN": 4,
+   "TN": 2
+  },
+  "java/weak-random": {
+   "TP": 3,
+   "TN": 1
+  },
+  "java/xmlinputfactory-external-entities-enabled": {
+   "TN": 2,
+   "FN": 3
+  },
+  "java/xmlinputfactory-possible-xxe": {
+   "TP": 2,
+   "FN": 1
+  },
+  "java/xssrequestwrapper-is-insecure": {
+   "FN": 2
+  },
+  "javascript/apollo-axios-ssrf": {
+   "FN": 3
+  },
+  "javascript/chrome-remote-interface-compilescript-injection": {
+   "TN": 5,
+   "FN": 8
+  },
+  "javascript/cors-misconfiguration": {
+   "FN": 2,
+   "TP": 1,
+   "TN": 1
+  },
+  "javascript/dangerous-spawn-shell": {
+   "FN": 2,
+   "TN": 1
+  },
+  "javascript/detect-angular-open-redirect": {
+   "FN": 2,
+   "TN": 1
+  },
+  "javascript/detect-child-process": {
+   "TP": 2,
+   "FN": 2,
+   "TN": 3
+  },
+  "javascript/detect-eval-with-expression": {
+   "FP": 2,
+   "TP": 2
+  },
+  "javascript/direct-response-write": {
+   "TP": 11,
+   "TN": 6,
+   "FP": 2
+  },
+  "javascript/dom-based-xss": {
+   "TP": 1,
+   "FP": 1
+  },
+  "javascript/eval-detected": {
+   "FP": 2,
+   "TP": 4
+  },
+  "javascript/expat-xxe": {
+   "TP": 1,
+   "FN": 1,
+   "FP": 1,
+   "TN": 2
+  },
+  "javascript/express-cookie-session-no-httponly": {
+   "FN": 1
+  },
+  "javascript/express-cookie-session-no-secure": {
+   "FN": 1
+  },
+  "javascript/express-expat-xxe": {
+   "FN": 5,
+   "TN": 2
+  },
+  "javascript/express-insecure-template-usage": {
+   "TP": 10,
+   "FN": 4
+  },
+  "javascript/express-jwt-hardcoded-secret": {
+   "TP": 1,
+   "FN": 1,
+   "TN": 2
+  },
+  "javascript/express-open-redirect": {
+   "FP": 7,
+   "TN": 4,
+   "TP": 12
+  },
+  "javascript/express-path-join-resolve-traversal": {
+   "TP": 6,
+   "TN": 3,
+   "FP": 2
+  },
+  "javascript/express-sandbox-code-injection": {
+   "FN": 3,
+   "TN": 3
+  },
+  "javascript/express-vm-injection": {
+   "FN": 6,
+   "TN": 6,
+   "TP": 2
+  },
+  "javascript/express-xml2json-xxe": {
+   "FN": 2,
+   "TN": 1
+  },
+  "javascript/express-xml2json-xxe-event": {
+   "TN": 1
+  },
+  "javascript/hardcoded-hmac-key": {
+   "TP": 1,
+   "FN": 1
+  },
+  "javascript/hardcoded-jwt-secret": {
+   "TP": 10,
+   "FN": 18,
+   "TN": 8
+  },
+  "javascript/hardcoded-passport-secret": {
+   "TN": 2,
+   "FN": 5
+  },
+  "javascript/insecure-innerhtml": {
+   "TP": 3,
+   "TN": 2
+  },
+  "javascript/jquery-insecure-method": {
+   "TP": 5,
+   "FN": 3,
+   "TN": 4
+  },
+  "javascript/jquery-insecure-selector": {
+   "TP": 8,
+   "TN": 4
+  },
+  "javascript/js-open-redirect": {
+   "FN": 4,
+   "TN": 2
+  },
+  "javascript/js-open-redirect-from-function": {
+   "FN": 2,
+   "TN": 2
+  },
+  "javascript/jwt-none-alg": {
+   "FN": 2,
+   "TN": 1
+  },
+  "javascript/knex-sqli": {
+   "TP": 1,
+   "TN": 1
+  },
+  "javascript/mysql-sqli": {
+   "FN": 1,
+   "TP": 2,
+   "TN": 1
+  },
+  "javascript/node-knex-sqli": {
+   "TP": 1,
+   "TN": 1
+  },
+  "javascript/node-mssql-sqli": {
+   "TP": 2,
+   "TN": 2
+  },
+  "javascript/node-mysql-sqli": {
+   "FP": 1,
+   "FN": 1,
+   "TP": 2,
+   "TN": 1
+  },
+  "javascript/node-postgres-sqli": {
+   "TP": 6,
+   "TN": 6,
+   "FP": 1
+  },
+  "javascript/path-join-resolve-traversal": {
+   "FN": 5,
+   "TP": 1,
+   "TN": 3,
+   "FP": 2
+  },
+  "javascript/pg-sqli": {
+   "TP": 1,
+   "TN": 1
+  },
+  "javascript/playwright-addinitscript-code-injection": {
+   "TN": 1,
+   "FN": 1
+  },
+  "javascript/playwright-evaluate-arg-injection": {
+   "FN": 1
+  },
+  "javascript/playwright-evaluate-code-injection": {
+   "TN": 1,
+   "FN": 1
+  },
+  "javascript/puppeteer-evaluate-arg-injection": {
+   "FN": 1
+  },
+  "javascript/puppeteer-evaluate-code-injection": {
+   "TN": 1,
+   "FN": 1
+  },
+  "javascript/raw-html-concat": {
+   "TN": 7,
+   "FN": 2,
+   "TP": 1
+  },
+  "javascript/raw-html-format": {
+   "TP": 4,
+   "TN": 1,
+   "FP": 4
+  },
+  "javascript/raw-html-join": {
+   "FN": 1,
+   "TP": 1,
+   "TN": 5
+  },
+  "javascript/sandbox-code-injection": {
+   "FN": 3,
+   "TN": 3
+  },
+  "javascript/sax-xxe": {
+   "FN": 2,
+   "TN": 1
+  },
+  "javascript/sequelize-sqli": {
+   "TP": 1,
+   "TN": 1
+  },
+  "javascript/sequelize-tls-disabled-cert-validation": {
+   "FN": 3,
+   "TN": 1
+  },
+  "javascript/spawn-shell-true": {
+   "FN": 2,
+   "TN": 2
+  },
+  "javascript/tainted-eval": {
+   "FP": 1,
+   "TP": 3
+  },
+  "javascript/tainted-html-string": {
+   "FN": 4,
+   "TN": 3
+  },
+  "javascript/tainted-sql-string": {
+   "FN": 2,
+   "TP": 7,
+   "TN": 8
+  },
+  "javascript/unknown-value-in-redirect": {
+   "FN": 1
+  },
+  "javascript/vm2-code-injection": {
+   "FN": 3
+  },
+  "javascript/xml2json-xxe": {
+   "FN": 1,
+   "TN": 2
+  },
+  "php/echoed-request": {
+   "FN": 7,
+   "TN": 8,
+   "TP": 2,
+   "FP": 2
+  },
+  "php/eval-use": {
+   "TP": 1,
+   "FP": 1
+  },
+  "php/laravel-api-route-sql-injection": {
+   "TP": 3,
+   "FP": 1
+  },
+  "php/laravel-cookie-http-only": {
+   "FN": 2,
+   "TN": 2
+  },
+  "php/laravel-cookie-secure-set": {
+   "TN": 2,
+   "FN": 2
+  },
+  "php/laravel-sql-injection": {
+   "FN": 4,
+   "TP": 5,
+   "TN": 1,
+   "FP": 1
+  },
+  "php/mb-ereg-replace-eval": {
+   "FN": 1,
+   "TN": 2
+  },
+  "php/php-permissive-cors": {
+   "FN": 3,
+   "TN": 2
+  },
+  "php/php-ssrf": {
+   "TP": 4,
+   "FN": 4,
+   "TN": 2
+  },
+  "php/printed-request": {
+   "FN": 7,
+   "TN": 8,
+   "TP": 2,
+   "FP": 2
+  },
+  "php/redirect-to-request-uri": {
+   "TP": 5,
+   "FP": 3,
+   "TN": 3
+  },
+  "php/symfony-non-literal-redirect": {
+   "FN": 2,
+   "TN": 3
+  },
+  "php/symfony-permissive-cors": {
+   "FN": 6,
+   "TN": 6
+  },
+  "php/tainted-sql-string": {
+   "TP": 4,
+   "FN": 1,
+   "TN": 3,
+   "FP": 4
+  },
+  "php/tainted-url-host": {
+   "FN": 4,
+   "TN": 4
+  },
+  "php/unserialize-use": {
+   "TP": 1,
+   "FP": 1
+  },
+  "php/weak-crypto": {
+   "FN": 6,
+   "TP": 2,
+   "TN": 2
+  },
+  "php/wp-open-redirect-audit": {
+   "FN": 1,
+   "TN": 1
+  },
+  "php/wp-sql-injection-audit": {
+   "FN": 2,
+   "FP": 1
+  },
+  "php/wp-ssrf-audit": {
+   "TP": 6,
+   "FN": 8,
+   "TN": 1
+  },
+  "python/aiopg-sqli": {
+   "TP": 9,
+   "TN": 10
+  },
+  "python/asyncpg-sqli": {
+   "FN": 6,
+   "TP": 5,
+   "TN": 11
+  },
+  "python/avoid-insecure-deserialization": {
+   "FP": 1,
+   "TP": 7,
+   "FN": 2
+  },
+  "python/avoid-jsonpickle": {
+   "FN": 1,
+   "TN": 1
+  },
+  "python/avoid-mark-safe": {
+   "TP": 1,
+   "TN": 2
+  },
+  "python/avoid-pickle": {
+   "FN": 3
+  },
+  "python/avoid-pyyaml-load": {
+   "TP": 8,
+   "TN": 6,
+   "FP": 2
+  },
+  "python/avoid-raw-sql": {
+   "TP": 1,
+   "FN": 1
+  },
+  "python/avoid-shelve": {
+   "FN": 1
+  },
+  "python/avoid-sqlalchemy-text": {
+   "TN": 3,
+   "FP": 1,
+   "TP": 5
+  },
+  "python/avoid_hardcoded_config_SECRET_KEY": {
+   "FN": 2,
+   "TN": 2
+  },
+  "python/command-injection-os-system": {
+   "TP": 3,
+   "TN": 1
+  },
+  "python/context-autoescape-off": {
+   "TN": 2,
+   "FN": 6
+  },
+  "python/custom-expression-as-sql": {
+   "FN": 3
+  },
+  "python/dangerous-asyncio-shell": {
+   "FN": 2,
+   "TN": 2
+  },
+  "python/dangerous-asyncio-shell-audit": {
+   "FN": 2,
+   "TN": 2
+  },
+  "python/dangerous-asyncio-shell-tainted-env-args": {
+   "FN": 1,
+   "TN": 2
+  },
+  "python/dangerous-spawn-process": {
+   "TN": 6,
+   "FP": 2,
+   "TP": 14
+  },
+  "python/dangerous-spawn-process-audit": {
+   "TN": 3,
+   "FP": 1,
+   "TP": 7
+  },
+  "python/dangerous-spawn-process-tainted-env-args": {
+   "TN": 3,
+   "FP": 1,
+   "TP": 7
+  },
+  "python/dangerous-subprocess-use": {
+   "TN": 8,
+   "TP": 10,
+   "FP": 1
+  },
+  "python/dangerous-subprocess-use-audit": {
+   "TN": 7,
+   "FN": 4,
+   "TP": 4
+  },
+  "python/dangerous-subprocess-use-tainted-env-args": {
+   "TN": 5,
+   "FN": 3,
+   "TP": 4
+  },
+  "python/dangerous-system-call": {
+   "TN": 13,
+   "TP": 17,
+   "FN": 9
+  },
+  "python/dangerous-system-call-audit": {
+   "TN": 2,
+   "TP": 2,
+   "FN": 8
+  },
+  "python/dangerous-system-call-tainted-env-args": {
+   "TN": 3,
+   "TP": 20,
+   "FN": 10,
+   "FP": 2
+  },
+  "python/debug-enabled": {
+   "TN": 2,
+   "TP": 1
+  },
+  "python/default-mutable-dict": {
+   "FN": 24
+  },
+  "python/default-mutable-list": {
+   "FN": 24
+  },
+  "python/disabled-cert-validation": {
+   "TN": 7,
+   "FN": 9,
+   "TP": 3
+  },
+  "python/django-secure-set-cookie": {
+   "TN": 5,
+   "TP": 1
+  },
+  "python/eval-detected": {
+   "TN": 8,
+   "TP": 4
+  },
+  "python/eval-injection": {
+   "TP": 8,
+   "TN": 2
+  },
+  "python/exec-injection": {
+   "TP": 8,
+   "TN": 2
+  },
+  "python/explicit-unescape-with-markup": {
+   "TN": 3,
+   "TP": 2,
+   "FN": 1
+  },
+  "python/flask-cors-misconfiguration": {
+   "TP": 1,
+   "FN": 2,
+   "TN": 1
+  },
+  "python/formatted-sql-query": {
+   "TN": 1,
+   "TP": 2
+  },
+  "python/global-autoescape-off": {
+   "TN": 2,
+   "FN": 2
+  },
+  "python/hardcoded-password-default-argument": {
+   "TN": 5,
+   "FN": 1
+  },
+  "python/hardcoded-token": {
+   "FN": 5,
+   "TN": 6
+  },
+  "python/incorrect-autoescape-disabled": {
+   "TN": 8,
+   "FN": 6,
+   "TP": 2
+  },
+  "python/insecure-cipher-algorithm-arc4": {
+   "FN": 2,
+   "TN": 2
+  },
+  "python/insecure-cipher-algorithm-blowfish": {
+   "FN": 4,
+   "TN": 3
+  },
+  "python/insecure-cipher-algorithm-des": {
+   "FN": 2,
+   "TN": 1
+  },
+  "python/insecure-cipher-algorithm-idea": {
+   "FN": 2,
+   "TN": 2
+  },
+  "python/insecure-cipher-algorithm-rc2": {
+   "FN": 2,
+   "TN": 1
+  },
+  "python/insecure-cipher-algorithm-rc4": {
+   "FN": 2,
+   "TN": 1
+  },
+  "python/insecure-cipher-algorithm-xor": {
+   "FN": 2,
+   "TN": 1
+  },
+  "python/insecure-cipher-mode-ecb": {
+   "FN": 2,
+   "TN": 4
+  },
+  "python/insecure-deserialization": {
+   "FN": 1,
+   "TP": 1,
+   "FP": 1
+  },
+  "python/insecure-hash-algorithm-md2": {
+   "TN": 1,
+   "FN": 2
+  },
+  "python/insecure-hash-algorithm-md4": {
+   "TN": 1,
+   "FN": 2
+  },
+  "python/insecure-hash-algorithm-md5": {
+   "FN": 4,
+   "TN": 6,
+   "TP": 5
+  },
+  "python/insecure-hash-algorithm-sha1": {
+   "FN": 4,
+   "TN": 6,
+   "TP": 1
+  },
+  "python/insecure-hash-function": {
+   "TP": 2,
+   "FN": 4,
+   "TN": 5
+  },
+  "python/jwt-python-hardcoded-secret": {
+   "FN": 3,
+   "TP": 1
+  },
+  "python/jwt-python-none-alg": {
+   "FN": 1,
+   "TP": 1,
+   "TN": 1
+  },
+  "python/listen-eval": {
+   "FN": 1
+  },
+  "python/make-response-with-unknown-content": {
+   "FN": 5,
+   "TN": 8,
+   "TP": 3
+  },
+  "python/marshal-usage": {
+   "FN": 1,
+   "TN": 1
+  },
+  "python/missing-autoescape-disabled": {
+   "TN": 12,
+   "FP": 4,
+   "FN": 1,
+   "TP": 1
+  },
+  "python/mysql-sqli": {
+   "TP": 1,
+   "TN": 1
+  },
+  "python/open-redirect": {
+   "TP": 2,
+   "TN": 8,
+   "FN": 4,
+   "FP": 2
+  },
+  "python/os-system-injection": {
+   "TP": 17,
+   "TN": 2
+  },
+  "python/paramiko-exec-command": {
+   "TN": 2,
+   "FN": 2
+  },
+  "python/path-traversal-file-name": {
+   "FN": 2,
+   "TN": 2
+  },
+  "python/path-traversal-join": {
+   "TP": 2
+  },
+  "python/path-traversal-open": {
+   "FN": 3,
+   "TP": 15,
+   "TN": 4
+  },
+  "python/pg8000-sqli": {
+   "TP": 9,
+   "TN": 11
+  },
+  "python/psycopg-sqli": {
+   "TP": 10,
+   "TN": 11,
+   "FP": 1
+  },
+  "python/pymssql-sqli": {
+   "TP": 1,
+   "TN": 1
+  },
+  "python/pymysql-sqli": {
+   "TP": 1,
+   "TN": 1
+  },
+  "python/pyramid-authtkt-cookie-httponly-unsafe-default": {
+   "FN": 4,
+   "TN": 8
+  },
+  "python/pyramid-authtkt-cookie-httponly-unsafe-value": {
+   "FN": 4,
+   "TN": 8
+  },
+  "python/pyramid-authtkt-cookie-secure-unsafe-default": {
+   "FN": 2,
+   "TN": 4
+  },
+  "python/pyramid-authtkt-cookie-secure-unsafe-value": {
+   "FN": 4,
+   "TN": 8
+  },
+  "python/pyramid-set-cookie-httponly-unsafe-default": {
+   "FN": 2,
+   "TN": 3
+  },
+  "python/pyramid-set-cookie-httponly-unsafe-value": {
+   "FN": 4,
+   "TN": 6
+  },
+  "python/pyramid-set-cookie-secure-unsafe-default": {
+   "FN": 2,
+   "TN": 3
+  },
+  "python/pyramid-set-cookie-secure-unsafe-value": {
+   "FN": 4,
+   "TN": 6
+  },
+  "python/pyramid-sqlalchemy-sql-injection": {
+   "FN": 5,
+   "TN": 3
+  },
+  "python/raw-html-format": {
+   "FN": 9,
+   "TN": 6,
+   "TP": 7,
+   "FP": 1
+  },
+  "python/secure-set-cookie": {
+   "FN": 7,
+   "TP": 2,
+   "TN": 5,
+   "FP": 2
+  },
+  "python/sql-injection-db-cursor-execute": {
+   "TP": 6
+  },
+  "python/sql-injection-using-extra-where": {
+   "FN": 4
+  },
+  "python/sql-injection-using-raw": {
+   "TP": 5
+  },
+  "python/sql-injection-using-rawsql": {
+   "TP": 5
+  },
+  "python/sqlalchemy-execute-raw-query": {
+   "TP": 27,
+   "TN": 5,
+   "FN": 1
+  },
+  "python/sqlalchemy-sql-injection": {
+   "FN": 5,
+   "TN": 6
+  },
+  "python/sqlalchemy-sqli": {
+   "TP": 1,
+   "TN": 1
+  },
+  "python/ssrf-injection-requests": {
+   "FN": 6
+  },
+  "python/ssrf-injection-urllib": {
+   "FN": 2
+  },
+  "python/ssrf-requests": {
+   "TP": 9,
+   "TN": 2,
+   "FP": 1
+  },
+  "python/subprocess-injection": {
+   "TP": 6,
+   "FN": 7,
+   "TN": 9
+  },
+  "python/subprocess-shell-true": {
+   "TN": 6,
+   "FN": 3,
+   "TP": 3
+  },
+  "python/tainted-html-string": {
+   "FN": 4
+  },
+  "python/tainted-pickle-deserialization": {
+   "FN": 3,
+   "TP": 1,
+   "TN": 3
+  },
+  "python/tainted-sql-string": {
+   "FN": 8,
+   "FP": 1,
+   "TN": 15,
+   "TP": 14
+  },
+  "python/tainted-url-host": {
+   "TP": 12,
+   "TN": 10,
+   "FN": 10
+  },
+  "python/unescaped-template-extension": {
+   "TP": 7,
+   "FN": 6,
+   "TN": 5
+  },
+  "python/user-eval": {
+   "TP": 3,
+   "TN": 1
+  },
+  "python/user-eval-format-string": {
+   "FN": 3,
+   "TP": 4,
+   "TN": 3
+  },
+  "python/wildcard-cors": {
+   "FN": 2,
+   "TN": 2
+  },
+  "python/xss-html-email-body": {
+   "FN": 1,
+   "TN": 1
+  },
+  "python/xss-send-mail-html-message": {
+   "FN": 1,
+   "TN": 1
+  },
+  "typescript/cors-regex-wildcard": {
+   "FN": 5
+  },
+  "typescript/mcp-command-injection-typescript": {
+   "TP": 3,
+   "FN": 2,
+   "FP": 2,
+   "TN": 2
+  },
+  "typescript/mcp-ssrf-typescript": {
+   "FN": 4,
+   "TN": 2
+  },
+  "typescript/nestjs-header-cors-any": {
+   "FN": 4,
+   "TP": 2,
+   "TN": 2
+  },
+  "typescript/nestjs-header-xss-disabled": {
+   "FN": 1
+  },
+  "typescript/nestjs-open-redirect": {
+   "FN": 1
+  },
+  "typescript/react-dangerouslysetinnerhtml": {
+   "FP": 3,
+   "TP": 1,
+   "TN": 6
+  }
+ },
+ "per_partition": {
+  "dev": {
+   "TP": 662,
+   "FN": 499,
+   "FP": 80,
+   "TN": 550,
+   "file_level_recall_upper_bound": 0.0,
+   "recall": 0.57,
+   "recall_ci95": [
+    0.542,
+    0.598
+   ],
+   "specificity": 0.873,
+   "precision_on_labelled_sites": 0.892,
+   "youden": 0.443
+  },
+  "heldout": {
+   "TP": 86,
+   "FN": 165,
+   "FP": 16,
+   "TN": 199,
+   "file_level_recall_upper_bound": 0.0,
+   "recall": 0.343,
+   "recall_ci95": [
+    0.287,
+    0.403
+   ],
+   "specificity": 0.926,
+   "precision_on_labelled_sites": 0.843,
+   "youden": 0.268
+  }
+ },
+ "example_missed": {
+  "command_injection": [
+   "python\\aws-lambda\\security\\dangerous-asyncio-shell.py:23",
+   "python\\aws-lambda\\security\\dangerous-asyncio-shell.py:28",
+   "python\\django\\security\\injection\\command\\subprocess-injection.py:21",
+   "python\\django\\security\\injection\\command\\subprocess-injection.py:27",
+   "python\\django\\security\\injection\\command\\subprocess-injection.py:42",
+   "python\\flask\\security\\injection\\subprocess-injection.py:22"
+  ],
+  "xss": [
+   "python\\aws-lambda\\security\\tainted-html-string.py:3",
+   "python\\aws-lambda\\security\\tainted-html-string.py:9",
+   "python\\aws-lambda\\security\\tainted-html-string.py:12",
+   "python\\aws-lambda\\security\\tainted-html-string.py:17",
+   "python\\django\\security\\audit\\xss\\context-autoescape-off.fixed.py:22",
+   "python\\django\\security\\audit\\xss\\context-autoescape-off.fixed.py:30"
+  ],
+  "deserialization": [
+   "python\\aws-lambda\\security\\tainted-pickle-deserialization.py:10",
+   "python\\aws-lambda\\security\\tainted-pickle-deserialization.py:13",
+   "python\\aws-lambda\\security\\tainted-pickle-deserialization.py:19",
+   "python\\django\\security\\audit\\avoid-insecure-deserialization.py:50",
+   "python\\django\\security\\audit\\avoid-insecure-deserialization.py:74",
+   "python\\flask\\security\\insecure-deserialization.py:26"
+  ],
+  "sql_injection": [
+   "python\\aws-lambda\\security\\tainted-sql-string.py:13",
+   "python\\django\\security\\audit\\custom-expression-as-sql.py:7",
+   "python\\django\\security\\audit\\custom-expression-as-sql.py:35",
+   "python\\django\\security\\audit\\custom-expression-as-sql.py:61",
+   "python\\django\\security\\audit\\raw-query.py:15",
+   "python\\django\\security\\injection\\tainted-sql-string.py:15"
+  ],
+  "hardcoded_secret": [
+   "python\\boto3\\security\\hardcoded-token.py:5",
+   "python\\boto3\\security\\hardcoded-token.py:8",
+   "python\\boto3\\security\\hardcoded-token.py:12",
+   "python\\boto3\\security\\hardcoded-token.py:17",
+   "python\\boto3\\security\\hardcoded-token.py:29",
+   "python\\flask\\security\\audit\\hardcoded-config.py:13"
+  ],
+  "weak_hash": [
+   "python\\cryptography\\security\\insecure-cipher-algorithms-arc4.fixed.py:10",
+   "python\\cryptography\\security\\insecure-cipher-algorithms-arc4.py:10",
+   "python\\cryptography\\security\\insecure-cipher-algorithms-blowfish.fixed.py:11",
+   "python\\cryptography\\security\\insecure-cipher-algorithms-blowfish.py:11",
+   "python\\cryptography\\security\\insecure-cipher-algorithms.fixed.py:10",
+   "python\\cryptography\\security\\insecure-cipher-algorithms.py:10"
+  ],
+  "open_redirect": [
+   "python\\django\\security\\injection\\open-redirect.py:18",
+   "python\\django\\security\\injection\\open-redirect.py:23",
+   "python\\django\\security\\injection\\open-redirect.py:28",
+   "python\\flask\\security\\open-redirect.py:56",
+   "javascript\\angular\\security\\detect-angular-open-redirect.js:7",
+   "javascript\\angular\\security\\detect-angular-open-redirect.js:10"
+  ],
+  "code_injection": [
+   "python\\django\\security\\injection\\code\\user-eval-format-string.py:5",
+   "python\\django\\security\\injection\\code\\user-eval-format-string.py:29",
+   "python\\django\\security\\injection\\code\\user-eval-format-string.py:53",
+   "python\\lang\\security\\audit\\logging\\listeneval.py:7",
+   "javascript\\chrome-remote-interface\\security\\audit\\chrome-remote-interface-compilescript-injection.js:12",
+   "javascript\\chrome-remote-interface\\security\\audit\\chrome-remote-interface-compilescript-injection.js:14"
+  ],
+  "path_traversal": [
+   "python\\django\\security\\injection\\path-traversal\\path-traversal-file-name.py:7",
+   "python\\django\\security\\injection\\path-traversal\\path-traversal-file-name.py:24",
+   "python\\django\\security\\injection\\path-traversal\\path-traversal-open.py:7",
+   "python\\django\\security\\injection\\path-traversal\\path-traversal-open.py:43",
+   "python\\django\\security\\injection\\path-traversal\\path-traversal-open.py:70",
+   "javascript\\lang\\security\\audit\\path-traversal\\path-join-resolve-traversal.js:7"
+  ],
+  "ssrf": [
+   "python\\django\\security\\injection\\ssrf\\ssrf-injection-requests.py:7",
+   "python\\django\\security\\injection\\ssrf\\ssrf-injection-requests.py:17",
+   "python\\django\\security\\injection\\ssrf\\ssrf-injection-requests.py:27",
+   "python\\django\\security\\injection\\ssrf\\ssrf-injection-requests.py:37",
+   "python\\django\\security\\injection\\ssrf\\ssrf-injection-requests.py:47",
+   "python\\django\\security\\injection\\ssrf\\ssrf-injection-requests.py:57"
+  ],
+  "cors_wildcard": [
+   "python\\fastapi\\security\\wildcard-cors.py:12",
+   "python\\fastapi\\security\\wildcard-cors.py:21",
+   "python\\flask\\security\\audit\\flask-cors-misconfiguration.py:12",
+   "python\\flask\\security\\audit\\flask-cors-misconfiguration.py:25",
+   "javascript\\express\\security\\cors-misconfiguration.js:8",
+   "javascript\\express\\security\\cors-misconfiguration.js:15"
+  ],
+  "insecure_cookie": [
+   "python\\flask\\security\\audit\\secure-set-cookie.py:7",
+   "python\\flask\\security\\audit\\secure-set-cookie.py:28",
+   "python\\flask\\security\\audit\\secure-set-cookie.py:30",
+   "python\\flask\\security\\audit\\secure-set-cookie.py:32",
+   "python\\flask\\security\\audit\\secure-set-cookie.py:34",
+   "python\\flask\\security\\audit\\secure-set-cookie.py:36"
+  ],
+  "jwt_none": [
+   "python\\jwt\\security\\jwt-none-alg.py:5",
+   "javascript\\jose\\security\\jwt-none-alg.js:2",
+   "javascript\\jsonwebtoken\\security\\jwt-none-alg.js:5",
+   "java\\java-jwt\\security\\jwt-none-alg.java:13",
+   "java\\java-jwt\\security\\jwt-none-alg.java:25",
+   "java\\jjwt\\security\\jwt-none-alg.java:14"
+  ],
+  "mutable_default": [
+   "python\\lang\\correctness\\common-mistakes\\default-mutable-dict.py:6",
+   "python\\lang\\correctness\\common-mistakes\\default-mutable-dict.py:12",
+   "python\\lang\\correctness\\common-mistakes\\default-mutable-dict.py:18",
+   "python\\lang\\correctness\\common-mistakes\\default-mutable-dict.py:23",
+   "python\\lang\\correctness\\common-mistakes\\default-mutable-dict.py:29",
+   "python\\lang\\correctness\\common-mistakes\\default-mutable-dict.py:34"
+  ],
+  "tls_verification_off": [
+   "python\\lang\\security\\audit\\network\\disabled-cert-validation.py:18",
+   "python\\lang\\security\\audit\\network\\disabled-cert-validation.py:23",
+   "python\\lang\\security\\audit\\network\\disabled-cert-validation.py:31",
+   "python\\lang\\security\\audit\\network\\disabled-cert-validation.py:34",
+   "python\\lang\\security\\audit\\network\\disabled-cert-validation.py:37",
+   "python\\lang\\security\\audit\\network\\disabled-cert-validation.py:40"
+  ],
+  "xxe": [
+   "javascript\\express\\security\\express-expat-xxe.js:9",
+   "javascript\\express\\security\\express-expat-xxe.js:16",
+   "javascript\\express\\security\\express-expat-xxe.js:24",
+   "javascript\\express\\security\\express-expat-xxe.js:31",
+   "javascript\\express\\security\\express-expat-xxe.js:38",
+   "javascript\\express\\security\\express-xml2json-xxe.js:10"
+  ],
+  "weak_random": [
+   "go\\lang\\security\\audit\\crypto\\math_random.fixed.go:6",
+   "go\\lang\\security\\audit\\crypto\\math_random.fixed.go:8",
+   "go\\lang\\security\\audit\\crypto\\math_random.fixed.go:10",
+   "go\\lang\\security\\audit\\crypto\\math_random.go:6",
+   "go\\lang\\security\\audit\\crypto\\math_random.go:8",
+   "go\\lang\\security\\audit\\crypto\\math_random.go:10"
+  ],
+  "unsafe_memory": [
+   "c\\lang\\correctness\\incorrect-use-sscanf-fn.c:14",
+   "c\\lang\\correctness\\incorrect-use-sscanf-fn.c:17",
+   "c\\lang\\correctness\\incorrect-use-sscanf-fn.c:20",
+   "c\\lang\\correctness\\incorrect-use-sscanf-fn.c:23",
+   "c\\lang\\correctness\\incorrect-use-sscanf-fn.c:42",
+   "c\\lang\\correctness\\incorrect-use-sscanf-fn.c:45"
+  ]
+ }
+}

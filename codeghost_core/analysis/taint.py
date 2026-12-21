@@ -20,6 +20,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Dict, FrozenSet, List, Optional, Set, Tuple
 
+from codeghost_core.analysis.provenance import is_safe_fixed_redirect, is_safe_fixed_ssrf_url
 from codeghost_core.engine.cfg import parse_predicate_guards
 
 Labels = FrozenSet[str]          # "S12" = a source read at line 12, "P0" = the function's first parameter
@@ -128,10 +129,38 @@ def _is_sanitizer(name: str) -> bool:
     return name in SANITIZERS or name.rsplit(".", 1)[-1] in SANITIZERS or bool(_SANITIZER_NAME.search(name.rsplit(".", 1)[-1]))
 
 
+def _build_import_aliases(tree: ast.AST) -> Dict[str, str]:
+    aliases: Dict[str, str] = {}
+    for stmt in ast.walk(tree):
+        if isinstance(stmt, ast.Import):
+            for al in stmt.names:
+                local = al.asname or al.name.split(".")[0]
+                aliases[local] = al.name if al.asname else local
+        elif isinstance(stmt, ast.ImportFrom) and stmt.module:
+            for al in stmt.names:
+                if al.name == "*":
+                    continue
+                local = al.asname or al.name
+                aliases[local] = f"{stmt.module}.{al.name}"
+    return aliases
+
+
 class _Analyzer:
-    def __init__(self, funcs: Dict[str, ast.AST], summaries: Dict[str, Summary], report: bool):
+    def __init__(self, funcs: Dict[str, ast.AST], summaries: Dict[str, Summary], report: bool, aliases: Optional[Dict[str, str]] = None):
         self.funcs, self.summaries, self.report = funcs, summaries, report
+        self.aliases: Dict[str, str] = aliases or {}
         self.flows: List[Flow] = []
+
+    def _qname(self, node: ast.AST) -> str:
+        raw = qualname(node)
+        if not self.aliases or not raw:
+            return raw
+        if raw in self.aliases:
+            return self.aliases[raw]
+        head, sep, tail = raw.partition(".")
+        if sep and head in self.aliases:
+            return f"{self.aliases[head]}.{tail}"
+        return raw
 
     # ---------------------------------------------------------------- expressions
     def labels(self, node: Optional[ast.AST], env: Dict[str, Labels]) -> Labels:
@@ -141,8 +170,9 @@ class _Analyzer:
             return env.get(node.id, EMPTY)
         if isinstance(node, (ast.Attribute, ast.Subscript)):
             root = _root_name(node)
-            q = qualname(node) if isinstance(node, ast.Attribute) else qualname(node.value) if isinstance(node.value, ast.Attribute) else ""
-            if root == "request" or q.startswith(("flask.request", "self.request", "sys.argv")) or (isinstance(node, ast.Subscript) and q == "sys.argv"):
+            q = self._qname(node) if isinstance(node, ast.Attribute) else self._qname(node.value) if isinstance(node.value, ast.Attribute) else ""
+            root_resolved = self.aliases.get(root, root)
+            if root in ("request", "flask.request") or root_resolved in ("flask.request", "django.http.request", "fastapi.Request") or q.startswith(("flask.request", "self.request", "sys.argv")) or (isinstance(node, ast.Subscript) and q == "sys.argv"):
                 return frozenset({f"S{node.lineno}"})
             if isinstance(node, ast.Subscript):
                 return self.labels(node.value, env) | self.labels(node.slice, env)
@@ -164,11 +194,12 @@ class _Analyzer:
         return out
 
     def call_labels(self, call: ast.Call, env: Dict[str, Labels]) -> Labels:
-        name = qualname(call.func)
+        name = self._qname(call.func)
         local = self._local(call)
         if local is None and _is_sanitizer(name):             # a function defined here is judged by what it does, not by its name
             return EMPTY
-        if name == "input" or name == "raw_input" or _root_name(call.func) == "request" or name.startswith(("flask.request", "self.request")):
+        root = _root_name(call.func)
+        if name in ("input", "raw_input", "builtins.input") or root == "request" or self.aliases.get(root, "") == "flask.request" or name.startswith(("flask.request", "self.request")):
             return frozenset({f"S{call.lineno}"})
         arg_labels = [self.labels(a, env) for a in call.args]
         kw_labels = [self.labels(k.value, env) for k in call.keywords]
@@ -311,7 +342,7 @@ class _Analyzer:
 
     # ---------------------------------------------------------------- sinks
     def _sink_of(self, call: ast.Call) -> Optional[Tuple[str, str, ast.AST]]:
-        name = qualname(call.func)
+        name = self._qname(call.func)
         kw_map = {k.arg: k.value for k in call.keywords if k.arg}
         # receiver-only Path/TarFile methods (`path_obj.read_text()`, `tf.extractall()`)
         if isinstance(call.func, ast.Attribute) and call.func.attr in _PATH_METHOD_SINKS:
@@ -346,16 +377,30 @@ class _Analyzer:
         if name.startswith(("os.spawn", "os.exec", "os.posix_spawn")) or name in ("pty.spawn", "asyncio.create_subprocess_shell"):
             tgt = ast.Tuple(elts=list(call.args[1:] if name.startswith("os.spawn") and len(call.args) >= 2 else call.args), ctx=ast.Load())
             return "TAINT_COMMAND_INJECTION", "a process command", tgt
-        if name == "yaml.load" and any(k.arg == "Loader" and any(s in (qualname(k.value) or "") for s in ("Safe", "BaseLoader")) for k in call.keywords):
+        if name == "yaml.load" and any(k.arg == "Loader" and any(s in (self._qname(k.value) or "") for s in ("Safe", "BaseLoader")) for k in call.keywords):
             return None
         if name in SINKS:
             rule, what = SINKS[name]
+            try:
+                arg_txt = ast.unparse(arg0)
+            except Exception:
+                arg_txt = ""
+            if rule == "TAINT_SSRF" and is_safe_fixed_ssrf_url(arg_txt):
+                return None
+            if rule == "TAINT_OPEN_REDIRECT" and is_safe_fixed_redirect(arg_txt):
+                return None
             return rule, what, arg0
         if isinstance(call.func, ast.Attribute) and last in SQL_METHODS:
             return "TAINT_SQL_INJECTION", "a SQL query", arg0
         short = name.rsplit(".", 1)[-1]
         if name and short in ("send_file", "redirect", "render_template_string", "mark_safe", "Markup") and short in SINKS:
             rule, what = SINKS[short]
+            try:
+                arg_txt = ast.unparse(arg0)
+            except Exception:
+                arg_txt = ""
+            if rule == "TAINT_OPEN_REDIRECT" and is_safe_fixed_redirect(arg_txt):
+                return None
             return rule, what, arg0
         return None
 
@@ -406,6 +451,7 @@ def _is_route(fn: ast.AST) -> bool:
 
 
 def find_taint_flows(tree: ast.AST) -> List[Flow]:
+    aliases = _build_import_aliases(tree)
     funcs: Dict[str, ast.AST] = {}
     for n in ast.walk(tree):
         if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -422,19 +468,23 @@ def find_taint_flows(tree: ast.AST) -> List[Flow]:
         last = rnd == 2
         flows: List[Flow] = []
         for name, fn in funcs.items():
-            an = _Analyzer(funcs, summaries, report=last)
+            an = _Analyzer(funcs, summaries, report=last, aliases=aliases)
             summ = Summary(params(fn))
             env: Dict[str, Labels] = {}
             route = _is_route(fn)
+            is_lambda = name == "lambda_handler" and "event" in summ.params
             for i, p in enumerate(summ.params):
                 if p in ("self", "cls", "request"):
                     continue
-                env[p] = frozenset({f"S{fn.lineno}"}) if route else frozenset({f"P{i}"})
+                if route or (is_lambda and p == "event"):
+                    env[p] = frozenset({f"S{fn.lineno}"})
+                else:
+                    env[p] = frozenset({f"P{i}"})
             an.run(fn.body, env, summ)
             summaries[name] = summ
             flows += an.flows
         if last:
-            module = _Analyzer(funcs, summaries, report=True)       # module-level code (scripts)
+            module = _Analyzer(funcs, summaries, report=True, aliases=aliases)       # module-level code (scripts)
             top = [s for s in tree.body if not isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef))]
             module.run(top, {}, Summary([]))
             flows += module.flows

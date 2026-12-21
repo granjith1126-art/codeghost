@@ -805,7 +805,16 @@ def _check_tree_sitter_code(
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_PATH_TRAVERSAL", "Filesystem path built via string concatenation without canonical path confinement (CWE-22).", _line_snippet(lines, idx)))
             if re.search(r'return\s+"<[A-Za-z][^>]*>[^"]*"\s*\+\s*[A-Za-z_]', line) and not _HTML_ESCAPED.search(line):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_XSS_RAW_HTML", "Unescaped variable concatenated directly into HTML response (CWE-79).", _line_snippet(lines, idx)))
-            if (("openConnection(" in line and "url" in low) or re.search(r"new\s+URL\s*\(\s*[a-zA-Z_][a-zA-Z0-9_]*\s*\)", line)) \
+            url_var_safe = False
+            m_uvar = re.search(r"new\s+URL\s*\(\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\)", line)
+            if m_uvar:
+                uvar = m_uvar.group(1)
+                m_body = _java_method_text(lines, idx)
+                if re.search(rf'\bString\s+{re.escape(uvar)}\s*=\s*"[^"]*"\s*;', m_body) or re.search(rf'\b{re.escape(uvar)}\s*=\s*"https?://[A-Za-z0-9.-]+(?::\d+)?/', m_body):
+                    url_var_safe = True
+            if (("openConnection(" in line and "url" in low) or m_uvar) \
+                    and not url_var_safe \
+                    and not re.search(r'new\s+URL\s*\(\s*"https?://[A-Za-z0-9.-]+(?::\d+)?/', line) \
                     and not guarded("JAVA_SSRF_URL", idx):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "security", "JAVA_SSRF_URL", "Outbound HTTP connection created from unvalidated URL parameter (CWE-918).", _line_snippet(lines, idx)))
             if ("new ObjectInputStream(" in line or ".readObject(" in line) and not guarded("JAVA_INSECURE_DESERIALIZATION", idx):
@@ -1315,16 +1324,17 @@ def _java_annotations_above(lines: List[str], idx: int) -> str:
 _JAVA_METHOD_SIG = re.compile(
     r"^\s*(?:(?:public|private|protected|static|final|synchronized|default|abstract)\s+)*[\w<>.\[\]]+\s+[A-Za-z_$]\w*\s*\([^;]*\)\s*(?:throws\s+[\w.,\s]+)?\{"
 )
-_JAVA_ARGV_FORM = re.compile(r'new\s+ProcessBuilder\s*\(\s*"(?!(?:sh|bash|zsh|dash|cmd|cmd\.exe|powershell|pwsh)")[^"]+"\s*,')       # program + separate arguments: no shell parses the values
-_JAVA_LITERAL_ARGS = re.compile(r'(?:\.exec|new\s+ProcessBuilder)\s*\(\s*"[^"]*"(?:\s*,\s*"[^"]*")*\s*\)')
+_JAVA_ARGV_FORM = re.compile(r'new\s+ProcessBuilder\s*\(\s*(?:(?:Arrays\.asList|List\.of)\s*\(\s*)?"(?!(?:sh|bash|zsh|dash|cmd|cmd\.exe|powershell|pwsh)")[^"]+"\s*,')       # program + separate arguments: no shell parses the values
+_JAVA_LITERAL_ARGS = re.compile(r'(?:\.exec|new\s+ProcessBuilder)\s*\(\s*(?:(?:Arrays\.asList|List\.of)\s*\(\s*)?"[^"]*"(?:\s*,\s*"[^"]*")*\s*\)')
 _JAVA_GUARDS = {
     "JAVA_COMMAND_EXEC": re.compile(r"(?:allow|white|permit)\w*\s*\.contains\(", re.I),
     "JAVA_SSRF_URL": re.compile(
-        r"isLoopbackAddress|isSiteLocalAddress|(?:is|validate|check)\w*(?:Safe|Allowed|Public|Valid|Trusted)\w*\s*\(|"
+        r"isLoopbackAddress|isSiteLocalAddress|(?:is|validate|check)\w*(?:Safe|Allowed|Public|Valid|Trusted|Host|Url|Ip|Address|Domain)\w*\s*\(|"
+        r"(?:getHost|getAuthority|getScheme)\s*\(\s*\)\s*\.\s*(?:equals|equalsIgnoreCase|endsWith|matches)\s*\(|"
         r"(?:allow|white)\w*\s*\.contains\(|allowed\w*hosts?", re.I),
     "JAVA_INSECURE_DESERIALIZATION": re.compile(r"ObjectInputFilter|ValidatingObjectInputStream|resolveClass"),
     "JAVA_OPEN_REDIRECT": re.compile(
-        r'startsWith\(\s*"/"|(?:is|validate|check)\w*(?:Safe|Allowed|Valid|Trusted|Relative)\w*\s*\(|(?:allow|white)\w*\s*\.contains\(', re.I),
+        r'startsWith\(\s*"/"|getContextPath\s*\(\s*\)|(?:is|validate|check)\w*(?:Safe|Allowed|Valid|Trusted|Relative|Redirect)\w*\s*\(|(?:allow|white)\w*\s*\.contains\(|ALLOWED_\w+', re.I),
 }
 _HTML_ESCAPED = re.compile(r'\.replace\(\s*"<"|escape\w*\(|htmlEscape|encodeForHtml|forHtml|sanitize\w*\(', re.I)
 
@@ -1659,7 +1669,7 @@ def extract_polyglot_functions(
 
 _JAVA_PROPS: Dict[str, str] = {}
 _JAVA_INDEX: Optional["java_taint.RepoIndex"] = None
-_JAVA_TAINT_LEGACY = {"JAVA_SQL_INJECTION", "JAVA_COMMAND_EXEC", "JAVA_PATH_TRAVERSAL", "JAVA_XSS_RAW_HTML"}
+_JAVA_TAINT_LEGACY = {"JAVA_SQL_INJECTION", "JAVA_COMMAND_EXEC", "JAVA_PATH_TRAVERSAL", "JAVA_XSS_RAW_HTML", "JAVA_SSRF_URL", "JAVA_OPEN_REDIRECT"}
 _JAVA_TAINT_SEVERITY = {"JAVA_INSECURE_RANDOMNESS": "warning", "JAVA_INSECURE_COOKIE": "warning"}
 _JAVA_INDEX_MAX_CHARS = 40_000_000
 _JAVA_REQUEST_API = re.compile(r"HttpServletRequest|ServletRequest|@RequestParam|@PathVariable|@RequestBody|@RequestMapping|@GetMapping|@PostMapping")

@@ -2,6 +2,24 @@
 
 All notable changes to CodeGhost are documented in this file.
 
+## [Unreleased] — Cycle 2: External Precision, XXE/SSRF & Repair Hardening (2026-12-21)
+
+### Added & Improved
+- **String-Literal Masking & Exact Guard Scoping (`engine/semantics.py`, `engine/cfg.py`)**: `_eval_expr_taint` masks non-interpolated string literals (keeping Python `f"{...}"` and JS `` `${...}` `` active) so SQL/HTML column names in string constants never falsely taint literals; `_apply_guards` preserves dotted branch guards (e.g. `ALLOWED_HOSTS.includes(req.query.next)`); `_is_safe_parameterized_sql` supports keyword bound params and AWS Lambda `lambda_handler(event, context)`.
+- **XXE, SSRF, Open Redirect & Python Import Aliases (`provenance.py`, `vuln_intel.py`, `py_security.py`, `langrules.py`, `langrules_ext.py`, `taint.py`, `ast_ir.py`, `java_taint.py`, `universal_scanner.py`)**:
+  - Tracked unhardened Java XML parsers and Go `libxml2` `XMLParseNoEnt` variables to their `.parse()` / `.read()` / `.build()` / `.unmarshal()` / `.transform()` sink lines; scoped Python `resolve_entities=False` checks.
+  - Added RFC 3986 authority-invariant `is_safe_fixed_ssrf_url` & `is_safe_fixed_redirect` guards, Go HTTP client (`client.Get/Post/Do`, `mux.Vars`, `chi.URLParam`) SSRF tracking, Python host-position URL interpolation checks, and `_JAVA_TAINT_LEGACY` suppression for request-bound Java `JAVA_SSRF_URL` / `JAVA_OPEN_REDIRECT`.
+  - Resolved Python `from X import y [as z]` & `import X as z` aliases in `taint.py` and `ast_ir.py`; filtered regex `.exec()` from `JS_COMMAND_INJECTION`, non-HTML JSON/`text/plain` responses from `JS_REFLECTED_XSS`, added Node `vm` eval checks and module-level JWT constant secret resolution.
+- **Autonomous Repair Pipeline & Real-World Benchmark (`repair_pipeline.py`, `langfix.py`, `vuln_intel.py`, `benchmarks/repair/real_world_cases.py`, `scripts/eval_real_world_repair.py`)**:
+  - Fixed Python `%s` SQL parameterization fallback bug in `_collect_sql`, multi-flag `EXPRESS_INSECURE_COOKIE` remediation in `langfix.py`, and scoped `NOSQL_INJECTION` `JSON.parse(req...)` checks to Mongo/NoSQL files.
+  - Added 24-scenario real-world repair + abstention suite and 3 adversarial verifier tests (`16/18` fixable verified, `16/16` oracle-correct, `5/5` unit tests passing, `0.0%` regression rate, `6/6` abstention accuracy).
+
+### Measured Before/After (CG2 `119a091` → Cycle 2 Final)
+- **Semgrep (`bcee624`)**: **52.4% → 53.0%** overall recall (`740 → 748 TP`), FP reduced **`102 → 96`** (`88.6%` precision/specificity, `F1=0.6631`); dev **`56.5% → 57.0%`** (`662 TP`, `80 FP`), untouched held-out **`33.5% → 34.3%`** (`86 TP`, `92.6%` specificity).
+- **CodeQL (`19129901de`, untouched)**: **32.1% → 32.9%** recall (`1,113 → 1,139 TP`, `151 → 148 FP`, `88.5%` precision); **XXE (`CWE-611`) jumped `14.7% → 38.8%` (`19 → 52 TP`, `96.3%` precision)**.
+- **Pytest Full Suite**: **`528 passed, 6 skipped, 2 deselected`** (`215.45s`, `0` failures); clean-venv wheel install smoke **`14/14`** passed.
+- Full report: [`reports/max_opt/cycle_2_final_report.md`](reports/max_opt/cycle_2_final_report.md).
+
 ## [Unreleased] — CodeGhost 2.0 Maximum Performance Engineering Initiative (2026-12-17)
 
 ### Added & Improved

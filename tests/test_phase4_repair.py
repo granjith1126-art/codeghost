@@ -72,3 +72,52 @@ def test_phase4_sandboxed_test_rollback_rejects_behavior_breaking_patch(tmp_path
     assert rep.rejected_candidates
     assert rep.rejected_candidates[0].verification.verdict == "REJECTED_TEST_FAILURE"
     assert (repo / "blob.py").read_text(encoding="utf-8") == src
+
+
+def test_phase4_percent_sql_cookie_and_js_eval_non_nosql(tmp_path: Path):
+    pipe = AutonomousRepairPipeline(use_local_model=False)
+
+    # 1. %s SQLi repair must produce valid parameterized query & pass functional tests
+    sql_repo = tmp_path / "sql_repo"
+    sql_repo.mkdir()
+    sql_src = (
+        "def find_user(conn, email):\n"
+        "    return conn.execute(\"SELECT id FROM users WHERE email = '%s'\" % email).fetchall()\n"
+    )
+    (sql_repo / "db.py").write_text(sql_src, encoding="utf-8")
+    (sql_repo / "test_db.py").write_text(
+        "import sqlite3\nfrom db import find_user\n"
+        "def test_ok():\n"
+        "    c = sqlite3.connect(':memory:')\n"
+        "    c.execute('CREATE TABLE users (id INT, email TEXT)')\n"
+        "    c.execute(\"INSERT INTO users VALUES (1, 'a@b.com')\")\n"
+        "    assert find_user(c, 'a@b.com') == [(1,)]\n"
+        "    assert find_user(c, \"' OR '1'='1\") == []\n",
+        encoding="utf-8",
+    )
+    rep_sql = pipe.repair_finding(
+        sql_repo,
+        {"file_path": "db.py", "line": 2, "rule_id": "PY_SQL_FORMAT", "severity": "error", "message": "sql"},
+        run_tests=True,
+    )
+    assert rep_sql.status == "VERIFIED_FIX", rep_sql.notes
+    assert "execute('?'," not in (rep_sql.proposed_text or "")
+
+    # 2. Express cookie repair flips BOTH httpOnly: false and secure: false
+    js_repo = tmp_path / "js_repo"
+    js_repo.mkdir()
+    (js_repo / "cookie.js").write_text('res.cookie("sid", tok, { httpOnly: false, secure: false });\n', encoding="utf-8")
+    rep_ck = pipe.repair_finding(
+        js_repo,
+        {"file_path": "cookie.js", "line": 1, "rule_id": "EXPRESS_INSECURE_COOKIE", "severity": "warning", "message": "cookie"},
+    )
+    assert rep_ck.status == "VERIFIED_FIX", rep_ck.notes
+    assert "httpOnly: true" in (rep_ck.proposed_text or "") and "secure: true" in (rep_ck.proposed_text or "")
+
+    # 3. eval(req.query.expr) -> JSON.parse(...) must not trigger NOSQL_INJECTION in non-NoSQL module
+    (js_repo / "calc.js").write_text("function f(req) {\n  return eval(req.query.expr);\n}\n", encoding="utf-8")
+    rep_ev = pipe.repair_finding(
+        js_repo,
+        {"file_path": "calc.js", "line": 2, "rule_id": "JS_DANGEROUS_EVAL", "severity": "error", "message": "eval"},
+    )
+    assert rep_ev.status == "VERIFIED_FIX", rep_ev.notes

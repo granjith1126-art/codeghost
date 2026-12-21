@@ -382,9 +382,28 @@ def _ast_python_repair_candidates(text: str, line_no: int, rule_id: str) -> List
                     return True
                 if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Add):
                     return _collect_sql(n.left) and _collect_sql(n.right)
-                stmt_parts.append("?")
-                params.append(ast.unparse(n))
-                return True
+                if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Mod):
+                    if isinstance(n.left, ast.Constant) and isinstance(n.left.value, str):
+                        template = n.left.value
+                        if isinstance(n.right, (ast.Tuple, ast.List)):
+                            rhs_vals = [ast.unparse(el) for el in n.right.elts]
+                        else:
+                            rhs_vals = [ast.unparse(n.right)]
+                        # Convert %s / %d placeholders only when count matches rhs values
+                        chunks = re.split(r"(?:['\"])?%[sd](?:['\"])?", template)
+                        if len(chunks) - 1 == len(rhs_vals) and not re.search(r"%[^%sd]", re.sub(r"%[sd]", "", template)):
+                            for idx_c, ch in enumerate(chunks[:-1]):
+                                stmt_parts.append(ch)
+                                stmt_parts.append("?")
+                                params.append(rhs_vals[idx_c])
+                            stmt_parts.append(chunks[-1])
+                            return True
+                    return False
+                if isinstance(n, (ast.Name, ast.Attribute, ast.Subscript)):
+                    stmt_parts.append("?")
+                    params.append(ast.unparse(n))
+                    return True
+                return False
 
             if _collect_sql(sql_arg) and params:
                 raw_sql = "".join(stmt_parts)

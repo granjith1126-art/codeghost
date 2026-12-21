@@ -80,15 +80,28 @@ def check_js(text: str, lines: List[str], emit: Emit) -> None:
             around = "\n".join(lines[max(0, idx - 4):idx + 2])
             if TOKEN_CONTEXT.search(around):
                 send("JS_INSECURE_RANDOM", "warning", "security", "Math.random() is predictable; use crypto.randomBytes() for tokens, ids and secrets (CWE-338).", idx)
-        if uses_child and re.search(r"\b(?:exec|execSync)\s*\(\s*(?:`[^`]*\$\{|(?:'[^']*'|\"[^\"]*\")\s*\+|[A-Za-z_]\w*\s*[,)])", line):
-            send("JS_COMMAND_INJECTION", "error", "security", "A shell command is built from a variable; shell metacharacters in it run as commands (CWE-78).", idx)
+        m_exec = re.search(
+            r"(?:(?<!\.)\b|(?:child_process|cp|childProcess|shell|proc)\s*\.\s*)(?:exec|execSync)\s*\(\s*(`[^`]*\$\{|(?:'[^']*'|\"[^\"]*\")\s*\+|([A-Za-z_]\w*)\s*[,)])",
+            line,
+        )
+        if uses_child and m_exec:
+            cmd_var = m_exec.group(2)
+            # Do not flag constant local string assigned to cmd_var (e.g. const cmd = "git status"; exec(cmd))
+            if not (cmd_var and re.search(rf"\b(?:const|let|var)\s+{re.escape(cmd_var)}\s*=\s*(?:'[^']*'|\"[^\"]*\"|`[^`${{}}]*`)\s*[;\n]", "\n".join(lines[max(0, idx - 15):idx]))):
+                send("JS_COMMAND_INJECTION", "error", "security", "A shell command is built from a variable; shell metacharacters in it run as commands (CWE-78).", idx)
         if re.search(r"\.(?:query|execute|all|get|run|raw)\s*\(\s*(?:`[^`]*\$\{|(?:'[^']*'|\"[^\"]*\")\s*\+)", line) and SQL_WORDS.search(line):
             send("JS_SQL_INJECTION", "error", "security", "SQL is built by inserting values into the string; use query parameters (CWE-89).", idx)
         if re.search(r"(?:readFile|readFileSync|createReadStream|sendFile|download|writeFile|writeFileSync|unlink|readdir)\s*\([^;]*" + REQ_INPUT, line) \
                 and not re.search(r"basename|normalize|startsWith|realpath|\broot\s*:", "\n".join(lines[max(0, idx - 4):idx + 1])):
             send("JS_PATH_TRAVERSAL", "error", "security", "A file path is built from request input, so '../' can reach any file (CWE-22).", idx)
         if re.search(r"\.redirect\s*\(\s*" + REQ_INPUT + r"[\w.\[\]'\"]*\s*\)", line):
-            send("JS_OPEN_REDIRECT", "error", "security", "The redirect target comes straight from the request (CWE-601).", idx)
+            win_redir = "\n".join(lines[max(0, idx - 8):min(len(lines), idx + 2)])
+            if not re.search(
+                r"""\b(?:ALLOWED_HOSTS|ALLOWED_REDIRECTS|ALLOWLIST|isSafeUrl|isSafeRedirect|validateRedirect|isValidRedirect)\b|"""
+                r"""startsWith\s*\(\s*['"]/['"]|!\s*\w+\.startsWith\s*\(\s*['"]//['"]|\.pathname\b|\.test\s*\(""",
+                win_redir,
+            ):
+                send("JS_OPEN_REDIRECT", "error", "security", "The redirect target comes straight from the request (CWE-601).", idx)
         if re.search(r"\bhttpOnly\s*:\s*false\b|\bsecure\s*:\s*false\b", line):
             send("EXPRESS_INSECURE_COOKIE", "warning", "security", "Cookie is sent without the httpOnly/secure flag (CWE-1004/614).", idx)
         if re.search(r"\bcors\s*\(\s*\)|\borigin\s*:\s*['\"]\*['\"]|Access-Control-Allow-Origin['\"]\s*,\s*['\"]\*['\"]", line) and re.search(r"cors|origin|Access-Control", line):
@@ -103,6 +116,7 @@ def check_js(text: str, lines: List[str], emit: Emit) -> None:
     calls = _prov.find_calls(text, "javascript", prepared=prep)
     has_jwt = bool(_JS_JWT_CTX.search(prep.code))
     has_jquery = bool(re.search(r"\bjquery\b|\$\s*\(|\bjQuery\s*\(", prep.code, re.I))
+    has_node_vm = bool(re.search(r"""require\s*\(\s*['"](?:node:)?vm['"]\s*\)|from\s+['"](?:node:)?vm['"]""", prep.code))
 
     for c in calls:
         sc = _prov.scope_for_line(scopes, c.line)
@@ -121,18 +135,31 @@ def check_js(text: str, lines: List[str], emit: Emit) -> None:
                         )
 
         if c.method in ("send", "write", "end") and c.args and re.search(r"(?:^|\.)(?:res|response|reply)(?:\.|$)", recv_low):
-            arg0 = c.args[0]
-            if not re.search(r"\.(?:json|jsonp|type|sendStatus)\b", recv_low):
+            arg0 = c.args[0].strip()
+            if not re.search(r"\.(?:json|jsonp|type|sendStatus)\b", recv_low) and not (
+                arg0.startswith("{")
+                or arg0.startswith("JSON.stringify(")
+                or re.match(r"^(?:Buffer\.from|Number|parseInt|parseFloat)\s*\(", arg0)
+            ):
                 prov = _prov.analyze_braced_expr(arg0, sc, c.line, language="javascript", context_kind="html")
-                if prov.is_dynamic and not prov.is_sanitized:
+                if prov.is_dynamic and not prov.is_sanitized and not prov.is_numeric_safe:
                     combined = " ".join([arg0] + [s for _, _, s in prov.var_chain])
-                    near_ctx = prep.code[max(0, c.start - 200):c.end]
-                    if _HTML_TAG_RE.search(combined) or (prov.has_request_input and not re.search(r"\bapplication/json\b|\btext/plain\b", near_ctx)):
-                        send(
-                            "JS_REFLECTED_XSS", "error", "security",
-                            f"Dynamic value reaches '{c.receiver}.{c.method}()' without HTML escaping ({prov.evidence}) (CWE-79).",
-                            c.line,
+                    if not re.search(r"\bJSON\.stringify\s*\(", combined):
+                        fn_hdr = "\n".join(lines[max(0, (sc.start_line if sc else max(1, c.line - 10)) - 1):c.line])
+                        near_ctx = prep.code[max(0, c.start - 200):c.end]
+                        non_html_ct = bool(
+                            re.search(r"\b(?:application/json|text/plain|application/octet-stream|text/csv)\b", fn_hdr, re.I)
+                            or re.search(r"\.(?:type|contentType)\s*\(\s*['\"](?:json|text|plain|txt|application/json|text/plain)['\"]\s*\)", fn_hdr, re.I)
                         )
+                        if not non_html_ct and (
+                            _HTML_TAG_RE.search(combined)
+                            or (prov.has_request_input and not re.search(r"\bapplication/json\b|\btext/plain\b", near_ctx))
+                        ):
+                            send(
+                                "JS_REFLECTED_XSS", "error", "security",
+                                f"Dynamic value reaches '{c.receiver}.{c.method}()' without HTML escaping ({prov.evidence}) (CWE-79).",
+                                c.line,
+                            )
         elif (c.method == "SafeString" and "handlebars" in recv_low and c.args) or (
             c.method in ("render", "renderString", "compile") and re.search(r"(?:^|\.)(?:ejs|pug|jade|nunjucks|handlebars|mustache)$", recv_low) and c.args
         ):
@@ -173,9 +200,19 @@ def check_js(text: str, lines: List[str], emit: Emit) -> None:
                 if prov.is_dynamic:
                     send("JS_DANGEROUS_EVAL", "error", "security", f"jQuery.globalEval() runs dynamic script ({prov.evidence}) (CWE-79/95).", c.line)
 
+        if has_node_vm and c.args and c.method in ("runInNewContext", "runInThisContext", "runInContext", "compileFunction", "Script"):
+            if recv_low in ("vm", "") or "vm" in recv_low:
+                prov_vm = _prov.analyze_braced_expr(c.args[0], sc, c.line, language="javascript", context_kind="cmdi")
+                if prov_vm.is_dynamic:
+                    send(
+                        "JS_DANGEROUS_EVAL", "error", "security",
+                        f"Node vm.{c.method}() executes dynamically constructed JavaScript ({prov_vm.evidence}) (CWE-95).",
+                        c.line,
+                    )
+
         if has_jwt:
-            is_jwt_recv = bool(re.search(r"(?:^|\.)(?:jwt|jsonwebtoken)$|^jose$|^njwt$", recv_low)) or (not c.receiver and c.method in ("sign", "verify", "encode", "decode") and ("jsonwebtoken" in text or "jose" in text))
-            if (is_jwt_recv or "signjwt" in recv_low) and c.method in ("sign", "verify", "encode") and len(c.args) >= 1:
+            is_jwt_recv = bool(re.search(r"(?:^|\.)(?:jwt|jsonwebtoken|jwtsimple|jwt[-_]?simple)$|^jose$|^njwt$", recv_low)) or (not c.receiver and c.method in ("sign", "verify", "encode", "decode", "jwtVerify", "SignJWT") and ("jsonwebtoken" in text or "jose" in text or "jwt-simple" in text))
+            if (is_jwt_recv or "signjwt" in recv_low) and c.method in ("sign", "verify", "encode", "jwtVerify") and len(c.args) >= 1:
                 sec_arg = c.args[0] if (c.method == "sign" and len(c.args) == 1) else (c.args[1] if len(c.args) >= 2 else "")
                 m_enc = re.search(r"(?:TextEncoder\s*\([^)]*\)\s*\.\s*encode|Buffer\.from|createSecretKey\s*\(\s*Buffer\.from)\s*\(\s*(['\"`][^'\"`]+['\"`]|[A-Za-z_$][\w$]*)", sec_arg)
                 if m_enc:
@@ -184,6 +221,10 @@ def check_js(text: str, lines: List[str], emit: Emit) -> None:
                     lit, desc = _resolve_literal(sec_arg, sc, c.line)
                     if not lit:
                         lit, desc = _resolve_literal(sec_arg, scopes[0] if scopes else sc, c.line)
+                    if not lit and re.match(r"^[A-Za-z_$][\w$]*$", sec_arg.strip()):
+                        m_mod = re.search(rf"\b(?:const|let|var)\s+{re.escape(sec_arg.strip())}\s*=\s*(['\"`])([^'\"`\n]+)\1", text)
+                        if m_mod:
+                            lit, desc = m_mod.group(2), f"module const '{sec_arg.strip()}'"
                     if lit and len(lit) >= 3 and "BEGIN PUBLIC KEY" not in lit and not _secrets.PLACEHOLDER.search(lit):
                         send(
                             "SECRET_JWT", "error", "security",

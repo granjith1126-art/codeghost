@@ -11,6 +11,8 @@ from codeghost_core.analysis.provenance import (
     HTML_SANITIZER_RE,
     NUMERIC_SAFE_CALL_RE,
     REQUEST_INPUT_RE,
+    is_safe_fixed_redirect,
+    is_safe_fixed_ssrf_url,
 )
 from codeghost_core.engine.ir import (
     CFGBlock,
@@ -38,6 +40,78 @@ _CWE_SANITIZERS: Tuple[Tuple[re.Pattern[str], Tuple[str, ...], str], ...] = (
 
 _IDENT_RE = re.compile(r"\b([A-Za-z_$][A-Za-z0-9_$]*)\b")
 _PURE_CONST_RE = re.compile(r"""^\s*(?:True|False|None|null|nil|\d+(?:\.\d+)?|["'][^"'{}]*["']|`[^`${}]*`)\s*$""")
+
+
+def _mask_plain_strings(expr: str) -> str:
+    """Replace plain string literal interiors with spaces while keeping f-string `{...}` and JS `${...}` code active."""
+    out: List[str] = []
+    n = len(expr)
+    i = 0
+    while i < n:
+        ch = expr[i]
+        if ch == "`":
+            out.append(" ")
+            i += 1
+            while i < n:
+                if expr[i] == "\\" and i + 1 < n:
+                    i += 2
+                    continue
+                if expr[i] == "`":
+                    i += 1
+                    break
+                if expr.startswith("${", i):
+                    out.append(" ")
+                    i += 2
+                    depth = 1
+                    while i < n and depth > 0:
+                        if expr[i] == "{":
+                            depth += 1
+                        elif expr[i] == "}":
+                            depth -= 1
+                            if depth == 0:
+                                i += 1
+                                break
+                        out.append(expr[i])
+                        i += 1
+                    continue
+                i += 1
+            out.append(" ")
+        elif ch in ('"', "'"):
+            is_f = i > 0 and expr[i - 1] in ("f", "F") and (i < 2 or not (expr[i - 2].isalnum() or expr[i - 2] == "_"))
+            quote = expr[i:i + 3] if expr[i:i + 3] == ch * 3 else ch
+            out.append(" ")
+            i += len(quote)
+            while i < n:
+                if expr[i] == "\\" and i + 1 < n:
+                    i += 2
+                    continue
+                if expr.startswith(quote, i):
+                    i += len(quote)
+                    break
+                if is_f and expr[i] == "{":
+                    if i + 1 < n and expr[i + 1] == "{":
+                        i += 2
+                        continue
+                    out.append(" ")
+                    i += 1
+                    depth = 1
+                    while i < n and depth > 0:
+                        if expr[i] == "{":
+                            depth += 1
+                        elif expr[i] == "}":
+                            depth -= 1
+                            if depth == 0:
+                                i += 1
+                                break
+                        out.append(expr[i])
+                        i += 1
+                    continue
+                i += 1
+            out.append(" ")
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
 
 _ROUTE_DECORATOR_HINT = re.compile(r"\b(?:route|get|post|put|delete|patch|api_route|RequestMapping|GetMapping|PostMapping)\b", re.I)
 
@@ -139,6 +213,12 @@ def _sanitized_cwes_for_expr(expr: str) -> Tuple[Set[str], List[str]]:
         if pat.search(expr):
             cwes.update(cwe_tuple)
             names.append(name)
+    if is_safe_fixed_ssrf_url(expr):
+        cwes.add("ssrf")
+        names.append("fixed_host_url")
+    if is_safe_fixed_redirect(expr):
+        cwes.add("open_redirect")
+        names.append("fixed_relative_path")
     return cwes, names
 
 
@@ -167,15 +247,13 @@ def _apply_guards(env: Dict[str, _VarState], guards: Sequence[PredicateGuard]) -
     for g in guards:
         if g.negated:
             continue
-        base_var = g.var_name.split(".")[0]
-        if g.var_name not in env and base_var in env:
-            target = base_var
-        elif g.var_name in env:
-            target = g.var_name
+        if g.var_name in env:
+            env[g.var_name].sanitized_cwes.update(g.neutralizes_cwes)
+        elif "." not in g.var_name:
+            base_var = g.var_name
+            env[base_var] = _VarState(sanitized_cwes=set(g.neutralizes_cwes))
         else:
             env[g.var_name] = _VarState(sanitized_cwes=set(g.neutralizes_cwes))
-            continue
-        env[target].sanitized_cwes.update(g.neutralizes_cwes)
 
 
 def _eval_expr_taint(expr: str, env: Dict[str, _VarState], line: int) -> _VarState:
@@ -186,18 +264,21 @@ def _eval_expr_taint(expr: str, env: Dict[str, _VarState], line: int) -> _VarSta
     expr_san, san_names = _sanitized_cwes_for_expr(txt)
 
     if REQUEST_INPUT_RE.search(txt):
-        # e.g. `int(request.args.get('id'))` -> direct request input, but sanitized for numeric CWEs!
+        # Respect exact CFG predicate guards registered for this request expression (e.g. `req.query.next`)
+        merged_san = set(expr_san)
+        if txt in env:
+            merged_san.update(env[txt].sanitized_cwes)
         return _VarState(
             tainted=True,
             source_line=line,
             source_expr=txt[:80],
-            sanitized_cwes=set(expr_san),
+            sanitized_cwes=merged_san,
             path=san_names[:],
         )
 
-    # Propagate from referenced identifiers in RHS
+    # Propagate from referenced identifiers outside string literals in RHS
     best: Optional[_VarState] = None
-    for ident in _IDENT_RE.findall(txt):
+    for ident in _IDENT_RE.findall(_mask_plain_strings(txt)):
         vs = env.get(ident)
         if vs is not None and vs.tainted:
             if best is None:
@@ -233,10 +314,10 @@ def _python_shell_argv(call: CallSite) -> Optional[str]:
 
 
 def _is_safe_parameterized_sql(call: CallSite) -> bool:
-    if len(call.args) < 2:
+    if len(call.args) + len(call.kw_args) < 2:
         # Prepare-then-execute pattern e.g. prepareStatement("SELECT ... ?") without string concat
         return False
-    first = call.args[0].strip()
+    first = call.args[0].strip() if call.args else ""
     if re.search(r"[?]|%\w|\$\d+|:\w+", first) and not re.search(r"""\+|%[^s\d]|\.format\s*\(|f["']|\$\{""", first):
         return True
     if _PURE_CONST_RE.match(first):
@@ -261,6 +342,8 @@ def _classify_sink(call: CallSite, language: str) -> Optional[Tuple[str, str, st
         return ("ENG-SQLI-001", "CWE-89", "sqli", "error")
 
     if full in _SSRF_METHODS or callee in ("urlopen", "openConnection", "openStream"):
+        return ("ENG-SSRF-001", "CWE-918", "ssrf", "warning")
+    if language == "go" and callee in ("Get", "Post", "PostForm", "Head", "Do", "NewRequest", "NewRequestWithContext") and call.receiver and not re.search(r"\b(?:c|ctx|gin|fiber|echo|r|req)\b", call.receiver.lower()):
         return ("ENG-SSRF-001", "CWE-918", "ssrf", "warning")
 
     if full in _XSS_METHODS or callee in ("render_template_string", "mark_safe"):
@@ -353,6 +436,8 @@ def _is_entry_route(fn_ir: FunctionIR) -> bool:
     if fn_ir.language in ("javascript", "typescript", "tsx") and any(p in ("req", "request", "ctx") for p in fn_ir.params):
         return True
     if fn_ir.language in ("python", "java") and any(p in ("req", "request", "httpServletRequest", "servletRequest") for p in fn_ir.params):
+        return True
+    if fn_ir.language == "python" and fn_ir.name == "lambda_handler" and "event" in fn_ir.params:
         return True
     return False
 
