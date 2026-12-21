@@ -397,13 +397,20 @@ def run_primevul(data: Path, splits: Path) -> Dict:
     pv = data / "primevul" / "PrimeVul_v0.1"
     held = heldout(splits, "primevul")
     recs = [json.loads(line) for line in (pv / "primevul_test_paired.jsonl").read_text(encoding="utf-8").splitlines() if line]
-    pairs = []
-    for a, b in zip(recs[0::2], recs[1::2]):
-        if a["commit_id"] != b["commit_id"] or {str(a["target"]), str(b["target"])} != {"0", "1"}:
-            raise SystemExit("primevul_test_paired.jsonl is not in (vulnerable, fixed) adjacent pairs")
-        vuln, fixed = (a, b) if str(a["target"]) == "1" else (b, a)
-        if vuln["commit_id"] in held:
-            pairs.append((vuln, fixed))
+    # Pair by (commit, function signature): one vulnerable and one fixed version. The file is mostly in adjacent
+    # pairs, but not always; groups that are not exactly one of each are left out and counted.
+    groups: Dict[Tuple[str, str], List[dict]] = defaultdict(list)
+    for r in recs:
+        groups[(r["commit_id"], r["func"].split("(", 1)[0].strip())].append(r)
+    pairs, unpaired = [], 0
+    for (commit, _), rs in groups.items():
+        vulns = [r for r in rs if str(r["target"]) == "1"]
+        fixes = [r for r in rs if str(r["target"]) == "0"]
+        if len(vulns) != 1 or len(fixes) != 1:
+            unpaired += len(rs)
+            continue
+        if commit in held:
+            pairs.append((vulns[0], fixes[0]))
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp) / "f"
         work.mkdir()
@@ -440,6 +447,7 @@ def run_primevul(data: Path, splits: Path) -> Dict:
               "P-R (only the fixed one flagged)"] += 1
         views[view] = dict(c)
     return {"dataset": "PrimeVul v0.1 paired test (held-out commits)", "pairs": len(pairs), "views": views,
+            "records_left_out_unpaired": unpaired,
             "note": "PrimeVul's pairwise metrics: P-C is the only correct outcome (the vulnerable function is "
                     "flagged and its fixed version is not). A tool that flags everything gets 0% P-C."}
 
