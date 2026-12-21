@@ -48,9 +48,9 @@ def test_copy_drops_links_that_leave_the_tree_and_keeps_internal_ones(tmp_path):
     outside = tmp_path / "outside.txt"
     outside.write_text("out")
     try:
-        (src / "inner").symlink_to("d/f.txt")
+        (src / "inner").symlink_to(Path("d") / "f.txt")   # native separators: Windows does not follow "/" in link targets
         (src / "abs").symlink_to(outside)
-        (src / "up").symlink_to("../outside.txt")
+        (src / "up").symlink_to(Path("..") / "outside.txt")
     except (OSError, NotImplementedError):
         pytest.skip("symlinks not available")
     removed = copy_without_escaping_links(src, tmp_path / "dst")
