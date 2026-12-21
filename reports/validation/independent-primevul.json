@@ -1,0 +1,29 @@
+{
+ "dataset": "PrimeVul v0.1 paired test (held-out commits)",
+ "pairs": 420,
+ "views": {
+  "any_security_finding": {
+   "pairs": 420,
+   "P-B (neither flagged)": 401,
+   "P-V (both flagged)": 16,
+   "P-C (vulnerable flagged, fixed not)": 3
+  },
+  "cwe_matched": {
+   "pairs_without_a_codeghost_rule": 251,
+   "pairs": 169,
+   "P-B (neither flagged)": 160,
+   "P-C (vulnerable flagged, fixed not)": 2,
+   "P-V (both flagged)": 7
+  }
+ },
+ "records_left_out_unpaired": 30,
+ "note": "PrimeVul's pairwise metrics: P-C is the only correct outcome (the vulnerable function is flagged and its fixed version is not). A tool that flags everything gets 0% P-C.",
+ "meta": {
+  "codeghost_version": "1.0.0",
+  "codeghost_commit": "275202f",
+  "mapping_version": 1,
+  "mode": "rules only, no model, scan only",
+  "split": "heldout",
+  "seconds": 8.4
+ }
+}
