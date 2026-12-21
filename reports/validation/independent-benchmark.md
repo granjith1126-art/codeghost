@@ -186,3 +186,28 @@ In the CWE-matched view, 251 pairs have a CWE CodeGhost has no rule for and are 
   with these v1 numbers kept.
 - Reproduce: `python -m evaluation.independent_benchmark <owasp-python|secbench-js|juliet-java|juliet-c|primevul> --data <datasets>/raw --splits <datasets>/splits`.
   SecBench.js downloads each package from npm.
+
+## Mapping v2 (pre-registered for the taint phase, not yet run on held-out data)
+
+Committed before any held-out run of the taint phase (Python taint, PR 5; C/C++ data flow, PR 6). Select it with
+`--mapping 2`; v1 stays the default so the results above reproduce.
+
+- **Rules**: every v1 rule set, plus the new ids. CWE-22/23/36 add `C_TAINT_PATH_TRAVERSAL`, 78 adds
+  `C_TAINT_COMMAND_INJECTION`, 89 `C_TAINT_SQL_INJECTION`, 90 `C_TAINT_LDAP_INJECTION`, 134 `C_TAINT_FORMAT_STRING`,
+  415 `C_FLOW_DOUBLE_FREE`, 416 (new) `C_USE_AFTER_FREE` and `C_FLOW_USE_AFTER_FREE`, 369 `C_DIVIDE_BY_ZERO`. The
+  memory CWEs (119, 120, 121, 122, 124, 125, 126, 127, 131, 680, 787, 805, 806, and new 129 and 789) add `C_BUFFER_OVERFLOW`,
+  `C_BUFFER_UNDERWRITE`, `C_BUFFER_OVERREAD`, `C_BUFFER_UNDERREAD`, `C_TAINT_BUFFER_ACCESS` and `C_ALLOC_SIZE`. OWASP
+  Python `codeinj` adds `TAINT_TEMPLATE_INJECTION`. PrimeVul's "any security finding" set adds all of the new C ids.
+  No rule is removed.
+- **Views**: the primary number is the v2 union (what a user of the scanner sees). The same scan is also scored with the v1
+  rules only (`views.v1_rules`) and with the new rules only (`views.new_rules_only`), on the same cases.
+- **Rates**: v2 also reports precision, recall, specificity and F1 next to TPR/FPR.
+- **Juliet C/C++ input**: v2 copies each case's `.h` files too (v1 copied `.c`/`.cpp` only, so multi-file cases lost their
+  shared declarations), scans 50 cases per folder, and switches the C analysis time budget off
+  (`CODEGHOST_C_TIME_BUDGET_S=0`) so results do not depend on machine speed.
+- **Plan**: each dataset's held-out slice is scored once with v2 and the outputs are written as
+  `independent-<dataset>-v2.json`. Anything changed after that must be tuned on dev and recorded as a new run.
+
+Dev-split plumbing check (synthetic Juliet, dev only, not results): CWE-121 120 cases TPR 94% / FPR 0% (v1 rules 0%/0%);
+CWE-134 80 cases TPR 100% / FPR 91%, all of the false positives from the old `C_FORMAT_STRING` pattern rule, which
+the v2 union keeps.

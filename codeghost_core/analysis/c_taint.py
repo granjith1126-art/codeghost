@@ -24,6 +24,7 @@ pass their arguments' taint to their result.
 """
 from __future__ import annotations
 
+import os
 import re
 import time
 from dataclasses import dataclass, field, replace
@@ -2036,6 +2037,16 @@ def _alloc_elem(size_node: Optional["Node"]) -> Optional[int]:
 
 
 # ------------------------------------------------------------------------------------------------ entry points
+def _budget() -> float:
+    """Time budget for one analysis. CODEGHOST_C_TIME_BUDGET_S overrides it; 0 means no limit (benchmarks set this so
+    results do not depend on machine speed)."""
+    try:
+        v = float(os.environ.get("CODEGHOST_C_TIME_BUDGET_S", TIME_BUDGET_S))
+    except ValueError:
+        return TIME_BUDGET_S
+    return float("inf") if v <= 0 else v
+
+
 def analyze_c_files(files: Dict[str, str]) -> List[Finding]:
     """Findings for a set of C/C++ files analysed together (functions in one file can call those in another)."""
     if _parser() is None or not files:
@@ -2049,7 +2060,7 @@ def analyze_c_files(files: Dict[str, str]) -> List[Finding]:
     prog.finish()
     an = Analyzer(prog)
     try:
-        return an.analyze_all()
+        return an.analyze_all(_budget())
     except RecursionError:
         return sorted(an.findings.values(), key=lambda x: (x.file, x.line, x.rule))
 
