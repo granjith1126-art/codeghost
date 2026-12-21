@@ -32,11 +32,29 @@ REQUEST_INPUT_RE = re.compile(
     r"\b(?:req(?:uest)?\.(?:params|query|body|headers|cookies|files|getParameter\w*|getHeader\w*|"
     r"getQueryString|getPathInfo|getRequestURI|getCookies|args|form|values|json|data|GET|POST|COOKIES|META)|"
     r"httpServletRequest\.(?:getParameter\w*|getHeader\w*)|servletRequest\.getParameter\w*|"
-    r"r\.(?:URL\.Query|FormValue|PostFormValue|Header\.Get|Cookie)|ctx\.(?:Query\w*|Param\w*|PostForm)|"
+    r"r\.(?:URL\.Query|URL\.RawQuery|URL\.Path|FormValue|PostFormValue|Header\.Get|Cookie)|"
+    r"mux\.Vars|chi\.URLParam|ctx\.(?:Query\w*|Param\w*|PostForm)|"
     r"c\.(?:Query\w*|Param\w*|PostForm)|\$_(?:GET|POST|REQUEST|COOKIE)|"
     r"(?:window\.|document\.)?location\.(?:hash|search|href|pathname)|location\b(?!\s*=)|"
     r"document\.(?:URL|documentURI|referrer|cookie|location)|window\.name)\b"
 )
+
+_SAFE_FIXED_REDIRECT_RE = re.compile(
+    r"""^\s*(?:['"`]\/[A-Za-z0-9_.\-]+|\w+\.getContextPath\s*\(\s*\)\s*\+\s*['"`]\/)"""
+)
+_SAFE_FIXED_SSRF_RE = re.compile(
+    r"""^\s*(?:f?['"`]|(?:fmt\.)?Sprintf\s*\(\s*['"`])https?://[A-Za-z0-9.-]+(?::\d+)?/"""
+)
+
+
+def is_safe_fixed_redirect(expr: str) -> bool:
+    """True when *expr* starts with a hardcoded non-protocol-relative path prefix (cannot escape origin)."""
+    return bool(_SAFE_FIXED_REDIRECT_RE.match((expr or "").strip()))
+
+
+def is_safe_fixed_ssrf_url(expr: str) -> bool:
+    """True when *expr* locks scheme + host + port before the first path '/' (RFC 3986 authority invariant)."""
+    return bool(_SAFE_FIXED_SSRF_RE.match((expr or "").strip()))
 
 NUMERIC_SAFE_CALL_RE = re.compile(
     r"\b(?:parseInt|parseFloat|Number|Boolean|Integer\.(?:parseInt|valueOf)|Long\.(?:parseLong|valueOf)|"

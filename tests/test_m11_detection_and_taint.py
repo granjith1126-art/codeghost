@@ -393,3 +393,119 @@ def mixed_scope_safe():
     errs = _errs("clean_module.py", py_clean)
     sec_errs = [e for e in errs if e.severity in ("error", "warning")]
     assert not any(e.rule_id in ("TAINT_XSS", "SUBPROCESS_SHELL_TRUE", "TAINT_PATH_TRAVERSAL", "TAINT_SSRF") for e in sec_errs), sec_errs
+
+
+def test_cycle2_specificity_recall_and_import_aliases():
+    # 1. Fixed leading-slash relative redirect vs open redirect
+    js_redir = """
+const express = require('express');
+function routes(req, res) {
+    res.redirect("/users/" + req.params.id);   // safe relative prefix
+    res.redirect(req.query.next);            // unsafe open redirect
+}
+"""
+    redir_errs = [e for e in _errs("redir.js", js_redir) if e.rule_id in ("JS_OPEN_REDIRECT", "TAINT_OPEN_REDIRECT")]
+    assert any(e.line == 5 for e in redir_errs)
+    assert not any(e.line == 4 for e in redir_errs)
+
+    # 2. JS RegExp .exec() vs child_process exec()
+    js_cmd = """
+const { exec } = require('child_process');
+function check(req, res) {
+    const m = /([a-z]+)/.exec(req.query.q);
+    const fixed = "git status";
+    exec(fixed);
+    res.type("text/plain");
+    res.send("result: " + m[1]);
+    return m;
+}
+"""
+    js_cmd_errs = _errs("cmd_safe.js", js_cmd)
+    assert not any(e.rule_id in ("JS_COMMAND_INJECTION", "TAINT_COMMAND_INJECTION", "JS_REFLECTED_XSS") for e in js_cmd_errs), js_cmd_errs
+
+    # 3. Fixed-host SSRF URL vs Go client.Post & Python `from requests import get`
+    go_ssrf = """
+package main
+import (
+    "net/http"
+)
+func handle(w http.ResponseWriter, r *http.Request) {
+    client := &http.Client{}
+    u := r.URL.Query()["proxy"][0]
+    _, _ = client.Post(u, "application/json", nil)
+    _, _ = http.Get("https://api.example.com/v1/items/" + r.URL.Query().Get("id"))
+}
+"""
+    go_ssrf_errs = [e for e in _errs("ssrf.go", go_ssrf) if e.rule_id == "TAINT_SSRF"]
+    assert any(e.line == 9 for e in go_ssrf_errs), go_ssrf_errs
+    assert not any(e.line == 10 for e in go_ssrf_errs), go_ssrf_errs
+
+    py_alias_and_lambda = """
+from requests import get
+from subprocess import run
+
+def lambda_handler(event, context):
+    url = event["url"]
+    get(url)
+    get("https://api.example.com/users/" + event["uid"])
+    run(event["cmd"], shell=True)
+"""
+    py_alias_errs = _errs("handler.py", py_alias_and_lambda)
+    assert any(e.rule_id == "TAINT_SSRF" and e.line == 7 for e in py_alias_errs), py_alias_errs
+    assert not any(e.rule_id == "TAINT_SSRF" and e.line == 8 for e in py_alias_errs), py_alias_errs
+    assert any(e.rule_id in ("TAINT_COMMAND_INJECTION", "SUBPROCESS_SHELL_TRUE") and e.line == 9 for e in py_alias_errs), py_alias_errs
+
+    # 4. Semantics string masking: column `(name)` inside literal must NOT trigger tainted SQLi
+    py_sql = """
+import flask
+app = flask.Flask(__name__)
+@app.route("/p")
+def insert_p():
+    name = flask.request.args.get("name")
+    lastname = "constant_user"
+    engine.execute("INSERT INTO person (name) VALUES ('" + lastname + "')")
+    engine.execute("INSERT INTO person (name) VALUES ('" + name + "')")
+"""
+    sql_errs = [e for e in _errs("sql.py", py_sql) if "SQL" in e.rule_id]
+    assert any(e.line == 9 for e in sql_errs), sql_errs
+    assert not any(e.line == 8 for e in sql_errs), sql_errs
+
+    # 5. Java XXE emits on actual .parse() sink line when unhardened
+    java_xxe = """
+import javax.xml.parsers.DocumentBuilder;
+import javax.xml.parsers.DocumentBuilderFactory;
+import java.io.InputStream;
+public class XmlSink {
+    public void load(InputStream is) throws Exception {
+        DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
+        DocumentBuilder db = dbf.newDocumentBuilder();
+        db.parse(is);
+    }
+}
+"""
+    xxe_lines = [e.line for e in _errs("XmlSink.java", java_xxe) if e.rule_id in ("XXE_UNPROTECTED_PARSER", "JAVA_XXE_INJECTION")]
+    assert 9 in xxe_lines, xxe_lines
+
+    # 6. Host-position Python SSRF in helper vs fixed-host URL, and Node vm + guarded JS redirect
+    py_host_ssrf = """
+import requests
+
+def ping(host, uid):
+    requests.get(f"http://{host}/health")
+    requests.get(f"https://api.example.com/v1/{uid}")
+"""
+    ssrf_lines = [e.line for e in _errs("net.py", py_host_ssrf) if e.rule_id == "TAINT_SSRF"]
+    assert 5 in ssrf_lines and 6 not in ssrf_lines, ssrf_lines
+
+    js_vm_redir = """
+const vm = require('vm');
+function run(req, res) {
+    vm.runInNewContext(req.query.code);
+    if (ALLOWED_HOSTS.includes(req.query.next)) {
+        res.redirect(req.query.next);
+    }
+}
+"""
+    js_vm_errs = _errs("vm_safe_redir.js", js_vm_redir)
+    assert any(e.rule_id == "JS_DANGEROUS_EVAL" and e.line == 4 for e in js_vm_errs), js_vm_errs
+    assert not any(e.rule_id in ("JS_OPEN_REDIRECT", "TAINT_OPEN_REDIRECT") for e in js_vm_errs), js_vm_errs

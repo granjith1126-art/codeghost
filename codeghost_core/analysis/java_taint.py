@@ -43,7 +43,7 @@ CLEARS: List[Tuple["re.Pattern[str]", int]] = [
     (re.compile(r"^encodeForXPath$"), XPATH),
     (re.compile(r"^encodeForURL$"), XSS | PATH),
     (re.compile(r"^(?:getName|FilenameUtils\.getName)$"), PATH),
-    (re.compile(r"^(?:isSafeUrl|validateUrl|isLoopbackAddress|isSiteLocalAddress)$"), SSRF | REDIR),
+    (re.compile(r"^(?:isSafeUrl|validateUrl|validateHost|isAllowedHost|isValidHost|isValidUrl|checkUrl|isValidRedirect|isLoopbackAddress|isSiteLocalAddress)$"), SSRF | REDIR),
     (re.compile(r"^(?:parseInt|parseLong|parseDouble|parseFloat|parseBoolean|parseShort|parseByte|hashCode|length|size|equals|equalsIgnoreCase|"
                 r"contains|isEmpty|indexOf|lastIndexOf|startsWith|endsWith|matches|compareTo|containsKey|containsValue|isPresent|ordinal|"
                 r"intValue|longValue|doubleValue|booleanValue|getClass)$"), ALL),
@@ -1119,13 +1119,26 @@ class Analyzer:
             elif ((is_ctor and t in ("URL", "HttpGet", "HttpPost", "HttpPut")) or (prev == "." and t in ("create", "newBuilder", "connect", "getForObject", "getForEntity", "postForObject", "exchange"))) and (
                 ("url" in chain.lower() or recv in ("URI", "HttpRequest", "Jsoup", "restTemplate", "webClient") or t in ("URL", "HttpGet", "HttpPost", "HttpPut")) and danger(SSRF)
             ):
-                if not re.search(r"isLoopbackAddress|isSiteLocalAddress|ALLOWED_HOSTS|allowedHosts", self.text):
+                arg0_txt = " ".join(tok[0] for tok in (args[0] if args else ()))
+                is_fixed_ssrf = bool(re.match(r'^"https?://[A-Za-z0-9.-]+(?::\d+)?/', arg0_txt))
+                if not is_fixed_ssrf and not re.search(
+                    r"isLoopbackAddress|isSiteLocalAddress|ALLOWED_HOSTS|allowedHosts|isSafeUrl|validateUrl|isValidHost|isAllowedHost|\.getHost\s*\(\s*\)\s*\.equals",
+                    self.text,
+                ):
                     self.emit(line, "JAVA_SSRF_URL")
             elif prev == "." and t in ("openConnection", "openStream") and recv and (st.tainted(recv) & SSRF):
-                if not re.search(r"isLoopbackAddress|isSiteLocalAddress|ALLOWED_HOSTS|allowedHosts", self.text):
+                if not re.search(
+                    r"isLoopbackAddress|isSiteLocalAddress|ALLOWED_HOSTS|allowedHosts|isSafeUrl|validateUrl|isValidHost|isAllowedHost|\.getHost\s*\(\s*\)\s*\.equals",
+                    self.text,
+                ):
                     self.emit(line, "JAVA_SSRF_URL")
             elif prev == "." and t == "sendRedirect" and danger(REDIR, 0):
-                if not re.search(r'startsWith\(\s*"/"', self.text):
+                arg0_txt = " ".join(tok[0] for tok in (args[0] if args else ()))
+                is_rel_redir = bool(
+                    re.match(r'^"/[A-Za-z0-9_.\-]+', arg0_txt)
+                    or ("getContextPath" in arg0_txt and '"/' in arg0_txt)
+                )
+                if not is_rel_redir and not re.search(r'startsWith\(\s*"/"|isValidRedirect|isSafeRedirect|ALLOWED_HOSTS|allowlist', self.text):
                     self.emit(line, "JAVA_OPEN_REDIRECT")
             elif t == "search" and prev == "." and ("ldap" in low or "dircontext" in low) and (danger(LDAP, 0) or danger(LDAP, 1)):
                 self.emit(line, "JAVA_LDAP_INJECTION")

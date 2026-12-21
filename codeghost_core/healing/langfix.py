@@ -435,6 +435,11 @@ def _fix_py_sql(lines: List[str], i: int, f: dict, ft: str) -> Edit:
     return lines[:i] + [new] + lines[i + 1:]
 
 
+def _fix_js_cookie(lines: List[str], i: int, f: dict, ft: str) -> Edit:
+    new = re.sub(r"\b(httpOnly|secure)(\s*:\s*)false\b", r"\1\2true", lines[i])
+    return lines[:i] + [new] + lines[i + 1:] if new != lines[i] else None
+
+
 RULES: Dict[str, Callable[[List[str], int, dict, str], Edit]] = {
     "JS_INSECURE_TLS": lambda L, i, f, t: (_flip(r"(rejectUnauthorized\s*:\s*)false", r"\1true")(L, i, f, t)
                                            or _flip(r"(NODE_TLS_REJECT_UNAUTHORIZED[^=]*=\s*['\"])0(['\"])", r"\g<1>1\2")(L, i, f, t)),
@@ -444,8 +449,7 @@ RULES: Dict[str, Callable[[List[str], int, dict, str], Edit]] = {
     "JS_PATH_TRAVERSAL": _fix_js_path,
     "JS_OPEN_REDIRECT": _fix_js_redirect,
     "JS_JWT_NONE_ALG": _flip(r"(algorithms?\s*:\s*\[?\s*['\"])none(['\"])", r"\1HS256\2", re.I),
-    "EXPRESS_INSECURE_COOKIE": lambda L, i, f, t: (_flip(r"(\bhttpOnly\s*:\s*)false", r"\1true")(L, i, f, t)
-                                                   or _flip(r"(\bsecure\s*:\s*)false", r"\1true")(L, i, f, t)),
+    "EXPRESS_INSECURE_COOKIE": _fix_js_cookie,
     "EXPRESS_CORS_WILDCARD": _fix_cors,
     "GO_INSECURE_TLS": _flip(r"(InsecureSkipVerify\s*:\s*)true", r"\1false"),
     "GO_WEAK_CRYPTO": _fix_go_crypto,

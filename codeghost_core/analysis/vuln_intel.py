@@ -18,6 +18,8 @@ from codeghost_core.analysis.provenance import (
     analyze_braced_expr,
     extract_braced_scopes,
     find_calls,
+    is_safe_fixed_redirect,
+    is_safe_fixed_ssrf_url,
     prepare_text,
     scope_for_line,
 )
@@ -60,7 +62,11 @@ _HTTP_SMUGGLE_RE = re.compile(r"\binsecureHTTPParser\s*:\s*true\b")
 _OPEN_REDIRECT_RE = re.compile(
     r"""\b(?:res\.redirect|response\.sendRedirect|http\.Redirect|flask\.redirect|redirect)\s*\(([^)\n]{1,180})\)"""
 )
-_REDIRECT_SAFE_RE = re.compile(r"""\b(?:url_for|is_safe_url|url_has_allowed_host_and_scheme|startsWith\s*\(\s*['"]/['"]|ALLOWED_HOSTS|ALLOWLIST)\b|\.test\s*\([^)]+\)\s*\?""")
+_REDIRECT_SAFE_RE = re.compile(
+    r"""\b(?:url_for|is_safe_url|url_has_allowed_host_and_scheme|startsWith\s*\(\s*['"]/['"]|"""
+    r"""isSafeRedirect|validateRedirect|isValidRedirect|getContextPath\s*\(\s*\)|ALLOWED_HOSTS|ALLOWED_REDIRECTS|ALLOWLIST)\b|"""
+    r"""\.test\s*\([^)]+\)\s*\?|!\s*\w+\.startsWith\s*\(\s*['"]//['"]|\.pathname\b"""
+)
 
 _JWT_JS_DECODE_RE = re.compile(r"\b(?:jwt|jsonwebtoken)\.decode\s*\(")
 _JWT_JAVA_UNSIGNED_RE = re.compile(r"\.parseClaimsJwt\s*\(")
@@ -119,8 +125,9 @@ _SSRF_MULTI_RE = re.compile(
     r"""\b(?:fetch|axios\.(?:get|post|put|delete|request)|got(?:\.(?:get|post))?|http\.(?:Get|Post|Head|NewRequest|NewRequestWithContext|get|request)|https\.(?:get|request)|new\s+URL|restTemplate\.(?:getForObject|getForEntity|postForObject|exchange)|webClient\.\w+|Jsoup\.connect|HttpRequest\.newBuilder|URI\.create)\s*\(([^;\n]{1,220})"""
 )
 _SSRF_SAFE_RE = re.compile(
-    r"\b(?:ALLOWED_HOSTS|ALLOWED_DOMAINS|allowedHosts|allowlist|whitelist|urlparse|isSafeUrl|validateUrl|"
-    r"isLoopbackAddress|isSiteLocalAddress|IsPrivate|IsLoopback|new\s+URL\([^)]+\)\.host)\b"
+    r"\b(?:ALLOWED_HOSTS|ALLOWED_DOMAINS|allowedHosts|allowedDomains|allowlist|whitelist|urlparse|isSafeUrl|validateUrl|"
+    r"validateHost|isAllowedHost|isValidHost|isValidUrl|checkHost|isLoopbackAddress|isSiteLocalAddress|IsPrivate|IsLoopback|"
+    r"new\s+URL\([^)]+\)\.host)\b|\.(?:getHost|hostname|host)\b\s*(?:\(\s*\))?\s*(?:\.equals|===|==)"
 )
 _PATH_MULTI_RE = re.compile(
     r"""\b(?:fs\.(?:promises\.)?(?:readFile|readFileSync|writeFile|writeFileSync|createReadStream|createWriteStream|unlink|readdir)|res\.(?:sendFile|download)|os\.(?:Open|OpenFile|ReadFile|WriteFile|Create|Remove)|ioutil\.(?:ReadFile|WriteFile)|http\.ServeFile|Files\.(?:readAllBytes|readString|write|newInputStream|newBufferedReader|copy|move)|new\s+(?:FileInputStream|FileOutputStream|FileReader|FileWriter)|Paths\.get|Path\.of)\s*\(([^;\n]{1,220})"""
@@ -172,7 +179,10 @@ def check_vulnerability_intelligence(
         return prep.line_of(offset)
 
     # 1. NoSQL Injection
+    has_nosql_sink = bool(_NOSQL_CALL_RE.search(code) or re.search(r"\b(?:mongoose|mongodb|MongoClient|collection\s*\(|db\.\w+\.(?:find|insert|update|delete))\b", code, re.I))
     for m in _NOSQL_DANGEROUS_OP_RE.finditer(code):
+        if "JSON.parse" in m.group(0) and not has_nosql_sink:
+            continue
         if not _NOSQL_SAFE_GUARD_RE.search(code):
             send("NOSQL_INJECTION", "error", "security",
                  "Dangerous NoSQL query operator ($where/$function) or unvalidated JSON body passed to Mongo query (CWE-943).",
@@ -275,17 +285,30 @@ def check_vulnerability_intelligence(
              "insecureHTTPParser: true accepts malformed HTTP framing vulnerable to request smuggling (CWE-444).",
              _ln(m.start()))
 
+    braced_scopes_lazy = None
     if not _REDIRECT_SAFE_RE.search(code):
         for m in _OPEN_REDIRECT_RE.finditer(code):
             arg = m.group(1).strip()
-            if _PURE_STR_ARG_RE.match(arg) or re.match(r"^['\"][^'\"]+['\"]$", arg):
+            if _PURE_STR_ARG_RE.match(arg) or re.match(r"^['\"][^'\"]+['\"]$", arg) or is_safe_fixed_redirect(arg):
                 continue
-            if REQUEST_INPUT_RE.search(arg) or (REQUEST_INPUT_RE.search(code) and "+" in arg):
-                ln = _ln(m.start())
-                if ("JS_OPEN_REDIRECT", ln) not in already:
-                    send("TAINT_OPEN_REDIRECT", "warning", "security",
-                         "HTTP redirect target derives from request input without URL/host allowlist validation (CWE-601).",
-                         ln)
+            ln = _ln(m.start())
+            should_flag = False
+            if file_type in ("javascript", "typescript", "tsx", "go", "java"):
+                if braced_scopes_lazy is None:
+                    braced_scopes_lazy = extract_braced_scopes(text, file_type, prepared=prep)
+                sc_redir = scope_for_line(braced_scopes_lazy, ln)
+                prov_redir = analyze_braced_expr(arg, sc_redir, ln, language=file_type, context_kind="open_redirect")
+                if prov_redir.is_sanitized or prov_redir.is_numeric_safe:
+                    continue
+                if is_safe_fixed_redirect(arg) or any(is_safe_fixed_redirect(rhs) for _, _, rhs in prov_redir.var_chain):
+                    continue
+                should_flag = bool(prov_redir.has_request_input or REQUEST_INPUT_RE.search(arg))
+            else:
+                should_flag = bool(REQUEST_INPUT_RE.search(arg))
+            if should_flag and ("JS_OPEN_REDIRECT", ln) not in already:
+                send("TAINT_OPEN_REDIRECT", "warning", "security",
+                     "HTTP redirect target derives from request input without URL/host allowlist validation (CWE-601).",
+                     ln)
 
     # 7. JWT verification bypasses (JS, Java, Go)
     if file_type in ("javascript", "typescript", "tsx"):
@@ -372,6 +395,27 @@ def check_vulnerability_intelligence(
                     send("XXE_UNPROTECTED_PARSER", "error", "security",
                          "Java XML parser instantiated/used without disabling DOCTYPE and external entities (CWE-611).",
                          ln)
+        # Also emit on actual .parse/.read/.build/.unmarshal/.transform/.validate lines for XML parser vars
+        xml_vars: Set[str] = set()
+        for m_xv in re.finditer(
+            r"\b(?:DocumentBuilder|SAXParser|XMLReader|SAXBuilder|SAXReader|Transformer|Unmarshaller|Validator|XMLInputFactory|Digester)\s+(\w+)"
+            r"|\b(\w+)\s*=\s*(?:\w+\.)?(?:newDocumentBuilder|newSAXParser|createXMLReader|createUnmarshaller|newTransformer|newValidator)\s*\(",
+            code,
+        ):
+            v = m_xv.group(1) or m_xv.group(2)
+            if v:
+                xml_vars.add(v)
+        if xml_vars:
+            xpat = "|".join(re.escape(v) for v in sorted(xml_vars))
+            for m_xs in re.finditer(
+                rf"\b(?:{xpat})\.(?:parse|parseString|read|build|unmarshal|transform|validate|createXMLStreamReader|createXMLEventReader)\s*\(",
+                code,
+            ):
+                ln = _ln(m_xs.start())
+                if not _java_local_xxe_safe(ln):
+                    send("XXE_UNPROTECTED_PARSER", "error", "security",
+                         "Java XML parser parses input without disabling DOCTYPE and external entities (CWE-611).",
+                         ln)
     elif file_type in ("javascript", "typescript", "tsx"):
         xml_aliases = {"libxmljs", "libxmljs2"}
         for m_imp in _XXE_LIBXML_IMPORT_RE.finditer(code):
@@ -405,6 +449,13 @@ def check_vulnerability_intelligence(
             send("XXE_UNPROTECTED_PARSER", "error", "security",
                  "Go libxml2 parser enables external entity expansion (XMLParseNoEnt) (CWE-611).",
                  _ln(m.start()))
+        go_xml_vars = re.findall(r"\b(\w+)\s*:?=\s*(?:\w+\.)?New\s*\([^)]*XMLParseNoEnt", code)
+        if go_xml_vars:
+            gx_pat = "|".join(re.escape(v) for v in sorted(set(go_xml_vars)))
+            for m_gxs in re.finditer(rf"\b(?:{gx_pat})\.(?:Parse|ParseString|ParseReader)\s*\(", code):
+                send("XXE_UNPROTECTED_PARSER", "error", "security",
+                     "Go libxml2 parser initialized with XMLParseNoEnt parses input (CWE-611).",
+                     _ln(m_gxs.start()))
 
     for m in _XXE_PY_NODE_RE.finditer(code):
         send("XXE_UNPROTECTED_PARSER", "error", "security",
@@ -413,7 +464,7 @@ def check_vulnerability_intelligence(
 
     # 10b. Multi-language SSRF & Path Traversal via expression + variable-chain provenance
     if file_type in ("javascript", "typescript", "tsx", "go", "java"):
-        braced_scopes = extract_braced_scopes(text, file_type, prepared=prep)
+        braced_scopes = braced_scopes_lazy if braced_scopes_lazy is not None else extract_braced_scopes(text, file_type, prepared=prep)
         braced_calls = find_calls(text, file_type, prepared=prep)
 
         def _is_bypassable_path_guard(fn_src: str) -> bool:
@@ -423,14 +474,20 @@ def check_vulnerability_intelligence(
                 return True
             return False
 
+        go_has_net_http = file_type == "go" and ("net/http" in code or "http.Client" in code)
         for c in braced_calls:
             recv_low = c.receiver.lower()
             m_name = c.method
             ssrf_arg: Optional[str] = None
+            is_go_http_client = (
+                go_has_net_http
+                and m_name in ("Get", "Post", "PostForm", "Head", "Do", "NewRequest", "NewRequestWithContext")
+                and not re.search(r"\b(?:c|ctx|gin|fiber|echo|r|req)\b", recv_low)
+            )
             if c.full_name in ("http.Get", "http.Post", "http.Head", "https.get", "fetch", "got", "URI.create", "Jsoup.connect", "http.NewRequest", "http.NewRequestWithContext") or (
                 m_name in ("get", "post", "put", "delete", "request", "getForObject", "getForEntity", "postForObject", "exchange", "uri")
                 and re.search(r"\b(?:axios|got|resttemplate|webclient|http|https|fetch)\b", recv_low or m_name)
-            ) or (m_name in ("openConnection", "openStream")):
+            ) or is_go_http_client or (m_name in ("openConnection", "openStream")):
                 if c.full_name == "http.NewRequestWithContext" and len(c.args) >= 3:
                     ssrf_arg = c.args[2]
                 elif m_name in ("NewRequest", "request") and len(c.args) >= 2:
@@ -440,16 +497,17 @@ def check_vulnerability_intelligence(
                 elif c.args:
                     ssrf_arg = c.args[0]
 
-            if ssrf_arg and not (_PURE_STR_ARG_RE.match(ssrf_arg) or re.match(r"""^['"][^'"${}]+['"]$""", ssrf_arg)):
+            if ssrf_arg and not (_PURE_STR_ARG_RE.match(ssrf_arg) or re.match(r"""^['"][^'"${}]+['"]$""", ssrf_arg) or is_safe_fixed_ssrf_url(ssrf_arg)):
                 sc = scope_for_line(braced_scopes, c.line)
                 fn_src = "\n".join(lines[max(0, (sc.start_line if sc else c.line) - 1):(sc.end_line if sc else c.line + 1)])
                 if not _SSRF_SAFE_RE.search(fn_src) and not _SSRF_SAFE_RE.search(code):
                     prov = analyze_braced_expr(ssrf_arg, sc, c.line, language=file_type, context_kind="ssrf")
-                    if (prov.has_request_input or REQUEST_INPUT_RE.search(ssrf_arg)) and not prov.is_sanitized and not prov.is_numeric_safe:
-                        if not any((r, c.line) in already for r in ("TAINT_SSRF", "JAVA_SSRF_URL")):
-                            send("TAINT_SSRF", "warning", "security",
-                                 f"Outbound HTTP request uses request-derived URL ({prov.evidence}) without an explicit host allowlist (CWE-918).",
-                                 c.line)
+                    if not (is_safe_fixed_ssrf_url(ssrf_arg) or any(is_safe_fixed_ssrf_url(rhs) for _, _, rhs in prov.var_chain)):
+                        if (prov.has_request_input or REQUEST_INPUT_RE.search(ssrf_arg)) and not prov.is_sanitized and not prov.is_numeric_safe:
+                            if not any((r, c.line) in already for r in ("TAINT_SSRF", "JAVA_SSRF_URL")):
+                                send("TAINT_SSRF", "warning", "security",
+                                     f"Outbound HTTP request uses request-derived URL ({prov.evidence}) without an explicit host allowlist (CWE-918).",
+                                     c.line)
 
             path_arg: Optional[str] = None
             if c.full_name == "http.ServeFile" and len(c.args) >= 3:
@@ -479,9 +537,9 @@ def check_vulnerability_intelligence(
         if not _SSRF_SAFE_RE.search(code):
             for m in _SSRF_MULTI_RE.finditer(code):
                 arg = m.group(1).strip()
-                if _PURE_STR_ARG_RE.match(arg) or re.match(r"""^['"][^'"${}]+['"]""", arg):
+                if _PURE_STR_ARG_RE.match(arg) or re.match(r"""^['"][^'"${}]+['"]""", arg) or is_safe_fixed_ssrf_url(arg):
                     continue
-                if REQUEST_INPUT_RE.search(arg) or (REQUEST_INPUT_RE.search(code) and re.search(r"\+|`|\$\{|fmt\.Sprintf", arg)):
+                if REQUEST_INPUT_RE.search(arg):
                     ln = _ln(m.start())
                     if not any((r, ln) in already for r in ("TAINT_SSRF", "JAVA_SSRF_URL", "ENG-SSRF-001")):
                         send("TAINT_SSRF", "warning", "security",
