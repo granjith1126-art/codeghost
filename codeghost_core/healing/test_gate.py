@@ -128,17 +128,29 @@ def _env(workdir: Path) -> Dict[str, str]:
 
 def docker_command(kind: str, workdir: Path, inner: List[str], install: List[str], memory: str = "2g") -> List[str]:
     """The `docker run` that runs the suite with no access to the host except the throwaway copy. The network stays on so
-    dependencies can be installed; drop privileges, memory, process count and the host filesystem are what is limited."""
+    dependencies can be installed; drop privileges, memory, process count and the host filesystem are what is limited.
+
+    On Linux/macOS the container runs as the calling user's uid:gid: with every capability dropped, the container's root
+    could not write into a work folder owned by a normal user (no CAP_DAC_OVERRIDE), and running as that user also keeps
+    files it creates owned by them. HOME points into the work folder, so `pip install --user` and tool caches stay there."""
+    user = [f"--user={os.getuid()}:{os.getgid()}"] if hasattr(os, "getuid") else []
+    pip_user = ["--user"] if user else []
     bootstrap = ""
     if kind == "pytest":                      # the host's python path means nothing inside the image
         inner = ["python"] + inner[1:]
-        install = (["python"] + install[1:]) if install else install
+        if install:
+            install = ["python"] + install[1:]
+            if "install" in install:
+                k = install.index("install") + 1
+                install = install[:k] + pip_user + install[k:]
         # python:*-slim has no pytest: install it first, or every run fails with "No module named pytest"
         bootstrap = ('python -c "import pytest" 2>/dev/null || '
-                     "python -m pip install -q --disable-pip-version-check --root-user-action=ignore pytest")
+                     "python -m pip install -q --disable-pip-version-check --root-user-action=ignore "
+                     + ("--user " if pip_user else "") + "pytest")
     script = " && ".join(x for x in (bootstrap, shlex.join(install) if install else "", shlex.join(inner)) if x)
     return ["docker", "run", "--rm", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--memory", memory,
-            "--pids-limit", "512", "-v", f"{workdir}:/work", "-w", "/work", docker_image(kind), "sh", "-c", script]
+            "--pids-limit", "512", *user, "-e", "HOME=/work/.codeghost-home", "-v", f"{workdir}:/work", "-w", "/work",
+            docker_image(kind), "sh", "-c", script]
 
 
 def docker_image(kind: str) -> str:
