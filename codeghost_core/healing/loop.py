@@ -123,7 +123,7 @@ class HealingLoop:
         repo = Path(repo).resolve()
         with tempfile.TemporaryDirectory(prefix="codeghost_heal_") as tmp:
             work = Path(tmp) / repo.name
-            shutil.copytree(repo, work, ignore=IGNORE)
+            shutil.copytree(repo, work, symlinks=True, ignore=IGNORE)
             result = self._heal_copy(repo, work)
             if in_place and result.changed_files:
                 for rel, text in result.changed_files.items():

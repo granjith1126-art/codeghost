@@ -1287,6 +1287,15 @@ def guidance_for(rule_id: str) -> str:
 
 
 # --------------------------------------------------------------------------- driver
+def _through_symlink(root: Path, rel: str) -> bool:
+    cur = root
+    for part in Path(rel).parts:
+        cur = cur / part
+        if cur.is_symlink():
+            return True
+    return False
+
+
 class FindingsFixer:
     def __init__(self, model=None, max_model_tries: int = 2, max_findings: int = 200, compile_check: bool = True,
                  candidates: int = 3,
@@ -1311,7 +1320,7 @@ class FindingsFixer:
         files = sorted({f["file_path"] for f in findings}) if findings is not None else None
         with tempfile.TemporaryDirectory(prefix="codeghost_fix_") as tmp:
             work = Path(tmp) / repo.name
-            shutil.copytree(repo, work, ignore=IGNORE)
+            shutil.copytree(repo, work, symlinks=True, ignore=IGNORE)   # keep links as links: a dangling one must not abort the run
             self._gate = JavaCompileGate(work) if self.compile_check and JavaCompileGate.available() else None
             from codeghost_core.healing.sql_params import detect_repo_paramstyle
             self._sql_style = detect_repo_paramstyle(work)
@@ -1331,6 +1340,8 @@ class FindingsFixer:
     # one file: fix findings bottom-to-top, re-scanning after every accepted patch
     def _fix_file(self, work: Path, repo: Path, rel: str, result: FindingsFixResult) -> None:
         path = work / rel
+        if _through_symlink(work, rel):                 # never edit (or read) a file through a link: it may point outside the repo
+            return
         if not path.is_file() or (classify_file_type(rel) in SKIP_FILE_TYPES and not _is_requirements(rel)):
             return
         original = path.read_bytes()
