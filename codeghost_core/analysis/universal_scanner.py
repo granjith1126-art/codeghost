@@ -1834,6 +1834,41 @@ def _merge_python_project_taint(
                 inv_map[rel].error_count += 1
 
 
+_C_PROJECT_MAX_BYTES = 30_000_000
+
+
+def _merge_c_dataflow(
+    parsed_text_files: Sequence[Tuple[str, str, str]],
+    all_errors: List[FileErrorRecord],
+    errors_by_file: Dict[str, List[FileErrorRecord]],
+    errors_by_type: Counter,
+    inventory: List[FileInventoryRecord],
+) -> None:
+    """C/C++ data-flow and memory-safety findings, from all C/C++ files of the repository analysed together."""
+    files = {rel: txt for rel, ft, txt in parsed_text_files if ft == "cpp" and not _is_test_path(rel)}
+    if not files or sum(len(t) for t in files.values()) > _C_PROJECT_MAX_BYTES:
+        return
+    try:
+        from codeghost_core.analysis.c_taint import RULES, analyze_c_files
+        findings = analyze_c_files(files)
+    except (ImportError, RecursionError):
+        return
+    inv_map = {rec.file_path: rec for rec in inventory}
+    for f in findings:
+        if f.file not in files:
+            continue
+        file_errs = errors_by_file[f.file]
+        if any(e.line == f.line and e.rule_id == f.rule for e in file_errs):
+            continue
+        rec = FileErrorRecord(f.file, "cpp", f.line, 1, RULES[f.rule][0], "security", f.rule, f.message,
+                              _line_snippet(files[f.file].splitlines(), f.line))
+        all_errors.append(rec)
+        file_errs.append(rec)
+        errors_by_type["cpp"] += 1
+        if f.file in inv_map:
+            inv_map[f.file].error_count += 1
+
+
 def _merge_project_interprocedural(
     repo: Path,
     parsed_text_files: Sequence[Tuple[str, str, str]],
@@ -2023,6 +2058,7 @@ def scan_repository_all_files(
             )
 
     _merge_project_interprocedural(repo, parsed_text_files, all_errors, errors_by_file, errors_by_type, inventory)
+    _merge_c_dataflow(parsed_text_files, all_errors, errors_by_file, errors_by_type, inventory)
     if cache is not None:
         cache.save()
 

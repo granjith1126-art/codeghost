@@ -1,0 +1,2058 @@
+"""Data-flow and memory-safety analysis for C and C++ (tree-sitter based).
+
+What it follows, per function and into the functions it calls (bounded inlining, so each call is analysed with the values its
+caller passes, across the files of the repository):
+
+* **Taint**: values read from outside (``fgets``, ``recv``, ``read``, ``fread``, ``scanf`` family, ``getenv``, ``argv``,
+  ``getline``) through assignments, pointer aliases (``data = buffer``), pointer arithmetic, copies (``strcpy``, ``strcat``,
+  ``memcpy``, ``sprintf`` ...), struct fields, array elements, globals, function pointers and return values, to
+  shell commands (``system``, ``popen``, the ``exec`` family), format strings (``printf`` family), file paths (``fopen``,
+  ``open``, C++ file streams), LDAP filters and SQL; and as an array index, a copy length or an allocation size.
+  ``atoi``/``strtol`` turn text into a number (no longer a string for a shell or a path, still dangerous as an index);
+  a bounds check such as ``if (i >= 0 && i < 10)`` makes an index safe.
+* **Buffer sizes**: arrays, ``malloc``/``calloc``/``alloca``/``new[]`` sizes and the length of the string in a buffer are
+  tracked with pointer offsets, so a copy (``memcpy``, ``strcpy``, ``strncpy``, ``strcat``, ``snprintf``, loops) that writes
+  past the end or before the start of a buffer, or reads past it, is reported.
+* **Lifetimes**: ``free``/``delete`` then a later use or a second ``free`` on the same path.
+
+Conditions made only of constants are evaluated (``if (1)``, ``if (5 == 5)``, ``const int X = 1``, globals never written after
+their declaration, functions that only return a constant), so code that cannot run carries nothing.
+
+Limits: no full preprocessor (object-like ``#define`` only, ``_WIN32`` branches skipped), one level of struct fields, loops run
+a fixed number of times, and calls deeper than a few levels (or into very large functions) are treated as unknown calls that
+pass their arguments' taint to their result.
+"""
+from __future__ import annotations
+
+import re
+import time
+from dataclasses import dataclass, field, replace
+from typing import Dict, FrozenSet, Iterable, List, Optional, Set, Tuple
+
+try:
+    import tree_sitter_cpp
+    from tree_sitter import Language, Node, Parser
+except Exception:                                    # pragma: no cover - the scanner works without it
+    Language = Parser = Node = None                  # type: ignore
+
+EMPTY: FrozenSet[str] = frozenset()
+MAX_DEPTH = 6                    # inlining depth (Juliet chains need 5)
+MAX_STEPS = 40000                # statements executed per root function before giving up on deeper calls
+MAX_FILE_BYTES = 400_000
+TIME_BUDGET_S = 120.0            # whole-repository analysis time; functions not reached in time are not analysed as roots
+
+RULES = {
+    "C_TAINT_COMMAND_INJECTION": ("error", "OS command built from external input (CWE-78)."),
+    "C_TAINT_FORMAT_STRING": ("error", "Format string comes from external input (CWE-134)."),
+    "C_TAINT_PATH_TRAVERSAL": ("error", "File path comes from external input (CWE-22/23/36)."),
+    "C_TAINT_LDAP_INJECTION": ("error", "LDAP filter built from external input (CWE-90)."),
+    "C_TAINT_SQL_INJECTION": ("error", "SQL statement built from external input (CWE-89)."),
+    "C_TAINT_BUFFER_ACCESS": ("error", "External input is used as an array index or copy length without a bounds check (CWE-129/787)."),
+    "C_ALLOC_SIZE": ("error", "Allocation size is computed from external input or overflows (CWE-680/789)."),
+    "C_BUFFER_OVERFLOW": ("error", "Write past the end of a buffer (CWE-121/122/787)."),
+    "C_BUFFER_UNDERWRITE": ("error", "Write before the start of a buffer (CWE-124)."),
+    "C_BUFFER_OVERREAD": ("error", "Read past the end of a buffer (CWE-126/125)."),
+    "C_BUFFER_UNDERREAD": ("error", "Read before the start of a buffer (CWE-127)."),
+    "C_FLOW_DOUBLE_FREE": ("error", "Memory is freed twice (CWE-415)."),
+    "C_FLOW_USE_AFTER_FREE": ("error", "Memory is used after it was freed (CWE-416)."),
+    "C_DIVIDE_BY_ZERO": ("error", "Division by a value that can be zero (CWE-369)."),
+}
+
+_SIZEOF = {"char": 1, "signed char": 1, "unsigned char": 1, "uint8_t": 1, "int8_t": 1, "bool": 1, "BYTE": 1, "CHAR": 1,
+           "wchar_t": 4, "WCHAR": 2, "TCHAR": 1, "short": 2, "unsigned short": 2, "int16_t": 2, "uint16_t": 2,
+           "int": 4, "unsigned": 4, "unsigned int": 4, "int32_t": 4, "uint32_t": 4, "float": 4, "DWORD": 4, "long": 8,
+           "unsigned long": 8, "long long": 8, "unsigned long long": 8, "int64_t": 8, "uint64_t": 8, "size_t": 8,
+           "ssize_t": 8, "double": 8, "long double": 16, "twoIntsStruct": 8, "void *": 8, "char *": 8, "wchar_t *": 8,
+           "int *": 8}
+_WIDE = {"fgetws": "fgets", "wcscpy": "strcpy", "wcsncpy": "strncpy", "wcscat": "strcat", "wcsncat": "strncat",
+         "wcslen": "strlen", "wmemcpy": "wmemcpy", "wmemmove": "wmemmove", "wmemset": "wmemset", "swprintf": "snprintf",
+         "_snwprintf": "snprintf", "_snprintf": "snprintf", "wprintf": "printf", "fwprintf": "fprintf", "vwprintf": "vprintf",
+         "vfwprintf": "vfprintf", "_vsnwprintf": "vsnprintf", "vswprintf": "vsnprintf", "_wsystem": "system", "_wpopen": "popen",
+         "_popen": "popen", "_wexecl": "execl", "_execl": "execl", "_wexeclp": "execlp", "_execlp": "execlp", "_execv": "execv",
+         "_execvp": "execvp", "_wexecv": "execv", "_wexecvp": "execvp", "_wfopen": "fopen", "_wopen": "open", "_open": "open",
+         "wcstol": "strtol", "wcstoul": "strtoul", "_wtoi": "atoi", "_wgetenv": "getenv", "wcsdup": "strdup", "_wcsdup": "strdup",
+         "_strdup": "strdup", "wcschr": "strchr", "wcsstr": "strstr", "_wspawnl": "execl", "_spawnl": "execl", "_spawnv": "execv", "_wspawnv": "execv", "_spawnvp": "execvp",
+         "_wspawnvp": "execvp", "_wexecvp": "execvp",
+         "_wspawnlp": "execlp", "_spawnlp": "execlp", "swscanf": "sscanf", "fwscanf": "fscanf", "wscanf": "scanf",
+         "_wcsicmp": "strcmp", "wcscmp": "strcmp", "_wunlink": "unlink", "_wremove": "remove", "_wcreat": "creat",
+         "wcsncmp": "strncmp", "_wfopen_s": "fopen", "CreateFileA": "CreateFile", "CreateFileW": "CreateFile",
+         "ldap_search_sA": "ldap_search_s", "ldap_search_sW": "ldap_search_s", "ldap_search_ext_sA": "ldap_search_ext_s",
+         "ldap_search_ext_sW": "ldap_search_ext_s", "_vsnprintf": "vsnprintf", "fputws": "fputs", "_putws": "puts"}
+_WCHAR_FUNCS = {"fgetws", "wcscpy", "wcsncpy", "wcscat", "wcsncat", "wcslen", "swprintf", "_snwprintf", "wmemcpy",
+                "wmemmove", "wmemset"}
+_CMD_SINKS = {"system": (0,), "popen": (0,), "execl": None, "execlp": None, "execle": None, "execv": None, "execvp": None,
+              "execve": None, "ShellExecute": None, "ShellExecuteA": None, "ShellExecuteW": None, "WinExec": (0,),
+              "CreateProcess": None, "CreateProcessA": None, "CreateProcessW": None}
+_FMT_SINKS = {"printf": 0, "vprintf": 0, "fprintf": 1, "vfprintf": 1, "sprintf": 1, "vsprintf": 1, "snprintf": 2,
+              "vsnprintf": 2, "syslog": 1, "dprintf": 1, "err": 1, "warn": 0}
+_PATH_SINKS = {"fopen": 0, "freopen": 0, "open": 0, "creat": 0, "CreateFile": 0, "unlink": 0, "remove": 0, "rename": 0,
+               "opendir": 0, "stat": 0, "lstat": 0, "access": 0, "chmod": 0, "chown": 0, "truncate": 0, "mkdir": 0,
+               "rmdir": 0, "fopen_s": 1, "LoadLibrary": 0, "LoadLibraryA": 0, "LoadLibraryW": 0, "dlopen": 0}
+_LDAP_SINKS = {"ldap_search_s": 3, "ldap_search_ext_s": 3, "ldap_search": 3, "ldap_search_st": 3}
+_SQL_SINKS = {"sqlite3_exec": 1, "sqlite3_prepare": 1, "sqlite3_prepare_v2": 1, "mysql_query": 1, "mysql_real_query": 1,
+              "PQexec": 1, "SQLExecDirect": 1}
+_FILE_STREAMS = {"ifstream", "ofstream", "fstream", "std::ifstream", "std::ofstream", "std::fstream"}
+_LIMITS = {"INT_MAX": 2 ** 31 - 1, "INT_MIN": -2 ** 31, "UINT_MAX": 2 ** 32 - 1, "SHRT_MAX": 32767, "SHRT_MIN": -32768,
+           "USHRT_MAX": 65535, "CHAR_MAX": 127, "CHAR_MIN": -128, "SCHAR_MAX": 127, "UCHAR_MAX": 255, "LONG_MAX": 2 ** 63 - 1,
+           "LONG_MIN": -2 ** 63, "LLONG_MAX": 2 ** 63 - 1, "LLONG_MIN": -2 ** 63, "ULONG_MAX": 2 ** 64 - 1,
+           "SIZE_MAX": 2 ** 64 - 1, "INT8_MAX": 127, "INT16_MAX": 32767, "INT32_MAX": 2 ** 31 - 1, "INT64_MAX": 2 ** 63 - 1,
+           "UINT8_MAX": 255, "UINT16_MAX": 65535, "UINT32_MAX": 2 ** 32 - 1}
+_AMBIGUOUS = "\0ambiguous"
+_HEADER_EXT = (".h", ".hh", ".hpp", ".hxx", ".inc")
+_NUMERIC_CONV = {"atoi", "atol", "atoll", "atof", "strtol", "strtoul", "strtoll", "strtoull", "strtod", "strtof"}
+_ALLOC = {"malloc", "alloca", "_alloca", "ALLOCA", "calloc", "realloc", "xmalloc", "g_malloc", "kmalloc"}
+_FREE = {"free", "g_free", "kfree", "xfree"}
+
+
+# ------------------------------------------------------------------------------------------------ abstract values
+@dataclass(frozen=True)
+class Val:
+    labels: FrozenSet[str] = EMPTY          # taint of the value itself ("S<line>" from outside)
+    const: object = None                     # known int / float / str literal
+    obj: Optional[str] = None                # pointer: the object it points into
+    off: Optional[int] = 0                   # byte offset in that object (None: unknown)
+    func: Optional[str] = None               # function pointer target
+    lo_ok: bool = False                      # a tainted number known to be >= 0
+    hi: Optional[int] = None                 # ... and known to be <= hi
+    rng: Optional[Tuple[int, int]] = None    # a loop counter: inclusive range
+    ref: Optional[str] = None                # a C++ reference: the name of the variable it aliases
+    alts: Tuple[Tuple[str, Optional[int]], ...] = ()   # pointer that may point to one of several objects (after a merge)
+
+
+UNKNOWN = Val()
+
+
+@dataclass
+class Obj:
+    size: Optional[int] = None               # bytes
+    elem: int = 1                             # element size in bytes
+    labels: FrozenSet[str] = EMPTY           # taint of the content
+    strlen: Optional[int] = None             # length of the string it holds, in elements
+    freed: bool = False
+    heap: bool = False
+    fields: Dict[str, Val] = field(default_factory=dict)      # struct fields and constant array slots
+    line: int = 0
+    union: bool = False
+    array: bool = False
+    size_labels: FrozenSet[str] = EMPTY       # taint of the value the allocation size was computed from
+
+    def clone(self) -> "Obj":
+        o = object.__new__(Obj)
+        o.__dict__.update(self.__dict__)
+        o.fields = dict(self.fields)
+        return o
+
+
+@dataclass
+class Finding:
+    file: str
+    line: int
+    rule: str
+    message: str
+
+
+class ObjMap(dict):
+    """Objects of one state. After a copy both states share the Obj instances; an object is cloned the first time a
+    state looks it up (copy on access), so a branch only pays for the objects it touches."""
+    __slots__ = ("shared",)
+
+    def __init__(self, *a) -> None:
+        super().__init__(*a)
+        self.shared: Set[str] = set()
+
+    def __getitem__(self, k: str) -> "Obj":
+        o = dict.__getitem__(self, k)
+        if k in self.shared:
+            o = o.clone()
+            dict.__setitem__(self, k, o)
+            self.shared.discard(k)
+        return o
+
+    def get(self, k, default=None):
+        return self[k] if k in self else default
+
+    def items(self):
+        return [(k, self[k]) for k in list(self.keys())]
+
+    def values(self):
+        return [self[k] for k in list(self.keys())]
+
+
+class State:
+    def __init__(self) -> None:
+        self.vars: Dict[str, Val] = {}
+        self.objs: ObjMap = ObjMap()
+        self.globals: Dict[str, Val] = {}
+
+    def copy(self) -> "State":
+        s = State()
+        s.vars = dict(self.vars)
+        s.objs = ObjMap(self.objs)
+        keys = set(dict.keys(self.objs))
+        s.objs.shared = set(keys)
+        self.objs.shared = keys
+        s.globals = self.globals                       # globals are shared and merged by assignment only
+        return s
+
+
+def _merge_val(a: Val, b: Val) -> Val:
+    if a == b:
+        return a
+    alts: Tuple[Tuple[str, Optional[int]], ...] = ()
+    if a.obj != b.obj or a.off != b.off:
+        ta = a.alts or (((a.obj, a.off),) if a.obj else ())
+        tb = b.alts or (((b.obj, b.off),) if b.obj else ())
+        if ta and tb:
+            alts = tuple(dict.fromkeys(ta + tb))[:4]
+    return Val(labels=a.labels | b.labels, const=a.const if a.const == b.const else None, alts=alts,
+               obj=a.obj if a.obj == b.obj else None, off=a.off if a.obj == b.obj and a.off == b.off else None,
+               func=a.func if a.func == b.func else None, lo_ok=a.lo_ok and b.lo_ok,
+               hi=a.hi if a.hi is not None and b.hi is not None and a.hi == b.hi else (max(a.hi, b.hi) if a.hi is not None and b.hi is not None else None),
+               rng=a.rng if a.rng == b.rng else None)
+
+
+def _merge(a: State, b: State) -> State:
+    out = State()
+    out.globals = a.globals
+    for k in set(a.vars) | set(b.vars):
+        if k in a.vars and k in b.vars:
+            out.vars[k] = _merge_val(a.vars[k], b.vars[k])
+        else:
+            out.vars[k] = a.vars.get(k) or b.vars.get(k)
+    for k in set(dict.keys(a.objs)) | set(dict.keys(b.objs)):
+        x, y = dict.get(a.objs, k), dict.get(b.objs, k)
+        if x is None or y is None or x is y:
+            dict.__setitem__(out.objs, k, x or y)
+            out.objs.shared.add(k)
+            continue
+        fields = {f: _merge_val(x.fields[f], y.fields[f]) if f in x.fields and f in y.fields else (x.fields.get(f) or y.fields.get(f))
+                  for f in set(x.fields) | set(y.fields)}
+        out.objs[k] = Obj(size=x.size if x.size == y.size else None, elem=x.elem, labels=x.labels | y.labels,
+                          strlen=x.strlen if x.strlen == y.strlen else (max(x.strlen, y.strlen) if x.strlen is not None and y.strlen is not None else None),
+                          freed=x.freed and y.freed, heap=x.heap, fields=fields, line=x.line, union=x.union, array=x.array)
+    return out
+
+
+# ------------------------------------------------------------------------------------------------ parsing helpers
+_PARSER = None
+
+
+def _parser():
+    global _PARSER
+    if _PARSER is None and Parser is not None:
+        _PARSER = Parser(Language(tree_sitter_cpp.language()))
+    return _PARSER
+
+
+def _t(n: Optional["Node"]) -> str:
+    return n.text.decode("utf-8", "replace") if n is not None else ""
+
+
+def _skip_win32(n: "Node") -> List["Node"]:
+    """Children of a preprocessor conditional that a POSIX build compiles."""
+    name = _t(n.child_by_field_name("name"))
+    kids = [c for c in n.named_children if c.type not in ("identifier",) or c != n.child_by_field_name("name")]
+    alt = n.child_by_field_name("alternative")
+    body = [c for c in kids if c != alt and c.type not in ("preproc_else", "preproc_elif", "preproc_elifdef")]
+    is_ifdef = n.type == "preproc_ifdef" and _t(n.children[0]) == "#ifdef"
+    cond = _t(n.child_by_field_name("condition"))
+    win = "_WIN32" in name or "_WIN32" in cond or "_MSC_VER" in cond or "_WIN32" in name
+    if n.type == "preproc_ifdef":
+        negated = _t(n.children[0]) == "#ifndef"
+        if win and not negated:                       # #ifdef _WIN32: take the #else
+            return [c for a in ([alt] if alt else []) for c in a.named_children]
+        if win and negated:
+            return body
+        return body
+    if win and "!" not in cond:
+        return [c for a in ([alt] if alt else []) for c in a.named_children]
+    return body
+
+
+def _flatten(nodes: Iterable["Node"]) -> List["Node"]:
+    out: List["Node"] = []
+    for c in nodes:
+        if c.type in ("preproc_ifdef", "preproc_if"):
+            out += _flatten(_skip_win32(c))
+        elif c.type in ("preproc_else", "preproc_elif"):
+            continue
+        else:
+            out.append(c)
+    return out
+
+
+def _num(text: str) -> Optional[object]:
+    s = text.strip()
+    if s.startswith("-"):
+        v = _num(s[1:])
+        return -v if v is not None else None
+    if not s.lower().startswith("0x"):
+        s = s.rstrip("uUlLfF")
+    else:
+        s = s.rstrip("uUlL")
+    try:
+        if re.fullmatch(r"0[xX][0-9a-fA-F]+", s):
+            return int(s, 16)
+        if re.fullmatch(r"0[0-7]+", s):
+            return int(s, 8)
+        if re.fullmatch(r"\d+", s):
+            return int(s)
+        if re.fullmatch(r"\d*\.\d+(e[+-]?\d+)?|\d+\.\d*(e[+-]?\d+)?|\d+e[+-]?\d+", s, re.I):
+            return float(s)
+    except ValueError:
+        return None
+    return None
+
+
+def _string_value(n: "Node") -> Optional[str]:
+    if n.type == "concatenated_string":
+        parts = [_string_value(c) for c in n.named_children]
+        return None if any(p is None for p in parts) else "".join(parts)
+    if n.type != "string_literal":
+        return None
+    raw = _t(n)
+    raw = re.sub(r'^[LuU8]*"', '', raw)[:-1] if raw.endswith('"') else raw
+    try:
+        return bytes(raw, "utf-8").decode("unicode_escape")
+    except Exception:
+        return raw
+
+
+@dataclass
+class Func:
+    name: str
+    file: str
+    params: List[str]
+    body: "Node"
+    node: "Node"
+    param_types: List[str]
+    cls: Optional[str] = None
+
+
+class Program:
+    """Everything the analysis knows across files: functions, macros, global constants."""
+
+    def __init__(self) -> None:
+        self.funcs: Dict[str, Func] = {}
+        self.macros: Dict[str, Dict[str, str]] = {}           # file -> name -> replacement text
+        self.global_init: Dict[str, Tuple[str, "Node", str]] = {}  # name -> (type, value node, file)
+        self.global_types: Dict[str, str] = {}
+        self.written_globals: Set[str] = set()
+        self.const_returns: Dict[str, object] = {}
+        self.texts: Dict[str, bytes] = {}
+        self.by_name: Dict[str, List[Func]] = {}
+        self.methods: Dict[str, Func] = {}
+        self.classes: Set[str] = set()
+        self.unions: Set[str] = set()
+
+    def resolve(self, name: str, file: str) -> Optional["Func"]:
+        """The definition a plain call reaches: the one in the calling file first (static functions repeat across files)."""
+        cands = [f for f in self.by_name.get(name, []) if f.cls is None]
+        if not cands:
+            return None
+        same = [f for f in cands if f.file == file]
+        if same:
+            return same[0]
+        return cands[0] if len(cands) == 1 else None
+
+    # ---------------------------------------------------------------- loading
+    def add_file(self, rel: str, text: str) -> None:
+        p = _parser()
+        if p is None:
+            return
+        data = text.encode("utf-8", "replace")
+        if len(data) > MAX_FILE_BYTES:
+            return
+        tree = p.parse(data)
+        self.texts[rel] = data
+        macros = self.macros.setdefault(rel, {})
+        self._walk_top(tree.root_node, rel, macros)
+
+    def _walk_top(self, node: "Node", rel: str, macros: Dict[str, str]) -> None:
+        for c in _flatten(node.named_children):
+            if c.type == "preproc_def":
+                name, val = _t(c.child_by_field_name("name")), _t(c.child_by_field_name("value")).strip()
+                if name:
+                    if name in macros and macros[name] != val:
+                        macros[name] = _AMBIGUOUS
+                    elif name not in macros:
+                        macros[name] = val
+            elif c.type == "function_definition":
+                self._add_func(c, rel)
+            elif c.type in ("namespace_definition", "linkage_specification", "declaration_list"):
+                body = c.child_by_field_name("body") or c
+                self._walk_top(body, rel, macros)
+            elif c.type in ("class_specifier", "struct_specifier"):
+                body = c.child_by_field_name("body")
+                if body is not None:
+                    self._walk_top(body, rel, macros)
+            elif c.type == "declaration":
+                self._add_global(c, rel)
+            elif c.type == "type_definition" and _t(c.child_by_field_name("type")).startswith("union"):
+                for d in c.named_children:
+                    if d.type == "type_identifier":
+                        self.unions.add(_t(d))
+            elif c.type == "template_declaration":
+                for d in c.named_children:
+                    if d.type == "function_definition":
+                        self._add_func(d, rel)
+
+    def _add_func(self, n: "Node", rel: str) -> None:
+        decl = n.child_by_field_name("declarator")
+        while decl is not None and decl.type in ("pointer_declarator", "reference_declarator"):
+            decl = decl.child_by_field_name("declarator")
+        if decl is None or decl.type != "function_declarator":
+            return
+        name_node = decl.child_by_field_name("declarator")
+        name = _t(name_node).split("::")[-1]
+        params, types = [], []
+        plist = decl.child_by_field_name("parameters")
+        for prm in (plist.named_children if plist is not None else []):
+            if prm.type not in ("parameter_declaration", "optional_parameter_declaration"):
+                continue
+            d = prm.child_by_field_name("declarator")
+            ptr = 0
+            ref = False
+            while d is not None and d.type in ("pointer_declarator", "reference_declarator", "array_declarator"):
+                if d.type == "reference_declarator":
+                    ref = True
+                    d = d.named_children[0] if d.named_children else None
+                    continue
+                ptr += 1
+                d = d.child_by_field_name("declarator")
+            params.append(_t(d) if d is not None else "")
+            types.append(_t(prm.child_by_field_name("type")) + " *" * ptr + (" &" if ref else ""))
+        body = n.child_by_field_name("body")
+        if body is None or not name:
+            return
+        fn = Func(name, rel, params, body, n, types)
+        self.funcs.setdefault(name, fn)
+        self.funcs[f"{name}@{rel}:{n.start_point[0]}"] = fn
+        self.by_name.setdefault(name, []).append(fn)
+        parts = _t(name_node).split("::")
+        if len(parts) >= 2:
+            cls = parts[-2]
+            fn.cls = cls
+            self.classes.add(cls)
+            self.methods[f"{cls}::{name}"] = fn
+        rets = [r for r in _descendants(body, "return_statement")]
+        if rets and len(_statements(body)) <= 2:
+            vals = {_t(r.named_children[0]) if r.named_children else "" for r in rets}
+            if len(vals) == 1:
+                v = _num(next(iter(vals)))
+                if v is not None:
+                    self.const_returns[name] = v
+
+    def _add_global(self, n: "Node", rel: str) -> None:
+        typ = _t(n.child_by_field_name("type"))
+        for d in n.named_children:
+            if d.type == "init_declarator":
+                nm = d.child_by_field_name("declarator")
+                while nm is not None and nm.type in ("pointer_declarator", "array_declarator"):
+                    nm = nm.child_by_field_name("declarator")
+                if nm is not None and nm.type == "identifier":
+                    self.global_init[_t(nm)] = (typ, d.child_by_field_name("value"), rel)
+                    self.global_types[_t(nm)] = typ
+            elif d.type in ("identifier", "pointer_declarator", "array_declarator"):
+                nm = d
+                while nm is not None and nm.type in ("pointer_declarator", "array_declarator"):
+                    nm = nm.child_by_field_name("declarator")
+                if nm is not None and nm.type == "identifier":
+                    self.global_types[_t(nm)] = typ
+
+    def finish(self) -> None:
+        """Globals assigned anywhere inside a function are not constants; note which functions are called."""
+        self.called: Set[str] = set()
+        for f in self.funcs.values():
+            for c in _descendants(f.body, "call_expression"):
+                fn = c.child_by_field_name("function")
+                if fn is not None:
+                    self.called.add(_t(fn.child_by_field_name("field") if fn.type == "field_expression" else fn).split("::")[-1])
+            for idn in _descendants(f.body, "identifier"):          # function pointers: a name used as a value
+                if _t(idn) in self.by_name:
+                    self.called.add(_t(idn))
+            for a in _descendants(f.body, "assignment_expression"):
+                left = a.child_by_field_name("left")
+                if left is not None and left.type == "identifier":
+                    self.written_globals.add(_t(left))
+            for u in _descendants(f.body, "update_expression"):
+                arg = u.child_by_field_name("argument")
+                if arg is not None and arg.type == "identifier":
+                    self.written_globals.add(_t(arg))
+
+
+def _descendants(n: "Node", typ: str) -> List["Node"]:
+    out, stack = [], [n]
+    while stack:
+        x = stack.pop()
+        if x.type == typ:
+            out.append(x)
+        stack.extend(x.children)
+    return out
+
+
+def _statements(body: "Node") -> List["Node"]:
+    return [c for c in body.named_children if c.type != "comment"]
+
+
+# ------------------------------------------------------------------------------------------------ the interpreter
+class _Exit(Exception):
+    pass
+
+
+class Analyzer:
+    def __init__(self, prog: Program):
+        self.prog = prog
+        self.findings: Dict[Tuple[str, int, str], Finding] = {}
+        self.steps = 0
+        self.obj_seq = 0
+        self.dtors: List[List[Val]] = []
+        self.truncated = False
+        self.max_depth, self.max_steps = MAX_DEPTH, MAX_STEPS
+
+    # ---------------------------------------------------------------- reporting
+    def report(self, file: str, node: "Node", rule: str, detail: str = "") -> None:
+        line = node.start_point[0] + 1
+        key = (file, line, rule)
+        if key not in self.findings:
+            sev, msg = RULES[rule]
+            self.findings[key] = Finding(file, line, rule, msg + (" " + detail if detail else ""))
+
+    # ---------------------------------------------------------------- entry
+    def analyze_all(self, budget_s: float = TIME_BUDGET_S) -> List[Finding]:
+        seen: Set[int] = set()
+        started = time.monotonic()
+        for key, f in list(self.prog.funcs.items()):
+            if id(f.node) in seen:
+                continue
+            if time.monotonic() - started > budget_s:
+                self.truncated = True
+                break
+            seen.add(id(f.node))
+            self.steps = 0
+            entry = f.name not in self.prog.called or f.name == "main"
+            self.max_depth, self.max_steps = (MAX_DEPTH, MAX_STEPS) if entry else (1, MAX_STEPS // 8)
+            self.cur_file_stack, self.ret_stack, self.dtors, self._active = [], [], [], set()
+            st = State()
+            st.globals = {}
+            args = []
+            for i, (p, typ) in enumerate(zip(f.params, f.param_types)):
+                if f.name == "main" and i == 1:              # argv
+                    oid = self._new_obj(st, None, 8, labels=frozenset({f"Sa{f.node.start_point[0] + 1}"}), line=0)
+                    args.append(Val(obj=oid, labels=frozenset({f"Sa{f.node.start_point[0] + 1}"})))
+                else:
+                    args.append(Val(labels=frozenset({f"P{i}"})))
+            try:
+                self.call_func(f, args, st, depth=0)
+            except (_Exit, RecursionError):
+                continue
+        return sorted(self.findings.values(), key=lambda x: (x.file, x.line, x.rule))
+
+    def _new_obj(self, st: State, size: Optional[int], elem: int, labels: FrozenSet[str] = EMPTY, heap: bool = False,
+                 line: int = 0, strlen: Optional[int] = None) -> str:
+        self.obj_seq += 1
+        oid = f"o{self.obj_seq}"
+        st.objs[oid] = Obj(size=size, elem=elem, labels=labels, heap=heap, line=line, strlen=strlen)
+        return oid
+
+    def call_func(self, f: Func, args: List[Val], st: State, depth: int, this: Optional[Val] = None) -> Val:
+        saved_vars = st.vars
+        st.vars = {}
+        if this is not None:
+            st.vars["this"] = this
+        elif f.cls is not None:
+            st.vars["this"] = Val(obj=self._new_obj(st, None, 1), off=0, func=f"class:{f.cls}")
+        for p, a in zip(f.params, args):
+            if p:
+                st.vars[p] = a
+        self.cur_file_stack.append(f.file) if hasattr(self, "cur_file_stack") else setattr(self, "cur_file_stack", [f.file])
+        self.ret_stack = getattr(self, "ret_stack", [])
+        self.ret_stack.append([])
+        self.dtors.append([])
+        try:
+            self.block(f.body, st, depth)
+        except _Return:
+            pass
+        for obj in self.dtors.pop():
+            self.destroy(obj, st, depth)
+        rets = self.ret_stack.pop()
+        self.cur_file_stack.pop()
+        self.last_params = {p: st.vars.get(p) for p in f.params if p}
+        st.vars = saved_vars
+        if not rets:
+            return UNKNOWN
+        out = rets[0]
+        for r in rets[1:]:
+            out = _merge_val(out, r)
+        return out
+
+    @property
+    def file(self) -> str:
+        return self.cur_file_stack[-1]
+
+    # ---------------------------------------------------------------- statements
+    def block(self, node: "Node", st: State, depth: int) -> str:
+        """Run a statement; returns "normal", "break", "continue" or "goto:<label>"."""
+        self.steps += 1
+        if self.steps > self.max_steps:
+            raise _Exit()
+        t = node.type
+        if t in ("compound_statement", "translation_unit", "declaration_list"):
+            kids = _flatten(node.named_children)
+            i = 0
+            while i < len(kids):
+                r = self.block(kids[i], st, depth)
+                if r.startswith("goto:"):
+                    label = r[5:]
+                    j = next((k for k, c in enumerate(kids) if c.type == "labeled_statement" and _t(c.child_by_field_name("label")) == label), None)
+                    if j is None:
+                        return r
+                    i = j
+                    continue
+                if r != "normal":
+                    return r
+                i += 1
+            return "normal"
+        if t in ("preproc_ifdef", "preproc_if"):
+            for c in _flatten([node]):
+                r = self.block(c, st, depth)
+                if r != "normal":
+                    return r
+            return "normal"
+        if t == "declaration":
+            self.declaration(node, st, depth)
+            return "normal"
+        if t == "expression_statement":
+            for c in node.named_children:
+                self.expr(c, st, depth)
+            return "normal"
+        if t == "if_statement":
+            return self.if_stmt(node, st, depth)
+        if t in ("while_statement", "do_statement", "for_statement", "for_range_loop"):
+            return self.loop(node, st, depth)
+        if t == "switch_statement":
+            return self.switch(node, st, depth)
+        if t == "return_statement":
+            v = self.expr(node.named_children[0], st, depth) if node.named_children else UNKNOWN
+            self.ret_stack[-1].append(v)
+            raise _Return(st)
+        if t == "break_statement":
+            return "break"
+        if t == "continue_statement":
+            return "continue"
+        if t == "goto_statement":
+            return "goto:" + _t(node.child_by_field_name("label"))
+        if t == "labeled_statement":
+            inner = [c for c in node.named_children if c.type != "statement_identifier"]
+            for c in inner:
+                r = self.block(c, st, depth)
+                if r != "normal":
+                    return r
+            return "normal"
+        if t == "try_statement":
+            body = node.child_by_field_name("body")
+            r = self.block(body, st, depth) if body is not None else "normal"
+            return r
+        if t == "throw_statement":
+            raise _Return(st)
+        return "normal"
+
+    def if_stmt(self, node: "Node", st: State, depth: int) -> str:
+        cond = node.child_by_field_name("condition")
+        cnode = cond.child_by_field_name("value") if cond is not None and cond.type == "condition_clause" else cond
+        if cnode is not None and cnode.type == "parenthesized_expression" and cnode.named_children:
+            cnode = cnode.named_children[0]
+        cons, alt = node.child_by_field_name("consequence"), node.child_by_field_name("alternative")
+        if alt is not None and alt.type == "else_clause":
+            alt = alt.named_children[0] if alt.named_children else None
+        v = self.const_eval(cnode, st)
+        self.expr(cnode, st, depth)
+        if v is not None:
+            if v:
+                return self.block(cons, st, depth)
+            return self.block(alt, st, depth) if alt is not None else "normal"
+        a, b = st.copy(), st.copy()
+        self.apply_guard(cnode, a, True)
+        self.apply_guard(cnode, b, False)
+        ra = self._run_branch(cons, a, depth)
+        rb = self._run_branch(alt, b, depth) if alt is not None else "normal"
+        a_out, b_out = ra in ("return",), rb in ("return",)
+        if a_out and b_out:
+            raise _Return(st)
+        if a_out or ra in ("break", "continue") and rb == "normal":
+            self._assign_state(st, b)
+            return rb if not a_out else rb
+        if b_out or rb in ("break", "continue") and ra == "normal":
+            self._assign_state(st, a)
+            return ra
+        self._assign_state(st, _merge(a, b))
+        return ra if ra == rb else "normal"
+
+    def _run_branch(self, node: Optional["Node"], st: State, depth: int) -> str:
+        if node is None:
+            return "normal"
+        try:
+            return self.block(node, st, depth)
+        except _Return:
+            return "return"
+
+    @staticmethod
+    def _assign_state(dst: State, src: State) -> None:
+        dst.vars, dst.objs = src.vars, src.objs
+
+    def loop(self, node: "Node", st: State, depth: int) -> str:
+        body = node.child_by_field_name("body")
+        if node.type == "for_statement":
+            init = node.child_by_field_name("initializer")
+            if init is not None:
+                (self.declaration if init.type == "declaration" else self.expr)(init, st, depth)
+            cond, upd = node.child_by_field_name("condition"), node.child_by_field_name("update")
+            rng = self._loop_range(init, cond, upd, st)
+            if rng is not None:
+                var, lo, hi = rng
+                if hi < lo:
+                    return "normal"
+                if hi == lo:                                   # for (i = 0; i < 1; i++): runs once
+                    st.vars[var] = Val(const=lo)
+                    r = self._run_branch(body, st, depth)
+                    if r == "return":
+                        raise _Return(st)
+                    return "normal"
+                st.vars[var] = Val(rng=(lo, hi))
+            self._widen(body, st, skip=rng[0] if rng is not None else None)
+            for _ in range(2):
+                r = self._run_branch(body, st, depth)
+                if r == "return":
+                    raise _Return(st)
+                if r == "break":
+                    break
+            if rng is not None:
+                st.vars[rng[0]] = UNKNOWN if body is not None and _has_break(body) else Val(const=rng[2] + 1)
+            return "normal"
+        cond = node.child_by_field_name("condition")
+        cnode = cond.child_by_field_name("value") if cond is not None and cond.type == "condition_clause" else cond
+        if cnode is not None and cnode.type == "parenthesized_expression" and cnode.named_children:
+            cnode = cnode.named_children[0]
+        v = self.const_eval(cnode, st) if cnode is not None else None
+        if node.type == "while_statement" and v is not None and not v:
+            return "normal"
+        once = node.type == "do_statement" and v is not None and not v or node.type == "while_statement" and v and \
+            body is not None and _ends_with_break(body)
+        if not once:
+            self._widen(body, st)
+        for _ in range(1 if once else 2):
+            r = self._run_branch(body, st, depth)
+            if r == "return":
+                raise _Return(st)
+            if r == "break" or r.startswith("goto:"):
+                break
+        return "normal"
+
+    def _widen(self, body: Optional["Node"], st: State, skip: Optional[str] = None) -> None:
+        """Values a loop body changes are not known constants at the top of an iteration."""
+        if body is None:
+            return
+        names: Set[str] = set()
+        for a in _descendants(body, "assignment_expression"):
+            left = a.child_by_field_name("left")
+            if left is not None and left.type == "identifier":
+                names.add(_t(left))
+        for u in _descendants(body, "update_expression"):
+            arg = u.child_by_field_name("argument")
+            if arg is not None and arg.type == "identifier":
+                names.add(_t(arg))
+        for name in names - {skip}:
+            v = self._var_get(name, st)
+            if v is not None:
+                self._var_set(name, replace(v, const=None, rng=None, hi=None if v.labels else v.hi,
+                                            off=None if v.obj is not None else v.off), st)
+
+    def _loop_range(self, init, cond, upd, st: State) -> Optional[Tuple[str, int, int]]:
+        if init is None or cond is None or upd is None or upd.type != "update_expression" or "++" not in _t(upd):
+            return None
+        var = _t(upd.child_by_field_name("argument"))
+        start = None
+        if init.type == "assignment_expression" and _t(init.child_by_field_name("left")) == var:
+            start = self.const_eval(init.child_by_field_name("right"), st)
+        elif init.type == "declaration":
+            for d in init.named_children:
+                if d.type == "init_declarator" and _t(d.child_by_field_name("declarator")) == var:
+                    start = self.const_eval(d.child_by_field_name("value"), st)
+        if not isinstance(start, int) or cond.type != "binary_expression" or _t(cond.child_by_field_name("left")) != var:
+            return None
+        op = _t(cond.child_by_field_name("operator"))
+        bound = self.const_eval(cond.child_by_field_name("right"), st)
+        if not isinstance(bound, int) or op not in ("<", "<="):
+            return None
+        return var, start, bound - 1 if op == "<" else bound
+
+    def switch(self, node: "Node", st: State, depth: int) -> str:
+        cond = node.child_by_field_name("condition")
+        cnode = cond.child_by_field_name("value") if cond is not None and cond.type == "condition_clause" else cond
+        if cnode is not None and cnode.type == "parenthesized_expression" and cnode.named_children:
+            cnode = cnode.named_children[0]
+        v = self.const_eval(cnode, st)
+        body = node.child_by_field_name("body")
+        cases = [c for c in (body.named_children if body is not None else []) if c.type == "case_statement"]
+        if v is not None:
+            start = next((i for i, c in enumerate(cases) if c.child_by_field_name("value") is not None
+                          and self.const_eval(c.child_by_field_name("value"), st) == v), None)
+            if start is None:
+                start = next((i for i, c in enumerate(cases) if c.child_by_field_name("value") is None), None)
+            if start is None:
+                return "normal"
+            for c in cases[start:]:
+                for s in [x for x in c.named_children if x != c.child_by_field_name("value")]:
+                    r = self.block(s, st, depth)
+                    if r == "break":
+                        return "normal"
+                    if r != "normal":
+                        return r
+            return "normal"
+        outs = []
+        for c in cases:
+            b = st.copy()
+            r = "normal"
+            try:
+                for s in [x for x in c.named_children if x != c.child_by_field_name("value")]:
+                    r = self.block(s, b, depth)
+                    if r != "normal":
+                        break
+            except _Return:
+                continue
+            outs.append(b)
+        if outs:
+            m = outs[0]
+            for b in outs[1:]:
+                m = _merge(m, b)
+            self._assign_state(st, m)
+        return "normal"
+
+    # ---------------------------------------------------------------- declarations
+    def declaration(self, node: "Node", st: State, depth: int) -> None:
+        typ = _t(node.child_by_field_name("type"))
+        for d in node.named_children:
+            if d == node.child_by_field_name("type"):
+                continue
+            if d.type == "function_declarator" and typ.split("<")[0] in _FILE_STREAMS:      # std::ifstream f(path);
+                plist = d.child_by_field_name("parameters")
+                for prm in (plist.named_children if plist is not None else []):
+                    v = self.expr(prm.child_by_field_name("type") or prm, st, depth, as_name=True)
+                    self.sink_path(prm, v, st)
+                continue
+            cls = typ.split("::")[-1]
+            if d.type == "function_declarator" and cls in self.prog.classes:          # Foo obj(data);
+                plist = d.child_by_field_name("parameters")
+                vals = [self.expr(prm.child_by_field_name("type") or prm, st, depth, as_name=True)
+                        for prm in (plist.named_children if plist is not None else [])]
+                obj = Val(obj=self._new_obj(st, None, 1, line=d.start_point[0] + 1), off=0, func=f"class:{cls}")
+                self.construct(cls, obj, vals, st, depth)
+                st.vars[_t(d.child_by_field_name("declarator"))] = obj
+                self.dtors[-1].append(obj)
+                continue
+            if d.type == "init_declarator":
+                decl, value = d.child_by_field_name("declarator"), d.child_by_field_name("value")
+            else:
+                decl, value = d, None
+            ptr = 0
+            arr_sizes: List[Optional[int]] = []
+            is_ref = False
+            while decl is not None and decl.type in ("pointer_declarator", "array_declarator", "reference_declarator",
+                                                       "function_declarator", "parenthesized_declarator"):
+                if decl.type == "parenthesized_declarator":
+                    decl = decl.named_children[0] if decl.named_children else None
+                    continue
+                if decl.type == "function_declarator":
+                    ptr += 1
+                elif decl.type == "reference_declarator":
+                    is_ref = True
+                    decl = decl.named_children[0] if decl.named_children else None
+                    continue
+                elif decl.type == "array_declarator":
+                    sz = decl.child_by_field_name("size")
+                    arr_sizes.append((self.const_eval(sz, st) if sz is not None else None) if sz is not None else "open")
+                else:
+                    ptr += 1
+                decl = decl.child_by_field_name("declarator")
+            if decl is None or decl.type not in ("identifier", "field_identifier"):
+                if value is not None:
+                    self.expr(value, st, depth)
+                continue
+            name = _t(decl)
+            esize = _SIZEOF.get(typ.replace("const ", "").strip(), None) if not ptr else 8
+            if arr_sizes:                                       # char buf[100] / int a[10] = {0}
+                n = 1
+                open_size = arr_sizes[-1] == "open"
+                for s in arr_sizes:
+                    n = n * s if isinstance(s, int) and isinstance(n, int) else None
+                elem = esize or 1
+                strl = None
+                labels = EMPTY
+                init_fields: Dict[str, Val] = {}
+                if value is not None:
+                    sv = self.expr(value, st, depth)
+                    if isinstance(sv.const, str):
+                        strl = len(sv.const)
+                        if n is None and open_size:
+                            n = len(sv.const) + 1
+                    elif sv.obj and sv.obj in st.objs:
+                        strl = st.objs[sv.obj].strlen
+                        labels = st.objs[sv.obj].labels
+                    elif value.type == "initializer_list":
+                        strl = 0
+                        elems = [self.expr(c, st, depth) for c in value.named_children]
+                        for e in elems:
+                            labels = labels | self.content(e, st)
+                        init_fields = {f"[{i}]": e for i, e in enumerate(elems)}
+                if n is None and open_size and value is not None and value.type == "initializer_list":
+                    n = len(value.named_children)
+                oid = self._new_obj(st, n * elem if isinstance(n, int) else None, elem, labels=labels, line=d.start_point[0] + 1,
+                                    strlen=strl)
+                st.objs[oid].array = True
+                if value is not None and value.type == "initializer_list":
+                    st.objs[oid].fields.update(init_fields)
+                st.vars[name] = Val(obj=oid, off=0)
+                continue
+            if value is None:
+                if typ.split("<")[0] in _FILE_STREAMS:
+                    st.vars[name] = Val(func="class:stream")
+                elif cls in self.prog.classes:
+                    obj = Val(obj=self._new_obj(st, None, 1, line=d.start_point[0] + 1), off=0, func=f"class:{cls}")
+                    self.construct(cls, obj, [], st, depth)
+                    st.vars[name] = obj
+                    self.dtors[-1].append(obj)
+                elif not ptr and typ.replace("union ", "") in self.prog.unions:
+                    oid = self._new_obj(st, None, 1, line=d.start_point[0] + 1)
+                    st.objs[oid].union = True
+                    st.vars[name] = Val(obj=oid, off=0)
+                elif not ptr and typ not in _SIZEOF and typ not in ("auto",):          # a struct value
+                    oid = self._new_obj(st, None, 1, line=d.start_point[0] + 1)
+                    st.vars[name] = Val(obj=oid, off=0)
+                else:
+                    st.vars[name] = UNKNOWN
+                continue
+            if value.type == "initializer_list" and not ptr:
+                oid = self._new_obj(st, None, 1, line=d.start_point[0] + 1)
+                st.vars[name] = Val(obj=oid, off=0)
+                continue
+            if is_ref and value.type == "identifier":
+                tgt = _t(value)
+                st.vars[name] = Val(ref=st.vars[tgt].ref or tgt if tgt in st.vars else tgt)
+                continue
+            v = self.expr(value, st, depth)
+            if ptr and isinstance(v.const, str):                # char *p = "literal"
+                oid = self._new_obj(st, len(v.const) + 1, 1, line=d.start_point[0] + 1, strlen=len(v.const))
+                v = Val(obj=oid, off=0)
+            st.vars[name] = self._typed(v, typ, ptr)
+
+    def _typed(self, v: Val, typ: str, ptr: int) -> Val:
+        if not ptr and typ.startswith(("unsigned", "size_t", "uint")) and v.labels:
+            return replace(v, lo_ok=True)
+        return v
+
+    # ---------------------------------------------------------------- expressions
+    def lookup(self, name: str, st: State) -> Val:
+        if name in st.vars:
+            v = st.vars[name]
+            if v.ref is not None and v.ref != name:
+                return self.lookup(v.ref, st)
+            return v
+        this = st.vars.get("this")
+        if this is not None and this.obj in st.objs and name not in self.prog.global_types:
+            o = st.objs[this.obj]
+            if name in o.fields:
+                return o.fields[name]
+        if name in st.globals:
+            return st.globals[name]
+        if name in self.prog.by_name:
+            return Val(func=name)
+        node = self._macro_node(name)
+        if node is not None:
+            if node.type == "identifier" and _t(node) == name:
+                return UNKNOWN
+            if node.type == "identifier" and (_t(node) in _ALL_KNOWN_CALLS or _t(node) in self.prog.funcs):
+                return Val(func=_t(node))
+            self._macro_depth = getattr(self, "_macro_depth", 0) + 1
+            try:
+                if self._macro_depth > 8:
+                    return UNKNOWN
+                return self.expr(node, st, 0)
+            finally:
+                self._macro_depth -= 1
+        g = self.prog.global_init.get(name)
+        if g is not None and name not in self.prog.written_globals and g[1] is not None:
+            c = self.const_eval(g[1], st)
+            if c is not None:
+                return Val(const=c)
+        return UNKNOWN
+
+    def _macro_text(self, name: str) -> Optional[str]:
+        """The replacement of an object-like macro: this file's own, else one header's. A name defined differently in two
+        places (other build configurations) is unknown."""
+        key = (self.file, name)
+        cache = self.prog.__dict__.setdefault("_macro_text_cache", {})
+        if key in cache:
+            return cache[key]
+        macros = self.prog.macros.get(self.file, {})
+        if name in macros:
+            out = None if macros[name] is _AMBIGUOUS else macros[name]
+        else:
+            found = {m[name] for f, m in self.prog.macros.items() if name in m and f.endswith(_HEADER_EXT)}
+            out = next(iter(found)) if len(found) == 1 and _AMBIGUOUS not in found else None
+        cache[key] = out
+        return out
+
+    def _macro_node(self, name: str) -> Optional["Node"]:
+        """An object-like macro's replacement, parsed as an expression (cached per text)."""
+        text = self._macro_text(name)
+        if text is None or not text.strip():
+            return None
+        cache = self.prog.__dict__.setdefault("_macro_cache", {})
+        if text not in cache:
+            tree = _parser().parse(f"int __m = {text};".encode())
+            decl = tree.root_node.named_children[0] if tree.root_node.named_children else None
+            init = next((c for c in decl.named_children if c.type == "init_declarator"), None) if decl is not None else None
+            cache[text] = (tree, init.child_by_field_name("value") if init is not None else None)
+        return cache[text][1]
+
+    def _macro_alias(self, name: str) -> str:
+        """EXECL -> execl, SYSTEM -> system: a call through an object-like macro naming a function."""
+        for _ in range(4):
+            v = self._macro_text(name)
+            if v is None or not re.fullmatch(r"[A-Za-z_]\w*", v):
+                return name
+            name = v
+        return name
+
+    def const_eval(self, n: Optional["Node"], st: State, seen: Optional[Set[str]] = None) -> Optional[object]:
+        if n is None:
+            return None
+        t = n.type
+        if t == "number_literal":
+            return _num(_t(n))
+        if t == "char_literal":
+            s = re.sub(r"^[LuU8]*'", "", _t(n))[:-1]
+            try:
+                return ord(bytes(s, "utf-8").decode("unicode_escape"))
+            except Exception:
+                return None
+        if t in ("true",):
+            return 1
+        if t in ("false", "null", "nullptr"):
+            return 0
+        if t in ("string_literal", "concatenated_string"):
+            return _string_value(n)
+        if t == "parenthesized_expression" and n.named_children:
+            return self.const_eval(n.named_children[0], st, seen)
+        if t == "identifier":
+            name = _t(n)
+            if name in st.vars:
+                return st.vars[name].const
+            if name in st.globals:
+                return st.globals[name].const
+            if name in ("NULL", "nullptr"):
+                return 0
+            if name in _LIMITS:
+                return _LIMITS[name]
+            if name in ("true", "TRUE"):
+                return 1
+            if name in ("false", "FALSE"):
+                return 0
+            if seen is None or name not in seen:
+                node = self._macro_node(name)
+                if node is not None:
+                    return self.const_eval(node, st, (seen or set()) | {name})
+            g = self.prog.global_init.get(name)
+            if g is not None and name not in self.prog.written_globals and g[1] is not None and (seen is None or name not in seen):
+                return self.const_eval(g[1], st, (seen or set()) | {name})
+            return None
+        if t == "sizeof_expression":
+            ty = n.child_by_field_name("type")
+            if ty is not None:
+                return _sizeof_type(_t(ty))
+            val = n.child_by_field_name("value") or (n.named_children[0] if n.named_children else None)
+            if val is not None:
+                inner = val.named_children[0] if val.type == "parenthesized_expression" and val.named_children else val
+                if inner.type in ("identifier", "type_identifier", "primitive_type") and _t(inner) not in st.vars \
+                        and _t(inner) not in self.prog.global_types and _sizeof_type(_t(inner)) is not None:
+                    return _sizeof_type(_t(inner))
+                if inner.type == "identifier":
+                    v = st.vars.get(_t(inner))
+                    if v is not None and v.obj and v.obj in st.objs and v.off == 0 and self._is_array(_t(inner), st):
+                        return st.objs[v.obj].size
+                    gt = self.prog.global_types.get(_t(inner))
+                    return _sizeof_type(gt) if gt else (8 if v is not None and v.obj else None)
+                if inner.type == "pointer_expression":
+                    return None
+            return None
+        if t == "cast_expression":
+            return self.const_eval(n.child_by_field_name("value"), st, seen)
+        if t == "unary_expression":
+            v = self.const_eval(n.child_by_field_name("argument"), st, seen)
+            op = _t(n.child_by_field_name("operator"))
+            if v is None:
+                return None
+            if op == "-" and isinstance(v, (int, float)):
+                return -v
+            if op == "!":
+                return int(not v)
+            if op == "~" and isinstance(v, int):
+                return ~v
+            return v if op == "+" else None
+        if t == "binary_expression":
+            op = _t(n.child_by_field_name("operator"))
+            a = self.const_eval(n.child_by_field_name("left"), st, seen)
+            if op == "&&" and a is not None and not a:
+                return 0
+            if op == "||" and a:
+                return 1
+            b = self.const_eval(n.child_by_field_name("right"), st, seen)
+            return _arith(op, a, b)
+        if t == "call_expression":
+            fn = _t(n.child_by_field_name("function"))
+            fn = self._macro_alias(fn)
+            if fn in self.prog.const_returns:
+                args = n.child_by_field_name("arguments")
+                if args is None or not args.named_children:
+                    return self.prog.const_returns[fn]
+            if fn in ("fabs", "abs", "labs", "fabsf"):
+                a = n.child_by_field_name("arguments")
+                if a is not None and len(a.named_children) == 1:
+                    v = self.const_eval(a.named_children[0], st, seen)
+                    return abs(v) if isinstance(v, (int, float)) else None
+            if fn in ("strlen", "wcslen"):
+                a = n.child_by_field_name("arguments")
+                if a is not None and a.named_children:
+                    s = self.const_eval(a.named_children[0], st, seen)
+                    if isinstance(s, str):
+                        return len(s)
+            return None
+        if t == "conditional_expression":
+            c = self.const_eval(n.child_by_field_name("condition"), st, seen)
+            if c is None:
+                return None
+            return self.const_eval(n.child_by_field_name("consequence" if c else "alternative"), st, seen)
+        return None
+
+    def _is_array(self, name: str, st: State) -> bool:
+        v = st.vars.get(name)
+        return v is not None and v.obj is not None and v.obj in st.objs and getattr(self, "_arrays", None) is None \
+            and v.obj in self._array_objs(st)
+
+    @staticmethod
+    def _array_objs(st: State) -> Set[str]:
+        return {k for k, o in st.objs.items() if not o.heap}
+
+    def expr(self, n: Optional["Node"], st: State, depth: int, as_name: bool = False) -> Val:
+        if n is None:
+            return UNKNOWN
+        t = n.type
+        if t in ("identifier", "type_identifier", "field_identifier") or as_name and t == "type_identifier":
+            return self.lookup(_t(n), st)
+        if t == "qualified_identifier":
+            return self.lookup(_t(n).split("::")[-1], st)
+        if t in ("number_literal", "char_literal", "true", "false", "null", "nullptr"):
+            return Val(const=self.const_eval(n, st))
+        if t in ("string_literal", "concatenated_string"):
+            return Val(const=_string_value(n))
+        if t == "parenthesized_expression":
+            out = UNKNOWN
+            for c in n.named_children:
+                out = self.expr(c, st, depth)
+            return out
+        if t == "comma_expression":
+            self.expr(n.child_by_field_name("left"), st, depth)
+            return self.expr(n.child_by_field_name("right"), st, depth)
+        if t == "cast_expression":
+            return self.expr(n.child_by_field_name("value"), st, depth)
+        if t == "assignment_expression":
+            return self.assign(n, st, depth)
+        if t == "update_expression":
+            arg = n.child_by_field_name("argument")
+            v = self.expr(arg, st, depth)
+            nv = replace(v, const=v.const + (1 if "++" in _t(n) else -1)) if isinstance(v.const, int) else replace(v, const=None, rng=None)
+            if v.obj is not None and isinstance(v.off, int) and not isinstance(v.const, int):
+                nv = replace(v, off=v.off + (self._elem(v, st) if "++" in _t(n) else -self._elem(v, st)))
+            self.store(arg, nv, st, depth)
+            return v
+        if t == "binary_expression":
+            return self.binary(n, st, depth)
+        if t == "unary_expression":
+            v = self.expr(n.child_by_field_name("argument"), st, depth)
+            c = self.const_eval(n, st)
+            return Val(labels=v.labels, const=c, lo_ok=v.lo_ok, hi=v.hi) if c is not None or v.labels else Val(const=c)
+        if t == "pointer_expression":
+            op = _t(n.child_by_field_name("operator"))
+            arg = n.child_by_field_name("argument")
+            if op == "&":
+                if arg is not None and arg.type == "identifier":
+                    name = _t(arg)
+                    v = self.lookup(name, st)
+                    oid = f"&{name}@{len(self.dtors)}"
+                    st.vars["\0&" + name] = Val(obj=oid)
+                    if oid not in st.objs:
+                        st.objs[oid] = Obj(size=None, elem=8, fields={"*": v})
+                    else:
+                        st.objs[oid].fields["*"] = v
+                    return Val(obj=oid, off=0)
+                return self.expr(arg, st, depth)
+            v = self.expr(arg, st, depth)
+            return self.deref(v, n, st, 0)
+        if t == "subscript_expression":
+            base = self.expr(n.child_by_field_name("argument"), st, depth)
+            idx_node = n.child_by_field_name("indices") or n.child_by_field_name("index")
+            if idx_node is not None and idx_node.type == "subscript_argument_list" and idx_node.named_children:
+                idx_node = idx_node.named_children[0]
+            idx = self.expr(idx_node, st, depth)
+            self.check_index(n, base, idx, st, write=False)
+            return self.deref(base, n, st, idx.const if isinstance(idx.const, int) else None)
+        if t == "field_expression":
+            base = self.expr(n.child_by_field_name("argument"), st, depth)
+            fld = _t(n.child_by_field_name("field"))
+            if base.obj and base.obj in st.objs:
+                o = st.objs[base.obj]
+                fld = "u" if o.union else fld
+                if o.freed:
+                    self.report(self.file, n, "C_FLOW_USE_AFTER_FREE", "The object was freed before this field is read.")
+                return o.fields.get(fld, Val(labels=o.labels))
+            return Val(labels=base.labels)
+        if t == "conditional_expression":
+            c = self.const_eval(n.child_by_field_name("condition"), st)
+            self.expr(n.child_by_field_name("condition"), st, depth)
+            if c is not None:
+                return self.expr(n.child_by_field_name("consequence" if c else "alternative"), st, depth)
+            return _merge_val(self.expr(n.child_by_field_name("consequence"), st, depth),
+                              self.expr(n.child_by_field_name("alternative"), st, depth))
+        if t == "call_expression":
+            return self.call(n, st, depth)
+        if t == "new_expression":
+            typ = _t(n.child_by_field_name("type"))
+            nd = n.child_by_field_name("declarator")
+            esz = _sizeof_type(typ) or 1
+            placement = n.child_by_field_name("placement")
+            if placement is not None and placement.named_children:      # placement new: into the given buffer
+                return self.expr(placement.named_children[0], st, depth)
+            if nd is not None and nd.type == "new_declarator":
+                ln = nd.child_by_field_name("length") or (nd.named_children[0] if nd.named_children else None)
+                cnt = self.expr(ln, st, depth)
+                self.check_alloc(n, cnt, ln, st)
+                if isinstance(cnt.const, int) and (cnt.const * esz > 2 ** 31 - 1 or cnt.const < 0):
+                    self.report(self.file, n, "C_ALLOC_SIZE", "The size computation overflows.")
+                size = cnt.const * esz if isinstance(cnt.const, int) else None
+                return Val(obj=self._new_obj(st, size, esz, heap=True, line=n.start_point[0] + 1), off=0)
+            args = n.child_by_field_name("arguments")
+            argn = [a for a in args.named_children if a.type != "comment"] if args is not None else []
+            vals = [self.expr(a, st, depth) for a in argn]
+            obj = Val(obj=self._new_obj(st, esz if typ in _SIZEOF else None, esz, heap=True, line=n.start_point[0] + 1), off=0)
+            cls = typ.split("::")[-1]
+            if cls in self.prog.classes:
+                obj = replace(obj, func=f"class:{cls}")
+                self.construct(cls, obj, vals, st, depth)
+            return obj
+        if t == "delete_expression":
+            arg = n.named_children[-1] if n.named_children else None
+            v = self.expr(arg, st, depth)
+            self.destroy(v, st, depth)
+            self.free(n, v, st)
+            return UNKNOWN
+        if t == "initializer_list":
+            out = UNKNOWN
+            for c in n.named_children:
+                v = self.expr(c, st, depth)
+                out = Val(labels=out.labels | v.labels)
+            return out
+        if t == "sizeof_expression":
+            return Val(const=self.const_eval(n, st))
+        out = EMPTY
+        for c in n.named_children:
+            out |= self.expr(c, st, depth).labels
+        return Val(labels=out)
+
+    def _elem(self, v: Val, st: State) -> int:
+        return st.objs[v.obj].elem if v.obj in st.objs else 1
+
+    def binary(self, n: "Node", st: State, depth: int) -> Val:
+        op = _t(n.child_by_field_name("operator"))
+        a = self.expr(n.child_by_field_name("left"), st, depth)
+        b = self.expr(n.child_by_field_name("right"), st, depth)
+        c = self.const_eval(n, st)
+        if c is None and a.obj is None and b.obj is None:
+            c = _arith(op, a.const, b.const)
+        if op in ("/", "%"):
+            self.check_divisor(n, b, n.child_by_field_name("right"), st)
+        if op in ("+", "-") and a.obj is not None and b.obj is None:                 # pointer arithmetic
+            delta = b.const if isinstance(b.const, int) else None
+            off = a.off + (delta if op == "+" else -delta) * self._elem(a, st) if isinstance(a.off, int) and delta is not None else None
+            if delta is None and b.rng is not None and isinstance(a.off, int):
+                off = a.off
+            return replace(a, off=off, labels=a.labels | b.labels)
+        if op in ("==", "!=", "<", ">", "<=", ">=", "&&", "||"):
+            return Val(const=c)
+        labels = a.labels | b.labels
+        if op == "*" and labels and (a.labels and not a.lo_ok or b.labels and not b.lo_ok or True):
+            pass
+        hi = None
+        ah = a.hi if a.labels else (a.const if isinstance(a.const, int) else None)
+        bh = b.hi if b.labels else (b.const if isinstance(b.const, int) else None)
+        if op in ("*", "+") and ah is not None and bh is not None and ah >= 0 and bh >= 0:
+            hi = ah * bh if op == "*" else ah + bh
+        elif op in ("/", ">>", "-") and ah is not None:
+            hi = ah
+        elif op in ("%", "&") and isinstance(b.const, int) and b.const > 0:
+            hi = b.const - 1 if op == "%" else b.const
+        elif op not in ("*", "+", "<<"):
+            hi = a.hi if a.labels else b.hi
+        return Val(labels=labels, const=c,
+                   lo_ok=(not a.labels or a.lo_ok) and (not b.labels or b.lo_ok) and op in ("+", "*", "/", "%", ">>", "&"),
+                   hi=hi)
+
+    def deref(self, v: Val, n: "Node", st: State, idx: Optional[int]) -> Val:
+        if v.obj is not None and v.obj.startswith("&") and idx in (None, 0) and v.off == 0:
+            name = v.obj[1:].split("@")[0]                     # *(&x) is x as it is now
+            if st.vars.get("\0&" + name, UNKNOWN).obj == v.obj:
+                return self.lookup(name, st)
+            o = st.objs.get(v.obj)
+            return o.fields.get("*", UNKNOWN) if o is not None else UNKNOWN
+        if v.obj is None or v.obj not in st.objs:
+            return Val(labels=v.labels)
+        o = st.objs[v.obj]
+        if o.freed:
+            self.report(self.file, n, "C_FLOW_USE_AFTER_FREE", "The memory was freed before it is read here.")
+        key = "*" if idx in (None, 0) and isinstance(v.off, int) and v.off == 0 else (f"[{(v.off or 0) // max(o.elem, 1) + idx}]" if isinstance(idx, int) and isinstance(v.off, int) else None)
+        if key and key in o.fields:
+            return o.fields[key]
+        if "elem" in o.fields:
+            return o.fields["elem"]
+        return Val(labels=o.labels | v.labels)
+
+    def assign(self, n: "Node", st: State, depth: int) -> Val:
+        left, right = n.child_by_field_name("left"), n.child_by_field_name("right")
+        op = _t(n.child_by_field_name("operator"))
+        v = self.expr(right, st, depth)
+        if op != "=":
+            old = self.expr(left, st, depth)
+            c = self.const_eval(left, st)
+            rc = v.const
+            nc = None
+            if isinstance(c, (int, float)) and isinstance(rc, (int, float)):
+                try:
+                    nc = {"+=": c + rc, "-=": c - rc, "*=": c * rc}.get(op)
+                except TypeError:
+                    nc = None
+            if old.obj is not None and op in ("+=", "-=") and isinstance(rc, int) and isinstance(old.off, int):
+                v = replace(old, off=old.off + (rc if op == "+=" else -rc) * self._elem(old, st))
+            else:
+                v = Val(labels=old.labels | v.labels, const=nc)
+        self.store(left, v, st, depth)
+        return v
+
+    def store(self, left: "Node", v: Val, st: State, depth: int) -> None:
+        t = left.type
+        if t == "identifier":
+            name = _t(left)
+            if name in st.vars and st.vars[name].ref and st.vars[name].ref != name:
+                name = st.vars[name].ref
+            this = st.vars.get("this")
+            if name not in st.vars and this is not None and this.obj in st.objs and name not in self.prog.global_types:
+                st.objs[this.obj].fields[name] = v
+                st.objs[this.obj].labels |= v.labels
+            elif name in st.vars or name not in self.prog.global_types:
+                st.vars[name] = v
+                addr = st.vars.get("\0&" + name)
+                if addr is not None and addr.obj in st.objs:
+                    st.objs[addr.obj].fields["*"] = v
+            else:
+                st.globals[name] = v
+            return
+        if t == "parenthesized_expression" and left.named_children:
+            return self.store(left.named_children[0], v, st, depth)
+        if t == "pointer_expression":
+            p = self.expr(left.child_by_field_name("argument"), st, depth)
+            self.write_mem(left, p, v, st, 0)
+            return
+        if t == "subscript_expression":
+            base = self.expr(left.child_by_field_name("argument"), st, depth)
+            idx_node = left.child_by_field_name("indices") or left.child_by_field_name("index")
+            if idx_node is not None and idx_node.type == "subscript_argument_list" and idx_node.named_children:
+                idx_node = idx_node.named_children[0]
+            idx = self.expr(idx_node, st, depth)
+            self.check_index(left, base, idx, st, write=True)
+            self.write_mem(left, base, v, st, idx.const if isinstance(idx.const, int) else None, idx)
+            return
+        if t == "field_expression":
+            base = self.expr(left.child_by_field_name("argument"), st, depth)
+            fld = _t(left.child_by_field_name("field"))
+            if base.obj and base.obj in st.objs:
+                o = st.objs[base.obj]
+                fld = "u" if o.union else fld
+                if o.freed:
+                    self.report(self.file, left, "C_FLOW_USE_AFTER_FREE", "The object was freed before this field is written.")
+                o.fields[fld] = v
+                o.labels = o.labels | v.labels
+            return
+
+    def write_mem(self, n: "Node", p: Val, v: Val, st: State, idx: Optional[int], idx_val: Optional[Val] = None) -> None:
+        if p.obj is not None and p.obj.startswith("&") and idx in (None, 0) and p.off == 0:
+            name = p.obj[1:].split("@")[0]
+            if st.vars.get("\0&" + name, UNKNOWN).obj == p.obj:
+                st.vars[name] = v
+            if p.obj in st.objs:
+                st.objs[p.obj].fields["*"] = v
+            return
+        if p.obj is None or p.obj not in st.objs:
+            return
+        o = st.objs[p.obj]
+        if o.freed:
+            self.report(self.file, n, "C_FLOW_USE_AFTER_FREE", "The memory was freed before it is written here.")
+        if o.size is None and not o.heap and not o.array:
+            o.fields["elem"] = v                          # a container: map[k] = v
+        if isinstance(idx, int) and isinstance(p.off, int):
+            o.fields[f"[{p.off // max(o.elem, 1) + idx}]"] = v
+            if idx == 0 and p.off == 0:
+                o.fields["*"] = v
+            if v.const == 0 and o.elem in (1, 2, 4) and o.strlen is None or v.const == 0 and isinstance(o.strlen, int):
+                pos = p.off // max(o.elem, 1) + idx
+                if o.strlen is None or pos < o.strlen:
+                    o.strlen = pos
+        elif idx is None and p.off == 0 and idx_val is None:
+            o.fields["*"] = v
+        if v.labels:
+            o.labels = o.labels | v.labels
+
+    # ---------------------------------------------------------------- guards
+    def apply_guard(self, cond: Optional["Node"], st: State, truth: bool) -> None:
+        if cond is None:
+            return
+        if cond.type == "parenthesized_expression" and cond.named_children:
+            return self.apply_guard(cond.named_children[0], st, truth)
+        if cond.type == "unary_expression" and _t(cond.child_by_field_name("operator")) == "!":
+            return self.apply_guard(cond.child_by_field_name("argument"), st, not truth)
+        if cond.type != "binary_expression":
+            return
+        op = _t(cond.child_by_field_name("operator"))
+        l, r = cond.child_by_field_name("left"), cond.child_by_field_name("right")
+        if op == "&&":
+            if truth:
+                self.apply_guard(l, st, True)
+                self.apply_guard(r, st, True)
+            return
+        if op == "||":
+            if not truth:
+                self.apply_guard(l, st, False)
+                self.apply_guard(r, st, False)
+            return
+        if not truth:
+            op = {"<": ">=", ">=": "<", ">": "<=", "<=": ">", "==": "!=", "!=": "=="}.get(op, "")
+        for var_node, other, o in ((l, r, op), (r, l, {"<": ">", ">": "<", "<=": ">=", ">=": "<="}.get(op, op))):
+            if var_node is None or var_node.type != "identifier":
+                continue
+            name = _t(var_node)
+            v = self._var_get(name, st)
+            if v is None:
+                continue
+            k = self.const_eval(other, st)
+            if not isinstance(k, (int, float)):
+                continue
+            if o in (">=", ">") and k >= (0 if o == ">=" else -1):
+                self._var_set(name, replace(v, lo_ok=True), st)
+            elif o in ("<", "<="):
+                self._var_set(name, replace(v, hi=int(k - 1 if o == "<" else k)), st)
+            elif o == "==" and v.obj is None:
+                self._var_set(name, Val(const=k), st)
+            elif o == "!=" and k == 0:
+                self._var_set(name, replace(v, labels=v.labels | frozenset({"~nonzero"})), st)
+            break
+        # fabs(x) > tiny / x != 0.0
+        if l is not None and l.type == "call_expression" and _t(l.child_by_field_name("function")) in ("fabs", "abs", "labs") and op in (">", ">="):
+            a = l.child_by_field_name("arguments")
+            if a is not None and a.named_children and a.named_children[0].type == "identifier":
+                name = _t(a.named_children[0])
+                v = self._var_get(name, st)
+                if v is not None:
+                    self._var_set(name, replace(v, labels=v.labels | frozenset({"~nonzero"})), st)
+
+    def _var_get(self, name: str, st: State) -> Optional[Val]:
+        if name in st.vars:
+            v = st.vars[name]
+            return self._var_get(v.ref, st) if v.ref and v.ref != name else v
+        this = st.vars.get("this")
+        if this is not None and this.obj in st.objs and name in st.objs[this.obj].fields:
+            return st.objs[this.obj].fields[name]
+        return st.globals.get(name)
+
+    def _var_set(self, name: str, v: Val, st: State) -> None:
+        if name in st.vars:
+            cur = st.vars[name]
+            if cur.ref and cur.ref != name:
+                return self._var_set(cur.ref, v, st)
+            st.vars[name] = v
+            return
+        this = st.vars.get("this")
+        if this is not None and this.obj in st.objs and name in st.objs[this.obj].fields:
+            st.objs[this.obj].fields[name] = v
+        elif name in st.globals:
+            st.globals[name] = v
+
+    # ---------------------------------------------------------------- checks
+    def check_index(self, n: "Node", base: Val, idx: Val, st: State, write: bool) -> None:
+        if base.obj is None and base.alts:
+            for o, off in base.alts:
+                self.check_index(n, replace(base, obj=o, off=off, alts=()), idx, st, write)
+            return
+        if base.obj is None or base.obj not in st.objs:
+            if idx.labels - {"~nonzero"} and _ext(idx.labels) and not (idx.lo_ok and idx.hi is not None) and write:
+                self.report(self.file, n, "C_TAINT_BUFFER_ACCESS", "The index comes from external input and is not checked against both bounds.")
+            return
+        o = st.objs[base.obj]
+        if _ext(idx.labels):
+            size_elems = o.size // max(o.elem, 1) if isinstance(o.size, int) else None
+            ok = idx.lo_ok and idx.hi is not None and (size_elems is None or (base.off or 0) // max(o.elem, 1) + idx.hi < size_elems)
+            if not ok:
+                self.report(self.file, n, "C_TAINT_BUFFER_ACCESS", "The index comes from external input and is not checked against both bounds.")
+            return
+        if not isinstance(o.size, int) or not isinstance(base.off, int):
+            return
+        if isinstance(idx.const, int):
+            lo = hi = idx.const
+        elif idx.rng is not None:
+            lo, hi = idx.rng
+        else:
+            return
+        start = base.off + lo * o.elem
+        end = base.off + (hi + 1) * o.elem
+        if start < 0:
+            self.report(self.file, n, "C_BUFFER_UNDERWRITE" if write else "C_BUFFER_UNDERREAD",
+                        f"Offset {start} bytes is before the start of the buffer.")
+        elif end > o.size:
+            self.report(self.file, n, "C_BUFFER_OVERFLOW" if write else "C_BUFFER_OVERREAD",
+                        f"Accesses byte {end - 1} of a {o.size}-byte buffer.")
+
+    def check_range(self, n: "Node", p: Val, nbytes: Optional[int], st: State, write: bool, what: str) -> None:
+        if p.obj is None and p.alts:
+            for o, off in p.alts:
+                self.check_range(n, replace(p, obj=o, off=off, alts=()), nbytes, st, write, what)
+            return
+        if p.obj is None or p.obj not in st.objs or not isinstance(nbytes, int) or nbytes <= 0:
+            return
+        o = st.objs[p.obj]
+        if o.freed:
+            self.report(self.file, n, "C_FLOW_USE_AFTER_FREE", "The memory was freed before it is used here.")
+        if not isinstance(p.off, int):
+            return
+        if p.off < 0:
+            self.report(self.file, n, "C_BUFFER_UNDERWRITE" if write else "C_BUFFER_UNDERREAD",
+                        f"{what} starts {-p.off} bytes before the start of the buffer.")
+            return
+        if isinstance(o.size, int) and p.off + nbytes > o.size:
+            self.report(self.file, n, "C_BUFFER_OVERFLOW" if write else "C_BUFFER_OVERREAD",
+                        f"{what} touches {p.off + nbytes} bytes of a {o.size}-byte buffer.")
+
+    def check_alloc(self, n: "Node", size: Val, size_node: Optional["Node"], st: State) -> None:
+        if _ext(size.labels) and not (size.hi is not None and size.lo_ok):
+            self.report(self.file, n, "C_ALLOC_SIZE", "The size comes from external input and has no upper bound.")
+            return
+        if isinstance(size.const, int) and (size.const > 2 ** 31 - 1 or size.const < 0) and size_node is not None \
+                and size_node.type == "binary_expression" and _t(size_node.child_by_field_name("operator")) in ("*", "+"):
+            self.report(self.file, n, "C_ALLOC_SIZE", "The size computation overflows.")
+
+    def check_divisor(self, n: "Node", b: Val, bnode: Optional["Node"], st: State) -> None:
+        if isinstance(b.const, (int, float)) and b.const == 0 and bnode is not None and bnode.type == "identifier":
+            self.report(self.file, n, "C_DIVIDE_BY_ZERO", "The divisor is zero on this path.")
+        elif _ext(b.labels) and "~nonzero" not in b.labels and b.const is None:
+            self.report(self.file, n, "C_DIVIDE_BY_ZERO", "The divisor comes from external input and is not checked for zero.")
+
+    def free(self, n: "Node", v: Val, st: State) -> None:
+        if v.obj is None or v.obj not in st.objs:
+            return
+        o = st.objs[v.obj]
+        if o.freed:
+            self.report(self.file, n, "C_FLOW_DOUBLE_FREE", f"The memory allocated at line {o.line} was already freed.")
+        o.freed = True
+
+    # ---------------------------------------------------------------- calls
+    def content(self, v: Val, st: State) -> FrozenSet[str]:
+        """Taint of what a pointer points to (or of the value itself)."""
+        if v.obj is None and v.alts:
+            out = v.labels
+            for o, off in v.alts:
+                out |= self.content(Val(obj=o, off=off), st)
+            return frozenset(l for l in out if l[0] in "SP")
+        if v.obj is not None and v.obj in st.objs:
+            o = st.objs[v.obj]
+            out = o.labels | v.labels
+            for f in o.fields.values():
+                if f.obj and f.obj != v.obj and f.obj in st.objs:
+                    out |= st.objs[f.obj].labels
+                out |= f.labels
+        else:
+            out = v.labels
+        return frozenset(l for l in out if l[0] in "SP")
+
+    def _strlen(self, v: Val, st: State) -> Optional[int]:
+        if isinstance(v.const, str):
+            return len(v.const)
+        if v.obj in st.objs and isinstance(v.off, int):
+            o = st.objs[v.obj]
+            if isinstance(o.strlen, int):
+                return max(o.strlen - v.off // max(o.elem, 1), 0)
+        return None
+
+    def call(self, n: "Node", st: State, depth: int) -> Val:
+        fnode = n.child_by_field_name("function")
+        argn = [a for a in (n.child_by_field_name("arguments").named_children if n.child_by_field_name("arguments") is not None else [])
+                if a.type != "comment"]
+        raw = _t(fnode)
+        recv: Optional[Val] = None
+        if fnode is not None and fnode.type == "field_expression":
+            recv = self.expr(fnode.child_by_field_name("argument"), st, depth)
+            raw = _t(fnode.child_by_field_name("field"))
+        name = self._macro_alias(raw.split("::")[-1])
+        wide = name in _WCHAR_FUNCS or name.startswith("_w") or name.startswith("wcs")
+        base = _WIDE.get(name, name)
+        args = [self.expr(a, st, depth) for a in argn]
+        line = n.start_point[0] + 1
+        S = frozenset({f"S{line}"})
+        cs = 4 if wide else 1
+        # function pointer variable
+        if fnode is not None and fnode.type == "identifier" and raw in st.vars and st.vars[raw].func:
+            name = base = st.vars[raw].func
+        if base in ("exit", "abort", "_exit", "_Exit", "ExitProcess", "longjmp", "__assert_fail", "quick_exit"):
+            raise _Return(st)
+        # ---- sources
+        if base in ("fgets", "gets", "fread", "read", "recv", "recvfrom", "getline", "getdelim", "ReadFile", "fgetc", "getc", "getchar", "fgetwc"):
+            buf_i = {"read": 1, "recv": 1, "recvfrom": 1, "ReadFile": 1}.get(base, 0)
+            if base in ("fgetc", "getc", "getchar", "fgetwc"):
+                return Val(labels=S)
+            if buf_i < len(args):
+                b = args[buf_i]
+                if base == "getline" and b.obj in st.objs and "*" in st.objs[b.obj].fields:
+                    b = st.objs[b.obj].fields["*"]
+                if b.obj in st.objs:
+                    o = st.objs[b.obj]
+                    o.labels = o.labels | S
+                    o.strlen = None
+                    o.fields = {k: v for k, v in o.fields.items() if k.startswith(".")}
+                    if base in ("fgets", "fread", "read", "recv", "recvfrom"):
+                        cnt_i = {"fgets": 1, "fread": 1, "read": 2, "recv": 2, "recvfrom": 2}[base]
+                        if cnt_i < len(args):
+                            cnt = args[cnt_i].const
+                            if base == "fgets" and isinstance(cnt, int):
+                                self.check_range(n, b, cnt * cs, st, True, base)
+                            elif isinstance(cnt, int) and base != "fread":
+                                self.check_range(n, b, cnt, st, True, base)
+                elif argn and argn[buf_i].type == "identifier":
+                    st.vars[_t(argn[buf_i])] = replace(args[buf_i], labels=args[buf_i].labels | S)
+            return UNKNOWN
+        if base in ("scanf", "fscanf", "sscanf"):
+            first = {"scanf": 1, "fscanf": 2, "sscanf": 2}[base]
+            src_l = S if base != "sscanf" else self.content(args[0], st) if args else EMPTY
+            for a, an in zip(args[first:], argn[first:]):
+                if a.obj in st.objs:
+                    o = st.objs[a.obj]
+                    if a.obj.startswith("&"):
+                        tgt = an.named_children[-1] if an.type == "pointer_expression" else None
+                        nv = Val(labels=src_l)
+                        o.fields["*"] = nv
+                        if tgt is not None and tgt.type == "identifier":
+                            self.store(tgt, nv, st, depth)
+                    else:
+                        o.labels = o.labels | src_l
+                        o.strlen = None
+            return Val(labels=src_l)
+        if base in ("getenv", "secure_getenv", "GetEnvironmentVariable"):
+            oid = self._new_obj(st, None, cs, labels=S, line=line)
+            return Val(obj=oid, labels=EMPTY)
+        if base in ("rand", "random", "RAND32", "RAND64", "lrand48"):
+            return Val(labels=frozenset({f"S{line}"}))              # an unknown number (Juliet's "rand" sources)
+        if base in _NUMERIC_CONV:
+            src = self.content(args[0], st) if args else EMPTY
+            return Val(labels=frozenset(l for l in src if l.startswith(("S", "P"))))
+        # ---- allocation / free
+        if base in _ALLOC or name in _ALLOC:
+            if base == "calloc" and len(args) >= 2:
+                size = Val(const=args[0].const * args[1].const) if isinstance(args[0].const, int) and isinstance(args[1].const, int) else Val(labels=args[0].labels | args[1].labels)
+                snode = None
+            elif base == "realloc":
+                size, snode = (args[1] if len(args) > 1 else UNKNOWN), (argn[1] if len(argn) > 1 else None)
+            else:
+                size, snode = (args[0] if args else UNKNOWN), (argn[0] if argn else None)
+            self.check_alloc(n, size, snode, st)
+            elem = _alloc_elem(argn[0] if argn else None) or 1
+            sz = size.const if isinstance(size.const, int) and size.const > 0 else None
+            oid = self._new_obj(st, sz, elem, heap=base not in ("alloca", "_alloca", "ALLOCA"), line=line)
+            st.objs[oid].size_labels = frozenset(l for l in size.labels if l[0] in "SP")
+            return Val(obj=oid, off=0)
+        if base in _FREE:
+            if args:
+                self.free(n, args[0], st)
+            return UNKNOWN
+        if base in _FMT_SINKS and _FMT_SINKS[base] < len(args):
+            i = _FMT_SINKS[base]
+            if argn[i].type not in ("string_literal", "concatenated_string") and any(l.startswith("S") for l in self.content(args[i], st)):
+                self.report(self.file, n, "C_TAINT_FORMAT_STRING", f"The format string of {base}() contains data read from outside.")
+        # ---- copies (also the memory-size checks)
+        if base in ("strcpy", "strcat", "strncpy", "strncat", "memcpy", "memmove", "wmemcpy", "wmemmove", "memset", "wmemset",
+                    "sprintf", "snprintf", "vsnprintf", "vsprintf", "strdup", "stpcpy", "lstrcpy", "_mbscpy", "CopyMemory"):
+            return self.copy_call(n, base, args, argn, st, cs, depth)
+        if base in ("strlen",):
+            l = self._strlen(args[0], st) if args else None
+            hi = None
+            if args and args[0].obj in st.objs and isinstance(st.objs[args[0].obj].size, int):
+                hi = st.objs[args[0].obj].size // max(st.objs[args[0].obj].elem, 1) - 1
+            return Val(const=l, lo_ok=True, hi=hi)
+        # ---- sinks
+        if base in _CMD_SINKS:
+            idxs = _CMD_SINKS[base]
+            cand = [args[i] for i in idxs if i < len(args)] if idxs else args
+            if any(any(l.startswith("S") for l in self.content(a, st)) for a in cand):
+                self.report(self.file, n, "C_TAINT_COMMAND_INJECTION", f"The command passed to {base}() contains data read from outside.")
+            self._param_sink(n, cand, "C_TAINT_COMMAND_INJECTION", st)
+            return UNKNOWN
+        if base in _FMT_SINKS:
+            return UNKNOWN
+        if base in _PATH_SINKS and _PATH_SINKS[base] < len(args):
+            v = args[_PATH_SINKS[base]]
+            self.sink_path(n, v, st)
+            if base in ("fopen", "open", "CreateFile", "fopen_s"):
+                return UNKNOWN
+            return UNKNOWN
+        if base in _LDAP_SINKS and _LDAP_SINKS[base] < len(args):
+            if any(l.startswith("S") for l in self.content(args[_LDAP_SINKS[base]], st)):
+                self.report(self.file, n, "C_TAINT_LDAP_INJECTION", "The LDAP search filter contains data read from outside.")
+            return UNKNOWN
+        if base in _SQL_SINKS and _SQL_SINKS[base] < len(args):
+            if any(l.startswith("S") for l in self.content(args[_SQL_SINKS[base]], st)):
+                self.report(self.file, n, "C_TAINT_SQL_INJECTION", "The SQL statement contains data read from outside.")
+            return UNKNOWN
+        if name in ("printLine", "printWLine", "printIntLine", "printLongLine", "printHexCharLine", "printStructLine",
+                    "printLongLongLine", "printDoubleLine", "printUnsignedLine", "printSizeTLine", "printFloatLine",
+                    "printWcharLine", "printBytesLine", "puts", "fputs", "putchar", "printHexUnsignedCharLine", "printShortLine"):
+            for a in args:
+                if a.obj in st.objs and st.objs[a.obj].freed:
+                    self.report(self.file, n, "C_FLOW_USE_AFTER_FREE", "The memory was freed before it is printed here.")
+            return UNKNOWN
+        # ---- functions defined in the repository: analyse the callee with these arguments
+        short = raw.split("::")[-1]
+        this = None
+        if recv is not None and not (recv.func and recv.func.startswith("class:") and recv.func != "class:stream"):
+            if recv.func == "class:stream" and short == "open" and args:
+                self.sink_path(n, args[0], st)
+                return UNKNOWN
+            if recv.obj in st.objs:
+                o = st.objs[recv.obj]
+                if short in ("push_back", "push_front", "insert", "emplace_back", "emplace", "push", "assign", "append",
+                             "emplace_front", "add", "put", "set") and args:
+                    o.fields["elem"] = args[-1]
+                    o.labels = o.labels | self.content(args[-1], st) | args[-1].labels
+                    return UNKNOWN
+                if short in ("back", "front", "at", "top", "c_str", "data", "get", "str", "first", "second", "find",
+                             "operator[]", "value", "begin"):
+                    return o.fields.get("elem") or Val(labels=self.content(recv, st))
+            elif short in ("c_str", "data", "str", "get") and recv is not None:
+                return recv
+        if recv is not None:
+            f = self.prog.methods.get(f"{recv.func[6:]}::{short}") if recv.func and recv.func.startswith("class:") else None
+            this = recv
+        elif short in self.prog.classes and fnode is not None and fnode.type in ("identifier", "qualified_identifier"):
+            obj = Val(obj=self._new_obj(st, None, 1, line=line), off=0, func=f"class:{short}")
+            self.construct(short, obj, args, st, depth)
+            return obj
+        else:
+            f = self.prog.resolve(name, self.file)
+            if f is None and "this" in st.vars:
+                cur = st.vars["this"].func
+                f = self.prog.methods.get(f"{cur[6:]}::{short}") if cur and cur.startswith("class:") else None
+                this = st.vars["this"] if f is not None else None
+        if f is not None and depth < self.max_depth and self.steps < self.max_steps and name not in getattr(self, "_active", set()):
+            self._active = getattr(self, "_active", set()) | {name}
+            try:
+                ret = self.call_func(f, args, st, depth + 1, this=this)
+                for i, (an, typ) in enumerate(zip(argn, f.param_types)):
+                    if typ.endswith("&") and an.type == "identifier" and self.last_params.get(f.params[i]) is not None:
+                        self.store(an, self.last_params[f.params[i]], st, depth)
+                self._sync_addr_args(argn, st, depth)
+                return ret
+            finally:
+                self._active = self._active - {name}
+        # unknown call (or one not followed): it may have changed reference arguments, variables passed by address and
+        # the contents of buffers it got a pointer to
+        for i, an in enumerate(argn):
+            if an.type == "pointer_expression" and _t(an.child_by_field_name("operator")) == "&":
+                tgt = an.child_by_field_name("argument")
+                if tgt is not None and tgt.type == "identifier":
+                    old = self.lookup(_t(tgt), st)
+                    self.store(tgt, Val(labels=old.labels, obj=old.obj, off=old.off), st, depth)
+            elif f is not None and i < len(f.param_types) and f.param_types[i].endswith("&") and an.type == "identifier":
+                old = self.lookup(_t(an), st)
+                self.store(an, Val(labels=old.labels), st, depth)
+            elif f is not None and i < len(args) and args[i].obj in st.objs and not st.objs[args[i].obj].freed:
+                o = st.objs[args[i].obj]
+                o.strlen = None
+                o.fields = {}
+        out = EMPTY
+        for a in args:
+            out |= self.content(a, st) | a.labels
+        return Val(labels=frozenset(l for l in out if l.startswith(("S", "P"))))
+
+    def destroy(self, v: Val, st: State, depth: int) -> None:
+        if v.func and v.func.startswith("class:"):
+            d = self.prog.methods.get(f"{v.func[6:]}::~{v.func[6:]}")
+            if d is not None and depth < MAX_DEPTH:
+                self.call_func(d, [], st, depth + 1, this=v)
+
+    def construct(self, cls: str, obj: Val, args: List[Val], st: State, depth: int) -> None:
+        ctor = self.prog.methods.get(f"{cls}::{cls}")
+        if ctor is not None and depth < MAX_DEPTH:
+            self.call_func(ctor, args, st, depth + 1, this=obj)
+
+    def _sync_addr_args(self, argn: List["Node"], st: State, depth: int) -> None:
+        """f(&x): what the callee stored through the pointer is the new value of x."""
+        for an in argn:
+            if an.type == "pointer_expression" and _t(an.child_by_field_name("operator")) == "&":
+                arg = an.child_by_field_name("argument")
+                if arg is not None and arg.type == "identifier":
+                    o = st.objs.get(st.vars.get("\0&" + _t(arg), UNKNOWN).obj or "")
+                    if o is not None and "*" in o.fields:
+                        self.store(arg, o.fields["*"], st, depth)
+
+    def _param_sink(self, n, cand, rule, st) -> None:
+        return
+
+    def sink_path(self, n: "Node", v: Val, st: State) -> None:
+        if _ext(self.content(v, st)):
+            self.report(self.file, n, "C_TAINT_PATH_TRAVERSAL", "The file path contains data read from outside.")
+
+    def copy_call(self, n: "Node", base: str, args: List[Val], argn: List["Node"], st: State, cs: int, depth: int) -> Val:
+        if not args:
+            return UNKNOWN
+        dst = args[0]
+        wide_units = cs
+        if base in ("memset", "wmemset"):
+            cnt = args[2].const if len(args) > 2 else None
+            nbytes = cnt * (4 if base == "wmemset" else 1) if isinstance(cnt, int) else None
+            self.check_range(n, dst, nbytes, st, True, base)
+            if dst.obj in st.objs and isinstance(cnt, int) and isinstance(dst.off, int) and dst.off == 0:
+                o = st.objs[dst.obj]
+                fill = args[1].const if len(args) > 1 else None
+                if fill not in (0, None):
+                    o.strlen = None if o.strlen is None or o.strlen < cnt else o.strlen
+                    o.strlen = cnt if o.strlen is None or o.strlen < cnt else o.strlen
+                    o.fields = {k: v for k, v in o.fields.items() if k.startswith(".")}
+                elif fill == 0:
+                    o.strlen = 0
+            return dst
+        if base == "strdup":
+            l = self._strlen(args[0], st)
+            oid = self._new_obj(st, (l + 1) * cs if l is not None else None, cs, labels=self.content(args[0], st), heap=True,
+                                line=n.start_point[0] + 1, strlen=l)
+            return Val(obj=oid, off=0)
+        src_i = {"strcpy": 1, "strcat": 1, "strncpy": 1, "strncat": 1, "memcpy": 1, "memmove": 1, "wmemcpy": 1, "wmemmove": 1,
+                 "stpcpy": 1, "lstrcpy": 1, "_mbscpy": 1, "CopyMemory": 1}.get(base)
+        labels = EMPTY
+        if base in ("sprintf", "snprintf", "vsnprintf", "vsprintf"):
+            first = 1 if base in ("sprintf", "vsprintf") else 2
+            for a in args[first:]:
+                labels |= self.content(a, st) | a.labels
+            labels = frozenset(l for l in labels if l.startswith(("S", "P")))
+            if base in ("snprintf", "vsnprintf") and len(args) > 1 and isinstance(args[1].const, int):
+                self.check_range(n, dst, args[1].const * cs, st, True, base)
+                written = self._fmt_len(args, argn, first, st)
+                if dst.obj in st.objs:
+                    o = st.objs[dst.obj]
+                    o.labels = o.labels | labels
+                    o.strlen = min(written, args[1].const - 1) if isinstance(written, int) else None
+                return dst
+            if base == "sprintf":
+                written = self._fmt_len(args, argn, first, st)
+                if isinstance(written, int):
+                    self.check_range(n, dst, (written + 1) * cs, st, True, base)
+                if dst.obj in st.objs:
+                    st.objs[dst.obj].labels |= labels
+                    st.objs[dst.obj].strlen = written
+            elif dst.obj in st.objs:
+                st.objs[dst.obj].labels |= labels
+            return dst
+        src = args[src_i] if src_i is not None and src_i < len(args) else UNKNOWN
+        slabels = self.content(src, st)
+        if src.obj in st.objs and st.objs[src.obj].freed:
+            self.report(self.file, n, "C_FLOW_USE_AFTER_FREE", "The source buffer was freed before this copy.")
+        slen = self._strlen(src, st)
+        if isinstance(src.off, int) and src.off < 0 and src.obj in st.objs:
+            self.check_range(n, src, 1, st, False, base)
+        if base in ("memcpy", "memmove", "wmemcpy", "wmemmove", "CopyMemory"):
+            cnt = args[2] if len(args) > 2 else UNKNOWN
+            unit = 4 if base.startswith("wmem") else 1
+            nbytes = cnt.const * unit if isinstance(cnt.const, int) else None
+            sized_by = st.objs[dst.obj].size_labels if dst.obj in st.objs else EMPTY
+            if dst.obj in st.objs and _ext(cnt.labels) and not (cnt.lo_ok and cnt.hi is not None) and not (cnt.labels & sized_by):
+                self.report(self.file, n, "C_TAINT_BUFFER_ACCESS", "The copy length comes from external input and is not bounded.")
+            self.check_range(n, dst, nbytes, st, True, base)
+            self.check_range(n, src, nbytes, st, False, base)
+            if dst.obj in st.objs:
+                o = st.objs[dst.obj]
+                o.labels = o.labels | slabels
+                if src.obj in st.objs and isinstance(nbytes, int) and isinstance(slen, int) and slen * max(st.objs[src.obj].elem, 1) < nbytes:
+                    o.strlen = slen
+                else:
+                    o.strlen = None
+                if src.obj in st.objs:
+                    for k, v in st.objs[src.obj].fields.items():
+                        o.fields.setdefault(k, v)
+            return dst
+        # string copies: the number of bytes written is the source length + 1 (bounded by n for the n-variants)
+        dlen = self._strlen(dst, st) if base in ("strcat", "strncat") else 0
+        cnt = args[2].const if base in ("strncpy", "strncat") and len(args) > 2 else None
+        if base in ("strncpy", "strncat") and len(args) > 2 and _ext(args[2].labels):
+            self.report(self.file, n, "C_TAINT_BUFFER_ACCESS", "The copy length comes from external input and is not bounded.")
+        copied = None
+        if base == "strncpy" and isinstance(cnt, int):
+            nbytes = cnt * cs
+            copied = min(slen, cnt) if isinstance(slen, int) else None
+            if isinstance(slen, int) and dst.obj in st.objs:
+                self.check_range(n, src, min(slen + 1, cnt) * cs, st, False, base)
+        elif base == "strncat" and isinstance(cnt, int):
+            add = min(slen, cnt) if isinstance(slen, int) else cnt
+            nbytes = ((dlen or 0) + add + 1) * cs if isinstance(dlen, int) else None
+            copied = (dlen or 0) + add if isinstance(dlen, int) and isinstance(slen, int) else None
+        elif isinstance(slen, int) and isinstance(dlen, int):
+            nbytes = (dlen + slen + 1) * cs
+            copied = dlen + slen
+        else:
+            nbytes = None
+        self.check_range(n, dst, nbytes, st, True, base)
+        if dst.obj in st.objs:
+            o = st.objs[dst.obj]
+            o.labels = o.labels | slabels
+            o.strlen = copied
+        return dst
+
+    def _fmt_len(self, args: List[Val], argn: List["Node"], first: int, st: State) -> Optional[int]:
+        fmt = args[first - 1].const if first - 1 < len(args) else None
+        if not isinstance(fmt, str):
+            return None
+        total, k = 0, first
+        for part in re.split(r"(%[-+ #0]*\d*(?:\.\d+)?[hlLzjt]*[a-zA-Z%])", fmt):
+            if not part.startswith("%"):
+                total += len(part)
+                continue
+            if part == "%%":
+                total += 1
+                continue
+            a = args[k] if k < len(args) else UNKNOWN
+            k += 1
+            if part.endswith(("s", "S")):
+                l = self._strlen(a, st)
+                if l is None:
+                    return None
+                total += l
+            elif isinstance(a.const, int):
+                total += len(str(a.const))
+            else:
+                return None
+        return total
+
+
+class _Return(Exception):
+    def __init__(self, st: Optional[State] = None):
+        super().__init__()
+        self.st = st
+
+
+_ALL_KNOWN_CALLS = set(_CMD_SINKS) | set(_FMT_SINKS) | set(_PATH_SINKS) | set(_LDAP_SINKS) | set(_SQL_SINKS) | set(_WIDE) | \
+    set(_WIDE.values()) | _ALLOC | _FREE | _NUMERIC_CONV | {"fgets", "recv", "read", "memcpy", "memmove", "memset", "strcpy",
+                                                           "strncpy", "strcat", "strncat", "getenv", "scanf", "fscanf"}
+
+
+def _arith(op: str, a: object, b: object) -> Optional[object]:
+    if a is None or b is None or isinstance(a, str) or isinstance(b, str):
+        return None
+    try:
+        if op == "+": return a + b
+        if op == "-": return a - b
+        if op == "*": return a * b
+        if op == "/": return (int(a / b) if isinstance(a, int) and isinstance(b, int) else a / b) if b else None
+        if op == "%": return a % b if b else None
+        if op == "==": return int(a == b)
+        if op == "!=": return int(a != b)
+        if op == "<": return int(a < b)
+        if op == "<=": return int(a <= b)
+        if op == ">": return int(a > b)
+        if op == ">=": return int(a >= b)
+        if op == "&&": return int(bool(a) and bool(b))
+        if op == "||": return int(bool(a) or bool(b))
+        if op == "<<" and isinstance(a, int) and isinstance(b, int) and 0 <= b < 64: return a << b
+        if op == ">>" and isinstance(a, int) and isinstance(b, int) and 0 <= b < 64: return a >> b
+        if op == "&" and isinstance(a, int) and isinstance(b, int): return a & b
+        if op == "|" and isinstance(a, int) and isinstance(b, int): return a | b
+    except (OverflowError, ZeroDivisionError, TypeError):
+        return None
+    return None
+
+
+def _ext(labels: Iterable[str]) -> bool:
+    """Data from outside the program, other than the command line (argv: a file or size named on the command line of a
+    tool is the user's own choice; argv still counts for shell commands and format strings)."""
+    return any(l.startswith("S") and not l.startswith("Sa") for l in labels)
+
+
+def _has_break(body: "Node") -> bool:
+    """A break that leaves this loop (not one inside a nested loop or switch)."""
+    stack = list(body.children)
+    while stack:
+        x = stack.pop()
+        if x.type == "break_statement":
+            return True
+        if x.type in ("for_statement", "while_statement", "do_statement", "switch_statement", "for_range_loop"):
+            continue
+        stack.extend(x.children)
+    return False
+
+
+def _ends_with_break(body: "Node") -> bool:
+    kids = _statements(body) if body.type == "compound_statement" else [body]
+    return bool(kids) and kids[-1].type == "break_statement"
+
+
+def _sizeof_type(typ: str) -> Optional[int]:
+    t = re.sub(r"\b(const|volatile|struct|enum|signed)\b", "", typ).strip()
+    t = re.sub(r"\s+", " ", t)
+    if t.endswith("*"):
+        return 8
+    return _SIZEOF.get(t)
+
+
+def _alloc_elem(size_node: Optional["Node"]) -> Optional[int]:
+    """malloc(n * sizeof(int)): the element size, for indexing the new buffer."""
+    if size_node is None:
+        return None
+    for s in _descendants(size_node, "sizeof_expression"):
+        ty = s.child_by_field_name("type")
+        if ty is not None:
+            return _sizeof_type(_t(ty))
+        val = s.child_by_field_name("value")
+        if val is not None:
+            return _sizeof_type(_t(val).strip("() "))
+    return None
+
+
+# ------------------------------------------------------------------------------------------------ entry points
+def analyze_c_files(files: Dict[str, str]) -> List[Finding]:
+    """Findings for a set of C/C++ files analysed together (functions in one file can call those in another)."""
+    if _parser() is None or not files:
+        return []
+    prog = Program()
+    for rel, text in files.items():
+        try:
+            prog.add_file(rel, text)
+        except (RecursionError, ValueError):
+            continue
+    prog.finish()
+    an = Analyzer(prog)
+    try:
+        return an.analyze_all()
+    except RecursionError:
+        return sorted(an.findings.values(), key=lambda x: (x.file, x.line, x.rule))
+
+
+def analyze_c_file(rel: str, text: str) -> List[Finding]:
+    return analyze_c_files({rel: text})
