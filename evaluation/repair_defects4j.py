@@ -123,6 +123,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     args.work.mkdir(parents=True, exist_ok=True)
     state = args.out / f"defects4j-{args.split}.partial.jsonl"
     done = {json.loads(ln)["bug"]: json.loads(ln) for ln in state.read_text().splitlines()} if state.exists() else {}
+    head = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    dirty = bool(subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"],
+                                capture_output=True, text=True).stdout.strip())
+    stale = {r.get("codeghost_commit") for r in done.values()} - {head}
+    if stale:
+        ap.error(f"{state} was made with CodeGhost {sorted(stale)}, not {head}: move it away to start over")
     started = time.time()
     for n, bug in enumerate(bugs, 1):
         if bug in done:
@@ -133,6 +139,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         except Exception as e:                                             # noqa: BLE001
             row = {"bug": bug, "outcome": "harness_error", "reason": repr(e)[:300]}
         row["seconds"] = round(time.time() - t0, 1)
+        row["codeghost_commit"], row["worktree_dirty"] = head, dirty
         shutil.rmtree(args.work / bug, ignore_errors=True)
         done[bug] = row
         with state.open("a") as fh:

@@ -142,6 +142,18 @@ def make_env(bug_dir: Path, repo: Path, venv: Path, py: str) -> Tuple[bool, str]
     return True, ""
 
 
+NATIVE = (".c", ".h", ".cpp", ".pyx", ".pxd", ".pxi")
+
+
+def rebuild(bug_dir: Path, repo: Path, venv: Path, env: dict) -> Tuple[bool, str]:
+    """Rebuild C/Cython extensions in place (the bug's setup.sh when it has one)."""
+    setup = bug_dir / "setup.sh"
+    cmd = ["bash", str(setup)] if setup.exists() and _text(setup).strip() else \
+        [f"{venv}/bin/python", "setup.py", "build_ext", "--inplace", "--force"]
+    rc, out = _run(cmd, repo, env, timeout=3600)
+    return rc == 0, out
+
+
 def env_of(venv: Path) -> dict:
     env = {**os.environ, "VIRTUAL_ENV": str(venv), "PATH": f"{venv}/bin:" + os.environ.get("PATH", "")}
     env.pop("PYTHONPATH", None)
@@ -278,17 +290,22 @@ def score_bug(bugsinpy: Path, bug: str, work: Path, cache: Path) -> dict:
     reg_buggy = run_regression(repo, env, test_files, "buggy")
     ref = _text(bug_dir / "bug_patch.txt")
     res["reference_files"] = sorted(patch_files_lines(ref))
-    # reproduction with the human patch (applied on a copy)
-    ref_repo = work / "ref"
-    if ref_repo.exists():
-        shutil.rmtree(ref_repo)
-    shutil.copytree(repo, ref_repo, symlinks=True)
+    # reproduction with the human patch, applied in place (the project is installed in editable mode, so a copy of the
+    # tree would still import the buggy code) and reversed afterwards
     (work / "ref.patch").write_bytes(ref.encode("utf-8"))
-    ref_ok = _run(["git", "apply", "--whitespace=nowarn", str(work / "ref.patch")], ref_repo)[0] == 0
-    if ref_ok:
-        res["env_added_packages"] += install_missing_imports(ref_repo, env, cmds)
-    ref_pass, log_r = run_target(ref_repo, env, cmds) if ref_ok else (False, "reference patch does not apply")
-    shutil.rmtree(ref_repo, ignore_errors=True)
+    ref_native = [f for f in patch_files_lines(ref) if f.endswith(NATIVE)]
+    applied = _run(["git", "apply", "--whitespace=nowarn", str(work / "ref.patch")], repo)[0] == 0
+    ref_pass, log_r = False, "reference patch does not apply"
+    if applied and ref_native and not rebuild(bug_dir, repo, venv, env)[0]:
+        log_r = "reference patch: native rebuild failed"
+    elif applied:
+        res["env_added_packages"] += install_missing_imports(repo, env, cmds)
+        ref_pass, log_r = run_target(repo, env, cmds)
+    if applied:
+        if _run(["git", "apply", "-R", "--whitespace=nowarn", str(work / "ref.patch")], repo)[0] != 0:
+            _run(["git", "checkout", "-q", "--", "."], repo)
+        if ref_native:
+            rebuild(bug_dir, repo, venv, env)
     if res["env_added_packages"]:              # a package added for the reference run changes the buggy run too
         passed, log_b = run_target(repo, env, cmds)
     res["reproduced"] = (not passed) and ref_pass
@@ -306,14 +323,11 @@ def score_bug(bugsinpy: Path, bug: str, work: Path, cache: Path) -> dict:
         return {**res, "outcome": "patch_not_applicable"}
     py_files = [f for f in res["patch"]["files"] if f.endswith(".py")]
     compiled = not py_files or _run([f"{venv}/bin/python", "-m", "compileall", "-q", *py_files], repo)[0] == 0
-    native = [f for f in res["patch"]["files"] if f.endswith((".c", ".h", ".cpp", ".pyx", ".pxd", ".pxi"))]
+    native = [f for f in res["patch"]["files"] if f.endswith(NATIVE)]
     if native and compiled:                   # a patched C/Cython file only counts once the extension is rebuilt with it
-        setup = bug_dir / "setup.sh"
-        cmd = ["bash", str(setup)] if setup.exists() and _text(setup).strip() else \
-            [f"{venv}/bin/python", "setup.py", "build_ext", "--inplace", "--force"]
-        rc, out = _run(cmd, repo, env, timeout=3600)
-        res["patch"]["native_rebuild"] = "ok" if rc == 0 else "failed: " + out[-400:]
-        compiled = rc == 0
+        ok, out = rebuild(bug_dir, repo, venv, env)
+        res["patch"]["native_rebuild"] = "ok" if ok else "failed: " + out[-400:]
+        compiled = ok
     res["patch"]["compiles"] = compiled
     t_pass, _ = run_target(repo, env, cmds)
     reg_after = run_regression(repo, env, test_files, "after")
@@ -374,6 +388,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     args.out.mkdir(parents=True, exist_ok=True)
     state = args.out / f"bugsinpy-{args.split}.partial.jsonl"           # resumable
     done = {json.loads(ln)["bug"]: json.loads(ln) for ln in state.read_text().splitlines()} if state.exists() else {}
+    head = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    dirty = bool(subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"],
+                                capture_output=True, text=True).stdout.strip())
+    stale = {r.get("codeghost_commit") for r in done.values()} - {head}
+    if stale:
+        ap.error(f"{state} was made with CodeGhost {sorted(stale)}, not {head}: move it away to start over")
     started = time.time()
     for n, bug in enumerate(bugs, 1):
         if bug in done:
@@ -385,6 +405,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         except Exception as e:                                         # noqa: BLE001 - recorded, never dropped
             row = {"bug": bug, "outcome": "harness_error", "reason": repr(e)[:300]}
         row["seconds"] = round(time.time() - t0, 1)
+        row["codeghost_commit"], row["worktree_dirty"] = head, dirty
         if not args.keep:
             shutil.rmtree(work, ignore_errors=True)
         done[bug] = row
