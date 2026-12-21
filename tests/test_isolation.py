@@ -20,7 +20,6 @@ def test_probe():
              "tmp=" + os.environ.get("TMPDIR", "")]
     link = pathlib.Path("link.txt")
     lines.append("link_exists=" + str(link.exists() or link.is_symlink()))
-    pathlib.Path(os.environ.get("RESULT_DIR", "/nonexistent")).mkdir(exist_ok=True)
     (pathlib.Path(__file__).parent / "probe.txt").write_text("\\n".join(lines))
     print("\\n".join(lines))
     assert os.environ.get("GITHUB_TOKEN") is None
