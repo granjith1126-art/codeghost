@@ -96,13 +96,17 @@ def _ensure_js_module(lines: List[str], name: str, module: str) -> List[str]:
     return _insert_after_imports(lines, stmt, r"^\s*(?:import\s.*|(?:const|let|var)\s+\w+\s*=\s*require\(.*)$")
 
 
-def _sql_style(text: str, kind: str) -> str:
+def _sql_style(text: str, kind: str, hint: Optional[str] = None) -> str:
     """Placeholder style the file's database driver uses."""
     if kind == "js":
         return "$" if re.search(r"""['"](?:pg|pg-promise|postgres|@vercel/postgres)['"]|\$1\b""", text) else "?"
     if kind == "go":
         return "$" if re.search(r"lib/pq|pgx|postgres", text) else "?"
-    return "?" if re.search(r"sqlite", text) else "%s"
+    from codeghost_core.healing.sql_params import detect_paramstyle
+    style = detect_paramstyle(text) or hint              # the file's driver import, else the repository's
+    if style is None:                                     # no driver imported here: sqlite mentioned -> '?', else '%s'
+        return "?" if re.search(r"sqlite", text) else "%s"   # (Django's cursor and .raw() always take '%s')
+    return "?" if style == "qmark" else "%s"
 
 
 def _value_position(before: str) -> bool:
@@ -370,7 +374,7 @@ def _fix_py_sql(lines: List[str], i: int, f: dict, ft: str) -> Edit:
     args = split_args(inner)
     if len(args) != 1:
         return None
-    style = _sql_style("\n".join(lines), "py")
+    style = _sql_style("\n".join(lines), "py", f.get("_sql_paramstyle"))
     ph = lambda n: style                                    # noqa: E731  (positional placeholder)
     expr = args[0]
     sql, params = None, []

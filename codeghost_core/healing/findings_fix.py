@@ -1313,6 +1313,8 @@ class FindingsFixer:
             work = Path(tmp) / repo.name
             shutil.copytree(repo, work, ignore=IGNORE)
             self._gate = JavaCompileGate(work) if self.compile_check and JavaCompileGate.available() else None
+            from codeghost_core.healing.sql_params import detect_repo_paramstyle
+            self._sql_style = detect_repo_paramstyle(work)
             if files is None:
                 files = [p.relative_to(work).as_posix() for p in work.rglob("*") if p.is_file()]
             # The cap protects against a slow model; rules alone are cheap, so they may work through far more findings.
@@ -1433,6 +1435,8 @@ class FindingsFixer:
         i = f["line"] - 1
         counts = Counter(e["rule_id"] for e in before)
         proposals: List[Tuple[str, Edit, Optional[str]]] = []
+        if getattr(self, "_sql_style", None) and "_sql_paramstyle" not in f:
+            f = {**f, "_sql_paramstyle": self._sql_style}
         name, edit = _rule_edit(lines, i, f, file_type)
         if edit is not None:
             proposals.append((f"rule:{name}", _match_eol(lines, edit), None))
