@@ -27,6 +27,7 @@ from __future__ import annotations
 import os
 import re
 import time
+from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from typing import Dict, FrozenSet, Iterable, List, Optional, Set, Tuple
 
@@ -59,7 +60,11 @@ RULES = {
     "C_DIVIDE_BY_ZERO": ("error", "Division by a value that can be zero (CWE-369)."),
 }
 
-_SIZEOF = {"char": 1, "signed char": 1, "unsigned char": 1, "uint8_t": 1, "int8_t": 1, "bool": 1, "BYTE": 1, "CHAR": 1,
+_SIZEOF = {"u8": 1, "u16": 2, "u32": 4, "u64": 8, "__u8": 1, "__u16": 2, "__u32": 4, "__u64": 8, "s8": 1, "s16": 2,
+           "s32": 4, "s64": 8, "__s32": 4, "__be32": 4, "__le32": 4, "__be16": 2, "__le16": 2, "uint": 4, "u_int": 4,
+           "u_char": 1, "u_short": 2, "u_long": 8, "guint32": 4, "guint16": 2, "guint8": 1, "gint": 4, "guint": 4,
+           "gchar": 1, "guchar": 1, "uchar": 1, "ushort": 2, "ulong": 8, "off_t": 8, "uintptr_t": 8, "intptr_t": 8,
+           "char": 1, "signed char": 1, "unsigned char": 1, "uint8_t": 1, "int8_t": 1, "bool": 1, "BYTE": 1, "CHAR": 1,
            "wchar_t": 4, "WCHAR": 2, "TCHAR": 1, "short": 2, "unsigned short": 2, "int16_t": 2, "uint16_t": 2,
            "int": 4, "unsigned": 4, "unsigned int": 4, "int32_t": 4, "uint32_t": 4, "float": 4, "DWORD": 4, "long": 8,
            "unsigned long": 8, "long long": 8, "unsigned long long": 8, "int64_t": 8, "uint64_t": 8, "size_t": 8,
@@ -270,11 +275,30 @@ def _skip_win32(n: "Node") -> List["Node"]:
     return body
 
 
-def _flatten(nodes: Iterable["Node"]) -> List["Node"]:
+def _alternatives(n: "Node") -> List["Node"]:
+    """Children of the #else / #elif branches of a conditional (nested #elif chains included)."""
+    out: List["Node"] = []
+    alt = n.child_by_field_name("alternative")
+    while alt is not None:
+        nxt = alt.child_by_field_name("alternative")
+        out += [c for c in alt.named_children if c != nxt and c != alt.child_by_field_name("condition")]
+        alt = nxt
+    return out
+
+
+def _flatten(nodes: Iterable["Node"], top: bool = False) -> List["Node"]:
+    """Statements of preprocessor conditionals as a POSIX build sees them. At file level (top) the other branches of a
+    non-Windows conditional are kept too: declarations from both branches do no harm, and a branch that tree-sitter
+    mis-nests (unbalanced braces across #ifdef) would otherwise hide every function after it."""
     out: List["Node"] = []
     for c in nodes:
         if c.type in ("preproc_ifdef", "preproc_if"):
-            out += _flatten(_skip_win32(c))
+            chosen = _skip_win32(c)
+            out += _flatten(chosen, top)
+            if top:
+                cond = _t(c.child_by_field_name("name")) + _t(c.child_by_field_name("condition"))
+                if "_WIN32" not in cond and "_MSC_VER" not in cond:
+                    out += _flatten([x for x in _alternatives(c) if x not in chosen], top)
         elif c.type in ("preproc_else", "preproc_elif"):
             continue
         else:
@@ -338,6 +362,9 @@ class Program:
         self.macros: Dict[str, Dict[str, str]] = {}           # file -> name -> replacement text
         self.global_init: Dict[str, Tuple[str, "Node", str]] = {}  # name -> (type, value node, file)
         self.global_types: Dict[str, str] = {}
+        self.global_sizes: Dict[str, Optional[int]] = {}     # sizeof of a global array or pointer (None: unknown)
+        self.struct_defs: Dict[str, Tuple[Optional["Node"], str]] = {}
+        self._struct_size_cache: Dict[str, Optional[Tuple[int, int]]] = {}
         self.written_globals: Set[str] = set()
         self.const_returns: Dict[str, object] = {}
         self.texts: Dict[str, bytes] = {}
@@ -368,9 +395,24 @@ class Program:
         self.texts[rel] = data
         macros = self.macros.setdefault(rel, {})
         self._walk_top(tree.root_node, rel, macros)
+        for kind in ("struct_specifier", "union_specifier"):          # struct layouts, for sizeof(struct x)
+            for sn in _descendants(tree.root_node, kind):
+                body, nm = sn.child_by_field_name("body"), sn.child_by_field_name("name")
+                if body is None:
+                    continue
+                names = [_t(nm)] if nm is not None else []
+                par = sn.parent
+                if par is not None and par.type == "type_definition":
+                    names += [_t(d) for d in par.named_children if d.type == "type_identifier" and d != sn]
+                for x in names:
+                    key = x
+                    if key in self.struct_defs and self.struct_defs[key][0] is not body:
+                        self.struct_defs[key] = (None, kind)             # defined twice: size unknown
+                    else:
+                        self.struct_defs[key] = (body, kind)
 
     def _walk_top(self, node: "Node", rel: str, macros: Dict[str, str]) -> None:
-        for c in _flatten(node.named_children):
+        for c in _flatten(node.named_children, top=True):
             if c.type == "preproc_def":
                 name, val = _t(c.child_by_field_name("name")), _t(c.child_by_field_name("value")).strip()
                 if name:
@@ -383,6 +425,8 @@ class Program:
             elif c.type in ("namespace_definition", "linkage_specification", "declaration_list"):
                 body = c.child_by_field_name("body") or c
                 self._walk_top(body, rel, macros)
+            elif c.type == "ERROR":                              # a parse error must not hide the definitions in it
+                self._walk_top(c, rel, macros)
             elif c.type in ("class_specifier", "struct_specifier"):
                 body = c.child_by_field_name("body")
                 if body is not None:
@@ -446,20 +490,105 @@ class Program:
 
     def _add_global(self, n: "Node", rel: str) -> None:
         typ = _t(n.child_by_field_name("type"))
+
+        def note_size(decl: "Node", name: str, value: Optional["Node"]) -> None:
+            if decl.type == "pointer_declarator":
+                self.global_sizes[name] = 8
+            elif decl.type == "array_declarator":
+                elem = _sizeof_type(typ)
+                inner = decl.child_by_field_name("declarator")
+                size = decl.child_by_field_name("size")
+                count = _num(_t(size)) if size is not None else None
+                if count is None and size is None and value is not None:
+                    if value.type == "initializer_list" and inner is not None and inner.type == "identifier":
+                        count = len(value.named_children)
+                    elif value.type in ("string_literal", "concatenated_string"):
+                        sv = _string_value(value)
+                        count = len(sv) + 1 if sv is not None else None
+                self.global_sizes[name] = count * elem if count is not None and elem and \
+                    inner is not None and inner.type == "identifier" else None
+
         for d in n.named_children:
             if d.type == "init_declarator":
                 nm = d.child_by_field_name("declarator")
+                top = nm
                 while nm is not None and nm.type in ("pointer_declarator", "array_declarator"):
                     nm = nm.child_by_field_name("declarator")
                 if nm is not None and nm.type == "identifier":
                     self.global_init[_t(nm)] = (typ, d.child_by_field_name("value"), rel)
                     self.global_types[_t(nm)] = typ
+                    note_size(top, _t(nm), d.child_by_field_name("value"))
             elif d.type in ("identifier", "pointer_declarator", "array_declarator"):
                 nm = d
                 while nm is not None and nm.type in ("pointer_declarator", "array_declarator"):
                     nm = nm.child_by_field_name("declarator")
                 if nm is not None and nm.type == "identifier":
                     self.global_types[_t(nm)] = typ
+                    note_size(d, _t(nm), None)
+
+    def sizeof(self, typ: str) -> Optional[int]:
+        """sizeof a type name: primitives, pointers, and structs/unions defined in the analysed files."""
+        r = self._layout(typ)
+        return r[0] if r else None
+
+    def _layout(self, typ: str, seen: FrozenSet[str] = frozenset()) -> Optional[Tuple[int, int]]:
+        """(size, alignment) of a type, or None when unknown."""
+        t = re.sub(r"\b(const|volatile|signed|static|register)\b", "", typ).strip()
+        t = re.sub(r"\s+", " ", t)
+        if t.endswith("*"):
+            return (8, 8)
+        prim = _sizeof_type(t)
+        if prim is not None:
+            return (prim, min(prim, 8))
+        name = re.sub(r"^(struct|union) ", "", t)
+        if name in seen or name not in self.struct_defs:
+            return None
+        if name in self._struct_size_cache:
+            return self._struct_size_cache[name]
+        body, kind = self.struct_defs[name]
+        out: Optional[Tuple[int, int]] = None
+        if body is not None:
+            size, align, ok = 0, 1, True
+            for fd in body.named_children:
+                if fd.type == "comment":
+                    continue
+                if fd.type != "field_declaration":
+                    ok = False
+                    break
+                ft = _t(fd.child_by_field_name("type"))
+                decls = [d for d in fd.named_children if d.type in ("field_identifier", "pointer_declarator",
+                                                                     "array_declarator")]
+                if not decls or any(c.type == "bitfield_clause" for c in fd.named_children):
+                    ok = False
+                    break
+                for d in decls:
+                    count, cur = 1, d
+                    while cur is not None and cur.type == "array_declarator":
+                        n = _num(_t(cur.child_by_field_name("size"))) if cur.child_by_field_name("size") is not None else None
+                        if not isinstance(n, int):
+                            ok = False
+                            break
+                        count *= n
+                        cur = cur.child_by_field_name("declarator")
+                    if not ok:
+                        break
+                    lay = (8, 8) if cur is not None and cur.type == "pointer_declarator" else \
+                        self._layout(ft, seen | {name})
+                    if lay is None:
+                        ok = False
+                        break
+                    fsz, fal = lay[0] * count, lay[1]
+                    align = max(align, fal)
+                    if kind == "union_specifier":
+                        size = max(size, fsz)
+                    else:
+                        size = (size + fal - 1) // fal * fal + fsz
+                if not ok:
+                    break
+            if ok and size:
+                out = ((size + align - 1) // align * align, align)
+        self._struct_size_cache[name] = out
+        return out
 
     def finish(self) -> None:
         """Globals assigned anywhere inside a function are not constants; note which functions are called."""
@@ -480,6 +609,26 @@ class Program:
                 arg = u.child_by_field_name("argument")
                 if arg is not None and arg.type == "identifier":
                     self.written_globals.add(_t(arg))
+        # functions that never return: their body ends every run in exit()/abort() or another such function
+        self.noreturn: Set[str] = set()
+        changed = True
+        while changed:
+            changed = False
+            for f in self.funcs.values():
+                if f.name in self.noreturn or f.body is None:
+                    continue
+                for stmt in f.body.named_children:
+                    c = stmt.named_children[0] if stmt.type == "expression_statement" and stmt.named_children else None
+                    if c is not None and c.type == "call_expression":
+                        nm = _t(c.child_by_field_name("function")).split("::")[-1]
+                        if nm in _NORETURN or nm in self.noreturn:
+                            self.noreturn.add(f.name)
+                            changed = True
+                            break
+
+
+_NORETURN = {"exit", "abort", "_exit", "_Exit", "ExitProcess", "longjmp", "siglongjmp", "__assert_fail", "quick_exit",
+             "pthread_exit", "errx", "verrx"}
 
 
 def _descendants(n: "Node", typ: str) -> List["Node"]:
@@ -506,6 +655,10 @@ class Analyzer:
         self.prog = prog
         self.findings: Dict[Tuple[str, int, str], Finding] = {}
         self.steps = 0
+        self.total_steps = 0
+        self._loop_nest = 0
+        self.call_sites: List[str] = []
+        self.max_total_steps = _env_num("CODEGHOST_C_MAX_TOTAL_STEPS", 0) or float("inf")
         self.obj_seq = 0
         self.dtors: List[List[Val]] = []
         self.truncated = False
@@ -517,6 +670,9 @@ class Analyzer:
         key = (file, line, rule)
         if key not in self.findings:
             sev, msg = RULES[rule]
+            if self.call_sites:                              # where the analysis came from: the calls leading here
+                detail = (detail + " " if detail else "") + "Reached through the call at " + \
+                    " <- ".join(reversed(self.call_sites[-4:])) + "."
             self.findings[key] = Finding(file, line, rule, msg + (" " + detail if detail else ""))
 
     # ---------------------------------------------------------------- entry
@@ -526,14 +682,14 @@ class Analyzer:
         for key, f in list(self.prog.funcs.items()):
             if id(f.node) in seen:
                 continue
-            if time.monotonic() - started > budget_s:
+            if time.monotonic() - started > budget_s or self.total_steps > self.max_total_steps:
                 self.truncated = True
                 break
             seen.add(id(f.node))
             self.steps = 0
             entry = f.name not in self.prog.called or f.name == "main"
             self.max_depth, self.max_steps = (MAX_DEPTH, MAX_STEPS) if entry else (1, MAX_STEPS // 8)
-            self.cur_file_stack, self.ret_stack, self.dtors, self._active = [], [], [], set()
+            self.cur_file_stack, self.ret_stack, self.dtors, self._active, self.call_sites = [], [], [], set(), []
             st = State()
             st.globals = {}
             args = []
@@ -570,6 +726,9 @@ class Analyzer:
         self.ret_stack = getattr(self, "ret_stack", [])
         self.ret_stack.append([])
         self.dtors.append([])
+        # caller variables whose address was taken: a write through the pointer inside the call updates them
+        addr_before = {k[2:]: (v.obj, st.objs[v.obj].fields.get("*")) for k, v in saved_vars.items()
+                       if k.startswith("\0&") and v.obj in st.objs}
         try:
             self.block(f.body, st, depth)
         except _Return:
@@ -580,6 +739,10 @@ class Analyzer:
         self.cur_file_stack.pop()
         self.last_params = {p: st.vars.get(p) for p in f.params if p}
         st.vars = saved_vars
+        for name, (oid, before) in addr_before.items():
+            w = st.objs[oid].fields.get("*") if oid in st.objs else None
+            if w is not None and w is not before and st.vars.get("\0&" + name, UNKNOWN).obj == oid:
+                st.vars[name] = replace(w, lo_ok=True) if w.labels and "\0u" + name in st.vars else w
         if not rets:
             return UNKNOWN
         out = rets[0]
@@ -595,6 +758,7 @@ class Analyzer:
     def block(self, node: "Node", st: State, depth: int) -> str:
         """Run a statement; returns "normal", "break", "continue" or "goto:<label>"."""
         self.steps += 1
+        self.total_steps += 1
         if self.steps > self.max_steps:
             raise _Exit()
         t = node.type
@@ -720,6 +884,8 @@ class Analyzer:
                         raise _Return(st)
                     return "normal"
                 st.vars[var] = Val(rng=(lo, hi))
+            if rng is None:
+                self._first_iteration(body, cond, st, depth)
             self._widen(body, st, skip=rng[0] if rng is not None else None)
             for _ in range(2):
                 r = self._run_branch(body, st, depth)
@@ -740,6 +906,7 @@ class Analyzer:
         once = node.type == "do_statement" and v is not None and not v or node.type == "while_statement" and v and \
             body is not None and _ends_with_break(body)
         if not once:
+            self._first_iteration(body, cnode if node.type == "while_statement" else None, st, depth)
             self._widen(body, st)
         for _ in range(1 if once else 2):
             r = self._run_branch(body, st, depth)
@@ -748,6 +915,20 @@ class Analyzer:
             if r == "break" or r.startswith("goto:"):
                 break
         return "normal"
+
+    def _first_iteration(self, body: Optional["Node"], cond: Optional["Node"], st: State, depth: int) -> None:
+        """Run a loop body once with the values the loop starts with (before widening forgets them), so a check that
+        fails on the very first iteration is reported. The resulting state is dropped; at most two loops deep."""
+        if body is None or self._loop_nest >= 2:
+            return
+        first = st.copy()
+        if cond is not None:
+            self.apply_guard(cond, first, True)
+        self._loop_nest += 1
+        try:
+            self._run_branch(body, first, depth)
+        finally:
+            self._loop_nest -= 1
 
     def _widen(self, body: Optional["Node"], st: State, skip: Optional[str] = None) -> None:
         """Values a loop body changes are not known constants at the top of an iteration."""
@@ -914,6 +1095,8 @@ class Analyzer:
                     st.objs[oid].fields.update(init_fields)
                 st.vars[name] = Val(obj=oid, off=0)
                 continue
+            if not ptr and _is_unsigned(typ):
+                st.vars["\0u" + name] = UNKNOWN                  # unsigned: never below zero
             if value is None:
                 if typ.split("<")[0] in _FILE_STREAMS:
                     st.vars[name] = Val(func="class:stream")
@@ -947,7 +1130,7 @@ class Analyzer:
             st.vars[name] = self._typed(v, typ, ptr)
 
     def _typed(self, v: Val, typ: str, ptr: int) -> Val:
-        if not ptr and typ.startswith(("unsigned", "size_t", "uint")) and v.labels:
+        if not ptr and _is_unsigned(typ) and v.labels:
             return replace(v, lo_ok=True)
         return v
 
@@ -1070,7 +1253,7 @@ class Analyzer:
         if t == "sizeof_expression":
             ty = n.child_by_field_name("type")
             if ty is not None:
-                return _sizeof_type(_t(ty))
+                return self.prog.sizeof(_t(ty))
             val = n.child_by_field_name("value") or (n.named_children[0] if n.named_children else None)
             if val is not None:
                 inner = val.named_children[0] if val.type == "parenthesized_expression" and val.named_children else val
@@ -1081,6 +1264,8 @@ class Analyzer:
                     v = st.vars.get(_t(inner))
                     if v is not None and v.obj and v.obj in st.objs and v.off == 0 and self._is_array(_t(inner), st):
                         return st.objs[v.obj].size
+                    if v is None and _t(inner) in self.prog.global_sizes:
+                        return self.prog.global_sizes[_t(inner)]
                     gt = self.prog.global_types.get(_t(inner))
                     return _sizeof_type(gt) if gt else (8 if v is not None and v.obj else None)
                 if inner.type == "pointer_expression":
@@ -1358,6 +1543,8 @@ class Analyzer:
                 st.objs[this.obj].fields[name] = v
                 st.objs[this.obj].labels |= v.labels
             elif name in st.vars or name not in self.prog.global_types:
+                if v.labels and "\0u" + name in st.vars:
+                    v = replace(v, lo_ok=True)
                 st.vars[name] = v
                 addr = st.vars.get("\0&" + name)
                 if addr is not None and addr.obj in st.objs:
@@ -1617,7 +1804,7 @@ class Analyzer:
         # function pointer variable
         if fnode is not None and fnode.type == "identifier" and raw in st.vars and st.vars[raw].func:
             name = base = st.vars[raw].func
-        if base in ("exit", "abort", "_exit", "_Exit", "ExitProcess", "longjmp", "__assert_fail", "quick_exit"):
+        if base in _NORETURN or (name in self.prog.noreturn and fnode is not None and fnode.type == "identifier"):
             raise _Return(st)
         # ---- sources
         if base in ("fgets", "gets", "fread", "read", "recv", "recvfrom", "getline", "getdelim", "ReadFile", "fgetc", "getc", "getchar", "fgetwc"):
@@ -1633,6 +1820,11 @@ class Analyzer:
                     o.labels = o.labels | S
                     o.strlen = None
                     o.fields = {k: v for k, v in o.fields.items() if k.startswith(".")}
+                    if b.obj.startswith("&") and b.off in (0, None):   # read(fd, &x, sizeof x): x now holds outside data
+                        o.fields["*"] = Val(labels=S)
+                        name = b.obj[1:].split("@")[0]
+                        if st.vars.get("\0&" + name, UNKNOWN).obj == b.obj:
+                            st.vars[name] = replace(o.fields["*"], lo_ok="\0u" + name in st.vars)
                     if base in ("fgets", "fread", "read", "recv", "recvfrom"):
                         cnt_i = {"fgets": 1, "fread": 1, "read": 2, "recv": 2, "recvfrom": 2}[base]
                         if cnt_i < len(args):
@@ -1641,6 +1833,9 @@ class Analyzer:
                                 self.check_range(n, b, cnt * cs, st, True, base)
                             elif isinstance(cnt, int) and base != "fread":
                                 self.check_range(n, b, cnt, st, True, base)
+                            elif base in ("read", "recv", "recvfrom") and _ext(args[cnt_i].labels) and \
+                                    args[cnt_i].lo_ok and isinstance(args[cnt_i].hi, int):
+                                self.check_range(n, b, args[cnt_i].hi, st, True, base)
                 elif argn and argn[buf_i].type == "identifier":
                     st.vars[_t(argn[buf_i])] = replace(args[buf_i], labels=args[buf_i].labels | S)
             return UNKNOWN
@@ -1766,6 +1961,7 @@ class Analyzer:
                 this = st.vars["this"] if f is not None else None
         if f is not None and depth < self.max_depth and self.steps < self.max_steps and name not in getattr(self, "_active", set()):
             self._active = getattr(self, "_active", set()) | {name}
+            self.call_sites.append(f"{self.file}:{line}")
             try:
                 ret = self.call_func(f, args, st, depth + 1, this=this)
                 for i, (an, typ) in enumerate(zip(argn, f.param_types)):
@@ -1774,6 +1970,7 @@ class Analyzer:
                 self._sync_addr_args(argn, st, depth)
                 return ret
             finally:
+                self.call_sites.pop()
                 self._active = self._active - {name}
         # unknown call (or one not followed): it may have changed reference arguments, variables passed by address and
         # the contents of buffers it got a pointer to
@@ -1884,6 +2081,8 @@ class Analyzer:
             cnt = args[2] if len(args) > 2 else UNKNOWN
             unit = 4 if base.startswith("wmem") else 1
             nbytes = cnt.const * unit if isinstance(cnt.const, int) else None
+            if nbytes is None and _ext(cnt.labels) and cnt.lo_ok and isinstance(cnt.hi, int):
+                nbytes = cnt.hi * unit                     # the largest length the checks let through
             sized_by = st.objs[dst.obj].size_labels if dst.obj in st.objs else EMPTY
             if dst.obj in st.objs and _ext(cnt.labels) and not (cnt.lo_ok and cnt.hi is not None) and not (cnt.labels & sized_by):
                 self.report(self.file, n, "C_TAINT_BUFFER_ACCESS", "The copy length comes from external input and is not bounded.")
@@ -2037,6 +2236,23 @@ def _alloc_elem(size_node: Optional["Node"]) -> Optional[int]:
 
 
 # ------------------------------------------------------------------------------------------------ entry points
+_UNSIGNED_TYPES = ("unsigned", "size_t", "uint", "u_int", "u_char", "u_short", "u_long", "u8", "u16", "u32", "u64",
+                   "__u8", "__u16", "__u32", "__u64", "guint", "gsize", "uInt", "uLong", "ulg", "ush", "uch", "Byte",
+                   "DWORD", "WORD", "BYTE", "ULONG", "USHORT", "UINT", "UCHAR", "off_t_unsigned")
+
+
+def _is_unsigned(typ: str) -> bool:
+    t = re.sub(r"\b(const|volatile|register|static)\b", "", typ).strip()
+    return t.startswith(_UNSIGNED_TYPES) and not t.startswith(("uintptr_t_signed",))
+
+
+def _env_num(name: str, default: float) -> float:
+    try:
+        return float(os.environ.get(name, default))
+    except ValueError:
+        return default
+
+
 def _budget() -> float:
     """Time budget for one analysis. CODEGHOST_C_TIME_BUDGET_S overrides it; 0 means no limit (benchmarks set this so
     results do not depend on machine speed)."""
@@ -2046,15 +2262,149 @@ def _budget() -> float:
         return TIME_BUDGET_S
     return float("inf") if v <= 0 else v
 
+# ------------------------------------------------------------------------------------------------ pre-parse normalisation
+# tree-sitter parses one file without the preprocessor, so two common C idioms come out as ERROR nodes and their functions
+# are lost: K&R parameter declarations (int f(a, b) int a; char *b; { ... }, all zlib before 1.2.12) and declaration macros
+# such as zlib's `local` (static) or `OF((args))` (args). The rewrite keeps every line where it was.
+_DEFINE = re.compile(r"^[ \t]*#[ \t]*define[ \t]+([A-Za-z_]\w*)(\([ \t]*([A-Za-z_]\w*)[ \t]*\))?[ \t]*(.*?)[ \t]*$", re.M)
+_KR_HEAD = re.compile(r"\b([A-Za-z_]\w*)[ \t]*\(([ \t]*[A-Za-z_]\w*(?:[ \t]*,[ \t]*[A-Za-z_]\w*)*[ \t]*)\)[ \t]*$")
+_KR_DECL = re.compile(r"^[ \t]*([A-Za-z_][\w \t\*,\[\]]*?[\w\*\]])[ \t]*;[ \t]*(/\*.*?\*/)?[ \t]*$")
+_C_KEYWORDS = {"if", "while", "for", "switch", "return", "sizeof", "else", "do", "case"}
+_DECOR_WORDS = {"static", "extern", "inline", "const", "volatile", "register", "__inline", "__inline__", "far", "_far",
+                "near", "_near", "FAR", "NEAR", "WINAPI", "WINAPIV", "CDECL", "__cdecl", "__stdcall", "_cdecl", "pascal",
+                "__export", "_export"}
+
+
+def _decoration(val: str) -> Optional[str]:
+    """The storage-class words of a macro value made only of declaration decoration (storage class, qualifiers,
+    calling conventions, __attribute__/__declspec), else None."""
+    rest = re.sub(r"__(?:attribute|declspec)(?:__)?\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)", " ", val)
+    words = rest.split()
+    if any(w not in _DECOR_WORDS for w in words):
+        return None
+    return " ".join(w for w in words if w in ("static", "extern", "inline"))
+
+
+def declaration_macros(texts: Iterable[str]) -> Dict[str, str]:
+    """Object-like macros that expand only to declaration decoration (nothing, a storage class, a qualifier, a calling
+    convention, an attribute), and pass-through function-like macros (#define OF(args) args): name -> the storage-class
+    words to keep, or "()" for pass-through. A name with any other definition is left alone."""
+    kinds: Dict[str, Set[str]] = defaultdict(set)
+    bad: Set[str] = set()
+    for text in texts:
+        for m in _DEFINE.finditer(text):
+            name, fparam, val = m.group(1), m.group(3), re.sub(r"/\*.*?\*/", "", m.group(4) or "").strip()
+            if fparam:
+                if val == fparam:
+                    kinds[name].add("()")
+                elif val != "()":
+                    bad.add(name)
+                continue
+            if m.group(2):
+                bad.add(name)
+                continue
+            d = _decoration(val)
+            if d is None:
+                bad.add(name)
+            else:
+                kinds[name].add(d)
+    out = {}
+    for name, ks in kinds.items():
+        if name in bad or name in _C_KEYWORDS or name in ("static", "extern", "inline", "const", "volatile", "register"):
+            continue
+        if "()" in ks:
+            if len(ks) == 1:
+                out[name] = "()"
+        else:
+            out[name] = sorted(ks)[-1] if len(ks) == 1 else ""
+    return out
+
+
+def _kr_to_ansi(lines: List[str]) -> List[str]:
+    i = 0
+    while i < len(lines):
+        head, extra = lines[i], 0
+        while head.count("(") > head.count(")") and head.rstrip().endswith(",") and extra < 4 and i + extra + 1 < len(lines):
+            extra += 1
+            head = head.rstrip() + " " + lines[i + extra].strip()
+        m = _KR_HEAD.search(head)
+        if not m or m.group(1) in _C_KEYWORDS or head.lstrip().startswith("#") or "=" in head[:m.start()]:
+            i += 1
+            continue
+        names = [x.strip() for x in m.group(2).split(",")]
+        decls: Dict[str, str] = {}
+        j, ok = i + 1 + extra, False
+        while j < len(lines) and j - i <= 2 * len(names) + 4:
+            ln = lines[j].strip()
+            if ln.startswith("{"):
+                ok = bool(decls) and set(decls) <= set(names)
+                break
+            if not ln or ln.startswith(("/*", "*", "//")):
+                j += 1
+                continue
+            d = _KR_DECL.match(lines[j])
+            if not d:
+                break
+            body = d.group(1)
+            tm = re.match(r"^((?:[A-Za-z_]\w*[ \t]+)*[A-Za-z_]\w*)[ \t]*(.*)$", body)
+            if not tm:
+                break
+            words = tm.group(1).split()
+            # "unsigned dist" -> type "unsigned", declarators "dist"; "deflate_state *s" -> type, "*s"
+            if tm.group(2).lstrip().startswith("*") or len(words) == 1:
+                base, rest = " ".join(words), tm.group(2)
+            else:
+                base, rest = " ".join(words[:-1]), words[-1] + tm.group(2)
+            for dcl in rest.split(","):
+                ids = re.findall(r"[A-Za-z_]\w*", re.sub(r"\[.*?\]", "", dcl))
+                v = ids[-1] if ids else ""
+                if v:
+                    decls[v] = f"{base} {dcl.strip()}"
+            j += 1
+        if ok:
+            params = ", ".join(decls.get(n, f"int {n}") for n in names)
+            lines[i] = head[:m.start(2) - 1] + "(" + params + ")" + head[m.end():]
+            for k in range(i + 1, i + 1 + extra):
+                lines[k] = ""
+            for k in range(i + 1 + extra, j):
+                if _KR_DECL.match(lines[k]):
+                    lines[k] = ""
+            i = j
+        else:
+            i += 1
+    return lines
+
+
+def normalize_c(text: str, macros: Optional[Dict[str, str]] = None) -> str:
+    """Rewrite K&R definitions and declaration macros into plain C that tree-sitter parses; line numbers are kept."""
+    if macros is None:
+        macros = declaration_macros([text])
+    if macros:
+        objs = [k for k, v in macros.items() if v != "()"]
+        funcs = [k for k, v in macros.items() if v == "()"]
+        if objs:
+            pat = re.compile(r"\b(" + "|".join(map(re.escape, objs)) + r")\b(?![ \t]*\()")
+            text = "\n".join(ln if ln.lstrip().startswith("#") else
+                             pat.sub(lambda m: (macros[m.group(1)] or "").ljust(len(m.group(1))), ln)
+                             for ln in text.split("\n"))
+        if funcs:
+            text = re.sub(r"\b(" + "|".join(map(re.escape, funcs)) + r")[ \t]*\(\((.*?)\)\)",
+                          lambda m: " " * len(m.group(1)) + " (" + m.group(2) + ") ", text, flags=re.S)
+    if re.search(r"\)[ \t]*\n[ \t]*[A-Za-z_][\w \t\*]*;[^\n]*\n(?:[^\n]*;[^\n]*\n)*[ \t]*\{", text):
+        text = "\n".join(_kr_to_ansi(text.split("\n")))
+    return text
+
+
 
 def analyze_c_files(files: Dict[str, str]) -> List[Finding]:
     """Findings for a set of C/C++ files analysed together (functions in one file can call those in another)."""
     if _parser() is None or not files:
         return []
     prog = Program()
+    macros = declaration_macros(files.values())
     for rel, text in files.items():
         try:
-            prog.add_file(rel, text)
+            prog.add_file(rel, normalize_c(text, macros))
         except (RecursionError, ValueError):
             continue
     prog.finish()
