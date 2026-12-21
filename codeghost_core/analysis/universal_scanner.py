@@ -1466,6 +1466,8 @@ def detect_file_errors(
     if file_type in ("python", "javascript", "typescript", "tsx", "java", "go") and not _is_test_path(rel_path) and not _is_vendored_or_minified(rel_path, lines):
         _apply_engine_cfg_and_calibration(rel_path, file_type, text, lines, errors, ast_tree=py_tree)
 
+    if file_type == "java":
+        _drop_proven_safe_java(rel_path, errors)        # last, so it also covers findings added by later passes
     _downgrade_example_findings(rel_path, errors)
     _calibrate_confidences(rel_path, errors)
     return file_type, len(lines), errors
@@ -1519,6 +1521,9 @@ def _apply_engine_cfg_and_calibration(
         target_rule = _DF_CAT_TO_RULE.get(df.category)
         if not target_rule:
             continue
+        if str(df.file_path).endswith(".java") and df.line in _JAVA_SAFE_SINKS.get(df.file_path, {}).get(
+                _JAVA_SAFE_ALIASES.get(target_rule, target_rule), ()):
+            continue                                     # the Java analysis proved only known, clean values reach it
         equiv_tokens = _DF_CAT_TO_EQUIV.get(df.category, (df.category.upper(),))
         path_note = " -> ".join(df.path_steps) if df.path_steps else df.message
         matched = next(
@@ -1697,17 +1702,36 @@ def _prepare_java_context(repo: Path) -> None:
     from codeghost_core.analysis.scan_cache import files_fingerprint
     _JAVA_CONTEXT_FP = files_fingerprint(props + java)     # incremental cache: Java findings depend on these files
     _JAVA_PROPS = java_taint.load_properties(props)
+    _JAVA_SAFE_SINKS.clear()
     _JAVA_INDEX = None
     if java and sum(len(t) for _, t in java) <= _JAVA_INDEX_MAX_CHARS:
         _JAVA_INDEX = java_taint.RepoIndex(_JAVA_PROPS)
         for rel, text in java:
             _JAVA_INDEX.add(rel, text)
+        _JAVA_INDEX.prepass()                               # what each method's callers pass it (closed-world summaries)
+
+
+_JAVA_SAFE_SINKS: Dict[str, Dict[str, Set[int]]] = {}
+# generic data-flow rule ids that make the same claim as a Java sink rule
+_JAVA_SAFE_ALIASES = {"TAINT_SQL_INJECTION": "JAVA_SQL_INJECTION", "SPRING_QUERY_CONCAT": "JAVA_SQL_INJECTION",
+                      "TAINT_COMMAND_INJECTION": "JAVA_COMMAND_EXEC", "TAINT_XSS": "JAVA_XSS_RAW_HTML",
+                      "TAINT_PATH_TRAVERSAL": "JAVA_PATH_TRAVERSAL", "TAINT_SSRF": "JAVA_SSRF_URL",
+                      "TAINT_OPEN_REDIRECT": "JAVA_OPEN_REDIRECT"}
+
+
+def _drop_proven_safe_java(rel_path: str, errors: List["FileErrorRecord"]) -> None:
+    """Withdraw pattern findings at sinks the data-flow analysis proved only receive known, clean values (a constant, a
+    number, a value encoded for that sink). The pattern rules cannot tell ``"... where name='" + "foo"`` from user input."""
+    safe = _JAVA_SAFE_SINKS.get(rel_path)
+    if safe:
+        errors[:] = [e for e in errors if e.line not in safe.get(_JAVA_SAFE_ALIASES.get(e.rule_id, e.rule_id), ())]
 
 
 def _java_dataflow(rel_path: str, file_type: str, text: str, lines: List[str], errors: List["FileErrorRecord"]) -> bool:
     """Follow request data to SQL/command/file/response sinks. Where the file takes HTTP input, this replaces the
     pattern-only guesses for the same classes of bug, which cannot tell a constant from user input."""
-    hits, saw_request = java_taint.analyze(text, _JAVA_PROPS, _JAVA_INDEX, rel_path)
+    hits, saw_request, safe = java_taint.analyze_with_safety(text, _JAVA_PROPS, _JAVA_INDEX, rel_path)
+    _JAVA_SAFE_SINKS[rel_path] = safe
     if saw_request or _JAVA_REQUEST_API.search(text):
         errors[:] = [e for e in errors if e.rule_id not in _JAVA_TAINT_LEGACY]
     have = {(e.line, e.rule_id) for e in errors}
@@ -1778,6 +1802,9 @@ def _merge_project_interprocedural(
         target_rule = _DF_CAT_TO_RULE.get(df.category)
         if not target_rule:
             continue
+        if str(df.file_path).endswith(".java") and df.line in _JAVA_SAFE_SINKS.get(df.file_path, {}).get(
+                _JAVA_SAFE_ALIASES.get(target_rule, target_rule), ()):
+            continue                                     # the Java analysis proved only known, clean values reach it
         equiv_tokens = _DF_CAT_TO_EQUIV.get(df.category, (df.category.upper(),))
         path_note = " -> ".join(df.path_steps) if df.path_steps else df.message
         file_errs = errors_by_file[df.file_path]

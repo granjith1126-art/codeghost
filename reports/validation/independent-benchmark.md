@@ -2,7 +2,8 @@
 
 Date: 2026-12-21. CodeGhost 1.0.0, rules only, no model, scan only. Scorer and mappings: `evaluation/independent_benchmark.py`,
 mapping v1, committed in 1f3c7f5 **before** CodeGhost was run on any held-out case. The only change after that is a PrimeVul
-pairing fix (275202f) made after the first PrimeVul run stopped with an error before scanning anything.
+pairing fix (275202f) made after the first PrimeVul run stopped with an error before scanning anything. The Juliet Java row
+was re-measured once after the taint-aware sink change (tuned on dev only); the first numbers are kept below.
 
 ## What makes this independent
 
@@ -18,22 +19,58 @@ pairing fix (275202f) made after the first PrimeVul run stopped with an error be
 | Dataset (held-out) | Cases | Covered by a CodeGhost rule | Recall (TPR) | False-positive rate | Score (TPR - FPR) |
 |---|---:|---:|---:|---:|---:|
 | OWASP Benchmark Python | 397 | 321 cases in 11 of 14 categories | 46.8% | 14.9% | +0.32 |
-| Juliet Java 1.3 | 7704 | 2698 cases in 22 of 96 CWEs | 49.4% | 46.2% | +0.03 |
+| Juliet Java 1.3 | 7704 | 2698 cases in 22 of 96 CWEs | 50.5% | 13.8% | +0.37 |
 | Juliet C/C++ 1.3 | 19187 | 9604 cases in 24 of 116 CWEs | 5.7% | 6.2% | -0.01 |
 | SecBench.js (real npm packages) | 180 scored (5 gone from npm) | 92 in 3 of 5 classes | 65.2% at the labelled sink | no safe cases | n/a |
 | PrimeVul paired test (real C/C++ CVE fixes) | 420 pairs | any security rule | 3/420 pairs correct (0.7%) | 16 pairs flagged on both versions | n/a |
 
 Recall and false-positive rate above are over the cases CodeGhost has a rule for. Over all cases (uncovered categories count
-as misses): OWASP Python TPR 38.1% / FPR 12.0%; Juliet Java 17.3% / 16.2%;
+as misses): OWASP Python TPR 38.1% / FPR 12.0%; Juliet Java 17.7% / 4.8%;
 Juliet C/C++ 2.8% / 3.1%; SecBench.js sink recall 33.3%.
+
+## Re-measurement after taint-aware sinks (Java)
+
+The Java analyzer now proves, per sink, that every value reaching it is known and clean (a constant, a sanitised or
+numeric value, or what all callers pass) and withdraws the pattern finding only then; anything it cannot see (a parameter
+with no known caller, an unknown library call, a field of another class, a Properties file) blocks the proof. It was tuned
+only on the dev 70% of Juliet Java and on OWASP BenchmarkJava. The held-out 30% was then measured **once**, with the same
+mapping v1 scorer. Earlier results are kept in `independent-juliet-java-before-taint.json`.
+
+| Juliet Java held-out, covered CWEs | TPR | FPR | Score |
+|---|---:|---:|---:|
+| Before (mapping v1, first run) | 49.4% | 46.2% | +0.03 |
+| After taint-aware sinks | 50.5% | 13.8% | +0.37 |
+| Dev 70% before (for comparison) | 49.9% | 46.4% | +0.03 |
+| Dev 70% after | 50.4% | 12.9% | +0.37 |
+
+| CWE (held-out) | Bad flagged before → after | Good flagged before → after |
+|---|---|---|
+| CWE-23 | 139 → 139 of 144 | 139 → 28 of 144 |
+| CWE-36 | 32 → 32 of 135 | 21 → 15 of 135 |
+| CWE-78 | 118 → 119 of 124 | 104 → 18 of 124 |
+| CWE-80 | 184 → 184 of 186 | 184 → 72 of 186 |
+| CWE-83 | 95 → 95 of 97 | 95 → 35 of 97 |
+| CWE-89 | 647 → 647 of 669 | 638 → 135 of 669 |
+| CWE-90 | 15 → 29 of 158 | 0 → 0 of 158 |
+| CWE-601 | 63 → 63 of 102 | 47 → 36 of 102 |
+| CWE-643 | 9 → 24 of 137 | 9 → 24 of 137 |
+
+- No held-out bad function that was flagged before is missed now. LDAP (CWE-90) and XPath (CWE-643) find more because calls
+  through `new X().m()` now resolve; XPath also flags more good functions by the same amount, so its score stays 0.
+- OWASP Python, SecBench.js, Juliet C/C++ and PrimeVul were re-run in the same pass and are identical (the change is Java only).
+- Other checks on the same code: OWASP BenchmarkJava 100% TPR / 0.1% FPR (one new XSS false positive, BenchmarkTest01771,
+  where a call into an inner class is now followed); Semgrep rule tests unchanged (748 TP / 87 FP); CodeQL query tests 1138
+  TP (was 1139: `TaintedEnvironment.java` uses a stub `source()` that returns `null`, which the analyzer now proves clean);
+  false-negative suites unchanged.
 
 ## What the numbers say
 
-1. **CodeGhost finds sinks but does not tell tainted data from safe data in synthetic suites.** On Juliet, each case has a
-   vulnerable function and a fixed twin that uses the same sink with safe data. CodeGhost flags both almost equally often
-   (Java: 49.4% of bad functions, 46.2% of good ones), so its Juliet score is close to 0. For example
-   SQL injection (CWE-89) is flagged in 97% of bad and 95% of good functions: the rule reports string-built queries
-   whether or not the string comes from the user.
+1. **Java: taint-aware sinks fixed most of the Juliet false positives; other languages still flag sinks regardless of taint.**
+   On Juliet each case has a vulnerable function and a fixed twin that uses the same sink with safe data. Mapping v1 first
+   measured Java at 49.4% of bad functions flagged and 46.2% of good ones (score +0.03): the rules reported string-built
+   queries whether or not the string came from the user. After the taint-aware sink change (tuned on dev only, see
+   below) the same held-out cases give 50.5% / 13.8% (score +0.37). SQL injection (CWE-89) went from 95.4% of good
+   functions flagged to 20.2%, with the same 96.7% of bad ones. XSS (CWE-80/83) and XPath (CWE-643) are still weak.
 2. **On real JavaScript packages it does better.** SecBench.js code, command and path injection: the labelled sink is
    flagged in 60 of 92 packages (65%). It has no rule at all for prototype pollution or ReDoS (88 of the 180 packages).
 3. **C/C++ detection is weak.** Juliet C/C++ recall is about 6% on covered CWEs, and on PrimeVul only
@@ -78,14 +115,14 @@ Juliet Java, CWEs with a CodeGhost rule (the other 74 CWEs have none):
 
 | CWE | Cases | TPR (bad flagged) | FPR (good flagged) | Score |
 |---|---:|---:|---:|---:|
-| CWE-23 | 144 | 96.5% | 96.5% | +0.00 |
-| CWE-36 | 135 | 23.7% | 15.6% | +0.08 |
-| CWE-78 | 124 | 95.2% | 83.9% | +0.11 |
-| CWE-80 | 186 | 98.9% | 98.9% | +0.00 |
+| CWE-23 | 144 | 96.5% | 19.4% | +0.77 |
+| CWE-36 | 135 | 23.7% | 11.1% | +0.13 |
+| CWE-78 | 124 | 96.0% | 14.5% | +0.81 |
+| CWE-80 | 186 | 98.9% | 38.7% | +0.60 |
 | CWE-81 | 101 | 0.0% | 0.0% | +0.00 |
-| CWE-83 | 97 | 97.9% | 97.9% | +0.00 |
-| CWE-89 | 669 | 96.7% | 95.4% | +0.01 |
-| CWE-90 | 158 | 9.5% | 0.0% | +0.09 |
+| CWE-83 | 97 | 97.9% | 36.1% | +0.62 |
+| CWE-89 | 669 | 96.7% | 20.2% | +0.77 |
+| CWE-90 | 158 | 18.4% | 0.0% | +0.18 |
 | CWE-134 | 199 | 0.0% | 0.0% | +0.00 |
 | CWE-259 | 39 | 0.0% | 0.0% | +0.00 |
 | CWE-321 | 10 | 0.0% | 0.0% | +0.00 |
@@ -95,9 +132,9 @@ Juliet Java, CWEs with a CodeGhost rule (the other 74 CWEs have none):
 | CWE-369 | 534 | 0.0% | 0.0% | +0.00 |
 | CWE-390 | 9 | 0.0% | 0.0% | +0.00 |
 | CWE-396 | 12 | 0.0% | 0.0% | +0.00 |
-| CWE-601 | 102 | 61.8% | 46.1% | +0.16 |
+| CWE-601 | 102 | 61.8% | 35.3% | +0.26 |
 | CWE-614 | 9 | 100.0% | 0.0% | +1.00 |
-| CWE-643 | 137 | 6.6% | 6.6% | +0.00 |
+| CWE-643 | 137 | 17.5% | 17.5% | +0.00 |
 | CWE-759 | 4 | 0.0% | 0.0% | +0.00 |
 | CWE-760 | 2 | 0.0% | 0.0% | +0.00 |
 

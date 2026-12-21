@@ -90,3 +90,72 @@ def test_helper_in_another_file_is_followed_by_declared_type(tmp_path: Path):
     report = scan_repository_all_files(tmp_path)
     xss = sorted(e.line for e in report.errors if e.rule_id == "JAVA_XSS_RAW_HTML")
     assert xss == [7]                                        # only the line that passes the request value through
+
+
+# ---- taint-aware sinks: a sink is withdrawn only when every value reaching it is known and clean
+
+def safe(text: str, rule: str = "JAVA_SQL_INJECTION"):
+    return jt.analyze_with_safety(text)[2][rule]
+
+
+LIB = "import java.sql.*;\nimport java.util.*;\npublic class L {\n"
+
+
+def test_constant_query_is_proven_safe_and_unknown_parameter_is_not():
+    text = (LIB + '  static final String TABLE = "users";\n'
+            '  public void a(Statement s) throws Exception {\n    s.executeQuery("select * from " + TABLE);\n  }\n'
+            '  public void b(Statement s, String name) throws Exception {\n    s.executeQuery("select * from " + name);\n  }\n}\n')
+    assert safe(text) == {6}                       # b() is never called here, so its parameter is unknown, not clean
+
+
+def test_compound_assignment_keeps_earlier_taint():
+    text = (LIB + '  public void f(Statement s, String field) throws Exception {\n'
+            '    String sql = "select ";\n    sql += field;\n    sql += " from t";\n    s.executeQuery(sql);\n  }\n}\n')
+    assert safe(text) == set()
+
+
+def test_private_helper_is_safe_only_when_every_caller_passes_clean_values():
+    helper = '  private void run(Statement s, String q) throws Exception {\n    s.executeQuery(q);\n  }\n'
+    clean = LIB + helper + '  public void a(Statement s) throws Exception {\n    run(s, "select 1");\n    run(s, "select 2");\n  }\n}\n'
+    mixed = clean.replace('run(s, "select 2")', 'run(s, System.getenv("Q"))')
+    assert safe(clean) == {5}
+    assert safe(mixed) == set()
+
+
+def test_c_style_array_declaration_is_tracked():
+    body = 'String p = request.getParameter("a");\nString parts[] = {p};\nStatement s = null;\ns.executeQuery("select " + parts[0]);'
+    assert "JAVA_SQL_INJECTION" in rules(body)
+
+
+def test_field_store_taints_the_object():
+    body = ('String p = request.getParameter("a");\nHolder h = new Holder();\nh.value = p;\nStatement s = null;\n'
+            's.executeQuery("select " + h.value);')
+    assert "JAVA_SQL_INJECTION" in rules(body)
+
+
+def test_values_loaded_from_a_properties_file_are_not_proven_clean():
+    text = (LIB + '  public void f(Statement s) throws Exception {\n    Properties p = new Properties();\n'
+            '    p.load(new java.io.FileInputStream("app.properties"));\n'
+            '    s.executeQuery("select * from " + p.getProperty("table"));\n  }\n}\n')
+    assert safe(text) == set()
+
+
+def test_scanner_drops_pattern_findings_on_proven_safe_sinks(tmp_path: Path):
+    (tmp_path / "Q.java").write_text(
+        LIB.replace("class L", "class Q") + '  static final String TABLE = "users";\n'
+        '  public void a(Statement s) throws Exception {\n    s.executeQuery("select * from " + TABLE);\n  }\n'
+        '  public void b(Statement s, String name) throws Exception {\n    s.executeQuery("select * from " + name);\n  }\n}\n')
+    report = scan_repository_all_files(tmp_path)
+    sql = sorted(e.line for e in report.errors if e.rule_id in ("JAVA_SQL_INJECTION", "TAINT_SQL_INJECTION", "SPRING_QUERY_CONCAT"))
+    assert 6 not in sql and 9 in sql
+
+
+def test_method_called_on_a_new_object_in_another_file_is_followed(tmp_path: Path):
+    (tmp_path / "Db.java").write_text("import java.sql.*;\npublic class Db {\n"
+                                      "  public void query(Statement s, String q) throws Exception {\n    s.executeQuery(q);\n  }\n}\n")
+    (tmp_path / "Servlet.java").write_text(
+        "import javax.servlet.http.*;\nimport java.sql.*;\npublic class Servlet extends HttpServlet {\n"
+        "  public void doPost(HttpServletRequest request, HttpServletResponse response) throws Exception {\n"
+        "    Statement s = null;\n    new Db().query(s, request.getParameter(\"a\"));\n  }\n}\n")
+    report = scan_repository_all_files(tmp_path)
+    assert any(e.file_path.endswith("Db.java") and e.line == 4 and "SQL" in e.rule_id for e in report.errors)
