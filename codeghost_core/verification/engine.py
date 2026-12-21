@@ -173,6 +173,21 @@ class VerificationEngine:
                 syntax_ok = False
                 reasons.append(f"Tree-sitter syntax errors increased ({before_errs} -> {after_errs}).")
 
+        # 2b. Query bindings: an execute(sql, params) the patch adds must bind cleanly when it runs (placeholder style of the
+        # file's driver, no placeholder inside a quoted literal, as many placeholders as parameters).
+        sql_ok = True
+        if ftype == "python" and syntax_ok:
+            from codeghost_core.healing.sql_params import detect_repo_paramstyle, sql_binding_problems
+            hint = detect_repo_paramstyle(repo_root) if repo_root is not None else None
+            before_probs = Counter(p.split(": ", 1)[1] for p in sql_binding_problems(before_text, hint))
+            for prob in sql_binding_problems(after_text, hint):
+                msg = prob.split(": ", 1)[1]
+                if before_probs[msg] > 0:
+                    before_probs[msg] -= 1
+                    continue
+                sql_ok = False
+                reasons.append(f"SQL would fail at run time: {prob}")
+
         # 3. Independent security & dataflow re-evaluation
         _, _, bef_errs = detect_file_errors(rel, before_text.encode("utf-8", errors="replace"))
         _, _, aft_errs = detect_file_errors(rel, after_text.encode("utf-8", errors="replace"))
@@ -220,13 +235,15 @@ class VerificationEngine:
         if run_tests and repo_root is not None and syntax_ok and boundary_ok and target_eliminated and no_regressions:
             tests_ok = self._run_isolated_tests(Path(repo_root), rel, after_text, timeout_sec=test_timeout_sec, reasons=reasons)
 
-        approved = bool(boundary_ok and syntax_ok and target_eliminated and no_regressions and (tests_ok is not False) and (type_ok is not False))
+        approved = bool(boundary_ok and syntax_ok and sql_ok and target_eliminated and no_regressions and (tests_ok is not False) and (type_ok is not False))
         if approved:
             verdict = "VERIFIED"
         elif not boundary_ok:
             verdict = "REJECTED_BOUNDARY"
         elif not syntax_ok:
             verdict = "REJECTED_SYNTAX"
+        elif not sql_ok:
+            verdict = "REJECTED_RUNTIME_SQL"
         elif not no_regressions:
             verdict = "REJECTED_SECURITY_REGRESSION"
         elif tests_ok is False:
@@ -254,6 +271,7 @@ class VerificationEngine:
                 "after_dataflow_count": aft_flows,
                 "regressed_rules": regressed_rules,
                 "type_ok": type_ok,
+                "sql_bindings_ok": sql_ok,
             },
         )
 
