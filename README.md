@@ -127,9 +127,10 @@ Reproduce: `git clone --depth 1 <project>` then `python codeghost.py fix <folder
 The numbers further down come from datasets CodeGhost was built against. On five public datasets it was **not** built against,
 scoring only a 30% held-out slice with a scorer committed before the run ([`independent-benchmark.md`](reports/validation/independent-benchmark.md)):
 OWASP Benchmark Python TPR 46.8% / FPR 14.9% on covered categories; SecBench.js (real npm packages) 65% of code, command and
-path injection sinks found, no rule for prototype pollution or ReDoS; Juliet Java 49.4% / 46.2% and Juliet C/C++ 5.7% / 6.2%
-(it flags the sink whether or not the data is tainted, so it barely separates vulnerable from fixed code); PrimeVul paired
-real C/C++ CVE fixes 3 of 420 told apart. Read the BenchmarkJava 100% below with this in mind.
+path injection sinks found, no rule for prototype pollution or ReDoS; Juliet Java 50.5% / 13.8% (score +0.37; it was
+49.4% / 46.2% before Java sinks became taint-aware, tuned on the dev slice only); Juliet C/C++ 5.7% / 6.2% (C still flags the
+sink whether or not the data is tainted, so it barely separates vulnerable from fixed code); PrimeVul paired real C/C++ CVE
+fixes 3 of 420 told apart. Read the BenchmarkJava 100% below with this in mind.
 
 ## Accuracy: OWASP BenchmarkJava (Java security rules, no model)
 
@@ -138,7 +139,7 @@ The Java rules and the data-flow (taint) analyzer are scored on [OWASP Benchmark
 | | Found (TPR) | False alarms (FPR) | Score |
 |---|---:|---:|---:|
 | Line rules only (before taint analysis) | 25.7% | 17.8% | +0.08 |
-| **With taint analysis** | **100.0%** | **0.0%** | **+1.00** |
+| **With taint analysis** | **100.0%** | **0.1%** | **+1.00** |
 
 Per-category table: [`evaluation/results/owasp_benchmark.md`](evaluation/results/owasp_benchmark.md). Scan time on 2 CPU cores: 48 s for the whole benchmark.
 
@@ -147,7 +148,7 @@ Per-category table: [`evaluation/results/owasp_benchmark.md`](evaluation/results
 **Independent check (Semgrep's labelled rule tests, never used while writing the rules):** 27.8% of the labelled positives CodeGhost has a rule class for were reported on the labelled line (55.7% anywhere in the right file), 13.2% of all labelled positives, with 89% specificity on the "must not report" lines. Report: [`reports/validation/external-benchmark.md`](reports/validation/external-benchmark.md). **Treat this, not the 100% above, as the realistic detection figure.**
 
 **Read these numbers with care**
-- BenchmarkJava is synthetic, and I wrote and tuned the analyzer while reading its code patterns. 100% / 0% is therefore a best case on a development set, not a prediction for your code. The OWASP project itself warns that tools can be tuned to it.
+- BenchmarkJava is synthetic, and I wrote and tuned the analyzer while reading its code patterns. 100% / 0.1% is therefore a best case on a development set, not a prediction for your code. The OWASP project itself warns that tools can be tuned to it.
 - Real-code checks are only sanity checks, not measurements. Spring PetClinic: 0 Java findings. WebGoat (deliberately vulnerable): 79 Java findings, the 13 SQL-injection ones all in its SQL-injection lessons. The weak-randomness rule is the least precise: it needs sensitive-looking words in the file, which is a heuristic.
 - None of this involves the language model. Fixes the model writes are checked the same way (finding gone, nothing new, Java still compiles) but have no published accuracy number yet.
 - "Fixed" means the specific finding no longer appears and nothing new appears. It is not a proof that the code is correct, so read the diff.
