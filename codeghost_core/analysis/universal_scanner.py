@@ -1669,6 +1669,7 @@ def extract_polyglot_functions(
 
 _JAVA_PROPS: Dict[str, str] = {}
 _JAVA_INDEX: Optional["java_taint.RepoIndex"] = None
+_JAVA_CONTEXT_FP = ""
 _JAVA_TAINT_LEGACY = {"JAVA_SQL_INJECTION", "JAVA_COMMAND_EXEC", "JAVA_PATH_TRAVERSAL", "JAVA_XSS_RAW_HTML", "JAVA_SSRF_URL", "JAVA_OPEN_REDIRECT"}
 _JAVA_TAINT_SEVERITY = {"JAVA_INSECURE_RANDOMNESS": "warning", "JAVA_INSECURE_COOKIE": "warning"}
 _JAVA_INDEX_MAX_CHARS = 40_000_000
@@ -1692,6 +1693,9 @@ def _prepare_java_context(repo: Path) -> None:
                 except OSError:
                     continue
                 (props if name.endswith(".properties") else java).append((path.relative_to(repo).as_posix(), text))
+    global _JAVA_CONTEXT_FP
+    from codeghost_core.analysis.scan_cache import files_fingerprint
+    _JAVA_CONTEXT_FP = files_fingerprint(props + java)     # incremental cache: Java findings depend on these files
     _JAVA_PROPS = java_taint.load_properties(props)
     _JAVA_INDEX = None
     if java and sum(len(t) for _, t in java) <= _JAVA_INDEX_MAX_CHARS:
@@ -1824,9 +1828,12 @@ def scan_repository_all_files(
     _prepare_java_context(repo)
     ast_mgr = ASTParserManager()
     cache = None
+    base_ctx = java_ctx = ""
     if cache_dir is not None:
-        from codeghost_core.analysis.scan_cache import IncrementalScanCache
-        cache = IncrementalScanCache(Path(cache_dir) / "scan_cache.json")
+        from codeghost_core.analysis import scan_cache as _sc
+        cache = _sc.IncrementalScanCache(Path(cache_dir) / "scan_cache.json")
+        base_ctx = _sc.context_fingerprint(_sc.scanner_fingerprint(), _sc.vulnerability_db_fingerprint())
+        java_ctx = _sc.context_fingerprint(base_ctx, _JAVA_CONTEXT_FP)
     file_types: Counter = Counter()
     errors_by_type: Counter = Counter()
     inventory: List[FileInventoryRecord] = []
@@ -1883,13 +1890,14 @@ def scan_repository_all_files(
 
             if cache is not None:
                 fhash = cache.digest(raw)
-                cached = cache.get(rel, fhash)
+                ctx = java_ctx if _sc.needs_java_context(rel) else base_ctx
+                cached = cache.get(rel, fhash, ctx)
                 if cached is not None:
                     detected_type, line_count, raw_errs = cached
                     file_errs = [FileErrorRecord(**e_dict) for e_dict in raw_errs]
                 else:
                     detected_type, line_count, file_errs = detect_file_errors(rel, raw, ast_manager=ast_mgr)
-                    cache.put(rel, fhash, detected_type, line_count, file_errs)
+                    cache.put(rel, fhash, ctx, detected_type, line_count, file_errs)
             else:
                 detected_type, line_count, file_errs = detect_file_errors(rel, raw, ast_manager=ast_mgr)
             file_types[detected_type] += 1

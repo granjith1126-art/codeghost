@@ -1,4 +1,17 @@
-"""Incremental content-addressed file analysis cache for fast repeat repository scans."""
+"""Incremental scan cache: reuse a file's findings only when nothing that produced them has changed.
+
+A file's findings depend on more than its own bytes, so an entry is reused only when all of these match:
+
+* the file's content hash;
+* the scanner itself: a hash of the analysis and engine source code (a CodeGhost upgrade or a rule change invalidates
+  every entry, with no version string to remember to bump);
+* the offline vulnerability database (dependency findings change when ``update-db`` runs);
+* for Java files, the repository's Java context: every ``.java`` and ``.properties`` file, because the Java taint
+  analysis follows helpers in other files and resolves ``getProperty("...")`` values (see ``_prepare_java_context``).
+
+Entries for files that were not seen in a scan (deleted or renamed) are dropped when the cache is saved. Writes are
+atomic (temp file + ``os.replace``). The cache is not safe for two processes writing the same file at once.
+"""
 
 from __future__ import annotations
 
@@ -6,21 +19,66 @@ import hashlib
 import json
 import os
 from dataclasses import asdict
+from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
-SCANNER_CACHE_VERSION = "cg-2.0-m11"
+SCANNER_CACHE_FORMAT = "cg-scan-cache-2"
+JAVA_CONTEXT_SUFFIXES = (".java", ".jsp")
+
+
+@lru_cache(maxsize=1)
+def scanner_fingerprint() -> str:
+    """Hash of the code that produces findings (analysis, engine, ingestion packages)."""
+    pkg = Path(__file__).resolve().parent.parent
+    h = hashlib.sha256(SCANNER_CACHE_FORMAT.encode())
+    for sub in ("analysis", "engine", "ingestion"):
+        for p in sorted((pkg / sub).rglob("*.py")):
+            h.update(p.relative_to(pkg).as_posix().encode())
+            h.update(p.read_bytes())
+    return h.hexdigest()
+
+
+def vulnerability_db_fingerprint() -> str:
+    try:
+        from codeghost_core.analysis.osv import default_db_path
+        path = default_db_path()
+        return f"{path}:{path.stat().st_mtime_ns}:{path.stat().st_size}" if path.is_file() else "none"
+    except Exception:
+        return "unknown"
+
+
+def context_fingerprint(*parts: str) -> str:
+    h = hashlib.sha256()
+    for p in parts:
+        h.update(p.encode("utf-8", errors="replace"))
+        h.update(b"\0")
+    return h.hexdigest()
+
+
+def files_fingerprint(items: Iterable[Tuple[str, str]]) -> str:
+    """Order-independent hash of (relative path, text) pairs."""
+    h = hashlib.sha256()
+    for rel, text in sorted(items):
+        h.update(rel.encode("utf-8", errors="replace"))
+        h.update(b"\0")
+        h.update(hashlib.sha256(text.encode("utf-8", errors="replace")).digest())
+    return h.hexdigest()
+
+
+def needs_java_context(rel_path: str) -> bool:
+    return rel_path.lower().endswith(JAVA_CONTEXT_SUFFIXES)
 
 
 class IncrementalScanCache:
-    """Thread-safe, crash-safe file-hash cache mapping ``sha256(bytes)`` -> scanned findings."""
+    """Maps a relative path to (content hash, context hash, findings)."""
 
-    def __init__(self, cache_path: Path, *, version: str = SCANNER_CACHE_VERSION) -> None:
+    def __init__(self, cache_path: Path) -> None:
         self.cache_path = Path(cache_path)
-        self.version = version
         self.hits = 0
         self.misses = 0
         self._entries: Dict[str, Dict[str, Any]] = {}
+        self._seen: set = set()
         self._dirty = False
         self._load()
 
@@ -29,7 +87,7 @@ class IncrementalScanCache:
             return
         try:
             payload = json.loads(self.cache_path.read_text(encoding="utf-8"))
-            if payload.get("version") == self.version and isinstance(payload.get("entries"), dict):
+            if payload.get("format") == SCANNER_CACHE_FORMAT and isinstance(payload.get("entries"), dict):
                 self._entries = payload["entries"]
         except (OSError, ValueError, TypeError):
             self._entries = {}
@@ -38,9 +96,10 @@ class IncrementalScanCache:
     def digest(raw: bytes) -> str:
         return hashlib.sha256(raw).hexdigest()
 
-    def get(self, rel_path: str, file_hash: str) -> Optional[Tuple[str, int, List[Dict[str, Any]]]]:
+    def get(self, rel_path: str, file_hash: str, context: str) -> Optional[Tuple[str, int, List[Dict[str, Any]]]]:
+        self._seen.add(rel_path)
         entry = self._entries.get(rel_path)
-        if not entry or entry.get("hash") != file_hash:
+        if not entry or entry.get("hash") != file_hash or entry.get("context") != context:
             self.misses += 1
             return None
         self.hits += 1
@@ -50,9 +109,11 @@ class IncrementalScanCache:
             list(entry.get("errors", [])),
         )
 
-    def put(self, rel_path: str, file_hash: str, file_type: str, line_count: int, errors: Sequence[Any]) -> None:
+    def put(self, rel_path: str, file_hash: str, context: str, file_type: str, line_count: int, errors: Sequence[Any]) -> None:
+        self._seen.add(rel_path)
         self._entries[rel_path] = {
             "hash": file_hash,
+            "context": context,
             "file_type": file_type,
             "line_count": line_count,
             "errors": [asdict(e) if hasattr(e, "__dataclass_fields__") else dict(e) for e in errors],
@@ -60,12 +121,15 @@ class IncrementalScanCache:
         self._dirty = True
 
     def save(self) -> None:
-        if not self._dirty:
+        stale = set(self._entries) - self._seen
+        for rel in stale:                                  # deleted or renamed since the last scan
+            del self._entries[rel]
+        if not self._dirty and not stale:
             return
         self.cache_path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.cache_path.with_suffix(".tmp")
+        tmp = self.cache_path.with_name(self.cache_path.name + f".{os.getpid()}.tmp")
         tmp.write_text(
-            json.dumps({"version": self.version, "entries": self._entries}, sort_keys=True),
+            json.dumps({"format": SCANNER_CACHE_FORMAT, "entries": self._entries}, sort_keys=True),
             encoding="utf-8",
         )
         os.replace(tmp, self.cache_path)
