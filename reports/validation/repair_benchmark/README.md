@@ -50,6 +50,16 @@ in every result) were made before this work. Harness and product changes were ma
 `--bugs` refuses any bug that is not on the dev list, so held-out bugs can't be inspected one at a time. Each held-out list
 is run once, with a frozen CodeGhost commit and harness, recorded in the result's `meta`.
 
+## Aborted BugsInPy held-out attempt (kept on record)
+
+The first BugsInPy held-out run (harness at e49098e) was stopped after 3 completed bugs (ansible/1 to ansible/3; the 4th was interrupted), because their rows
+showed a harness defect. BugsInPy's `setup.sh` for ansible runs `python setup.py install`, which copies the package into
+site-packages, where it shadows the working tree. So neither the human fix nor a CodeGhost patch was actually tested.
+The same rows on dev (ansible/10, ansible/12) confirmed it. The harness now runs `setup.sh` with `setup.py install` ->
+`setup.py develop` and `pip install .` -> `pip install -e .`. CodeGhost itself was not changed, and its patches are
+deterministic, so the restart cannot tune CodeGhost to the held-out bugs. The aborted rows are kept in
+`bugsinpy-heldout.aborted-attempt1.jsonl`; the reported run is the second, complete one.
+
 ## Environment (what differs from each dataset's reference setup)
 
 - Python 3.6/3.7 interpreters come from conda-forge (micromamba), because uv cannot download them here; 3.8+ from uv.

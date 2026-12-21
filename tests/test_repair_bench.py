@@ -64,3 +64,8 @@ def test_bugsinpy_info_and_utf16(tmp_path: Path):
     assert rb._info(tmp_path / "bug.info")["test_file"] == "t/a.py;t/b.py"
     (tmp_path / "r.txt").write_bytes("six==1.0\n".encode("utf-16"))
     assert rb._text(tmp_path / "r.txt").strip() == "six==1.0"
+
+
+def test_setup_scripts_install_in_place():
+    s = rb.setup_script("pip3 install pytest==3.10.1\r\npython setup.py install\npip install .[dev]\npip install numpy\n")
+    assert "setup.py develop" in s and "pip install -e .[dev]" in s and "pip install numpy" in s and "\r" not in s

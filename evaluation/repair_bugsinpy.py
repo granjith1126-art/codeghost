@@ -136,7 +136,7 @@ def make_env(bug_dir: Path, repo: Path, venv: Path, py: str) -> Tuple[bool, str]
         _run(["uv", "pip", "install", "-q", "pytest<8"], repo, env, timeout=600)
     setup = bug_dir / "setup.sh"
     if setup.exists() and _text(setup).strip():
-        rc, out = _run(["bash", str(setup)], repo, env, timeout=3600)
+        rc, out = _run(["bash", "-c", setup_script(_text(setup))], repo, env, timeout=3600)
         if rc != 0:
             return True, "setup.sh failed: " + out[-600:]      # recorded; reproduction decides whether it mattered
     return True, ""
@@ -145,10 +145,19 @@ def make_env(bug_dir: Path, repo: Path, venv: Path, py: str) -> Tuple[bool, str]
 NATIVE = (".c", ".h", ".cpp", ".pyx", ".pxd", ".pxi")
 
 
+def setup_script(text: str) -> str:
+    """The bug's setup.sh, made to install the project in place: `setup.py install` / `pip install .` copy the package into
+    site-packages, where it shadows the working tree, so neither the human fix nor a CodeGhost patch would be tested."""
+    text = text.replace("\r", "")
+    text = re.sub(r"\bsetup\.py\s+install\b", "setup.py develop", text)
+    text = re.sub(r"\b(pip3?\s+install)\s+(\.(?:\[[^\]]*\])?)(?=\s|$)", r"\1 -e \2", text)
+    return text
+
+
 def rebuild(bug_dir: Path, repo: Path, venv: Path, env: dict) -> Tuple[bool, str]:
     """Rebuild C/Cython extensions in place (the bug's setup.sh when it has one)."""
     setup = bug_dir / "setup.sh"
-    cmd = ["bash", str(setup)] if setup.exists() and _text(setup).strip() else \
+    cmd = ["bash", "-c", setup_script(_text(setup))] if setup.exists() and _text(setup).strip() else \
         [f"{venv}/bin/python", "setup.py", "build_ext", "--inplace", "--force"]
     rc, out = _run(cmd, repo, env, timeout=3600)
     return rc == 0, out
