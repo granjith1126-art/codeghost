@@ -113,30 +113,30 @@
     "xss": {
       "tp": 246,
       "fn": 0,
-      "fp": 0,
-      "tn": 209,
+      "fp": 1,
+      "tn": 208,
       "vulnerable": 246,
       "safe": 209,
       "tpr": 1.0,
-      "fpr": 0.0,
-      "score": 1.0
+      "fpr": 0.0048,
+      "score": 0.9952
     }
   },
   "overall": {
     "tp": 1415,
     "fn": 0,
-    "fp": 0,
-    "tn": 1325,
+    "fp": 1,
+    "tn": 1324,
     "vulnerable": 1415,
     "safe": 1325,
     "tpr": 1.0,
-    "fpr": 0.0,
-    "score": 1.0
+    "fpr": 0.0008,
+    "score": 0.9992
   },
   "cases": 2740,
   "meta": {
     "version": "1.0.0",
-    "seconds": 42.28860092163086,
-    "benchmark_commit": "6fa3c60"
+    "seconds": 108.05405235290527,
+    "benchmark_commit": "86d670f"
   }
 }
