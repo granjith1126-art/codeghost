@@ -193,7 +193,7 @@ def check_c_ext(text: str, lines: List[str], emit: Emit) -> None:
         m = re.search(r"\b(memcpy|memmove|memset|strncpy|strncat|snprintf|fgets|read|recv)\s*\(([^;]*)\bsizeof\s*\(\s*(\w+)\s*\)", line)
         if m and m.group(3) in pointers and m.group(3) not in arrays:
             emit("C_SIZEOF_POINTER", "warning", "security", f"sizeof({m.group(3)}) is the size of a pointer (4 or 8 bytes), not of the buffer it points to (CWE-467).", idx)
-        if re.search(r"\bmalloc\s*\(\s*([A-Za-z_][\w.>-]*)\s*\*\s*([^;]+?)\s*\)\s*;", line) and not re.search(r"SIZE_MAX|__builtin_mul_overflow|calloc|checked", "\n".join(lines[max(0, idx - 4):idx])):
+        if re.search(r"(?<![\w.>])malloc\s*\(\s*([A-Za-z_][\w.>-]*)\s*\*\s*([^;]+?)\s*\)\s*;", line) and not re.search(r"SIZE_MAX|__builtin_mul_overflow|calloc|checked", "\n".join(lines[max(0, idx - 4):idx])):
             emit("C_ALLOC_OVERFLOW", "warning", "security", "The size of this allocation is a multiplication that can overflow and allocate too little (CWE-190); calloc(count, size) checks it.", idx)
     for span in _function_spans(lines):
         body = list(span)
@@ -515,7 +515,8 @@ def check_java_provenance(
                     f"Unescaped HTML returned in ResponseEntity ({prov.evidence}) (CWE-79).",
                     c.line,
                 )
-        elif c.method in ("print", "println", "write", "printf", "format", "append") and c.args and re.search(r"getwriter|getoutputstream|writer|out\b", recv_low):
+        elif c.method in ("print", "println", "write", "printf", "format", "append") and c.args and re.search(r"getwriter|getoutputstream|writer|out\b", recv_low) \
+                and not re.match(r"system\.(?:out|err)$", recv_low.strip()):           # console output is not an HTTP response
             prov = _prov.analyze_braced_expr(c.args[0], sc, c.line, language="java", context_kind="html")
             combined = " ".join([c.args[0]] + [s for _, _, s in prov.var_chain])
             if prov.is_dynamic and not prov.is_sanitized and (not has_request_flow or _JAVA_HTML_RE.search(combined)):

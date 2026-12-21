@@ -77,10 +77,19 @@ def checkout(url: str, sha: str, dest: Path, cache: Path, fixed: str = "", tests
         g.mkdir(parents=True, exist_ok=True)
         _run(["git", "init", "-q", "--bare"], g)
         _run(["git", "remote", "add", "origin", f"https://github.com/{owner_repo}"], g)
+    full = []
     for c in [sha] + ([fixed] if fixed else []):
         if _run(["git", "cat-file", "-e", f"{c}^{{commit}}"], g)[0] != 0:
-            if _run(["git", "fetch", "-q", "--depth", "1", "origin", c], g, timeout=1800)[0] != 0:
+            if len(c) == 40:
+                ok = _run(["git", "fetch", "-q", "--depth", "1", "origin", c], g, timeout=1800)[0] == 0
+            else:                                       # BugsInPy gives some commits as short SHAs: resolve them first
+                ok = _run(["git", "fetch", "-q", "--filter=blob:none", "origin",
+                           "+refs/heads/*:refs/remotes/origin/*"], g, timeout=3600)[0] == 0
+            if not ok or _run(["git", "cat-file", "-e", f"{c}^{{commit}}"], g)[0] != 0:
                 return False
+        full.append(subprocess.run(["git", "rev-parse", f"{c}^{{commit}}"], cwd=g, capture_output=True,
+                                   text=True).stdout.strip())
+    sha, fixed = full[0], (full[1] if fixed else fixed)
     if dest.exists():
         shutil.rmtree(dest)
     dest.mkdir(parents=True)
@@ -94,11 +103,12 @@ def checkout(url: str, sha: str, dest: Path, cache: Path, fixed: str = "", tests
             (dest / t).parent.mkdir(parents=True, exist_ok=True)
             (dest / t).write_bytes(blob.stdout)
     _run(["git", "init", "-q"], dest)                          # a local repo so patches apply with git apply
-    _run(["git", "-c", "user.email=b@b", "-c", "user.name=b", "add", "-A"], dest)
+    _run(["git", "-c", "user.email=b@b", "-c", "user.name=b", "add", "-A", "-f"], dest)   # -f: committed files a .gitignore matches
     _run(["git", "-c", "user.email=b@b", "-c", "user.name=b", "commit", "-q", "-m", "buggy"], dest)
     return True
 
 
+TOOLCHAIN: Optional[Path] = None    # --toolchain: an older gcc (conda-forge gcc=9) for C extensions that fail with -Werror on gcc 13
 PYTHONS: Optional[Path] = None      # --pythons: folder with py3.6/, py3.7/ ... for versions uv cannot download
 
 
@@ -114,8 +124,8 @@ def make_env(bug_dir: Path, repo: Path, venv: Path, py: str) -> Tuple[bool, str]
     reqs = [r for r in reqs if r and not r.startswith(("-e", "#", "git+")) and "@ file:" not in r]
     req_f = venv / "reqs.txt"
     req_f.write_text("\n".join(reqs) + "\n")
-    env = {**os.environ, "VIRTUAL_ENV": str(venv), "PATH": f"{venv}/bin:" + os.environ.get("PATH", "")}
-    env.pop("PYTHONPATH", None)
+    env = env_of(venv)
+    _run(["uv", "pip", "install", "-q", "setuptools<70", "wheel", "pip"], repo, env, timeout=600)   # old setup.py needs pkg_resources
     if reqs:
         rc, out = _run(["uv", "pip", "install", "-q", "-r", str(req_f)], repo, env, timeout=1800)
         if rc != 0:                                          # one bad pin should not sink the rest
@@ -126,13 +136,18 @@ def make_env(bug_dir: Path, repo: Path, venv: Path, py: str) -> Tuple[bool, str]
         _run(["uv", "pip", "install", "-q", "pytest<8"], repo, env, timeout=600)
     setup = bug_dir / "setup.sh"
     if setup.exists() and _text(setup).strip():
-        _run(["bash", str(setup)], repo, env, timeout=1800)
+        rc, out = _run(["bash", str(setup)], repo, env, timeout=3600)
+        if rc != 0:
+            return True, "setup.sh failed: " + out[-600:]      # recorded; reproduction decides whether it mattered
     return True, ""
 
 
 def env_of(venv: Path) -> dict:
     env = {**os.environ, "VIRTUAL_ENV": str(venv), "PATH": f"{venv}/bin:" + os.environ.get("PATH", "")}
     env.pop("PYTHONPATH", None)
+    if TOOLCHAIN:
+        env.update(CC=f"{TOOLCHAIN}/bin/gcc", CXX=f"{TOOLCHAIN}/bin/g++", CFLAGS=f"-I{TOOLCHAIN}/include",
+                   LDSHARED=f"{TOOLCHAIN}/bin/gcc -pthread -shared")
     return env
 
 
@@ -254,6 +269,8 @@ def score_bug(bugsinpy: Path, bug: str, work: Path, cache: Path) -> dict:
     ok, why = make_env(bug_dir, repo, venv, info.get("python_version", ""))
     if not ok:
         return {**res, "outcome": "env_failed", "reason": why}
+    if why:
+        res["env_note"] = why
     env = env_of(venv)
     cmds = target_tests(bug_dir)
     res["env_added_packages"] = install_missing_imports(repo, env, cmds)
@@ -287,7 +304,16 @@ def score_bug(bugsinpy: Path, bug: str, work: Path, cache: Path) -> dict:
     (work / "cg.patch").write_bytes(patch.encode("utf-8"))      # bytes: keep CRLF exactly
     if _run(["git", "apply", "--whitespace=nowarn", str(work / "cg.patch")], repo)[0] != 0:
         return {**res, "outcome": "patch_not_applicable"}
-    compiled = _run([f"{venv}/bin/python", "-m", "compileall", "-q", *res["patch"]["files"]], repo)[0] == 0
+    py_files = [f for f in res["patch"]["files"] if f.endswith(".py")]
+    compiled = not py_files or _run([f"{venv}/bin/python", "-m", "compileall", "-q", *py_files], repo)[0] == 0
+    native = [f for f in res["patch"]["files"] if f.endswith((".c", ".h", ".cpp", ".pyx", ".pxd", ".pxi"))]
+    if native and compiled:                   # a patched C/Cython file only counts once the extension is rebuilt with it
+        setup = bug_dir / "setup.sh"
+        cmd = ["bash", str(setup)] if setup.exists() and _text(setup).strip() else \
+            [f"{venv}/bin/python", "setup.py", "build_ext", "--inplace", "--force"]
+        rc, out = _run(cmd, repo, env, timeout=3600)
+        res["patch"]["native_rebuild"] = "ok" if rc == 0 else "failed: " + out[-400:]
+        compiled = rc == 0
     res["patch"]["compiles"] = compiled
     t_pass, _ = run_target(repo, env, cmds)
     reg_after = run_regression(repo, env, test_files, "after")
@@ -333,9 +359,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--keep", action="store_true", help="keep each bug's work folder (debugging)")
     ap.add_argument("--out", type=Path, default=ROOT / "reports" / "validation" / "repair_benchmark")
     ap.add_argument("--pythons", type=Path, help="folder holding py3.6/, py3.7/ interpreters (e.g. made with micromamba)")
+    ap.add_argument("--toolchain", type=Path, help="folder of an older gcc (bin/gcc, include/) for C extensions")
     args = ap.parse_args(argv)
-    global PYTHONS
-    PYTHONS = args.pythons
+    global PYTHONS, TOOLCHAIN
+    PYTHONS, TOOLCHAIN = args.pythons, args.toolchain
     if args.bugs and args.split == "heldout":
         ap.error("--bugs is for dev only")
     ids = [x for x in (args.splits / "bugsinpy" / f"{args.split}.txt").read_text().split() if x]

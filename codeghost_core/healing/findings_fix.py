@@ -427,6 +427,9 @@ def _fix_ssrf(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
     if j is None:
         return None
     v, ind = m.group(1), _indent_of(lines[j])
+    lo, hi = _method_bounds(lines, i)
+    if not re.search(rf"\b{re.escape(v)}\s*\.\s*(?:openConnection|openStream|getContent)\s*\(", "\n".join(lines[j + 1: hi])):
+        return None     # the URL is never opened here (e.g. only resolved to a string): a guard would only add a DNS lookup
     guard = [f"{ind}try {{",
              f"{ind}    java.net.InetAddress ssrfAddress = java.net.InetAddress.getByName({v}.getHost());",
              f'{ind}    boolean ssrfWebUrl = "http".equals({v}.getProtocol()) || "https".equals({v}.getProtocol());',
@@ -478,11 +481,21 @@ def _fix_permissive_cors(lines: List[str], i: int, f: dict, file_type: str) -> E
     return None
 
 
+def _looks_like_credential(value: str) -> bool:
+    """Long enough and random enough to be a key or password, not a label, delimiter or format token."""
+    import math
+    if len(value) < 8 or re.fullmatch(r"[@%#$<>{}\[\]_\-.:|]*[A-Za-z]+[@%#$<>{}\[\]_\-.:|]*", value):
+        return False
+    freq = {c: value.count(c) for c in set(value)}
+    entropy = -sum(n / len(value) * math.log2(n / len(value)) for n in freq.values())
+    return entropy >= 3.0
+
+
 def _fix_secret_constant(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
-    m = re.match(r'^(\s*(?:(?:public|private|protected|static|final)\s+)*String\s+(\w+)\s*=\s*)"[^"\\]*"(\s*;.*)$', lines[i].rstrip("\r"))
-    if not m:
-        return None
-    return lines[:i] + [f'{m.group(1)}System.getenv("{env_name(m.group(2))}"){m.group(3)}'] + lines[i + 1:]
+    m = re.match(r'^(\s*(?:(?:public|private|protected|static|final)\s+)*String\s+(\w+)\s*=\s*)"([^"\\]*)"(\s*;.*)$', lines[i].rstrip("\r"))
+    if not m or not _looks_like_credential(m.group(3)):
+        return None          # a delimiter or label such as "@@commit@@": moving it to the environment would only break the code
+    return lines[:i] + [f'{m.group(1)}System.getenv("{env_name(m.group(2))}"){m.group(4)}'] + lines[i + 1:]
 
 
 def _fix_predictable_token(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
