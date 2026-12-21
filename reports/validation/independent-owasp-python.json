@@ -1,0 +1,203 @@
+{
+ "dataset": "OWASP Benchmark Python 0.1",
+ "cases": 397,
+ "categories": {
+  "cmdi": {
+   "tp": 0,
+   "fn": 0,
+   "fp": 0,
+   "tn": 1,
+   "vulnerable": 0,
+   "safe": 1,
+   "tpr": null,
+   "fpr": 0.0,
+   "covered": true
+  },
+  "codeinj": {
+   "tp": 7,
+   "fn": 0,
+   "fp": 12,
+   "tn": 0,
+   "vulnerable": 7,
+   "safe": 12,
+   "tpr": 1.0,
+   "fpr": 1.0,
+   "score": 0.0,
+   "covered": true
+  },
+  "deserialization": {
+   "tp": 7,
+   "fn": 0,
+   "fp": 4,
+   "tn": 7,
+   "vulnerable": 7,
+   "safe": 11,
+   "tpr": 1.0,
+   "fpr": 0.3636,
+   "score": 0.6364,
+   "covered": true
+  },
+  "hash": {
+   "tp": 28,
+   "fn": 0,
+   "fp": 0,
+   "tn": 24,
+   "vulnerable": 28,
+   "safe": 24,
+   "tpr": 1.0,
+   "fpr": 0.0,
+   "score": 1.0,
+   "covered": true
+  },
+  "ldapi": {
+   "tp": 0,
+   "fn": 5,
+   "fp": 0,
+   "tn": 7,
+   "vulnerable": 5,
+   "safe": 7,
+   "tpr": 0.0,
+   "fpr": 0.0,
+   "score": 0.0,
+   "covered": false
+  },
+  "pathtraver": {
+   "tp": 6,
+   "fn": 18,
+   "fp": 6,
+   "tn": 31,
+   "vulnerable": 24,
+   "safe": 37,
+   "tpr": 0.25,
+   "fpr": 0.1622,
+   "score": 0.0878,
+   "covered": true
+  },
+  "redirect": {
+   "tp": 1,
+   "fn": 2,
+   "fp": 2,
+   "tn": 6,
+   "vulnerable": 3,
+   "safe": 8,
+   "tpr": 0.3333,
+   "fpr": 0.25,
+   "score": 0.0833,
+   "covered": true
+  },
+  "securecookie": {
+   "tp": 7,
+   "fn": 0,
+   "fp": 0,
+   "tn": 5,
+   "vulnerable": 7,
+   "safe": 5,
+   "tpr": 1.0,
+   "fpr": 0.0,
+   "score": 1.0,
+   "covered": true
+  },
+  "sqli": {
+   "tp": 2,
+   "fn": 0,
+   "fp": 0,
+   "tn": 6,
+   "vulnerable": 2,
+   "safe": 6,
+   "tpr": 1.0,
+   "fpr": 0.0,
+   "score": 1.0,
+   "covered": true
+  },
+  "trustbound": {
+   "tp": 0,
+   "fn": 7,
+   "fp": 0,
+   "tn": 6,
+   "vulnerable": 7,
+   "safe": 6,
+   "tpr": 0.0,
+   "fpr": 0.0,
+   "score": 0.0,
+   "covered": false
+  },
+  "weakrand": {
+   "tp": 0,
+   "fn": 36,
+   "fp": 0,
+   "tn": 68,
+   "vulnerable": 36,
+   "safe": 68,
+   "tpr": 0.0,
+   "fpr": 0.0,
+   "score": 0.0,
+   "covered": true
+  },
+  "xpathi": {
+   "tp": 0,
+   "fn": 17,
+   "fp": 0,
+   "tn": 34,
+   "vulnerable": 17,
+   "safe": 34,
+   "tpr": 0.0,
+   "fpr": 0.0,
+   "score": 0.0,
+   "covered": false
+  },
+  "xss": {
+   "tp": 0,
+   "fn": 8,
+   "fp": 0,
+   "tn": 14,
+   "vulnerable": 8,
+   "safe": 14,
+   "tpr": 0.0,
+   "fpr": 0.0,
+   "score": 0.0,
+   "covered": true
+  },
+  "xxe": {
+   "tp": 1,
+   "fn": 3,
+   "fp": 5,
+   "tn": 4,
+   "vulnerable": 4,
+   "safe": 9,
+   "tpr": 0.25,
+   "fpr": 0.5556,
+   "score": -0.3056,
+   "covered": true
+  }
+ },
+ "overall_all_categories": {
+  "tp": 59,
+  "fn": 96,
+  "fp": 29,
+  "tn": 213,
+  "vulnerable": 155,
+  "safe": 242,
+  "tpr": 0.3806,
+  "fpr": 0.1198,
+  "score": 0.2608
+ },
+ "overall_covered_categories": {
+  "tp": 59,
+  "fn": 67,
+  "fp": 29,
+  "tn": 166,
+  "vulnerable": 126,
+  "safe": 195,
+  "tpr": 0.4683,
+  "fpr": 0.1487,
+  "score": 0.3195
+ },
+ "meta": {
+  "codeghost_version": "1.0.0",
+  "codeghost_commit": "1f3c7f5",
+  "mapping_version": 1,
+  "mode": "rules only, no model, scan only",
+  "split": "heldout",
+  "seconds": 5.2
+ }
+}
