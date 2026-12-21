@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -128,13 +129,51 @@ def _env(workdir: Path) -> Dict[str, str]:
 
 def docker_command(kind: str, workdir: Path, inner: List[str], install: List[str], memory: str = "2g") -> List[str]:
     """The `docker run` that runs the suite with no access to the host except the throwaway copy. The network stays on so
-    dependencies can be installed; drop privileges, memory, process count and the host filesystem are what is limited."""
+    dependencies can be installed; drop privileges, memory, process count and the host filesystem are what is limited.
+
+    On Linux/macOS the container runs as the calling user's uid:gid: with every capability dropped, the container's root
+    could not write into a work folder owned by a normal user (no CAP_DAC_OVERRIDE), and running as that user also keeps
+    files it creates owned by them. HOME points into the work folder, so `pip install --user` and tool caches stay there."""
+    user = [f"--user={os.getuid()}:{os.getgid()}"] if hasattr(os, "getuid") else []
+    pip_user = ["--user"] if user else []
+    bootstrap = ""
     if kind == "pytest":                      # the host's python path means nothing inside the image
         inner = ["python"] + inner[1:]
-        install = (["python"] + install[1:]) if install else install
-    script = " && ".join(x for x in (shlex.join(install) if install else "", shlex.join(inner)) if x)
-    return ["docker", "run", "--rm", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--memory", memory,
-            "--pids-limit", "512", "-v", f"{workdir}:/work", "-w", "/work", DOCKER_IMAGES[kind], "sh", "-c", script]
+        if install:
+            install = ["python"] + install[1:]
+            if "install" in install:
+                k = install.index("install") + 1
+                install = install[:k] + pip_user + install[k:]
+        # python:*-slim has no pytest: install it first, or every run fails with "No module named pytest"
+        bootstrap = ('python -c "import pytest" 2>/dev/null || '
+                     "python -m pip install -q --disable-pip-version-check --root-user-action=ignore "
+                     + ("--user " if pip_user else "") + "pytest")
+    script = " && ".join(x for x in (bootstrap, shlex.join(install) if install else "", shlex.join(inner)) if x)
+    name = f"codeghost-{uuid.uuid4().hex[:12]}"           # so a timed-out run can be removed (see run_in_docker)
+    return ["docker", "run", "--rm", "--name", name, "--label", "codeghost=test-run", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--memory", memory,
+            "--pids-limit", "512", *user, "-e", "HOME=/work/.codeghost-home", "-v", f"{workdir}:/work", "-w", "/work",
+            docker_image(kind), "sh", "-c", script]
+
+
+def run_in_docker(cmd: List[str], cwd: str, timeout: int, runner: Callable = None) -> "subprocess.CompletedProcess":
+    """Run a ``docker_command`` and, if it times out, remove the container. Killing the ``docker run`` client does not
+    stop the container: a test stuck in a loop would keep running (and using CPU) after CodeGhost gave up on it."""
+    runner = runner or run_with_tree_kill
+    try:
+        return runner(cmd, cwd, os.environ.copy(), timeout)
+    except subprocess.TimeoutExpired:
+        if "--name" in cmd:
+            try:
+                subprocess.run(["docker", "rm", "-f", cmd[cmd.index("--name") + 1]], capture_output=True, timeout=60)
+            except (OSError, subprocess.SubprocessError):
+                pass
+        raise
+
+
+def docker_image(kind: str) -> str:
+    """The image for a suite kind; CODEGHOST_DOCKER_IMAGE_<KIND> (e.g. ..._PYTEST) overrides it, for example with an image
+    that already has pytest and the project's dependencies, or one from an internal registry."""
+    return os.environ.get(f"CODEGHOST_DOCKER_IMAGE_{kind.upper()}") or DOCKER_IMAGES[kind]
 
 
 def run_suite(workdir: Path, suite: Suite, timeout: int = 600, sandbox: str = "none", install_deps: bool = False,
@@ -149,7 +188,7 @@ def run_suite(workdir: Path, suite: Suite, timeout: int = 600, sandbox: str = "n
                 res.note = "Docker is not installed, so the tests were not run (--sandbox docker)."
                 return res
             cmd = docker_command(suite.kind, workdir, command, suite.install if install_deps else [])
-            proc = runner(cmd, str(workdir), os.environ.copy(), timeout)
+            proc = run_in_docker(cmd, str(workdir), timeout, runner)
         else:
             env = _env(workdir)
             if install_deps and suite.install:

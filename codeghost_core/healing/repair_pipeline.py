@@ -84,7 +84,8 @@ def _unified_diff(rel_path: str, before: str, after: str) -> str:
     )
 
 
-def _extra_security_rule_candidates(rel_path: str, file_type: str, text: str, line_no: int, rule_id: str) -> List[Tuple[str, str]]:
+def _extra_security_rule_candidates(rel_path: str, file_type: str, text: str, line_no: int, rule_id: str,
+                                    repo_root: Optional[Path] = None) -> List[Tuple[str, str]]:
     """Deterministic scoped security patch candidates for M4 rules not covered by legacy findings_fix rules."""
     lines = text.splitlines()
     if line_no <= 0 or line_no > len(lines):
@@ -142,7 +143,7 @@ def _extra_security_rule_candidates(rel_path: str, file_type: str, text: str, li
             candidates.extend(_ast_python_xxe_candidates(text, line_no))
 
     if file_type == "python":
-        candidates.extend(_ast_python_repair_candidates(text, line_no, rule_id))
+        candidates.extend(_ast_python_repair_candidates(text, line_no, rule_id, repo_root=repo_root))
 
     return candidates
 
@@ -187,7 +188,7 @@ def _ast_python_xxe_candidates(text: str, line_no: int) -> List[Tuple[str, str]]
     return out
 
 
-def _ast_python_repair_candidates(text: str, line_no: int, rule_id: str) -> List[Tuple[str, str]]:
+def _ast_python_repair_candidates(text: str, line_no: int, rule_id: str, repo_root: Optional[Path] = None) -> List[Tuple[str, str]]:
     """General AST-based deterministic repairs preserving semantics on Python code."""
     try:
         tree = ast.parse(text)
@@ -356,64 +357,20 @@ def _ast_python_repair_candidates(text: str, line_no: int, rule_id: str) -> List
                 break
 
     elif rule_id in ("PY_SQL_FORMAT", "TAINT_SQL_INJECTION"):
+        # Driver-aware: '?' for sqlite3, '%s' for psycopg2/pymysql/...; abstains when the driver is unknown or a value
+        # cannot become a parameter (identifiers, IN lists). Quoted literals such as LIKE '%{n}%' move into the value.
+        from codeghost_core.healing.sql_params import detect_repo_paramstyle, parameterize_call
+        repo_style = detect_repo_paramstyle(repo_root) if repo_root is not None else None
         for node in ast.walk(tree):
             if not isinstance(node, ast.Call) or node.lineno != line_no or not node.args:
                 continue
-            q = ast.unparse(node.func)
-            if not q.endswith((".execute", ".executemany")) and q != "execute":
+            replacement = parameterize_call(text, node, repo_style)
+            if replacement is None:
                 continue
-            sql_arg = node.args[0]
-            stmt_parts: List[str] = []
-            params: List[str] = []
-
-            def _collect_sql(n: ast.AST) -> bool:
-                if isinstance(n, ast.Constant) and isinstance(n.value, str):
-                    stmt_parts.append(n.value)
-                    return True
-                if isinstance(n, ast.JoinedStr):
-                    for part in n.values:
-                        if isinstance(part, ast.Constant) and isinstance(part.value, str):
-                            stmt_parts.append(part.value)
-                        elif isinstance(part, ast.FormattedValue):
-                            stmt_parts.append("?")
-                            params.append(ast.unparse(part.value))
-                        else:
-                            return False
-                    return True
-                if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Add):
-                    return _collect_sql(n.left) and _collect_sql(n.right)
-                if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Mod):
-                    if isinstance(n.left, ast.Constant) and isinstance(n.left.value, str):
-                        template = n.left.value
-                        if isinstance(n.right, (ast.Tuple, ast.List)):
-                            rhs_vals = [ast.unparse(el) for el in n.right.elts]
-                        else:
-                            rhs_vals = [ast.unparse(n.right)]
-                        # Convert %s / %d placeholders only when count matches rhs values
-                        chunks = re.split(r"(?:['\"])?%[sd](?:['\"])?", template)
-                        if len(chunks) - 1 == len(rhs_vals) and not re.search(r"%[^%sd]", re.sub(r"%[sd]", "", template)):
-                            for idx_c, ch in enumerate(chunks[:-1]):
-                                stmt_parts.append(ch)
-                                stmt_parts.append("?")
-                                params.append(rhs_vals[idx_c])
-                            stmt_parts.append(chunks[-1])
-                            return True
-                    return False
-                if isinstance(n, (ast.Name, ast.Attribute, ast.Subscript)):
-                    stmt_parts.append("?")
-                    params.append(ast.unparse(n))
-                    return True
-                return False
-
-            if _collect_sql(sql_arg) and params:
-                raw_sql = "".join(stmt_parts)
-                # Strip accidental SQL quotes surrounding placeholder `'?'` -> `?`
-                clean_sql = re.sub(r"'\s*\?\s*'|\"\s*\?\s*\"", "?", raw_sql)
-                s_off = _line_col_to_offset(text, node.lineno, node.col_offset)
-                e_off = _line_col_to_offset(text, node.end_lineno, node.end_col_offset)
-                param_tuple = f"({', '.join(params)},)" if len(params) == 1 else f"({', '.join(params)})"
-                out.append(("deterministic:ast_sql_parameterize", text[:s_off] + f"{q}({clean_sql!r}, {param_tuple})" + text[e_off:]))
-                break
+            s_off = _line_col_to_offset(text, node.lineno, node.col_offset)
+            e_off = _line_col_to_offset(text, node.end_lineno, node.end_col_offset)
+            out.append(("deterministic:ast_sql_parameterize", text[:s_off] + replacement + text[e_off:]))
+            break
 
     elif rule_id in ("TAINT_XSS", "DJANGO_MARK_SAFE"):
         for node in ast.walk(tree):
@@ -510,6 +467,7 @@ class AutonomousRepairPipeline:
         *,
         run_tests: bool = False,
         retriever: Any = None,
+        sandbox: str = "none",
     ) -> RepairReport:
         root = Path(repo).resolve()
         if isinstance(finding, dict):
@@ -555,7 +513,9 @@ class AutonomousRepairPipeline:
         lines_no_nl = before_text.split("\n")
         if 1 <= line_no <= len(lines_no_nl):
             try:
-                rname, edited_lines = _ff._rule_edit(lines_no_nl, line_no - 1, f_dict, ftype)
+                from codeghost_core.healing.sql_params import detect_repo_paramstyle
+                rname, edited_lines = _ff._rule_edit(lines_no_nl, line_no - 1,
+                                                     {**f_dict, "_sql_paramstyle": detect_repo_paramstyle(root)}, ftype)
                 if edited_lines is not None:
                     matched = _ff._match_eol(lines_no_nl, edited_lines)
                     raw_candidates.append((f"deterministic:{rname}", False, "\n".join(matched)))
@@ -563,7 +523,7 @@ class AutonomousRepairPipeline:
                 pass
 
         # 3b. Additional M4 security rule deterministic patchers
-        for label, after in _extra_security_rule_candidates(rel_path, ftype, before_text, line_no, rule_id):
+        for label, after in _extra_security_rule_candidates(rel_path, ftype, before_text, line_no, rule_id, repo_root=root):
             if after != before_text:
                 raw_candidates.append((label, False, after))
 
@@ -614,6 +574,7 @@ class AutonomousRepairPipeline:
                 target_line=line_no,
                 repo_root=root,
                 run_tests=run_tests,
+                sandbox=sandbox,
             )
             diff = _unified_diff(rel_path, before_text, after_text)
             cand = CandidatePatch(

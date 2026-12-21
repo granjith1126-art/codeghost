@@ -190,12 +190,15 @@ def run_echo(msg):
     cmd = f"{sys.executable} -c 'print(123)' {msg}"
     return subprocess.run(f"{sys.executable} -c 'import sys;print(sys.argv[1])' {msg}", shell=True, capture_output=True, text=True).stdout.strip()  #@
 """,
-    """import tempfile, os
+    """import tempfile, os, sys
 assert run_echo('hello') == 'hello'
 mark = tempfile.mktemp()
 if os.path.exists(mark):
     os.remove(mark)
-run_echo("x; open(r'" + mark + "', 'w').write('pwn')")
+# '&' separates commands in both POSIX sh and Windows cmd.exe, so the injected second command runs on either shell.
+# (The earlier payload used ';' followed by Python code, which is a shell syntax error on Linux, so the unfixed code
+# "passed" there and the oracle was invalid.)
+run_echo('x & "' + sys.executable + '" -c "open(r\\'' + mark + '\\', \\'w\\').write(\\'pwn\\')"')
 assert not os.path.exists(mark)
 """,
 )

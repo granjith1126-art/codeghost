@@ -31,6 +31,9 @@ def _common(p: argparse.ArgumentParser) -> None:
     p.add_argument("--token", help="GitHub token for private repositories (or set GITHUB_TOKEN)")
     p.add_argument("--ref", help="Branch, tag or commit to check out")
     p.add_argument("--full-history", action="store_true", help="Clone the full history instead of only the latest commit")
+    p.add_argument("--cache-dir", help="Reuse unchanged files' findings from an earlier scan stored in this folder "
+                                       "(invalidated by any change to the file, the scanner, the vulnerability database "
+                                       "or, for Java, any .java/.properties file)")
     p.add_argument("--quiet", action="store_true", help="No progress messages")
     p.add_argument("--baseline", help="JSON file of known findings to hide (default: .codeghost-baseline.json in the repo)")
     p.add_argument("--update-baseline", action="store_true", help="record every current finding as known, so later runs show only new ones")
@@ -211,7 +214,8 @@ def cmd_fix(args: argparse.Namespace, scan_only: bool = False) -> int:
             write_tree=not getattr(args, "no_folder", False), baseline=args.baseline,
             update_baseline=args.update_baseline, min_severity=args.min_severity, sbom=args.sbom, history=args.history,
             candidates=getattr(args, "candidates", 3), verify_tests=getattr(args, "verify_tests", False),
-            sandbox=getattr(args, "sandbox", "none"), install_deps=getattr(args, "install_deps", False), ask=asker, ask_all=getattr(args, "ask_all", False), log=log,
+            sandbox=getattr(args, "sandbox", "none"), install_deps=getattr(args, "install_deps", False), ask=asker, ask_all=getattr(args, "ask_all", False),
+            cache_dir=getattr(args, "cache_dir", None), log=log,
         )
     except PipelineError as exc:
         print(f"codeghost: {exc}", file=sys.stderr)

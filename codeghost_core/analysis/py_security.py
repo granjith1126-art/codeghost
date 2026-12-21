@@ -227,6 +227,8 @@ def check_python_security(text: str, lines: List[str], emit: Emit, *, ast_tree: 
             ) and node.args:
                 vmap_cmd, _ = _scope_maps(line)
                 cmd_args = node.args[1:] if name.startswith("os.spawn") and len(node.args) >= 2 else node.args
+                if re.search(r"(?:spawn|exec)\w*e$", name) and len(cmd_args) >= 2:
+                    cmd_args = cmd_args[:-1]           # *e variants: the last argument is the environment mapping, not argv
                 if cmd_args and any(not _is_quoted_or_const(a, vmap_cmd) and not (_dotted(a).startswith("os.P_")) for a in cmd_args):
                     send("SUBPROCESS_SHELL_TRUE", "error", "security", f"'{name}()' executes dynamic process arguments without shell-free list isolation (CWE-78).", line)
             # --- subprocess array invoking a shell interpreter (`subprocess.run(["sh", "-c", user_cmd])`)

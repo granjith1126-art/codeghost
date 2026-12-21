@@ -116,6 +116,7 @@ class VerificationEngine:
         run_tests: bool = False,
         type_check: bool = False,
         test_timeout_sec: int = 60,
+        sandbox: str = "none",
     ) -> VerificationVerdict:
         rel = file_path.replace("\\", "/")
         ftype = classify_file_type(rel)
@@ -173,6 +174,21 @@ class VerificationEngine:
                 syntax_ok = False
                 reasons.append(f"Tree-sitter syntax errors increased ({before_errs} -> {after_errs}).")
 
+        # 2b. Query bindings: an execute(sql, params) the patch adds must bind cleanly when it runs (placeholder style of the
+        # file's driver, no placeholder inside a quoted literal, as many placeholders as parameters).
+        sql_ok = True
+        if ftype == "python" and syntax_ok:
+            from codeghost_core.healing.sql_params import detect_repo_paramstyle, sql_binding_problems
+            hint = detect_repo_paramstyle(repo_root) if repo_root is not None else None
+            before_probs = Counter(p.split(": ", 1)[1] for p in sql_binding_problems(before_text, hint))
+            for prob in sql_binding_problems(after_text, hint):
+                msg = prob.split(": ", 1)[1]
+                if before_probs[msg] > 0:
+                    before_probs[msg] -= 1
+                    continue
+                sql_ok = False
+                reasons.append(f"SQL would fail at run time: {prob}")
+
         # 3. Independent security & dataflow re-evaluation
         _, _, bef_errs = detect_file_errors(rel, before_text.encode("utf-8", errors="replace"))
         _, _, aft_errs = detect_file_errors(rel, after_text.encode("utf-8", errors="replace"))
@@ -218,15 +234,18 @@ class VerificationEngine:
 
         tests_ok: Optional[bool] = None
         if run_tests and repo_root is not None and syntax_ok and boundary_ok and target_eliminated and no_regressions:
-            tests_ok = self._run_isolated_tests(Path(repo_root), rel, after_text, timeout_sec=test_timeout_sec, reasons=reasons)
+            tests_ok = self._run_isolated_tests(Path(repo_root), rel, after_text, timeout_sec=test_timeout_sec, reasons=reasons,
+                                                sandbox=sandbox)
 
-        approved = bool(boundary_ok and syntax_ok and target_eliminated and no_regressions and (tests_ok is not False) and (type_ok is not False))
+        approved = bool(boundary_ok and syntax_ok and sql_ok and target_eliminated and no_regressions and (tests_ok is not False) and (type_ok is not False))
         if approved:
             verdict = "VERIFIED"
         elif not boundary_ok:
             verdict = "REJECTED_BOUNDARY"
         elif not syntax_ok:
             verdict = "REJECTED_SYNTAX"
+        elif not sql_ok:
+            verdict = "REJECTED_RUNTIME_SQL"
         elif not no_regressions:
             verdict = "REJECTED_SECURITY_REGRESSION"
         elif tests_ok is False:
@@ -254,6 +273,7 @@ class VerificationEngine:
                 "after_dataflow_count": aft_flows,
                 "regressed_rules": regressed_rules,
                 "type_ok": type_ok,
+                "sql_bindings_ok": sql_ok,
             },
         )
 
@@ -298,35 +318,43 @@ class VerificationEngine:
         *,
         timeout_sec: int,
         reasons: List[str],
+        sandbox: str = "none",
     ) -> bool:
+        """Run the project's pytest suite on a throwaway copy with the patch applied (see healing/isolation.py for what
+        ``sandbox="none"`` and ``"docker"`` do and do not contain)."""
+        from codeghost_core.healing.isolation import confined_env, copy_without_escaping_links
+        from codeghost_core.healing.runner import run_with_tree_kill
+        from codeghost_core.healing.test_gate import docker_command, run_in_docker
+
         ignore = shutil.ignore_patterns(".git", "node_modules", ".venv", "venv", "__pycache__", "dist", "build")
         with tempfile.TemporaryDirectory(prefix="codeghost-verify-") as tmp:
-            sandbox = Path(tmp) / "repo"
-            shutil.copytree(repo_root, sandbox, ignore=ignore)
-            tgt = (sandbox / rel_path).resolve()
-            if not str(tgt).startswith(str(sandbox.resolve())):
+            sandbox_dir = Path(tmp) / "repo"
+            dropped = copy_without_escaping_links(Path(repo_root), sandbox_dir, ignore=ignore)
+            if dropped:
+                reasons.append(f"Removed {len(dropped)} symlink(s) pointing outside the repository before running tests.")
+            tgt = (sandbox_dir / rel_path).resolve()
+            if not str(tgt).startswith(str(sandbox_dir.resolve()) + os.sep):
                 reasons.append("Target path escaped isolated verification sandbox.")
                 return False
             tgt.parent.mkdir(parents=True, exist_ok=True)
             tgt.write_text(after_text, encoding="utf-8")
 
-            env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
             try:
-                proc = subprocess.run(
-                    [sys.executable, "-m", "pytest", "-q"],
-                    cwd=sandbox,
-                    capture_output=True,
-                    text=True,
-                    errors="replace",
-                    timeout=timeout_sec,
-                    env=env,
-                )
-            except (subprocess.TimeoutExpired, OSError) as exc:
+                if sandbox == "docker":
+                    if not shutil.which("docker"):
+                        reasons.append("Docker is not installed, so the isolated tests could not run (sandbox=docker).")
+                        return False
+                    cmd = docker_command("pytest", sandbox_dir, [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"], [])
+                    proc = run_in_docker(cmd, str(sandbox_dir), timeout_sec)
+                else:
+                    proc = run_with_tree_kill([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"],
+                                              str(sandbox_dir), confined_env(sandbox_dir), timeout_sec)
+            except (subprocess.TimeoutExpired, OSError, subprocess.SubprocessError) as exc:
                 reasons.append(f"Isolated test execution failed to run: {exc}")
                 return False
             # exit code 5 means "no tests collected" (treat as N/A rather than failure if project has no pytest suite)
             if proc.returncode in (0, 5):
                 return True
-            tail = (proc.stdout + "\n" + proc.stderr).strip().splitlines()[-8:]
+            tail = ((proc.stdout or "") + "\n" + (proc.stderr or "")).strip().splitlines()[-8:]
             reasons.append("Isolated regression tests failed: " + " | ".join(tail))
             return False
