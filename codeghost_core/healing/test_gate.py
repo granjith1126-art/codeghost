@@ -129,12 +129,22 @@ def _env(workdir: Path) -> Dict[str, str]:
 def docker_command(kind: str, workdir: Path, inner: List[str], install: List[str], memory: str = "2g") -> List[str]:
     """The `docker run` that runs the suite with no access to the host except the throwaway copy. The network stays on so
     dependencies can be installed; drop privileges, memory, process count and the host filesystem are what is limited."""
+    bootstrap = ""
     if kind == "pytest":                      # the host's python path means nothing inside the image
         inner = ["python"] + inner[1:]
         install = (["python"] + install[1:]) if install else install
-    script = " && ".join(x for x in (shlex.join(install) if install else "", shlex.join(inner)) if x)
+        # python:*-slim has no pytest: install it first, or every run fails with "No module named pytest"
+        bootstrap = ('python -c "import pytest" 2>/dev/null || '
+                     "python -m pip install -q --disable-pip-version-check --root-user-action=ignore pytest")
+    script = " && ".join(x for x in (bootstrap, shlex.join(install) if install else "", shlex.join(inner)) if x)
     return ["docker", "run", "--rm", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--memory", memory,
-            "--pids-limit", "512", "-v", f"{workdir}:/work", "-w", "/work", DOCKER_IMAGES[kind], "sh", "-c", script]
+            "--pids-limit", "512", "-v", f"{workdir}:/work", "-w", "/work", docker_image(kind), "sh", "-c", script]
+
+
+def docker_image(kind: str) -> str:
+    """The image for a suite kind; CODEGHOST_DOCKER_IMAGE_<KIND> (e.g. ..._PYTEST) overrides it, for example with an image
+    that already has pytest and the project's dependencies, or one from an internal registry."""
+    return os.environ.get(f"CODEGHOST_DOCKER_IMAGE_{kind.upper()}") or DOCKER_IMAGES[kind]
 
 
 def run_suite(workdir: Path, suite: Suite, timeout: int = 600, sandbox: str = "none", install_deps: bool = False,

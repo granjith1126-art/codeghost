@@ -467,6 +467,7 @@ class AutonomousRepairPipeline:
         *,
         run_tests: bool = False,
         retriever: Any = None,
+        sandbox: str = "none",
     ) -> RepairReport:
         root = Path(repo).resolve()
         if isinstance(finding, dict):
@@ -573,6 +574,7 @@ class AutonomousRepairPipeline:
                 target_line=line_no,
                 repo_root=root,
                 run_tests=run_tests,
+                sandbox=sandbox,
             )
             diff = _unified_diff(rel_path, before_text, after_text)
             cand = CandidatePatch(
