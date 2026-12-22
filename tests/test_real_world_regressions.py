@@ -53,3 +53,17 @@ def test_skipped_analyses_are_reported(tmp_path, monkeypatch):
     monkeypatch.setattr(us, "_C_PROJECT_MAX_BYTES", 5)
     rep = us.scan_repository_all_files(repo)
     assert any(e.rule_id == "ANALYSIS_LIMITATION" and "C/C++" in e.message for e in rep.errors)
+
+
+def test_c_rules_ignore_comments():
+    # zlib 3a4e515: inflate.h "operating system (gzip)" and crc32.c "by the system (OSXSAVE" were C_COMMAND_INJECTION
+    src = b"""typedef enum {
+    OS,         /* i: waiting for extra flags and operating system (gzip) */
+} m;
+/* registers saved by the system (OSXSAVE, AVX)
+   and strcpy (dst) in prose */
+int run(const char *cmd) { return system(cmd); }  // system(cmd) again in a comment
+"""
+    _, _, errs = detect_file_errors("inflate.c", src)
+    lines = sorted(e.line for e in errs if e.rule_id in ("C_COMMAND_INJECTION", "CPP_UNSAFE_FUNCTION"))
+    assert lines and set(lines) == {6}

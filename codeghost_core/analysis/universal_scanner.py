@@ -770,8 +770,11 @@ def _check_tree_sitter_code(
             langrules.check_go(text, lines, emit)
             langrules_ext.check_go_ext(text, lines, emit)
         elif file_type == "cpp":
-            langrules.check_c(text, lines, emit)
-            langrules_ext.check_c_ext(text, lines, emit)
+            # rules match code, not prose: "operating system (gzip)" in a comment is not a call to system()
+            c_text = strip_c_comments(text)
+            c_lines = c_text.splitlines()
+            langrules.check_c(c_text, c_lines, emit)
+            langrules_ext.check_c_ext(c_text, c_lines, emit)
         elif file_type == "java":
             langrules.check_spring_java(text, lines, emit)
             langrules_ext.check_spring_ext(text, lines, emit)
@@ -938,10 +941,38 @@ def _check_tree_sitter_code(
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "info", "security", "RUST_UNSAFE_BLOCK", "Unsafe memory block requires manual soundness audit.", _line_snippet(lines, idx)))
 
     elif file_type == "cpp" and not is_test:
-        for idx, line in enumerate(lines, 1):
+        for idx, line in enumerate(strip_c_comments(text).splitlines(), 1):
             m = re.search(r"\b(gets|strcpy|strcat|sprintf|vsprintf|system)\s*\(", line)
             if m:
                 errors.append(FileErrorRecord(rel_path, file_type, idx, m.start() + 1, "error", "security", "CPP_UNSAFE_FUNCTION", f"Unsafe C/C++ function '{m.group(1)}()' risks buffer overflow or command injection.", _line_snippet(lines, idx)))
+
+
+def strip_c_comments(text: str) -> str:
+    """Replace C/C++ comments with spaces, keeping every newline and column (string and char literals are kept)."""
+    out: List[str] = []
+    i, n = 0, len(text)
+    while i < n:
+        ch = text[i]
+        if ch in "\"'":
+            j = i + 1
+            while j < n and text[j] != ch and text[j] != "\n":
+                j += 2 if text[j] == "\\" else 1
+            out.append(text[i:j + 1])
+            i = j + 1
+        elif text.startswith("//", i):
+            j = text.find("\n", i)
+            j = n if j < 0 else j
+            out.append(" " * (j - i))
+            i = j
+        elif text.startswith("/*", i):
+            j = text.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            out.append(re.sub(r"[^\n]", " ", text[i:j]))
+            i = j
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
 
 
 def _strip_jsonc_comments(text: str) -> str:
