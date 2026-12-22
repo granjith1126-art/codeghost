@@ -67,3 +67,59 @@ int run(const char *cmd) { return system(cmd); }  // system(cmd) again in a comm
     _, _, errs = detect_file_errors("inflate.c", src)
     lines = sorted(e.line for e in errs if e.rule_id in ("C_COMMAND_INJECTION", "CPP_UNSAFE_FUNCTION"))
     assert lines and set(lines) == {6}
+
+
+def test_state_machine_switch_null_is_not_reported():
+    # zlib contrib/infback9 3a4e515: lencode = Z_NULL, then for(;;) switch(mode) sets it in one case and reads it in another
+    from codeghost_core.analysis.c_taint import analyze_c_files
+
+    sm = """
+typedef struct { int bits; } code;
+extern code lenfix[];
+int run(int mode, unsigned k) {
+    const code *lencode;
+    code here;
+    lencode = 0;
+    for (;;)
+        switch (mode) {
+        case 1:
+            lencode = lenfix;
+            mode = 2;
+            break;
+        case 2:
+            here = lencode[k];
+            return here.bits;
+        }
+}
+"""
+    straight = """
+int run2(unsigned k) {
+    int *p = 0;
+    return p[k];
+}
+"""
+    f = analyze_c_files({"sm.c": sm, "s.c": straight})
+    rules = {(x.file, x.rule) for x in f}
+    assert ("sm.c", "C_NULL_DEREFERENCE") not in rules
+    assert ("s.c", "C_NULL_DEREFERENCE") in rules
+
+
+def test_guard_on_value_behind_address_of_local():
+    # zlib contrib/blast 3a4e515: blast(..., &left, NULL) with left = 0; `if (left != NULL && *left) s.in = *in;` cannot run
+    from codeghost_core.analysis.c_taint import analyze_c_files
+
+    src = """
+int take(unsigned *left, unsigned char **in) {
+    unsigned char *p = 0;
+    if (left != 0 && *left) {
+        p = *in;
+    }
+    return p != 0;
+}
+int main(void) {
+    unsigned left;
+    left = 0;
+    return take(&left, 0);
+}
+"""
+    assert not [x for x in analyze_c_files({"b.c": src}) if x.rule == "C_NULL_DEREFERENCE"]

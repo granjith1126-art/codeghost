@@ -194,6 +194,37 @@ class Finding:
     confidence: str = "high"       # high | medium | low (see c_contracts and "call graph incomplete")
 
 
+def _state_machine_sets(n: "Node", name: str) -> bool:
+    """True when ``n`` is in one case of a switch inside a loop and another case of that switch assigns ``name``.
+
+    A state machine (zlib inflate: ``for (;;) switch (mode)``) runs its cases in an order the analysis does not know,
+    so "NULL on the first iteration" there is not evidence; a later case usually sets the pointer first."""
+    case = sw = None
+    p = n.parent
+    while p is not None:
+        if p.type == "case_statement" and case is None:
+            case = p
+        elif p.type == "switch_statement" and case is not None:
+            sw = p
+            break
+        elif p.type in ("function_definition",):
+            return False
+        p = p.parent
+    if sw is None:
+        return False
+    loop = sw.parent
+    while loop is not None and loop.type not in ("for_statement", "while_statement", "do_statement", "function_definition"):
+        loop = loop.parent
+    if loop is None or loop.type == "function_definition":
+        return False
+    assign = re.compile(r"(?<![\w.>])" + re.escape(name) + r"\s*=(?!=)\s*(?!(?:NULL|Z_NULL|nullptr|0)\s*;)")
+    body = sw.child_by_field_name("body")
+    for c in (body.named_children if body is not None else []):
+        if c.type == "case_statement" and c.id != case.id and assign.search(_t(c)):
+            return True
+    return False
+
+
 class ObjMap(dict):
     """Objects of one state. After a copy both states share the Obj instances; an object is cloned the first time a
     state looks it up (copy on access), so a branch only pays for the objects it touches."""
@@ -1548,6 +1579,12 @@ class Analyzer:
             return _string_value(n)
         if t == "parenthesized_expression" and n.named_children:
             return self.const_eval(n.named_children[0], st, seen)
+        if t == "pointer_expression" and _t(n.child_by_field_name("operator")) == "*":
+            arg = n.child_by_field_name("argument")            # *p where p = &x: the value of x (blast: *left)
+            pv = self._var_get(_t(arg), st) if arg is not None and arg.type == "identifier" else None
+            box = st.objs.get(pv.obj) if pv is not None and pv.obj is not None and pv.off == 0 else None
+            inner = box.fields.get("*") if box is not None and pv.obj.startswith("&") else None
+            return inner.const if inner is not None and not inner.labels else None
         if t == "identifier":
             name = _t(n)
             if name in st.vars:
@@ -1613,6 +1650,10 @@ class Analyzer:
             if op == "||" and a:
                 return 1
             b = self.const_eval(n.child_by_field_name("right"), st, seen)
+            if op == "&&" and b is not None and not b:                # x && 0 is 0 whatever x is
+                return 0
+            if op == "||" and b:
+                return 1
             return _arith(op, a, b)
         if t == "call_expression":
             fn = _t(n.child_by_field_name("function"))
@@ -2203,7 +2244,8 @@ class Analyzer:
         if v.const == 0 and v.obj is None and not v.alts and not v.labels and not v.func and tgt is not None and \
                 tgt.type == "identifier" and _t(tgt) in st.vars and "\0&" + _t(tgt) not in st.vars and what == "dereferenced":
             # a local pointer set to NULL in this function (not a global or a field, whose writers may not be followed)
-            self.report(self.file, n, "C_NULL_DEREFERENCE", "The pointer is NULL on this path.")
+            if not _state_machine_sets(n, _t(tgt)):
+                self.report(self.file, n, "C_NULL_DEREFERENCE", "The pointer is NULL on this path.")
             return
         if not v.null:
             return
