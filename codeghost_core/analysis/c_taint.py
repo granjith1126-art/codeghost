@@ -1758,7 +1758,8 @@ class Analyzer:
             if v.obj is not None and isinstance(v.off, int) and not isinstance(v.const, int):
                 nv = replace(v, off=v.off + (self._elem(v, st) if "++" in _t(n) else -self._elem(v, st)))
             self.store(arg, nv, st, depth)
-            return v
+            prefix = n.children and n.children[0].type in ("++", "--")
+            return nv if prefix else v                     # --j is the new value, j-- the old one
         if t == "binary_expression":
             return self.binary(n, st, depth)
         if t == "unary_expression":
@@ -2254,6 +2255,8 @@ class Analyzer:
             self.report(self.file, n, "C_ALLOC_SIZE", "The size computation overflows.")
 
     def check_divisor(self, n: "Node", b: Val, bnode: Optional["Node"], st: State) -> None:
+        if b.lo is not None and b.lo >= 1 or b.hi is not None and b.hi <= -1:
+            return                                         # checked: if (e > 0.0) d = 1.0 / e;  (libpng wpng.c)
         if isinstance(b.const, (int, float)) and b.const == 0 and bnode is not None and bnode.type == "identifier":
             self.report(self.file, n, "C_DIVIDE_BY_ZERO", "The divisor is zero on this path.")
         elif _ext(b.labels) and "~nonzero" not in b.labels and b.const is None:

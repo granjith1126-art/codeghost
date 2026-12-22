@@ -219,3 +219,20 @@ int three(struct arr *a, int i) { int *p = read_at(a, i); return *p; }
 """
     assert not [x for x in analyze_c_files({"t.c": trusting}) if x.rule == "C_NULL_DEREFERENCE"]
     assert [x.line for x in analyze_c_files({"d.c": deviant}) if x.rule == "C_NULL_DEREFERENCE"] == [5]
+
+
+def test_divisor_checked_positive_and_prefix_decrement_index():
+    # libpng contrib/gregbook/wpng.c: if (exponent > 0.0) default_gamma = 1.0 / exponent;
+    # libpng contrib/libtests/pngvalid.c: if (j == 0) { ...; j = 4; } b = random_bytes[--j];
+    from codeghost_core.analysis.c_taint import analyze_c_files
+
+    div = """#include <stdlib.h>
+double g(void){ double d = 2.2; char *p; if ((p = getenv("G")) != NULL) { double e = atof(p); if (e > 0.0) d = 1.0 / e; } return d; }
+int main(void){ return (int)g(); }"""
+    idx = """void mk(unsigned char *b);
+int f(int n){ unsigned char rb[4]; int j = 0, s = 0; for (int i=0;i<n;i++){ if (j==0){ mk(rb); j = 4; } s += rb[--j]; } return s; }"""
+    post = "int f(void){ unsigned char rb[4]; int j = 4; return rb[j--]; }"
+    assert analyze_c_files({"d.c": div}) == []
+    assert analyze_c_files({"i.c": idx}) == []
+    assert [x.rule for x in analyze_c_files({"p.c": post})] == ["C_BUFFER_OVERREAD"]
+    assert [x.rule for x in analyze_c_files({"u.c": div.replace("if (e > 0.0) ", "")})] == ["C_DIVIDE_BY_ZERO"]
