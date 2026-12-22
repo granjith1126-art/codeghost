@@ -679,6 +679,42 @@ class Program:
         self._struct_size_cache[name] = out
         return out
 
+    def null_checked_by_callers(self, name: str) -> bool:
+        """Whether the program treats NULL from ``name`` as a real outcome: at least half of the call sites that use the
+        result check it for NULL, or there are fewer than two such sites (belief inferred from the code, as in "bugs as deviant behaviour"). A function that
+        returns NULL only for arguments its callers never pass (jq jvp_array_read(a, i) for i out of range) is then
+        not reported at every unchecked use."""
+        cache = self.__dict__.setdefault("_null_belief", {})
+        if name in cache:
+            return cache[name]
+        n = re.escape(name)
+        checked = used = 0
+        chk = r"(?:if\s*\(\s*!?\s*{v}\s*[)&|]|{v}\s*[!=]=\s*(?:NULL|0|nullptr)\b|(?:NULL|nullptr)\s*[!=]=\s*{v}\b|" \
+              r"assert\s*\(\s*{v}\b|!\s*{v}\b|\b{v}\s*\?|\b{v}\s*(?:&&|\|\|)|;\s*{v}\s*;)"
+        for data in self.texts.values():
+            text = data.decode("utf-8", "replace")
+            for m in re.finditer(r"(?:(\b[A-Za-z_][\w.>-]*)\s*=\s*(?:\([^()]*\)\s*)?|(\breturn\s+)|([(,!*&|]\s*))" + n + r"\s*\(", text):
+                if m.group(2):
+                    continue                                   # forwarded to the caller's caller
+                if m.group(3) and m.group(3).strip() == "*":
+                    line_start = text.rfind("\n", 0, m.start()) + 1
+                    if re.fullmatch(r"\s*[A-Za-z_][\w \t]*", text[line_start:m.start()]):
+                        continue                               # `struct node *find(`: the declaration itself
+                used += 1
+                after = text[m.end():m.end() + 400]
+                if m.group(1):
+                    v = re.escape(m.group(1).split("->")[-1].split(".")[-1])
+                    if re.search(chk.format(v=v), after):
+                        checked += 1
+                else:
+                    tail = text[max(0, m.start() - 12):m.end()]
+                    close = after.split(")", 1)[1][:16] if ")" in after else ""
+                    if re.search(r"(?:if|while)\s*\(\s*!?\s*$", tail[:-len(name) - 1].rstrip("( ") + "(") or \
+                            re.match(r"\s*[!=]=\s*(?:NULL|0|nullptr)\b", close) or re.search(r"(?:if|while)\s*\(\s*!?\s*" + n, tail):
+                        checked += 1
+        cache[name] = used < 2 or checked * 2 >= used          # one call site is no evidence either way
+        return cache[name]
+
     def finish(self) -> None:
         """Globals assigned anywhere inside a function are not constants; note which functions are called."""
         self.called: Set[str] = set()
@@ -972,7 +1008,8 @@ class Analyzer:
             out = _merge_val(out, r)
         nulls = [r for r in rets if r.const == 0 and r.obj is None and not r.alts and not r.labels]
         ptrs = [r for r in rets if not (r.const == 0 and r.obj is None and not r.alts and not r.labels)]
-        if nulls and ptrs and _t(f.node.child_by_field_name("declarator")).lstrip().startswith("*"):
+        if nulls and ptrs and _t(f.node.child_by_field_name("declarator")).lstrip().startswith("*") and \
+                self.prog.null_checked_by_callers(f.name):
             out = ptrs[0]                                   # a function that returns NULL on some path
             for r in ptrs[1:]:
                 out = _merge_val(out, r)

@@ -200,3 +200,22 @@ int main(void) { char *p = malloc(16); p++; free(p); return 0; }
 """
     assert not [x for x in analyze_c_files({"d.c": src}) if x.rule == "C_FLOW_INVALID_FREE"]
     assert [x for x in analyze_c_files({"m.c": moved}) if x.rule == "C_FLOW_INVALID_FREE"]
+
+
+def test_null_return_that_no_caller_checks_is_not_reported_everywhere():
+    # jq src/jv.c jvp_array_read(a, i): NULL only for i out of range, and none of its many callers checks it
+    from codeghost_core.analysis.c_taint import analyze_c_files
+
+    lib = """struct arr { int n; int v[8]; };
+static int *read_at(struct arr *a, int i) { if (i >= 0 && i < a->n) return &a->v[i]; else return 0; }
+"""
+    trusting = lib + """int sum(struct arr *a) { int s = 0; for (int i = 0; i < a->n; i++) s += *read_at(a, i); return s; }
+int first(struct arr *a) { return *read_at(a, 0); }
+int last(struct arr *a) { return *read_at(a, a->n - 1); }
+"""
+    deviant = lib + """int one(struct arr *a, int i) { int *p = read_at(a, i); if (!p) return -1; return *p; }
+int two(struct arr *a, int i) { int *p = read_at(a, i); if (p == 0) return -1; return *p; }
+int three(struct arr *a, int i) { int *p = read_at(a, i); return *p; }
+"""
+    assert not [x for x in analyze_c_files({"t.c": trusting}) if x.rule == "C_NULL_DEREFERENCE"]
+    assert [x.line for x in analyze_c_files({"d.c": deviant}) if x.rule == "C_NULL_DEREFERENCE"] == [5]
