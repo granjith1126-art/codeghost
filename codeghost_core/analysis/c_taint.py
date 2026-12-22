@@ -1869,7 +1869,7 @@ class Analyzer:
             arg = n.named_children[-1] if n.named_children else None
             v = self.expr(arg, st, depth)
             self.destroy(v, st, depth)
-            self.free(n, v, st, how="delete[]" if "[" in _t(n).split(_t(arg))[0] else "delete", node=arg, depth=depth)
+            self.free(n, v, st, how="delete[]" if any(c.type == "[" for c in n.children) else "delete", node=arg, depth=depth)
             return UNKNOWN
         if t == "initializer_list":
             out = UNKNOWN

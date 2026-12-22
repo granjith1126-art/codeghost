@@ -255,3 +255,11 @@ def test_c_analysis_failure_does_not_abort_the_scan(tmp_path, monkeypatch):
     rep = scan_repository_all_files(repo)
     assert any(e.rule_id == "ANALYSIS_LIMITATION" and "RuntimeError" in e.message for e in rep.errors)
     assert any(e.file_path == "b.py" and e.severity == "error" for e in rep.errors)
+
+
+def test_delete_form_is_read_from_the_tokens():
+    # CVEfixes dev snapshot: `delete` whose operand text was empty crashed with ValueError (empty separator)
+    from codeghost_core.analysis.c_taint import analyze_c_files
+
+    src = "void f(){\n int *p = new int[4];\n delete p;\n int *q = new int;\n delete[] q;\n int *r = new int[2];\n delete [] r;\n}"
+    assert [(x.rule, x.line) for x in analyze_c_files({"a.cpp": src})] == [("C_FLOW_ALLOC_MISMATCH", 3), ("C_FLOW_ALLOC_MISMATCH", 5)]
