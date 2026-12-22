@@ -444,8 +444,12 @@ def check_vulnerability_intelligence(
                      "PHP XML parser enables LIBXML_NOENT entity expansion, risking XXE (CWE-611).",
                      _ln(m.start()))
             elif not has_entity_disable and "LIBXML_NONET" not in args and re.search(r"\$\w+", args):
-                send("XXE_UNPROTECTED_PARSER", "warning", "security",
-                     "PHP XML parser loads dynamic XML without libxml_disable_entity_loader(true) or LIBXML_NONET (CWE-611).",
+                # libxml2 >= 2.9 (every supported PHP) does not substitute external entities unless LIBXML_NOENT or
+                # LIBXML_DTDLOAD is passed (slim ac00f5b BodyParsingMiddleware): a hardening note, not a vulnerability
+                dtd = "LIBXML_DTDLOAD" in args or "LIBXML_DTDATTR" in args
+                send("XXE_UNPROTECTED_PARSER", "warning" if dtd else "info", "security",
+                     "PHP XML parser loads dynamic XML" + (" with DTD loading on" if dtd else "") + " without LIBXML_NONET; "
+                     "external entities are only expanded with LIBXML_NOENT or on libxml2 older than 2.9 (CWE-611).",
                      _ln(m.start()))
     elif file_type == "go":
         for m in _XXE_GO_RE.finditer(code):

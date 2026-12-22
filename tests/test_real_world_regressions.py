@@ -423,3 +423,10 @@ def test_c_unsafe_function_severity():
     assert sev == {4: "warning", 5: "error", 6: "error", 7: "warning"}
     vend = {e.line: e.severity for e in detect_file_errors("vendor/decNumber/decCommon.c", c)[2] if e.rule_id == "CPP_UNSAFE_FUNCTION"}
     assert vend[5] == "warning" and vend[4] == "info"
+
+
+def test_php_loadxml_without_noent_is_a_note():
+    # slim ac00f5b: DOMDocument::loadXML($input) without LIBXML_NOENT does not expand external entities on libxml2 >= 2.9
+    php = b"<?php\nfunction p($input) {\n  $d = new DOMDocument();\n  $d->loadXML($input);\n  $e = new DOMDocument();\n  $e->loadXML($input, LIBXML_NOENT);\n}\n"
+    sev = {e.line: e.severity for e in detect_file_errors("src/P.php", php)[2] if e.rule_id == "XXE_UNPROTECTED_PARSER"}
+    assert sev.get(4) == "info" and sev.get(6) == "error"
