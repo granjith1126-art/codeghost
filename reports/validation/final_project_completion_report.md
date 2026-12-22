@@ -47,10 +47,25 @@ rescored. Source files: `reports/validation/independent-*-v2.json`, `cve-pairs-p
 | CVEfixes C/C++ (171 CVEs scored, 127 repos) | repository | recall 84.8%, precision 50.2%, specificity 15.8% |
 | | file | recall 31.0%, precision 51.5% |
 | | function | recall 11.7%, precision 54.1%, specificity 90.1% |
-| DiverseVul reserve v3 (49 CVEs) | all levels | **running** at 6df05f2 (mapping v3, once only) |
+| DiverseVul reserve v3 (43 of 49 CVEs in scope) | repository | recall 69.8%, precision 50.8%, specificity 32.6%, MCC 0.03 |
+| | file | recall 16.3%, precision 53.8%, specificity 86.1%, MCC 0.03 |
+| | function | recall 2.3% (1 of 43), precision 100%, specificity 100%, MCC 0.11 |
 
-Juliet Java and CodeQL query tests are no longer independent (each was looked at more than once). Synthetic results are
+Reserve v3 was frozen (list SHA-256 fa038234…) before any scoring and scored once at 6df05f2 (`independent/cve-repo-c-reserve-v3.md`).
+Its function-level recall (2.3%) is far below the earlier CVEfixes held-out figure (11.7%), so C/C++ detection of real
+vulnerabilities should be treated as weak. Juliet Java and CodeQL query tests are no longer independent (each was looked at more than once). Synthetic results are
 never reported as independent.
+
+## 3b. Dev regression checks for this programme's changes
+
+`detection/dev-regression-checks.md`: these compare before (b88e0dc) and after (77fc12b), on dev splits only.
+
+- False-negative suite: unchanged.
+- OWASP Python dev: identical.
+- Juliet C dev: same recall, false positives 12 to 8.
+- Juliet Java dev: 13 CWEs identical.
+- Python real-CVE dev: recall 21.6% on both, one fewer false positive.
+- SecBench.js dev: identical.
 
 ## 4. Real-world repositories
 
