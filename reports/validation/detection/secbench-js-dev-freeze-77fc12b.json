@@ -1,0 +1,3779 @@
+{
+ "dataset": "SecBench.js",
+ "units": 418,
+ "classes": {
+  "code-injection": {
+   "unavailable": 2,
+   "scored": 27,
+   "package_flagged": 20,
+   "sink_flagged": 15,
+   "findings_of_class": 237,
+   "covered": true,
+   "sink_recall": 0.5556,
+   "package_recall": 0.7407
+  },
+  "command-injection": {
+   "unavailable": 8,
+   "scored": 64,
+   "package_flagged": 44,
+   "sink_flagged": 39,
+   "findings_of_class": 90,
+   "covered": true,
+   "sink_recall": 0.6094,
+   "package_recall": 0.6875
+  },
+  "path-traversal": {
+   "unavailable": 2,
+   "scored": 113,
+   "package_flagged": 80,
+   "sink_flagged": 74,
+   "findings_of_class": 90,
+   "covered": true,
+   "sink_recall": 0.6549,
+   "package_recall": 0.708
+  },
+  "prototype-pollution": {
+   "unavailable": 2,
+   "scored": 128,
+   "package_flagged": 0,
+   "sink_flagged": 0,
+   "findings_of_class": 0,
+   "covered": false,
+   "sink_recall": 0.0,
+   "package_recall": 0.0
+  },
+  "redos": {
+   "unavailable": 1,
+   "scored": 71,
+   "package_flagged": 0,
+   "sink_flagged": 0,
+   "findings_of_class": 0,
+   "covered": false,
+   "sink_recall": 0.0,
+   "package_recall": 0.0
+  }
+ },
+ "overall": {
+  "unavailable": 15,
+  "scored": 403,
+  "package_flagged": 144,
+  "sink_flagged": 128,
+  "findings_of_class": 417,
+  "sink_recall": 0.3176,
+  "package_recall": 0.3573
+ },
+ "note": "Every SecBench.js package is vulnerable, so this measures recall only; there are no safe cases.",
+ "cases": [
+  {
+   "unit": "code-injection/is-my-json-valid_2.20.0",
+   "class": "code-injection",
+   "status": "no single package in metadata"
+  },
+  {
+   "unit": "code-injection/mongo-parse_2.1.0",
+   "class": "code-injection",
+   "status": "no single package in metadata"
+  },
+  {
+   "unit": "command-injection/arpping_2.0.0",
+   "class": "command-injection",
+   "status": "no single package in metadata"
+  },
+  {
+   "unit": "command-injection/corenlp-js-interface_1.0.3",
+   "class": "command-injection",
+   "status": "not downloadable from npm"
+  },
+  {
+   "unit": "command-injection/corenlp-js-prefab_1.0.1",
+   "class": "command-injection",
+   "status": "not downloadable from npm"
+  },
+  {
+   "unit": "command-injection/effect_1.0.4",
+   "class": "command-injection",
+   "status": "not downloadable from npm"
+  },
+  {
+   "unit": "command-injection/git_0.1.5",
+   "class": "command-injection",
+   "status": "no single package in metadata"
+  },
+  {
+   "unit": "command-injection/gity_1.0.5",
+   "class": "command-injection",
+   "status": "no single package in metadata"
+  },
+  {
+   "unit": "command-injection/imagickal_5.0.1",
+   "class": "command-injection",
+   "status": "no single package in metadata"
+  },
+  {
+   "unit": "command-injection/node-unrar_0.1.0",
+   "class": "command-injection",
+   "status": "no single package in metadata"
+  },
+  {
+   "unit": "path-traversal/srverqq_1.0.0",
+   "class": "path-traversal",
+   "status": "not downloadable from npm"
+  },
+  {
+   "unit": "path-traversal/starfruit_0.2.2",
+   "class": "path-traversal",
+   "status": "no single package in metadata"
+  },
+  {
+   "unit": "prototype-pollution/aurelia-path_1.1.0",
+   "class": "prototype-pollution",
+   "status": "no single package in metadata"
+  },
+  {
+   "unit": "prototype-pollution/copy-props_2.0.4",
+   "class": "prototype-pollution",
+   "status": "no single package in metadata"
+  },
+  {
+   "unit": "redos/squalcal",
+   "class": "redos",
+   "status": "no single package in metadata"
+  },
+  {
+   "unit": "code-injection/cd-messenger_2.7.24",
+   "class": "code-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "src/messenger-node.js:70:9",
+   "findings_of_class": 3
+  },
+  {
+   "unit": "code-injection/djv_2.0.0",
+   "class": "code-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "lib/utils/template.js:110:15",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "code-injection/hot-formula-parser_3.0.0",
+   "class": "code-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "lib/grammar-parser/grammar-parser.js:258:31",
+   "findings_of_class": 2
+  },
+  {
+   "unit": "code-injection/js-yaml_3.13.0",
+   "class": "code-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "lib/js-yaml/type/js/function.js:70:12",
+   "findings_of_class": 2
+  },
+  {
+   "unit": "code-injection/jsen_0.6.6",
+   "class": "code-injection",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "code-injection/json-ptr_2.0.0",
+   "class": "code-injection",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "src/util.ts:155:10",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "code-injection/kmc_1.2.2",
+   "class": "code-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "lib/index.js:164:43",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "code-injection/local-devices_2.0.0",
+   "class": "code-injection",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "src/index.js:114:13",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "code-injection/marsdb_0.6.11",
+   "class": "code-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": false,
+   "sink": "dist/DocumentMatcher.js:419:23",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "code-injection/mathjs_3.10.3",
+   "class": "code-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": false,
+   "sink": "",
+   "findings_of_class": 97
+  },
+  {
+   "unit": "code-injection/mathjs_3.9.0",
+   "class": "code-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": false,
+   "sink": "",
+   "findings_of_class": 97
+  },
+  {
+   "unit": "code-injection/mixin-pro_0.6.0",
+   "class": "code-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": false,
+   "sink": "",
+   "findings_of_class": 2
+  },
+  {
+   "unit": "code-injection/modjs_0.4.0",
+   "class": "code-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "lib/utils/sea.js:284:22",
+   "findings_of_class": 7
+  },
+  {
+   "unit": "code-injection/mongoosemask_0.0.6",
+   "class": "code-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:181:5",
+   "findings_of_class": 2
+  },
+  {
+   "unit": "code-injection/node-extend_0.2.0",
+   "class": "code-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "lib/extend.js:31:11",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "code-injection/node-rules_3.0.0",
+   "class": "code-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "lib/node-rules.js:245:33",
+   "findings_of_class": 4
+  },
+  {
+   "unit": "code-injection/node-serialize_0.0.3",
+   "class": "code-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "lib/serialize.js:75:22",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "code-injection/open_0.0.5",
+   "class": "code-injection",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/open.js:58:10",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "code-injection/pixl-class_1.0.0",
+   "class": "code-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "class.js:26:4",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "code-injection/realms-shim_1.1.0",
+   "class": "code-injection",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "src/evaluators.js:60:26",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "code-injection/reduce-css-calc_1.2.0",
+   "class": "code-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:73:16",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "code-injection/safer-eval_1.3.1",
+   "class": "code-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "lib/index.js:60:17",
+   "findings_of_class": 10
+  },
+  {
+   "unit": "code-injection/serialize-javascript_2.0.0",
+   "class": "code-injection",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "code-injection/static-eval_1.1.1",
+   "class": "code-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:118:20",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "code-injection/thenify_3.3.0",
+   "class": "code-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:17:10",
+   "findings_of_class": 2
+  },
+  {
+   "unit": "code-injection/wifiscanner_1.0.1",
+   "class": "code-injection",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "scanners/wifiscanner.js:12:22",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "code-injection/zhaoyao91-eval-in-vm_0.0.0",
+   "class": "code-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": false,
+   "sink": "eval-in-vm/index.js:11:6",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "command-injection/aaptjs_1.3.1",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:18:3",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "command-injection/adb-driver_0.1.8",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "build/AdbDriver.js:26:25",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "command-injection/alfred-workflow-nodejs_2.0.1",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "alfredNode.js:445:17",
+   "findings_of_class": 4
+  },
+  {
+   "unit": "command-injection/apex-publish-static-files_2.0.0",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:54:25",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "command-injection/apiconnect-cli-plugins_6.0.2",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/plugin-loader.js:181:18",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "command-injection/bestzip_2.1.6",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "lib/bestzip.js:27:27",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "command-injection/blamer_0.1.13",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "src/vcs/git.js:24:5",
+   "findings_of_class": 2
+  },
+  {
+   "unit": "command-injection/buns_1.1.6",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/index.js:678:9",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "command-injection/clamscan_1.2.0",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:495:36",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "command-injection/codecov_3.6.4",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "lib/codecov.js:419:7",
+   "findings_of_class": 3
+  },
+  {
+   "unit": "command-injection/command-exists_1.2.2",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "lib/command-exists.js:78:22",
+   "findings_of_class": 4
+  },
+  {
+   "unit": "command-injection/compass-compile_0.0.1",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "lib/compass.js:25:5",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "command-injection/connection-tester_0.2.0",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:15:28",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "command-injection/curling_0.2.0",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "lib/curl-transport.js:56:3",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "command-injection/diskstats_0.0.2",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "lib/stat.js:44:22",
+   "findings_of_class": 2
+  },
+  {
+   "unit": "command-injection/diskusage-ng_0.2.6",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "lib/posix.js:11:5",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "command-injection/eslint-fixer_0.1.5",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:24:18",
+   "findings_of_class": 3
+  },
+  {
+   "unit": "command-injection/extra-asciinema_1.0.0",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": false,
+   "sink": "index.js:208:20",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "command-injection/freespace_1.0.4",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:51:16",
+   "findings_of_class": 4
+  },
+  {
+   "unit": "command-injection/geojson2kml_0.1.1",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:6:3",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "command-injection/get-npm-package-version_1.0.6",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:16:48",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "command-injection/git-dummy-commit_1.3.0",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:37:8",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "command-injection/git-lib_1.6.0",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "git.js:13:9",
+   "findings_of_class": 6
+  },
+  {
+   "unit": "command-injection/git-parse_1.0.4",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "src/git_diff.js:13:3",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "command-injection/git-tags-remote_1.0.2",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:5:2",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "command-injection/gitblame_0.1.1",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "lib/gitblame.js:15:3",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "command-injection/gm_1.20.0",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "lib/compare.js:72:5",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "command-injection/google-cloudstorage-commands_0.0.1",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:11:24",
+   "findings_of_class": 3
+  },
+  {
+   "unit": "command-injection/gry_5.0.8",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/index.js:88:20",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "command-injection/hot-formula-parser_3.0.0",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/grammar-parser/grammar-parser.js:258:31",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "command-injection/im-metadata_3.0.1",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:15:3",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "command-injection/kill-by-port_0.0.1",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:8:17",
+   "findings_of_class": 2
+  },
+  {
+   "unit": "command-injection/kill-port-process_0.0.1",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "src/index.js:44:4",
+   "findings_of_class": 2
+  },
+  {
+   "unit": "command-injection/kill-process-by-name_1.0.5",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:12:18",
+   "findings_of_class": 2
+  },
+  {
+   "unit": "command-injection/killport_1.0.1",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:9:8",
+   "findings_of_class": 2
+  },
+  {
+   "unit": "command-injection/libnmap_0.4.11",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/classes/tools.js:114:25",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "command-injection/lsof_0.1.0",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "lib/lsof.js:37:8",
+   "findings_of_class": 3
+  },
+  {
+   "unit": "command-injection/lycwed-spritesheetjs_1.2.5",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/generator.js:85:7",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "command-injection/macfromip_1.1.1",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "macfromip.js:66:15",
+   "findings_of_class": 2
+  },
+  {
+   "unit": "command-injection/monorepo-build_0.1.9",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/util/exec.js:4:54",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "command-injection/node-df_0.1.4",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/index.js:41:5",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "command-injection/node-latex-pdf_0.0.2",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "node-latex-pdf.js:10:5",
+   "findings_of_class": 2
+  },
+  {
+   "unit": "command-injection/node-mpv_0.12.2",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/mpv/mpv.js:45:16",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "command-injection/node-ps_0.0.2",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/index.js:72:18",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "command-injection/open_0.0.5",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/open.js:58:10",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "command-injection/pdfinfojs_0.3.6",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/pdfinfo.js:47:23",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "command-injection/pidusage_1.0.0",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": false,
+   "sink": "lib/stats.js:108:5",
+   "findings_of_class": 2
+  },
+  {
+   "unit": "command-injection/port-killer_1.0.1",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:19:9",
+   "findings_of_class": 2
+  },
+  {
+   "unit": "command-injection/portkiller_1.0.2",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:10:5",
+   "findings_of_class": 2
+  },
+  {
+   "unit": "command-injection/portprocesses_1.0.4",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "exec.js:5:3",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "command-injection/ps-kill_1.0.0",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:8:3",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "command-injection/ps-visitor_0.0.2",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": false,
+   "sink": "index.js:404:10",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "command-injection/ps_0.0.2",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "lib/index.js:8:5",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "command-injection/psnode_0.0.1",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/index.js:59:16",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "command-injection/react-dev-utils_11.0.0",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "getProcessForPort.js:28:10",
+   "findings_of_class": 2
+  },
+  {
+   "unit": "command-injection/roar-pidusage_1.1.6",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": false,
+   "sink": "lib/stats.js:103:5",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "command-injection/samsung-remote_1.2.5",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "lib/samsung-remote.js:103:16",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "command-injection/strider-git_1.0.3",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "lib/index.js:151:5",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "command-injection/theme-core_0.2.5",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "lib/utils.js:16:17",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "command-injection/thi.ng-egf_0.3.0",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "lib/index.js:157:29",
+   "findings_of_class": 3
+  },
+  {
+   "unit": "command-injection/total.js_3.4.6",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": false,
+   "sink": "image.js:329:12",
+   "findings_of_class": 5
+  },
+  {
+   "unit": "command-injection/ts-process-promises_1.0.2",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "lib/process-promises.js:45:31",
+   "findings_of_class": 2
+  },
+  {
+   "unit": "command-injection/wincred_1.0.2",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:16:17",
+   "findings_of_class": 6
+  },
+  {
+   "unit": "command-injection/xps_1.0.2",
+   "class": "command-injection",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "lib/utils.js:28:5",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/11xiaoli_1.1.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "dome.js:5:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/22lixian_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "demo.js:6:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/@vivaxy-here_3.1.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": false,
+   "sink": "lib/read-file.js:11:19",
+   "findings_of_class": 3
+  },
+  {
+   "unit": "path-traversal/angular-http-server_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "angular-http-server.js:16:29",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "path-traversal/api-proxy_0.0.2",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/static.js:40:9",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "path-traversal/asset-cache_0.0.6",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "lib/asset-cache.js:31:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/atropa-ide_0.2.2-2",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "path-traversal/augustine_0.2.3",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:88:16",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/caihong_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:5:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/caolilinode1_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "caolili.js:10:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/cuciuci_1.1.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:7:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/cuiaiguang_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:9:12",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/cxy_1.1.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:5:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/cyber-js_1.0.6",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "app.js:43:6",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "path-traversal/datachannel-client_1.0.2",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": false,
+   "sink": "server.js:30:12",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/dcdcdcdcdc_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "node.js:9:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/der-server_0.0.9",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "der-server.js:52:12",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "path-traversal/dilu_0.1.3",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "dilu/get.js:57:21",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "path-traversal/express-blinker_0.0.6",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:181:28",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/exxxxxxxxxxx_1.0.2",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/res.js:38:37",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "path-traversal/fakelearnnodejs_0.0.1",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "app.js:8:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/fast-http_0.1.3",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:35:16",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "path-traversal/fbr-client_1.0.3",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "server.js:53:12",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/file-static-server_1.0.2",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/file.js:88:12",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "path-traversal/gamebutler_1.0.4",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "build/gamebutler.js:69:43",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "path-traversal/gaoxiaotingtingting_1.1.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:5:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/gaoxuyan_1.1.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:8:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/gfm-srv_1.1.2",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/server.js:65:12",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "path-traversal/glance_3.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": false,
+   "sink": "index.js:81:14",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/goserv_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/goserv.js:63:9",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "path-traversal/gyfserver_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:7:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/hangersteak_0.2.2",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "lib/hangersteak.js:61:23",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/hdsdhhksjd_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:7:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/hostr_2.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "lib/routes/static.js:56:27",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/http-file-server_0.2.6",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "http-file-server.js:200:22",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "path-traversal/http-live-simulator_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "bin/http-live:55:7",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "path-traversal/infraserver_0.0.1",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "Infra.data.js:137:9",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "path-traversal/isv-http_0.0.9",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:47:20",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "path-traversal/lander_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:33:25",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "path-traversal/lessindex_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:5:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/lihuini_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:5:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/liuyaserver_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "node.js:7:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/ljjnodeserve_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:23:12",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/looppake_3.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:9:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/ltt.js_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:7:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/lzl123_1.1.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:8:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/mfrs_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:6:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/mfrserver_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:6:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/my-sn_1.0.1",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": false,
+   "sink": "server.js:41:7",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/myserve111_1.1.2",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:5:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/nitro-server_1.3.3",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "server.js:148:10",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "path-traversal/node-cxc_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "app.js:24:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/node-http-server_8.1.2",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "server/Server.js:494:8",
+   "findings_of_class": 4
+  },
+  {
+   "unit": "path-traversal/node-srv_2.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "lib/server.js:185:19",
+   "findings_of_class": 3
+  },
+  {
+   "unit": "path-traversal/node-staticserver_1.0.3",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "lib/server.js:183:25",
+   "findings_of_class": 2
+  },
+  {
+   "unit": "path-traversal/nodeaaaaa_1.3.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:11:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/nopach_0.1.1",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": false,
+   "sink": "nopach.js:159:25",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/open-device_4.0.1",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": false,
+   "sink": "lib/server-accessible.js:14:12",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/paopao613_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:7:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/peiserver_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:13:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/pico-static-server_2.3.4",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:118:23",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "path-traversal/proxey_0.4.2",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "proxey.js:191:27",
+   "findings_of_class": 2
+  },
+  {
+   "unit": "path-traversal/ptest_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "server.js:43:5",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/public_0.1.2",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "bin/public:78:8",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "path-traversal/rollup-plugin-serve-favicon_0.4.2",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "dist/index.cjs.js:111:6",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "path-traversal/rollup-plugin-serve_0.4.2",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "dist/index.cjs.js:111:6",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "path-traversal/sabu_1.0.6",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "utils.js:52:12",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "path-traversal/serve46_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:19:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/server12311_1.2.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:5:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/serverabc_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:9:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/serverfff_1.1.1",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:7:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/serverhuwenhui_1.1.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "node.js:5:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/serverlyj333_1.1.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:9:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/servershuai_1.2.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:8:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/serversyysyy_1.1.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:18:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/serverwg_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:5:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/serveryaozeyan_1.0.4",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:5:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/serveryyl_1.1.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:6:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/serveryztyzt_1.4.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "node.js:5:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/serverzyy_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:8:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/servewuqianqianqian_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:5:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/severzlt_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:9:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/sgqserve_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:22:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/shenliru3_1.3.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:7:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/simple-mock-server_0.2.1",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/simple-mock-server.js:62:31",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "path-traversal/static-server-gx_1.2.1",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "server.js:7:9",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/statichttpserver_0.9.7",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/middleware/respond.js:28:7",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "path-traversal/stattic_0.2.3",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:117:23",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "path-traversal/tinyserver2_0.5.2",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "tinyserver.js:27:6",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/tinyserver_0.1.1",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/main.js:52:9",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "path-traversal/uekw1511server_1.0.1",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:14:17",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "path-traversal/wangguojing123_1.3.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:10:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/web-node-server_0.1.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "nodeserver.js:85:16",
+   "findings_of_class": 2
+  },
+  {
+   "unit": "path-traversal/webrepl_0.4.7",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "webrepl.js:177:12",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "path-traversal/wenluhong111_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:5:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/wenluhong11_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:5:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/wffserve_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:24:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/willvdb_test_server_0.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "cityserver.js:57:10",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "path-traversal/wind-mvc_0.0.6",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/util/util4HTML.js:7:5",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "path-traversal/wintiwebdev_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "app.js:16:6",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/wrlc_0.2.5",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:26:25",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "path-traversal/wuzhuang_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:12:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/wuzhuangserver_1.8.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:12:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/xbhxbh_1.1.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "xbh.js:8:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/xingbaohai_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:8:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/yjmyjmyjm_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:5:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/yxxserver_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:5:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/yzt_1.4.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "node.js:5:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/zhangranbigman_0.0.1",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "my-lib/lib/static.js:21:6",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "path-traversal/zjjserver_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:19:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/zs123_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "node.js:13:8",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/zwserver_0.1.1",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "server.js:32:6",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "path-traversal/zxyserver_1.0.0",
+   "class": "path-traversal",
+   "status": "scored",
+   "package_flagged": true,
+   "sink_flagged": true,
+   "sink": "index.js:10:9",
+   "findings_of_class": 1
+  },
+  {
+   "unit": "prototype-pollution/101_1.0.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:32:16",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/Proto_1.1.4",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/algoliasearch-helper_3.6.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "src/functions/merge.js:38:19",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/arr-flatten-unflatten_1.1.4",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "unflatten.js:17:16",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/asciitable.js_1.0.2",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "asciitable.umd.js:50:104",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/aurelia-path_1.1.7",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "dist/commonjs/aurelia-path.js:163:42",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/bmoor_0.8.11",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "src/core.js:194:18",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/bodymen_1.0.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "dist/index.js:44:26",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/brikcss-merge_1.3.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "merge/dist/lib/merge.js:2:1599",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/cached-path-relative_1.0.1",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/index.js:39:19",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/class-transformer_0.1.1",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "TransformOperationExecutor.ts:163:46",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/component-flatten_1.0.1",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:56:26",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/confinit_0.3.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.ts:112:15",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/connie_0.1.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/connie-lang.js:43:28",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/controlled-merge_1.0.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/convict_6.0.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "src/main.js:565:24",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/deap_1.0.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/connie-lang.js:35:28",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/decal_2.0.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "src/utils/set.js:62:21",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/deep-defaults_1.0.5",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/index.js:16:21",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/deep-extend_0.5.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/deep-extend.js:117:17",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/deep-override_1.0.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "src/index.js:53:23",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/deep-set_1.0.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:33:31",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/deephas_1.0.5",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "deepHas.js:65:20",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/deeply_3.0.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/reduce_object.js:19:14",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/deepref_1.1.1",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:29:28",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/deeps_1.4.5",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:226:94",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/defaults-deep_0.2.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:20:16",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/defaults-deep_0.2.4",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:26:21",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/dot-notes_3.2.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/create.js:43:19",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/dot-object_2.1.2",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:415:25",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/dot-prop_2.0.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:32:14",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/dotty_0.0.1",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/index.js:147:17",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/eivifj-dot_1.0.2",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "dot/index.js:22:13",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/extend-merge_1.0.5",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "base-extend.js:41:21",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/extend_3.0.1",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:77:20",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/fabiocaccamo-utils.js_0.17.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "utils.js/dist/utils.js:2365:33",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/firebase-util_0.3.2",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "util/src/deepCopy.ts:68:49",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/flat-wrap_1.0.2",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:193:43",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/flat_5.0.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:145:21",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/gammautils_0.0.81",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/objectUtils.js:146:34",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/gedi_1.6.3",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "gedi.js:393:32",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/getobject_0.1.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/getobject.js:48:23",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/hoek_5.0.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/index.js:137:29",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/immer_8.0.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "src/plugins/patches.ts:245:16",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/ini-parser_0.0.2",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:14:20",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/ini_1.3.5",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "ini.js:109:14",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/iniparserjs_1.0.4",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "ini_parser.js:63:50",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/inireader_1.0.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/inireadercore.js:310:60",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/jquery_1.11.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "dist/jquery.js:230:21",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/js-data_3.0.9",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "src/utils.js:487:18",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/js-extend_0.0.1",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "extend.js:17:23",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/json-pointer_0.6.1",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:98:18",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/json-ptr_1.1.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:277:26",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/json-schema_0.3.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/validate.js:217:27",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/json8-merge-patch_1.0.1",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/apply.js:25:12",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/just-safe-set_1.0.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:36:17",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/keyd_1.3.4",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:76:60",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/libnested_1.5.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:27:20",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/linux-cmdline_1.0.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:48:15",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/locutus_2.0.11",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/lodash_4.17.10",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lodash.js:2573:21",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/lodash_4.17.11",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lodash.js:2559:21",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/lodash_4.17.9",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lodash.js:2573:21",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/lutils-merge_0.2.6",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "merge.js:156:23",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/lutils_2.4.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "merge/merge.ts:114:18",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/lyngs-digger_1.0.7",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "digger/dist/index.js:2120:23",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/lyngs-merge_1.0.9",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "merge/dist/index.js:2684:20",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/mathjs_7.4.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/utils/object.js:131:17",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/merge-change_1.0.1",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "utils.js:63:26",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/merge-deep_3.0.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:45:19",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/merge-objects_1.0.3",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "merge-objects.js:20:20",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/merge-options_1.0.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:73:16",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/merge-recursive_0.0.3",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/index.js:66:14",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/merge_2.1.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/src/index.js:59:19",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/minimist_1.0.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:189:16",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/mithril_1.0.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "mithril.js:982:19",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/mixin-deep_1.3.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:30:15",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/mout_1.0.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "object/set.js:9:48",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/mpath_0.4.1",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/index.js:269:17",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/mquery_3.2.1",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/utils.js:137:15",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/multi-ini_2.1.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/parser.js:193:38",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/nconf-toml_0.0.1",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/compiler.js:55:18",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/nested-object-assign_1.0.3",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/nestedObjectAssign.js:1:787",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/nested-property_0.0.5",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:95:27",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/nestie_1.0.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "dist/index.js:29:14",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/nis-utils_0.6.10",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/object.js:166:40",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/node-dig_1.0.1",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/dig/index.js:4:33",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/node-extend_1.0.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/extend.js:86:26",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/node-forge_0.9.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/util.js:2536:22",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/node-ini_1.0.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "node-ini.js:25:66",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/node-oojs_1.4.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "bin/format/oojs.js:65:39",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/nodee-utils_1.2.2",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/object.js:210:40",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/object-path_0.11.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:19:13",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/object-path_0.11.4",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:110:28",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/objtools_3.0.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/index.js:440:18",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/objutil_2.17.3",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "dist/objutil.cjs.js:192:59",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/paypal-adaptive_0.4.1",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/paypal-adaptive.js:31:22",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/plain-object-merge_1.0.1",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "dist/index.js:18:29",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/putil-merge_3.0.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/merge.js:72:19",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/rdf-graph-array_0.3.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:208:29",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/record-like-deep-assign_1.0.1",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "src/mod.ts:34:9",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/rfc6902_4.0.2",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "patch.js:57:21",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/safe-obj_1.0.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/index.js:122:28",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/safe-object2_1.0.3",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/index.js:1:1869",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/safetydance_2.0.1",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:215:25",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/sahmat_1.0.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "build/utils.js:391:28",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/sds_3.2.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "js:34:13",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/set-getter_0.1.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/set-object-value_0.0.5",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "build/cjs/src/index.js:24:15",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/set-or-get_1.2.10",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "build/utils.js:391:28",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/shvl_2.0.1",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:10:40",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/simpl-schema_1.10.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "dist/utility/merge.js:31:27",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/smart-extend_1.7.3",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "dist/smart-extend.js:1:2739",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/strikeentco-set_1.0.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "set/main.js:11:17",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/supermixer_1.0.3",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "dist/mixer.js:86:19",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/think-config_1.0.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:50:22",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/think-helper_1.1.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:122:22",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/tiny-conf_1.1.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "tiny-conf.js:73:17",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/total.js_3.4.6",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "utils.js:6624:11, <anonymous",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/tree-kit_0.6.1",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/tsed-core_5.62.3",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "core/src/utils/deepExtends.ts:36:15",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/typeorm_0.2.24",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "build/utils.js:391:28",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/uifabric-utilities_7.20.2",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "utilities/src/merge.ts:33:21",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/undefsafe_2.0.2",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "lib/undefsafe.js:106:17",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/upmerge_0.1.7",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "build/upmerge.js:1:1247",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/utilitify_1.0.2",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "utils/utils/mergeDeep.ts:17:18",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/vega-util_1.13.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "build/vega-util.js:203:16",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "prototype-pollution/viking04-merge_1.0.0",
+   "class": "prototype-pollution",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "merge/index.js:9:18",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/amqp-match_0.0.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:4:17",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/ansi-html_0.0.7",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:62:18",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/ansi-regex_4.1.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/axios_0.21.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "utils.js:190:34",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/cejs_2.0.20170212",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/charset_1.0.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "charset.js:59:26",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/checkit_0.7.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/chrono-node_2.2.3",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "chrono.js:42:29",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/clean-css_4.1.10",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "validator.js:418:20",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/codemirror_5.58.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "jasmineAsyncInstall.js:106:37",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/color-string_1.5.4",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:154:21",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/content-type-parser_1.0.1",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "content-type-parser.js:61:46",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/content_3.0.5",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:84:34",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/conventional-commits-parser_3.2.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/d3-color_2.0.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "d3-color.js:221:27",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/date-and-time_0.14.1",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "date-and-time.js:141:27",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/dirty-json_0.4.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "utils.js:391:28",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/ducktype_1.2.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "ducktype.js:165:24",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/email-existence_0.1.5",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:8:19",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/ethers_5.2.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "fixednumber.js:97:36",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/express-validators_1.0.3",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:615:23",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/fresh_0.5.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:61:40",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/glob-parent_5.0.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:20:17",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/highlight.js_10.4.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "core.js:858:36",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/html-dom-parser_0.1.2",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/html-parse-stringify2_2.0.1",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "parse.js:39:10",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/htmlparser_1.7.7",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "htmlparser.js:226:72",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/is-email_1.0.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:13:18",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/is-my-json-valid_2.20.1",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:172:21",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/is-svg_4.2.2",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:21:13",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/is-url_1.2.2",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:22:18",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/markdown-it_9.1.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/markdown-to-jsx_5.4.2",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/method-override_2.0.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:113:40",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/millisecond_0.1.1",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:43:21",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/ms_0.7.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:41:135",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/no-case_2.3.1",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "no-case.js:34:6",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/normalize-url_6.0.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:12:68",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/npm-user-validate_1.0.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "npm-user-validate.js:48:11",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/nth-check_2.0.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "parse.js:22:26",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/papaparse_5.1.1",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "papaparse.js:1142:14",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/parsejson_0.0.3",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:20:38",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/path-parse_1.0.6",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:59:22",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/postcss_8.0.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "previous-map.js:57:27",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/printf_0.6.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "printf.js:14:21",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/prompts_2.4.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "strip.js:10:40",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/prototype_0.0.5",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "String.js:84:17",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/ramda_0.27.1",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "trim.js:33:35",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/react-native_0.63.0-rc.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "jasmineAsyncInstall.js:106:37",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/remarkable_1.7.2",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/remove-markdown_0.3.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:48:8",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/revalidator_0.3.1",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "revalidator.js:289:19",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/rgb2hex_0.1.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:25:73",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/sanitize_2.0.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "Sanitizer.js:148:37",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/semver-regex_3.1.1",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "jasmineAsyncInstall.js:106:37",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/simple-markdown_0.7.2",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "simple-markdown.js:492:26",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/sshpk_1.13.1",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "ssh.js:28:18",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/ssri_8.0.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:123:31",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/terminal-kit_2.1.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "misc.js:185:35",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/three_0.122.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "three.js:6333:46",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/timespan_2.3.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "time-span.js:385:30",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/tmpl_1.0.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "tmpl.js:8:9",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/tough-cookie_2.3.2",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "cookie.js:330:23",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/trim-off-newlines_1.0.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "index.js:6:13",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/ua-parser-js_0.7.22",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "ua-parser.js:98:42",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/underscore.string_3.3.4",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "unescapeHTML.js:5:26",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/uri-js_2.1.1",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "uri.js:175:33",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/url-regex_5.0.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "jasmineAsyncInstall.js:106:37",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/urlregex_0.5.0",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "jasmineAsyncInstall.js:106:37",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/valid-email_0.0.1",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "utils.js:391:28",
+   "findings_of_class": 0
+  },
+  {
+   "unit": "redos/vant_2.12.11",
+   "class": "redos",
+   "status": "scored",
+   "package_flagged": false,
+   "sink_flagged": false,
+   "sink": "email.js:9:14",
+   "findings_of_class": 0
+  }
+ ],
+ "meta": {
+  "codeghost_version": "1.0.0",
+  "codeghost_commit": "77fc12b",
+  "mapping_version": 2,
+  "mode": "rules only, no model, scan only",
+  "split": "dev",
+  "seconds": 947.6,
+  "command": "python evaluation/independent_benchmark.py secbench-js --data /home/user/datasets/raw --splits /home/user/datasets/splits --split dev --mapping 2 --out /tmp/dev2-secbench-new"
+ }
+}
