@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -98,6 +99,59 @@ C_SECURITY_RULES: Set[str] = set().union(*(CLASSES[c] for c in (
     "tls_verification_off", "sql_injection", "code_injection")))
 
 
+# ------------------------------------------------------------------------------------------------ mappings (v2)
+# Mapping v2, fixed before any held-out run of the taint phase (PR 5 Python taint, PR 6 C/C++ data flow). v2 = every
+# v1 rule set plus the rule ids those PRs added; nothing is removed, so a v2 number is never helped by dropping a rule.
+# Each runner also reports the same scan scored with the v1 rules ("v1_rules") and with only the new rules
+# ("new_rules_only"), so old-rule and new-rule detection can be told apart.
+C_NEW_MEM: Set[str] = {"C_BUFFER_OVERFLOW", "C_BUFFER_UNDERWRITE", "C_BUFFER_OVERREAD", "C_BUFFER_UNDERREAD",
+                       "C_TAINT_BUFFER_ACCESS", "C_ALLOC_SIZE"}
+NEW_RULES_V2: Dict[int, Set[str]] = {
+    22: {"C_TAINT_PATH_TRAVERSAL"}, 23: {"C_TAINT_PATH_TRAVERSAL"}, 36: {"C_TAINT_PATH_TRAVERSAL"},
+    78: {"C_TAINT_COMMAND_INJECTION"},
+    89: {"C_TAINT_SQL_INJECTION"},
+    90: {"C_TAINT_LDAP_INJECTION"},
+    134: {"C_TAINT_FORMAT_STRING"},
+    **{c: C_NEW_MEM for c in (119, 120, 121, 122, 124, 125, 126, 127, 129, 131, 680, 787, 789, 805, 806)},
+    415: {"C_FLOW_DOUBLE_FREE"},
+    416: {"C_USE_AFTER_FREE", "C_FLOW_USE_AFTER_FREE"},
+    369: {"C_DIVIDE_BY_ZERO"},
+}
+_V1 = {"owasp": OWASP_PY_CATEGORY, "secbench": SECBENCH_CLASS, "cwe": CWE_RULES, "c_security": C_SECURITY_RULES}
+_V2 = {
+    "owasp": {**OWASP_PY_CATEGORY, "codeinj": OWASP_PY_CATEGORY["codeinj"] | {"TAINT_TEMPLATE_INJECTION"}},
+    "secbench": SECBENCH_CLASS,
+    "cwe": {**CWE_RULES, **{c: CWE_RULES.get(c, NO_RULE) | r for c, r in NEW_RULES_V2.items()}},
+    "c_security": C_SECURITY_RULES | {"C_TAINT_COMMAND_INJECTION", "C_TAINT_FORMAT_STRING", "C_TAINT_PATH_TRAVERSAL",
+                                      "C_TAINT_LDAP_INJECTION", "C_TAINT_SQL_INJECTION", "C_FLOW_DOUBLE_FREE",
+                                      "C_FLOW_USE_AFTER_FREE", "C_DIVIDE_BY_ZERO"} | C_NEW_MEM,
+}
+# v2 also changes how Juliet C/C++ is fed to the scanner: case headers (.h) are copied too (v1: .c/.cpp only, so
+# multi-file cases lost their shared declarations), cases are scanned in fixed batches, and the C analysis time
+# budget is switched off so results do not depend on machine speed.
+JULIET_C_BATCH_V2 = 50
+MAPPINGS = {1: _V1, 2: _V2}
+
+
+def set_mapping(version: int) -> None:
+    """Select the rule mapping every runner uses. v1 stays the default so earlier results reproduce."""
+    global MAPPING_VERSION, OWASP_PY_CATEGORY, SECBENCH_CLASS, CWE_RULES, C_SECURITY_RULES
+    m = MAPPINGS[version]
+    MAPPING_VERSION = version
+    OWASP_PY_CATEGORY, SECBENCH_CLASS, CWE_RULES, C_SECURITY_RULES = m["owasp"], m["secbench"], m["cwe"], m["c_security"]
+
+
+def views() -> Dict[str, Dict]:
+    """Extra scoring views of one scan under v2: the v1 rules alone and the new rules alone."""
+    if MAPPING_VERSION < 2:
+        return {}
+    new = {"owasp": {k: v - _V1["owasp"].get(k, NO_RULE) for k, v in _V2["owasp"].items()},
+           "secbench": {k: NO_RULE for k in _V2["secbench"]},
+           "cwe": {k: v - _V1["cwe"].get(k, NO_RULE) for k, v in _V2["cwe"].items()},
+           "c_security": _V2["c_security"] - _V1["c_security"]}
+    return {"v1_rules": _V1, "new_rules_only": new}
+
+
 # ------------------------------------------------------------------------------------------------ helpers
 SPLIT = "heldout"                 # --split dev only to check the scoring plumbing; reported numbers are held-out
 
@@ -123,6 +177,13 @@ def rates(c: Dict[str, int]) -> Dict:
            "tpr": None if tpr is None else round(tpr, 4), "fpr": None if fpr is None else round(fpr, 4)}
     if tpr is not None and fpr is not None:
         out["score"] = round(tpr - fpr, 4)
+    if MAPPING_VERSION >= 2:                      # v2 adds the remaining confusion-matrix rates (v1 output unchanged)
+        tp, fp = c.get("tp", 0), c.get("fp", 0)
+        prec = tp / (tp + fp) if tp + fp else None
+        out["precision"] = None if prec is None else round(prec, 4)
+        out["recall"] = out["tpr"]
+        out["specificity"] = None if fpr is None else round(1 - fpr, 4)
+        out["f1"] = round(2 * prec * tpr / (prec + tpr), 4) if prec and tpr else (0.0 if tpr is not None else None)
     return out
 
 
@@ -160,20 +221,31 @@ def run_owasp_python(data: Path, splits: Path) -> Dict:
         m = re.search(r"(BenchmarkTest\d+)\.py$", f["file_path"])
         if m:
             rules[m.group(1)].add(f["rule_id"])
-    cats: Dict[str, Dict[str, int]] = defaultdict(lambda: {"tp": 0, "fn": 0, "fp": 0, "tn": 0})
-    for case, info in expected.items():
-        flagged = bool(rules.get(case, set()) & OWASP_PY_CATEGORY.get(info["category"], NO_RULE))
-        key = ("tp" if flagged else "fn") if info["vulnerable"] else ("fp" if flagged else "tn")
-        cats[info["category"]][key] += 1
-    covered, everything = {}, {}
-    rows = {}
-    for cat, c in sorted(cats.items()):
-        rows[cat] = {**rates(c), "covered": bool(OWASP_PY_CATEGORY.get(cat))}
-        add(everything, c)
-        if rows[cat]["covered"]:
-            add(covered, c)
-    return {"dataset": "OWASP Benchmark Python 0.1", "cases": len(expected), "categories": rows,
-            "overall_all_categories": rates(everything), "overall_covered_categories": rates(covered)}
+
+    def score(catmap: Dict[str, Set[str]]):
+        cats: Dict[str, Dict[str, int]] = defaultdict(lambda: {"tp": 0, "fn": 0, "fp": 0, "tn": 0})
+        for case, info in expected.items():
+            flagged = bool(rules.get(case, set()) & catmap.get(info["category"], NO_RULE))
+            key = ("tp" if flagged else "fn") if info["vulnerable"] else ("fp" if flagged else "tn")
+            cats[info["category"]][key] += 1
+        covered, everything = {}, {}
+        rows = {}
+        for cat, c in sorted(cats.items()):
+            rows[cat] = {**rates(c), "covered": bool(OWASP_PY_CATEGORY.get(cat))}
+            add(everything, c)
+            if rows[cat]["covered"]:
+                add(covered, c)
+        return rows, rates(everything), rates(covered)
+
+    rows, everything, covered = score(OWASP_PY_CATEGORY)
+    out = {"dataset": "OWASP Benchmark Python 0.1", "cases": len(expected), "categories": rows,
+           "overall_all_categories": everything, "overall_covered_categories": covered}
+    if views():
+        out["views"] = {}
+        for name, m in views().items():
+            r, _, cov = score(m["owasp"])
+            out["views"][name] = {"overall_covered_categories": cov, "categories": r}
+    return out
 
 
 # ------------------------------------------------------------------------------------------------ SecBench.js
@@ -331,7 +403,8 @@ def run_juliet(data: Path, splits: Path, lang: str, max_cases: Optional[int] = N
         regions = java_regions
     else:
         base = data / "arichardson_juliet-test-suite-c"
-        files = [p for p in (base / "testcases").rglob("*") if p.suffix in (".c", ".cpp") and p.name.startswith("CWE")]
+        exts = (".c", ".cpp", ".h") if MAPPING_VERSION >= 2 else (".c", ".cpp")
+        files = [p for p in (base / "testcases").rglob("*") if p.suffix in exts and p.name.startswith("CWE")]
         support = base / "testcasesupport"
         held = heldout(splits, "juliet-c-cpp")
         regions = c_regions
@@ -347,49 +420,70 @@ def run_juliet(data: Path, splits: Path, lang: str, max_cases: Optional[int] = N
     cwe_cases: Dict[int, List[str]] = defaultdict(list)
     for cid in chosen:
         cwe_cases[_cwe_of(cid)].append(cid)
-    per_cwe: Dict[int, Dict[str, int]] = {}
+    maps = {"mapping": CWE_RULES, **{k: m["cwe"] for k, m in views().items()}}
+    per_cwe: Dict[str, Dict[int, Dict[str, int]]] = {k: {} for k in maps}
+    batch = JULIET_C_BATCH_V2 if MAPPING_VERSION >= 2 and lang != "java" else None
     started = time.time()
-    for cwe, cids in sorted(cwe_cases.items()):
-        with tempfile.TemporaryDirectory() as tmp:
-            work = Path(tmp) / "w"
-            (work / "cases").mkdir(parents=True)
-            if support.is_dir():
-                shutil.copytree(support, work / "support")
-            for cid in cids:
-                for p in by_case[cid]:
-                    shutil.copy2(p, work / "cases" / p.name)
-            findings = scan(work)
-            texts = {p.name: (work / "cases" / p.name).read_text(encoding="utf-8", errors="replace")
-                     for cid in cids for p in by_case[cid]}
+    for cwe, all_cids in sorted(cwe_cases.items()):
+        groups = [all_cids[i:i + batch] for i in range(0, len(all_cids), batch)] if batch else [all_cids]
+        findings, texts = [], {}
+        for cids in groups:
+            with tempfile.TemporaryDirectory() as tmp:
+                work = Path(tmp) / "w"
+                (work / "cases").mkdir(parents=True)
+                if support.is_dir():
+                    shutil.copytree(support, work / "support")
+                for cid in cids:
+                    for p in by_case[cid]:
+                        shutil.copy2(p, work / "cases" / p.name)
+                findings += scan(work)
+                texts.update({p.name: (work / "cases" / p.name).read_text(encoding="utf-8", errors="replace")
+                              for cid in cids for p in by_case[cid] if p.suffix != ".h"})
         reg = {name: regions(t) for name, t in texts.items()}
-        hit: Dict[Tuple[str, str], bool] = defaultdict(bool)
-        wanted = CWE_RULES.get(cwe, NO_RULE)
-        for f in findings:
-            name = Path(f["file_path"]).name
-            if not f["file_path"].startswith("cases/") or name not in reg or f["rule_id"] not in wanted:
-                continue
-            kind = reg[name].get(int(f.get("line") or 0))
-            if kind:
-                hit[(_case_id(Path(name).stem), kind)] = True
-        c = {"tp": 0, "fn": 0, "fp": 0, "tn": 0}
-        for cid in cids:
-            c["tp" if hit[(cid, "bad")] else "fn"] += 1
-            c["fp" if hit[(cid, "good")] else "tn"] += 1
-        per_cwe[cwe] = c
-        print(f"[juliet-{lang}] CWE{cwe}: {len(cids)} cases {c} ({time.time() - started:.0f}s)", file=sys.stderr, flush=True)
-    rows, covered, everything = {}, {}, {}
-    for cwe, c in sorted(per_cwe.items()):
-        rows[f"CWE-{cwe}"] = {**rates(c), "covered": bool(CWE_RULES.get(cwe))}
-        add(everything, c)
-        if CWE_RULES.get(cwe):
-            add(covered, c)
+        for view, cwe_map in maps.items():
+            hit: Dict[Tuple[str, str], bool] = defaultdict(bool)
+            wanted = cwe_map.get(cwe, NO_RULE)
+            for f in findings:
+                name = Path(f["file_path"]).name
+                if not f["file_path"].startswith("cases/") or name not in reg or f["rule_id"] not in wanted:
+                    continue
+                kind = reg[name].get(int(f.get("line") or 0))
+                if kind:
+                    hit[(_case_id(Path(name).stem), kind)] = True
+            c = {"tp": 0, "fn": 0, "fp": 0, "tn": 0}
+            for cid in all_cids:
+                c["tp" if hit[(cid, "bad")] else "fn"] += 1
+                c["fp" if hit[(cid, "good")] else "tn"] += 1
+            per_cwe[view][cwe] = c
+        print(f"[juliet-{lang}] CWE{cwe}: {len(all_cids)} cases {per_cwe['mapping'][cwe]} ({time.time() - started:.0f}s)",
+              file=sys.stderr, flush=True)
+
+    def table(counts: Dict[int, Dict[str, int]]):
+        rows, covered, everything = {}, {}, {}
+        for cwe, c in sorted(counts.items()):
+            rows[f"CWE-{cwe}"] = {**rates(c), "covered": bool(CWE_RULES.get(cwe))}
+            add(everything, c)
+            if CWE_RULES.get(cwe):
+                add(covered, c)
+        return rows, rates(covered), rates(everything)
+
+    rows, covered, everything = table(per_cwe["mapping"])
     n_cov = sum(1 for r in rows.values() if r["covered"])
-    return {"dataset": f"NIST Juliet {'Java' if lang == 'java' else 'C/C++'} 1.3", "cases": len(chosen),
-            "cwes": len(rows), "cwes_with_a_codeghost_rule": n_cov,
-            "cases_in_covered_cwes": sum(r["vulnerable"] for r in rows.values() if r["covered"]),
-            "per_cwe": rows, "overall_covered_cwes": rates(covered), "overall_all_cwes": rates(everything),
-            "note": "Each case has bad (vulnerable) and good (fixed) functions. TP: a mapped finding inside a bad "
-                    "function; FP: one inside a good function. Only findings of the case's own CWE count."}
+    out = {"dataset": f"NIST Juliet {'Java' if lang == 'java' else 'C/C++'} 1.3", "cases": len(chosen),
+           "cwes": len(rows), "cwes_with_a_codeghost_rule": n_cov,
+           "cases_in_covered_cwes": sum(r["vulnerable"] for r in rows.values() if r["covered"]),
+           "per_cwe": rows, "overall_covered_cwes": covered, "overall_all_cwes": everything,
+           "note": "Each case has bad (vulnerable) and good (fixed) functions. TP: a mapped finding inside a bad "
+                   "function; FP: one inside a good function. Only findings of the case's own CWE count."}
+    if batch:
+        out["batch_cases_per_scan"] = batch
+    if len(maps) > 1:
+        out["views"] = {}
+        for view in maps:
+            if view != "mapping":
+                r, cov, _ = table(per_cwe[view])
+                out["views"][view] = {"overall_covered_cwes": cov, "per_cwe": r}
+    return out
 
 
 # ------------------------------------------------------------------------------------------------ PrimeVul
@@ -427,17 +521,20 @@ def run_primevul(data: Path, splits: Path) -> Dict:
     def cwes(rec) -> Set[int]:
         return {int(x) for x in re.findall(r"CWE-(\d+)", str(rec.get("cwe")))}
 
-    views = {}
-    for view in ("any_security_finding", "cwe_matched"):
+    out_views = {}
+    rule_maps = {"": (CWE_RULES, C_SECURITY_RULES),
+                 **{f"{k}:": (m["cwe"], m["c_security"]) for k, m in views().items()}}
+    for prefix, view in [(p, v) for p in rule_maps for v in ("any_security_finding", "cwe_matched")]:
+        cwe_map, sec_rules = rule_maps[prefix]
         c = Counter()
         for k, (v, f) in enumerate(pairs):
             if view == "cwe_matched":
-                wanted = set().union(*(CWE_RULES.get(w, NO_RULE) for w in cwes(v))) if cwes(v) else NO_RULE
-                if not wanted:
+                if not any(CWE_RULES.get(w) for w in cwes(v)):      # same denominator in every rule view
                     c["pairs_without_a_codeghost_rule"] += 1
                     continue
+                wanted = set().union(*(cwe_map.get(w, NO_RULE) for w in cwes(v)))
             else:
-                wanted = C_SECURITY_RULES
+                wanted = sec_rules
             fv = bool(rules_by_file[f"p{k:04d}_vuln"] & wanted)
             ff = bool(rules_by_file[f"p{k:04d}_fixed"] & wanted)
             c["pairs"] += 1
@@ -445,8 +542,8 @@ def run_primevul(data: Path, splits: Path) -> Dict:
               "P-V (both flagged)" if fv and ff else
               "P-B (neither flagged)" if not fv and not ff else
               "P-R (only the fixed one flagged)"] += 1
-        views[view] = dict(c)
-    return {"dataset": "PrimeVul v0.1 paired test (held-out commits)", "pairs": len(pairs), "views": views,
+        out_views[prefix + view] = dict(c)
+    return {"dataset": "PrimeVul v0.1 paired test (held-out commits)", "pairs": len(pairs), "views": out_views,
             "records_left_out_unpaired": unpaired,
             "note": "PrimeVul's pairwise metrics: P-C is the only correct outcome (the vulnerable function is "
                     "flagged and its fixed version is not). A tool that flags everything gets 0% P-C."}
@@ -468,18 +565,25 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--cwe", type=int, help="Juliet only: one CWE (smoke test)")
     ap.add_argument("--split", choices=["heldout", "dev"], default="heldout",
                     help="dev only to check the plumbing (written with a -dev suffix); the reported numbers are held-out")
+    ap.add_argument("--mapping", type=int, choices=sorted(MAPPINGS), default=1,
+                    help="rule mapping version (v1: PR 3; v2: taint phase, adds the PR 5/6 rule ids)")
     args = ap.parse_args(argv)
     global SPLIT
     SPLIT = args.split
+    set_mapping(args.mapping)
+    if args.mapping >= 2:
+        os.environ["CODEGHOST_C_TIME_BUDGET_S"] = "0"            # no time cut-off: results independent of machine speed
     started = time.time()
     kw = {k: v for k, v in (("max_cases", args.max_cases), ("cwe", args.cwe)) if v} if args.dataset.startswith("juliet") \
         else {"max_cases": args.max_cases} if args.dataset == "secbench-js" and args.max_cases else {}
     result = RUNNERS[args.dataset](args.data, args.splits, **kw)
-    result["meta"] = meta({"seconds": round(time.time() - started, 1)})
+    result["meta"] = meta({"seconds": round(time.time() - started, 1),
+                           "command": "python evaluation/independent_benchmark.py " + " ".join(argv or sys.argv[1:])})
     args.out.mkdir(parents=True, exist_ok=True)
-    path = args.out / f"independent-{args.dataset}{'' if SPLIT == 'heldout' else '-dev'}.json"
+    tag = "" if args.mapping == 1 else f"-v{args.mapping}"
+    path = args.out / f"independent-{args.dataset}{tag}{'' if SPLIT == 'heldout' else '-dev'}.json"
     path.write_text(json.dumps(result, indent=1), encoding="utf-8")
-    summary = {k: v for k, v in result.items() if k not in ("cases", "per_cwe", "categories", "classes")} \
+    summary = {k: v for k, v in result.items() if k not in ("cases", "per_cwe", "categories", "classes", "views")} \
         if args.dataset != "owasp-python" else {k: v for k, v in result.items() if k != "categories"}
     print(json.dumps(summary, indent=1))
     print(f"wrote {path}", file=sys.stderr)

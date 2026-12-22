@@ -292,3 +292,80 @@ def test_scanner_reports_c_flows(tmp_path: Path):
     errs = result["errors"] if isinstance(result, dict) else result.errors
     found = {(e["rule_id"] if isinstance(e, dict) else e.rule_id, e["line"] if isinstance(e, dict) else e.line) for e in errs}
     assert ("C_TAINT_COMMAND_INJECTION", 5) in found
+
+
+# ---- real-repository idioms (found while diagnosing zlib and nbd on the dev split)
+NBD_LIKE = """#include <unistd.h>
+#include <stdlib.h>
+#define BUFSIZE 100
+struct reply { unsigned magic; unsigned error; char handle[8]; };
+struct request { unsigned magic; unsigned len; };
+void err(const char *s) { exit(1); }
+void readit(int f, void *buf, size_t len) {
+    ssize_t res;
+    while (len > 0) {
+        if ((res = read(f, buf, len)) <= 0) { err("read"); } else { len -= res; buf += res; }
+    }
+}
+int mainloop(int net) {
+    struct request request;
+    char buf[BUFSIZE];
+    size_t len;
+    readit(net, &request, sizeof(request));
+    len = request.len;
+    if (len > LIMIT)
+        err("too big");
+    readit(net, buf, len);
+    return 0;
+}
+int serve(int n) { return mainloop(n); }
+"""
+
+
+def test_length_read_into_a_struct_and_checked_too_loosely_overflows():
+    vuln = NBD_LIKE.replace("LIMIT", "BUFSIZE + sizeof(struct reply)")
+    found = [f for f in analyze_c_files({"s.c": vuln}) if f.rule == "C_BUFFER_OVERFLOW"]
+    assert [f.line for f in found] == [10]
+    assert "Reached through the call at s.c:21" in found[0].message
+    assert lines(NBD_LIKE.replace("LIMIT", "BUFSIZE"), "C_BUFFER_OVERFLOW") == []
+
+
+def test_kr_definitions_and_declaration_macros_are_analysed():
+    src = """#define local static
+#define OF(args) args
+local void fill OF((char *b, unsigned n));
+local void fill(b, n)
+    char *b;
+    unsigned n;
+{
+    b[n] = 0;
+}
+int main(void) {
+    char buf[8];
+    fill(buf, 8);
+    return 0;
+}
+"""
+    assert lines(src, "C_BUFFER_OVERFLOW") == [8]
+
+
+def test_functions_after_a_misnested_ifdef_are_still_found():
+    src = """#ifdef DEBUGGING
+#define TRACE(a) printf(a)
+#else
+#define TRACE(a)
+#endif
+#ifdef NEVER
+void x(void) {
+#else
+void x(int q) {
+#endif
+    (void)q;
+}
+int main(void) {
+    char b[4];
+    b[4] = 0;
+    return 0;
+}
+"""
+    assert lines(src, "C_BUFFER_OVERFLOW") == [15]

@@ -14,6 +14,15 @@ advisories are de-duplicated by their canonical id (lowest CVE alias, else GHSA 
         --cache <datasets>/raw/cve-pairs --split dev
     python -m evaluation.cve_pairs score  --lang python --cache <datasets>/raw/cve-pairs --splits <datasets>/splits --split dev
 
+C/C++ uses CVEfixes v1.0.8's fix commits (datasets/cvefixes-fixes.tsv: CVE, commit, repository URL) with the CVE's CWE ids
+taken from PrimeVul v0.1 (the CVEfixes table has none); split by commit with the `cvefixes` lists:
+
+    python -m evaluation.cve_pairs fetch  --lang c --cvefixes <datasets>/cvefixes-fixes.tsv \
+        --primevul <datasets>/raw/primevul/PrimeVul_v0.1 --splits <datasets>/splits --cache <datasets>/raw/cve-pairs-c --split dev
+    python -m evaluation.cve_pairs score  --lang c --cache <datasets>/raw/cve-pairs-c --splits <datasets>/splits --split dev
+
+C/C++ results also carry `views`: the same scan scored with the v1 rules only and with the new data-flow rules only.
+
 `fetch` needs git access to github.com (a blobless, depth-2 fetch of each fix commit). The cache keeps every fetched file and a
 manifest with the advisory, commit, parent and file hashes, so a score can be re-run offline. Held-out scoring is a
 one-shot evaluation: tune only with --split dev.
@@ -56,8 +65,18 @@ PY_CWE_RULES: Dict[int, Set[str]] = {
     79: CLASSES["xss"],
     918: CLASSES["ssrf"],
 }
+# C/C++ (added before any C/C++ held-out run): the independent benchmark's mapping v2 (v1 rules plus the PR 6 data-flow
+# rules), so a CWE counts the same way here as on Juliet and PrimeVul.
+from evaluation.independent_benchmark import MAPPINGS as _IB_MAPPINGS  # noqa: E402
+C_CWE_RULES: Dict[int, Set[str]] = {c: r for c, r in _IB_MAPPINGS[2]["cwe"].items() if r}
+C_EXT = (".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".hh", ".hxx")
 LANG = {
-    "python": {"ext": (".py",), "cwe_rules": PY_CWE_RULES, "osv_ns": "osv-PyPI"},
+    "python": {"ext": (".py",), "cwe_rules": PY_CWE_RULES, "split_ns": "osv-PyPI", "mapping_version": 1,
+               "source": "OSV/GHSA PyPI advisories with a GitHub fix commit"},
+    "c": {"ext": C_EXT, "cwe_rules": C_CWE_RULES, "split_ns": "cvefixes", "mapping_version": 1,
+          "source": "CVEfixes v1.0.8 fix commits (GitHub), CWE ids from PrimeVul v0.1 (NVD)",
+          "views": {"v1_rules": {c: r for c, r in _IB_MAPPINGS[1]["cwe"].items() if r},
+                    "new_rules_only": {c: r - _IB_MAPPINGS[1]["cwe"].get(c, set()) for c, r in C_CWE_RULES.items()}}},
 }
 _COMMIT_URL = re.compile(r"https?://github\.com/([^/\s]+)/([^/\s]+)/commit/([0-9a-f]{7,40})", re.I)
 _TEST_PATH = re.compile(r"(^|/)(tests?|testing|test_\w+\.py|\w+_test\.py|conftest\.py)(/|$)|(^|/)test_[^/]*$|_test\.py$", re.I)
@@ -69,6 +88,55 @@ def canonical_key(rec: dict) -> str:
     cves = sorted(i for i in ids if i.startswith("CVE-"))
     ghsa = sorted(i for i in ids if i.startswith("GHSA-"))
     return (cves or ghsa or [rec["id"]])[0]
+
+
+def cvefixes_advisories(tsv: Path, primevul: Path, split: str, splits: Path, cwe_rules: Dict[int, Set[str]],
+                        stats: Optional[Counter] = None) -> Dict[str, dict]:
+    """CVE -> {cwes, commits, ids} from CVEfixes' fixes table (CVE, commit, repository URL).
+
+    CVEfixes' TSV has no CWE, so the CWE ids come from PrimeVul (NVD's CWE of the CVE, recorded on the vulnerable
+    functions of each commit). Commits PrimeVul does not know have no CWE and are left out (counted). The CVEfixes split is
+    by commit; a CVE whose commits fall on both sides is left out of both (counted), so no held-out commit is ever
+    fetched for dev."""
+    stats = stats if stats is not None else Counter()
+    held = set((splits / "cvefixes" / "heldout.txt").read_text().split())
+    cwe_by_commit: Dict[str, Set[int]] = defaultdict(set)
+    for name in ("primevul_train.jsonl", "primevul_valid.jsonl", "primevul_test.jsonl"):
+        for line in (primevul / name).read_text(encoding="utf-8").splitlines():
+            if not line:
+                continue
+            r = json.loads(line)
+            if str(r.get("target")) == "1":
+                cwe_by_commit[r["commit_id"]] |= {int(m) for m in re.findall(r"CWE-(\d+)", json.dumps(r.get("cwe")))}
+    by_cve: Dict[str, List[Tuple[str, str, str]]] = defaultdict(list)
+    for line in tsv.read_text(encoding="utf-8").splitlines():
+        parts = line.split("\t")
+        if len(parts) < 3 or not parts[0].startswith("CVE-"):
+            continue
+        cve, sha, url = parts[0], parts[1].strip().lower(), parts[2].strip()
+        m = re.match(r"https?://github\.com/([^/\s]+)/([^/\s]+?)(?:\.git)?/?$", url)
+        if not m or not re.fullmatch(r"[0-9a-f]{7,40}", sha):
+            stats["not_a_github_commit"] += 1
+            continue
+        by_cve[cve].append((m.group(1), m.group(2), sha))
+    out: Dict[str, dict] = {}
+    for cve, commits in sorted(by_cve.items()):
+        sides = {sha in held for _, _, sha in commits}
+        if len(sides) > 1:
+            stats["cve_split_across_sides"] += 1
+            continue
+        if (split == "heldout") != sides.pop():
+            continue
+        cwes = set().union(*(cwe_by_commit.get(sha, set()) for _, _, sha in commits))
+        if not cwes:
+            stats["no_cwe_label"] += 1
+            continue
+        cwes &= set(cwe_rules)
+        if not cwes:
+            stats["cwe_without_a_codeghost_rule"] += 1
+            continue
+        out[cve] = {"key": cve, "cwes": sorted(cwes), "commits": sorted(set(commits)), "ids": [cve]}
+    return out
 
 
 def advisories(osv_zip: Path, split_ids: Set[str], cwe_rules: Dict[int, Set[str]]) -> Dict[str, dict]:
@@ -170,14 +238,17 @@ def _fetch_one(cache: Path, cfg: dict, owner: str, repo: str, sha: str) -> str:
     return "fetched"
 
 
-def fetch(lang: str, osv_zip: Path, splits: Path, cache: Path, split: str, limit: Optional[int] = None,
-          workers: int = 8) -> Dict:
+def fetch(lang: str, osv_zip: Optional[Path], splits: Path, cache: Path, split: str, limit: Optional[int] = None,
+          workers: int = 8, cvefixes: Optional[Path] = None, primevul: Optional[Path] = None) -> Dict:
     cfg = LANG[lang]
-    ids = set((splits / cfg["osv_ns"] / f"{split}.txt").read_text().split())
-    advs = advisories(osv_zip, ids, cfg["cwe_rules"])
+    stats: Counter = Counter()
+    if lang == "c":
+        advs = cvefixes_advisories(cvefixes, primevul, split, splits, cfg["cwe_rules"], stats)
+    else:
+        ids = set((splits / cfg["split_ns"] / f"{split}.txt").read_text().split())
+        advs = advisories(osv_zip, ids, cfg["cwe_rules"])
     keys = sorted(advs)[:limit] if limit else sorted(advs)
     cache.mkdir(parents=True, exist_ok=True)
-    stats: Counter = Counter()
     by_repo: Dict[Tuple[str, str], List[str]] = defaultdict(list)
     for key in keys:
         for owner, repo, sha in advs[key]["commits"]:
@@ -245,14 +316,57 @@ def py_functions(text: str) -> Dict[str, Tuple[int, int]]:
     return out
 
 
-def changed_pairs(meta: dict, cdir: Path) -> List[dict]:
+_C_FUNC_PARSER = None
+
+
+def c_functions(text: str) -> Dict[str, Tuple[int, int]]:
+    """C/C++ function definitions: qualified name (Class::name, namespace::name) -> (first line, last line)."""
+    global _C_FUNC_PARSER
+    try:
+        if _C_FUNC_PARSER is None:
+            import tree_sitter_cpp
+            from tree_sitter import Language, Parser
+            _C_FUNC_PARSER = Parser(Language(tree_sitter_cpp.language()))
+        tree = _C_FUNC_PARSER.parse(text.encode("utf-8", errors="replace"))
+    except Exception:                               # noqa: BLE001 - no parser: no C/C++ functions
+        return {}
+    out: Dict[str, Tuple[int, int]] = {}
+
+    def name_of(decl) -> Optional[str]:
+        while decl is not None and decl.type not in ("function_declarator",):
+            decl = decl.child_by_field_name("declarator")
+        if decl is None:
+            return None
+        n = decl.child_by_field_name("declarator")
+        return n.text.decode("utf-8", "replace") if n is not None else None
+
+    def walk(node, prefix: str) -> None:
+        for ch in node.children:
+            if ch.type == "function_definition":
+                nm = name_of(ch.child_by_field_name("declarator"))
+                if nm:
+                    out.setdefault(prefix + nm, (ch.start_point[0] + 1, ch.end_point[0] + 1))
+            elif ch.type in ("namespace_definition", "class_specifier", "struct_specifier"):
+                nm = ch.child_by_field_name("name")
+                body = ch.child_by_field_name("body")
+                if body is not None:
+                    walk(body, prefix + (nm.text.decode("utf-8", "replace") + "::" if nm is not None else ""))
+            elif ch.type in ("linkage_specification", "declaration_list", "preproc_if", "preproc_ifdef", "preproc_else",
+                             "preproc_elif", "template_declaration", "field_declaration_list"):
+                walk(ch, prefix)
+    walk(tree.root_node, "")
+    return out
+
+
+def changed_pairs(meta: dict, cdir: Path, lang: str = "python") -> List[dict]:
     """[{file, func, before: (a, b), after: (a, b)}] for functions changed by the fix that exist on both sides."""
     out = []
     for f in meta.get("files", []):
         before = (cdir / "before" / f["stored"]).read_text(encoding="utf-8", errors="replace")
         after = (cdir / "after" / f["stored"]).read_text(encoding="utf-8", errors="replace")
         old_l, new_l = _hunk_lines(f.get("patch", ""))
-        fb, fa = py_functions(before), py_functions(after)
+        funcs = c_functions if lang == "c" else py_functions
+        fb, fa = funcs(before), funcs(after)
         for name in sorted(set(fb) & set(fa)):
             (b0, b1), (a0, a1) = fb[name], fa[name]
             inner = [m for m in fb if m.startswith(name + ".")]       # a change inside a nested function belongs to it
@@ -284,12 +398,18 @@ def score(lang: str, cache: Path, split: str, *, keep_details: bool = True, work
     cfg = LANG[lang]
     advs = json.loads((cache / f"advisories-{lang}-{split}.json").read_text())
     excluded = Counter()
+    other = cache / f"advisories-{lang}-{'dev' if split == 'heldout' else 'heldout'}.json"
+    # a fix commit can fix CVEs on both sides of the split; such a commit is scored on neither side (counted)
+    shared = {tuple(c) for a in json.loads(other.read_text()) for c in a["commits"]} if other.exists() else set()
     units: List[dict] = []                                # one per (advisory, commit) with at least one pair
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp)
         jobs = []
         for adv in advs:
             for owner, repo, sha in adv["commits"]:
+                if (owner, repo, sha) in shared:
+                    excluded["commit_also_fixes_a_cve_on_the_other_side"] += 1
+                    continue
                 cdir = cache / "commits" / f"{owner}__{repo}__{sha}"
                 mp = cdir / "commit.json"
                 if not mp.exists():
@@ -302,7 +422,7 @@ def score(lang: str, cache: Path, split: str, *, keep_details: bool = True, work
                 if not meta.get("files"):
                     excluded["no_non_test_source_file_modified"] += 1
                     continue
-                pairs = changed_pairs(meta, cdir)
+                pairs = changed_pairs(meta, cdir, lang)
                 if not pairs:
                     excluded["no_changed_function"] += 1
                     continue
@@ -334,6 +454,7 @@ def score(lang: str, cache: Path, split: str, *, keep_details: bool = True, work
     func_c, pair_c, adv_c = Counter(), Counter(), Counter()
     per_cwe: Dict[int, Counter] = defaultdict(Counter)
     seen_adv: Dict[str, Tuple[bool, bool]] = {}
+    view_adv: Dict[str, Dict[str, Tuple[bool, bool]]] = {v: {} for v in cfg.get("views", {})}
     for i, (adv, cdir, meta, pairs) in enumerate(jobs):
         wanted = set().union(*(cfg["cwe_rules"][c] for c in adv["cwes"]))
         any_v = any_f = False
@@ -347,6 +468,14 @@ def score(lang: str, cache: Path, split: str, *, keep_details: bool = True, work
             detail.append({**p, "vuln_flagged": fv, "fixed_flagged": ff})
         prev = seen_adv.get(adv["key"], (False, False))
         seen_adv[adv["key"]] = (prev[0] or any_v, prev[1] or any_f)
+        for view, cmap in cfg.get("views", {}).items():          # same scan, other rule sets
+            w = set().union(*(cmap.get(c, set()) for c in adv["cwes"]))
+            fv = any(p["before"][0] <= ln <= p["before"][1] and r in w
+                     for p in pairs for ln, r in hits.get((i, "before", p["file"]), []))
+            ff = any(p["after"][0] <= ln <= p["after"][1] and r in w
+                     for p in pairs for ln, r in hits.get((i, "after", p["file"]), []))
+            pv = view_adv[view].get(adv["key"], (False, False))
+            view_adv[view][adv["key"]] = (pv[0] or fv, pv[1] or ff)
         units.append({"key": adv["key"], "cwes": adv["cwes"], "commit": f"{meta['owner']}/{meta['repo']}@{meta['sha']}",
                       "pairs": detail if keep_details else len(detail)})
     # per advisory (each CVE once): the vulnerable side is flagged if any changed function before the fix is
@@ -358,8 +487,16 @@ def score(lang: str, cache: Path, split: str, *, keep_details: bool = True, work
         for c in cwes:
             per_cwe[c]["tp" if fv else "fn"] += 1
             per_cwe[c]["fp" if ff else "tn"] += 1
-    return {"dataset": f"real CVE fix pairs ({lang}, OSV/GHSA advisories with a GitHub fix commit)", "split": split,
-            "mapping_version": PAIRS_MAPPING_VERSION, "advisories_scored": len(seen_adv), "commits_scored": len(jobs),
+    views_out = {}
+    for view, adv_map in view_adv.items():
+        vc, vp = Counter(), Counter()
+        for fv, ff in adv_map.values():
+            vc["tp" if fv else "fn"] += 1
+            vc["fp" if ff else "tn"] += 1
+            vp["P-C" if fv and not ff else "P-V" if fv and ff else "P-B" if not fv and not ff else "P-R"] += 1
+        views_out[view] = {"per_advisory": rates(vc), "pairs": dict(vp)}
+    return {"dataset": f"real CVE fix pairs ({lang}, {cfg['source']})", "split": split, "views": views_out,
+            "mapping_version": cfg["mapping_version"], "advisories_scored": len(seen_adv), "commits_scored": len(jobs),
             "excluded": dict(excluded), "per_advisory": rates(func_c), "pairs": dict(pair_c),
             "per_cwe": {f"CWE-{c}": rates(v) for c, v in sorted(per_cwe.items())}, "units": units,
             "note": "Each advisory counts once. Positive: the changed functions before the fix; negative: the same functions "
@@ -370,7 +507,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("action", choices=["fetch", "score"])
     ap.add_argument("--lang", choices=sorted(LANG), default="python")
-    ap.add_argument("--osv", type=Path, help="OSV ecosystem zip (fetch)")
+    ap.add_argument("--osv", type=Path, help="OSV ecosystem zip (fetch, python)")
+    ap.add_argument("--cvefixes", type=Path, help="CVEfixes fixes table, TSV: CVE, commit, repository URL (fetch, c)")
+    ap.add_argument("--primevul", type=Path, help="PrimeVul_v0.1 folder, for CWE ids (fetch, c)")
     ap.add_argument("--splits", type=Path, required=True)
     ap.add_argument("--cache", type=Path, required=True)
     ap.add_argument("--split", choices=["dev", "heldout"], default="dev")
@@ -379,15 +518,18 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--out", type=Path, default=ROOT / "reports" / "validation")
     args = ap.parse_args(argv)
     if args.action == "fetch":
-        print(json.dumps(fetch(args.lang, args.osv, args.splits, args.cache, args.split, args.limit, workers=args.workers), indent=1))
+        print(json.dumps(fetch(args.lang, args.osv, args.splits, args.cache, args.split, args.limit, workers=args.workers,
+                               cvefixes=args.cvefixes, primevul=args.primevul), indent=1))
         return 0
     started = time.time()
+    if args.lang == "c":
+        os.environ["CODEGHOST_C_TIME_BUDGET_S"] = "0"        # no time cut-off: results independent of machine speed
     res = score(args.lang, args.cache, args.split, workers=args.workers)
     try:
         commit = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     except OSError:
         commit = ""
-    split_file = args.splits / LANG[args.lang]["osv_ns"] / f"{args.split}.txt"
+    split_file = args.splits / LANG[args.lang]["split_ns"] / f"{args.split}.txt"
     res["meta"] = {"codeghost_commit": commit, "seconds": round(time.time() - started, 1), "mode": "rules only, no model, scan only",
                    "split_list_sha256": hashlib.sha256(split_file.read_bytes()).hexdigest(),
                    "command": "python -m evaluation.cve_pairs " + " ".join(argv if argv is not None else sys.argv[1:])}

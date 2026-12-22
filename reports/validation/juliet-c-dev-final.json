@@ -1,0 +1,172 @@
+{
+ "dataset": "NIST Juliet C/C++ 1.3 (dev split only; synthetic, not an independent result)",
+ "per_cwe": {
+  "CWE-23": {
+   "tp": 1687,
+   "fn": 0,
+   "fp": 0,
+   "tn": 1687,
+   "tpr": 1.0,
+   "fpr": 0.0,
+   "precision": 1.0,
+   "f1": 1.0
+  },
+  "CWE-36": {
+   "tp": 1705,
+   "fn": 0,
+   "fp": 0,
+   "tn": 1705,
+   "tpr": 1.0,
+   "fpr": 0.0,
+   "precision": 1.0,
+   "f1": 1.0
+  },
+  "CWE-78": {
+   "tp": 3352,
+   "fn": 0,
+   "fp": 0,
+   "tn": 3352,
+   "tpr": 1.0,
+   "fpr": 0.0,
+   "precision": 1.0,
+   "f1": 1.0
+  },
+  "CWE-90": {
+   "tp": 336,
+   "fn": 0,
+   "fp": 0,
+   "tn": 336,
+   "tpr": 1.0,
+   "fpr": 0.0,
+   "precision": 1.0,
+   "f1": 1.0
+  },
+  "CWE-121": {
+   "tp": 3321,
+   "fn": 176,
+   "fp": 1,
+   "tn": 3496,
+   "tpr": 0.9497,
+   "fpr": 0.0003,
+   "precision": 0.9997,
+   "f1": 0.974
+  },
+  "CWE-122": {
+   "tp": 3789,
+   "fn": 322,
+   "fp": 3,
+   "tn": 4108,
+   "tpr": 0.9217,
+   "fpr": 0.0007,
+   "precision": 0.9992,
+   "f1": 0.9589
+  },
+  "CWE-124": {
+   "tp": 1464,
+   "fn": 14,
+   "fp": 1,
+   "tn": 1477,
+   "tpr": 0.9905,
+   "fpr": 0.0007,
+   "precision": 0.9993,
+   "f1": 0.9949
+  },
+  "CWE-126": {
+   "tp": 927,
+   "fn": 82,
+   "fp": 2,
+   "tn": 1007,
+   "tpr": 0.9187,
+   "fpr": 0.002,
+   "precision": 0.9978,
+   "f1": 0.9567
+  },
+  "CWE-127": {
+   "tp": 1457,
+   "fn": 16,
+   "fp": 1,
+   "tn": 1472,
+   "tpr": 0.9891,
+   "fpr": 0.0007,
+   "precision": 0.9993,
+   "f1": 0.9942
+  },
+  "CWE-134": {
+   "tp": 1996,
+   "fn": 0,
+   "fp": 0,
+   "tn": 1996,
+   "tpr": 1.0,
+   "fpr": 0.0,
+   "precision": 1.0,
+   "f1": 1.0
+  },
+  "CWE-369": {
+   "tp": 589,
+   "fn": 3,
+   "fp": 4,
+   "tn": 588,
+   "tpr": 0.9949,
+   "fpr": 0.0068,
+   "precision": 0.9933,
+   "f1": 0.9941
+  },
+  "CWE-415": {
+   "tp": 655,
+   "fn": 15,
+   "fp": 0,
+   "tn": 670,
+   "tpr": 0.9776,
+   "fpr": 0.0,
+   "precision": 1.0,
+   "f1": 0.9887
+  },
+  "CWE-416": {
+   "tp": 296,
+   "fn": 32,
+   "fp": 0,
+   "tn": 328,
+   "tpr": 0.9024,
+   "fpr": 0.0,
+   "precision": 1.0,
+   "f1": 0.9487
+  },
+  "CWE-680": {
+   "tp": 430,
+   "fn": 2,
+   "fp": 0,
+   "tn": 432,
+   "tpr": 0.9954,
+   "fpr": 0.0,
+   "precision": 1.0,
+   "f1": 0.9977
+  },
+  "CWE-789": {
+   "tp": 662,
+   "fn": 0,
+   "fp": 0,
+   "tn": 662,
+   "tpr": 1.0,
+   "fpr": 0.0,
+   "precision": 1.0,
+   "f1": 1.0
+  }
+ },
+ "overall": {
+  "tp": 22666,
+  "fn": 662,
+  "fp": 12,
+  "tn": 23316,
+  "tpr": 0.9716,
+  "fpr": 0.0005,
+  "precision": 0.9995,
+  "f1": 0.9853
+ },
+ "max_per_cwe": null,
+ "seed": 1,
+ "meta": {
+  "commit": "c2b9da643cb88bca7673810694c4d9f2066f4642",
+  "seconds": 218.3,
+  "command": "evaluation/juliet_c_dev.py --data /home/user/datasets/raw --splits /home/user/datasets/splits --out /tmp/jdev-final.json"
+ }
+}
