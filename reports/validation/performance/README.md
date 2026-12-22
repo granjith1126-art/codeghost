@@ -37,10 +37,9 @@ What the table shows:
 
 - **The warm cache works for unchanged trees.** openssl drops from 294 s to 22 s, curl from 170 s to 5 s.
 - **Incremental C scans are close to cold scans** in jq, libpng, zlib and openssl. The C data-flow analysis is whole-program,
-  so editing one file included in the program re-runs it for every file. curl's incremental time is low because the edited
-  file (a test program) is analysed on its own. This is a known limitation, not a measured improvement.
-- **Django's warm scan is slow (138 s).** The Python cross-file pass is re-run even when nothing changed. A second known
-  limitation.
+  so editing one file appears to re-run it for the whole program. curl's incremental time stays low after editing a test
+  program; why it differs from the other C repositories has not been profiled yet.
+- **Django's warm scan is slow (138 s).** The cause has not been profiled yet; it is a known limitation.
 - **Memory** stays under 400 MB except openssl (980 MB), where the C program is 5,686 files.
 
 ## C/C++ repository snapshots (dev CVEs)
@@ -59,5 +58,5 @@ change. Measured:
 | Check | Before (77fc12b) | After (6df05f2) |
 |---|---|---|
 | FreeRDP vulnerable snapshot | over 37 min (killed by a restart, twice) | 245 s |
-| Juliet C/C++ dev, earlier rule set | 704 s | 466 s, identical counts on every CWE |
+| Juliet C/C++ dev, earlier rule set | 704 s | 466 s (different machine load), identical counts on every CWE |
 | zlib, jq, libpng findings | 113 / 99 / 201 | identical lists (file, line, rule, message) |
