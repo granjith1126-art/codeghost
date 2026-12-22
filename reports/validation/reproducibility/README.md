@@ -34,7 +34,7 @@ the harness refuses to score a file with another hash and refuses to run twice.
 
 Each result JSON records the CodeGhost commit, the command and the wall time in its `meta` block, so a number can be traced
 to the code that produced it. Scans are deterministic for a given commit and input (no randomness outside the seeded
-real-world sampler); repeated runs of Juliet C dev and OWASP Python dev reproduced the same counts.
+real-world sampler).
 
 ## Known non-reproducible parts
 
