@@ -119,7 +119,7 @@ def _scan_snapshot(g: Path, sha: str, paths: List[str]) -> Tuple[List[dict], flo
 
 def snapshot_findings(repo_cache: Path, owner: str, repo: str, sha: str, parent: str) -> dict:
     """Findings for the vulnerable (parent) and fixed (sha) snapshots, cached as JSON."""
-    out_p = repo_cache / "findings" / f"{owner}__{repo}__{sha}.json"
+    out_p = Path(os.environ.get("CODEGHOST_FINDINGS_DIR") or repo_cache / "findings") / f"{owner}__{repo}__{sha}.json"
     if out_p.exists():
         return json.loads(out_p.read_text())
     out_p.parent.mkdir(parents=True, exist_ok=True)
