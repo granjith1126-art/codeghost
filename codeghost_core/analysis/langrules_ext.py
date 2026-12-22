@@ -440,6 +440,9 @@ def check_java_provenance(
 ) -> None:
     """Multi-line statement and variable-provenance checks for Java SQLi, XSS, cookies, CORS, and JWT."""
     seen: Set[Tuple[int, str]] = set(already or ())
+    # a plain `writer.write(...)` is an HTTP response only in web code (commons-io: 31 FileUtils/IOUtils copies flagged)
+    servlet_ctx = bool(re.search(r"\b(?:Http)?Servlet(?:Response|Request)\b|\bjavax\.servlet\b|\bjakarta\.servlet\b|"
+                                 r"\bHttpExchange\b|\bServerHttpResponse\b|@(?:Rest)?Controller\b|@(?:Get|Post|Request)Mapping\b", text))
 
     def send(rule: str, severity: str, category: str, message: str, ln: int) -> None:
         if (ln, rule) not in seen:
@@ -516,7 +519,8 @@ def check_java_provenance(
                     c.line,
                 )
         elif c.method in ("print", "println", "write", "printf", "format", "append") and c.args and re.search(r"getwriter|getoutputstream|writer|out\b", recv_low) \
-                and not re.match(r"system\.(?:out|err)$", recv_low.strip()):           # console output is not an HTTP response
+                and not re.match(r"system\.(?:out|err)$", recv_low.strip()) \
+                and (re.search(r"getwriter|getoutputstream", recv_low) or servlet_ctx):  # console / file writers are not HTTP responses
             prov = _prov.analyze_braced_expr(c.args[0], sc, c.line, language="java", context_kind="html")
             combined = " ".join([c.args[0]] + [s for _, _, s in prov.var_chain])
             if prov.is_dynamic and not prov.is_sanitized and (not has_request_flow or _JAVA_HTML_RE.search(combined)):

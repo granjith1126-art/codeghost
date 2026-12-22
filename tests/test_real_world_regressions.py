@@ -312,3 +312,31 @@ def test_yaml_tags_and_docs_examples():
     aws = b'KEY = "AKIAIOSFODNN7EXAMPLEX"\n'
     assert {e.rule_id: e.severity for e in detect_file_errors("examples/s3.py", aws)[2]}.get("SECRET_AWS_KEY") == \
         {e.rule_id: e.severity for e in detect_file_errors("app/s3.py", aws)[2]}.get("SECRET_AWS_KEY")
+
+
+def test_go_java_ts_real_world_false_positives():
+    # gin fb80bbd: "0.0.0.0/0" CIDR strings were division by zero; the declaration of Context.Query was a SQL call
+    go = (b'package gin\n\nvar defaultTrustedCIDRs = []string{"0.0.0.0/0", "::/0"} // 0.0.0.0/0\n\n'
+          b'func (c *Context) Query(key string) (value string) {\n\tvalue, _ = c.GetQuery(key)\n\treturn\n}\n'
+          b'func f(a int) int { return a / 0 }\n')
+    rules = [(e.rule_id, e.line) for e in detect_file_errors("context.go", go)[2]]
+    assert ("LITERAL_ZERO_DIVISION", 9) in rules and [r for r in rules if r[0] == "LITERAL_ZERO_DIVISION"] == [("LITERAL_ZERO_DIVISION", 9)]
+    assert not any(r[0] == "GO_SQL_INJECTION" for r in rules)
+    # commons-io 126ac97: IOUtils.copy writer.write(buffer, 0, n) is not an HTTP response
+    java = (b"package org.apache.commons.io;\nimport java.io.*;\npublic class IOUtils {\n"
+            b"  public static void copy(Reader in, Writer writer, char[] buffer) throws IOException {\n"
+            b"    int n; while ((n = in.read(buffer)) != -1) { writer.write(buffer, 0, n); }\n  }\n}\n")
+    assert "JAVA_XSS_RAW_HTML" not in {e.rule_id for e in detect_file_errors("src/main/java/IOUtils.java", java)[2]}
+    servlet = (b"import javax.servlet.http.*;\nimport java.io.*;\npublic class S extends HttpServlet {\n"
+               b"  protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {\n"
+               b"    PrintWriter writer = resp.getWriter();\n    String name = req.getParameter(\"n\");\n"
+               b"    writer.write(\"<p>\" + name + \"</p>\");\n  }\n}\n")
+    assert "JAVA_XSS_RAW_HTML" in {e.rule_id for e in detect_file_errors("src/main/java/S.java", servlet)[2]}
+    # hono f740898: valid TypeScript the grammar cannot read gave one error per line; now one warning per file
+    ts = (b"interface Get<E extends Env> {\n  <Key extends keyof E['Variables']>(key: Key): E['Variables'][Key]\n"
+          b"  <Key extends keyof ContextVariableMap>(key: Key): ContextVariableMap[Key]\n}\n")
+    syn = [e for e in detect_file_errors("src/context.ts", ts)[2] if e.rule_id == "TYPESCRIPT_SYNTAX_ERROR"]
+    assert len(syn) <= 1 and all(e.severity == "warning" for e in syn)
+    # hono: sample JWTs in *.test.ts drop to warning
+    jwt = b'const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJqb2huZG9lIn0.abcdefghijklmnop"\n'
+    assert {e.rule_id: e.severity for e in detect_file_errors("src/utils/jwt/jwt.test.ts", jwt)[2]}.get("SECRET_JWT") == "warning"

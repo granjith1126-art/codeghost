@@ -692,28 +692,6 @@ def _collect_tree_sitter_syntax_errors(
     max_per_file: int = 12,
 ) -> None:
     """Walk a Tree-sitter parse tree to locate all ERROR and MISSING syntax nodes."""
-    reported_lines: Set[int] = set()
-
-    def walk(node: Any) -> None:
-        if len(reported_lines) >= max_per_file:
-            return
-        if node.type == "ERROR" or getattr(node, "is_missing", False):
-            ln = node.start_point[0] + 1
-            col = node.start_point[1] + 1
-            if ln not in reported_lines:
-                reported_lines.add(ln)
-                kind = "Missing expected token" if getattr(node, "is_missing", False) else "Syntax error in expression or statement"
-                errors.append(
-                    FileErrorRecord(
-                        rel_path, file_type, ln, col, "error", "syntax", f"{file_type.upper()}_SYNTAX_ERROR",
-                        f"{file_type.capitalize()} syntax error: {kind}.",
-                        _line_snippet(lines, ln),
-                    )
-                )
-            return  # Don't spam nested ERROR children for the same broken subtree
-        for child in node.children:
-            walk(child)
-
     if not tree.root_node.has_error:
         return
     if file_type in ("c", "cpp"):
@@ -743,7 +721,32 @@ def _collect_tree_sitter_syntax_errors(
                 )
             )
         return
-    walk(tree.root_node)
+    regions2: List[Any] = []
+
+    def collect2(node: Any) -> None:
+        if node.type == "ERROR" or getattr(node, "is_missing", False):
+            regions2.append(node)
+            return
+        for child in node.children:
+            collect2(child)
+
+    collect2(tree.root_node)
+    if not regions2:
+        return
+    # Real projects hit grammar gaps (hono: TypeScript call signatures `<K extends keyof T>(k: K): T[K]` in an
+    # interface; gin: Go 1.26 `new("yes")`), and every gap used to be its own error. One finding per file, as a
+    # warning, says where the parser stopped and that newer syntax is a possible cause.
+    first = regions2[0]
+    ln = first.start_point[0] + 1
+    kind = "missing expected token" if getattr(first, "is_missing", False) else "unparsable code"
+    errors.append(
+        FileErrorRecord(
+            rel_path, file_type, ln, first.start_point[1] + 1, "warning", "syntax", f"{file_type.upper()}_SYNTAX_ERROR",
+            f"{file_type.capitalize()} syntax error ({kind}) in {len(regions2)} region(s), first at line {ln}. If the "
+            "project builds, the bundled parser does not support this newer syntax; findings in those regions may be missed.",
+            _line_snippet(lines, ln),
+        )
+    )
 
 
 def _lang_emit(rel_path: str, file_type: str, lines: List[str], errors: List[FileErrorRecord]):
@@ -935,10 +938,12 @@ def _check_tree_sitter_code(
             )
 
     elif file_type == "go" and not is_test:
+        from codeghost_core.analysis import provenance as _gprov
+        code_lines = _gprov.prepare_text(text, "go").masked.split("\n")   # strings and comments blanked: "0.0.0.0/0" is a CIDR
         for idx, line in enumerate(lines, 1):
             if re.search(r"if\s+err\s*!=\s*nil\s*\{\s*\}", line):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "quality", "GO_SWALLOWED_ERROR", "Empty 'if err != nil {}' block swallows error.", _line_snippet(lines, idx)))
-            if re.search(r"(?:^|[^/])/\s*0(?![.0-9xobA-Za-z_])", line):
+            if idx <= len(code_lines) and re.search(r"(?:^|[^/])/\s*0(?![.0-9xobA-Za-z_])", code_lines[idx - 1]):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "runtime", "LITERAL_ZERO_DIVISION", "Division by literal zero triggers panic.", _line_snippet(lines, idx)))
 
     elif file_type == "rust" and not is_test:
@@ -1520,18 +1525,26 @@ def is_docs_or_example_path(rel_path: str) -> bool:
     return any(part.lower() in DOC_DIR_NAMES for part in p.parts[:-1]) or p.suffix.lower() in (".md", ".rst", ".adoc")
 
 
+def _is_bench_path(rel_path: str) -> bool:
+    return any(part.lower() in ("bench", "benches", "benchmark", "benchmarks") for part in Path(rel_path).parts[:-1])
+
+
 def _rank_by_context(rel_path: str, errs: List[FileErrorRecord]) -> List[FileErrorRecord]:
-    """Findings in documentation and example code (docs/, examples/, tutorials, .md/.rst) drop one severity level and
-    say so: tutorial secrets and routes without login are usually deliberate (FastAPI docs_src: 27 sample JWTs). Syntax
+    """Findings in documentation, example, test and benchmark code (docs/, examples/, tutorials, .md/.rst, tests/,
+    *.test.ts, benches/) drop one severity level and say so (hono: 49 sample JWTs in *.test.ts): tutorial secrets and routes without login are usually deliberate (FastAPI docs_src: 27 sample JWTs). Syntax
     errors and live token formats keep their severity."""
-    if not errs or not is_docs_or_example_path(rel_path):
+    if not errs:
+        return errs
+    where = ("documentation or example code" if is_docs_or_example_path(rel_path)
+             else "test code" if _is_test_path(rel_path) or _is_bench_path(rel_path) else "")
+    if not where:
         return errs
     for e in errs:
         if e.category in ("syntax", "analysis_limitation") or e.rule_id in _LIVE_SECRET_RULES or e.severity not in _DOWNGRADE:
             continue
         e.severity = _DOWNGRADE[e.severity]
-        if "(documentation or example code)" not in e.message:
-            e.message += " (documentation or example code)"
+        if f"({where})" not in e.message:
+            e.message += f" ({where})"
     return errs
 
 

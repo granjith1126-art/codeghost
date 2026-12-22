@@ -355,6 +355,9 @@ def _extract_receiver(code: str, masked: str, ident_start: int) -> str:
     return " ".join(code[j + 1 : end_recv].split())
 
 
+_GO_FUNC_DECL_RE = re.compile(r"\bfunc\s*(?:\([^()]*\)\s*)?$")
+
+
 def find_calls(
     text: str,
     language: str = "java",
@@ -376,6 +379,13 @@ def find_calls(
         ident_start = m.start(1)
         if ident_start > 0 and masked[ident_start - 1] in (":",):
             continue
+        if language == "go":
+            # `func (c *Context) Query(key string)` declares Query; it is not a call (gin 2026-12: GO_SQL_INJECTION)
+            if method == "func":
+                continue
+            line_start = masked.rfind("\n", 0, ident_start) + 1
+            if _GO_FUNC_DECL_RE.search(masked[line_start:ident_start]):
+                continue
         open_idx = m.end() - 1
         close_idx = _match_delimiter(masked, open_idx, "(", ")")
         if close_idx < 0:
