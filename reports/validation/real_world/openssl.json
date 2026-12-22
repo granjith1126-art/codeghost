@@ -5,7 +5,7 @@
   "language": "c",
   "license": "Apache-2.0",
   "status": "scanned",
-  "codeghost_commit": "182984101ffeafc0aadd7d0e2544b375ae30bb74",
+  "codeghost_commit": "77fc12b6a16312edb760803c6f219a88deca1dc1",
   "mode": "scan, rules only, no model",
   "files_by_extension": {
     ".c": 1707,
@@ -23,53 +23,51 @@
   },
   "cold": {
     "exit_code": 0,
-    "wall_s": 377.5,
-    "cpu_s": 282.0,
-    "max_rss_mb_upper_bound": 985.8
+    "wall_s": 294.1,
+    "cpu_s": 279.1,
+    "max_rss_mb_upper_bound": 979.7
   },
   "warm": {
     "exit_code": 0,
-    "wall_s": 48.7,
-    "cpu_s": 26.8,
-    "max_rss_mb_upper_bound": 985.8
+    "wall_s": 22.4,
+    "cpu_s": 20.6,
+    "max_rss_mb_upper_bound": 979.7
   },
   "incremental": {
     "exit_code": 0,
-    "wall_s": 240.7,
-    "cpu_s": 176.5,
-    "max_rss_mb_upper_bound": 989.1,
+    "wall_s": 190.8,
+    "cpu_s": 187.0,
+    "max_rss_mb_upper_bound": 979.7,
     "changed_file": "providers/implementations/keymgmt/dsa_kmgmt.c"
   },
   "summary": {
-    "findings": 9314,
+    "findings": 2302,
     "by_rule": {
-      "SECRET_HIGH_ENTROPY": 7053,
       "SECRET_PRIVATE_KEY": 1143,
       "C_PARSE_LIMITATION": 991,
+      "SECRET_HIGH_ENTROPY": 78,
       "CPP_UNSAFE_FUNCTION": 58,
-      "INI_SYNTAX_ERROR": 16,
-      "C_NULL_DEREFERENCE": 14,
       "SECRET_HARDCODED_CREDENTIAL": 13,
-      "UTF8_DECODE_ERROR": 8,
-      "GIT_CONFLICT_MARKER": 3,
       "C_UNBOUNDED_SCANF": 3,
+      "C_NULL_DEREFERENCE": 3,
       "GHA_UNPINNED_ACTION": 2,
       "C_SIZEOF_POINTER": 2,
       "C_UNCHECKED_ALLOC": 2,
       "TAINT_COMMAND_INJECTION": 1,
       "DOCKER_UNPINNED_LATEST": 1,
       "DOCKER_RUN_AS_ROOT": 1,
+      "UTF8_DECODE_ERROR": 1,
       "BARE_EXCEPT": 1,
       "UNGUARDED_DIVISION": 1,
       "TAINT_PATH_TRAVERSAL": 1
     },
     "by_severity": {
-      "error": 1233,
-      "warning": 25,
-      "info": 8056
+      "warning": 1165,
+      "error": 50,
+      "info": 1087
     },
     "by_confidence": {},
-    "files_with_findings": 1,
-    "parse_or_limitation": 0
+    "files_with_findings": 1318,
+    "parse_or_limitation": 991
   }
 }

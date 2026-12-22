@@ -1256,6 +1256,336 @@
    "message": "User-controlled data (read at line 41) reaches a redirect target without sanitization.",
    "label": "fp",
    "reason": "next_url is validated with url_has_allowed_host_and_scheme before translation"
+  },
+  {
+   "repo": "fastapi",
+   "rule": "TAINT_XSS",
+   "severity": "error",
+   "file": "fastapi/openapi/docs.py",
+   "line": 298,
+   "snippet": "return HTMLResponse(html)",
+   "message": "Dynamic unescaped HTML passed to HTMLResponse() (via 'html': unescaped f-string HTML interpolation) (CWE-79).",
+   "label": "by_design",
+   "reason": "Swagger UI page built from developer-supplied parameters (library helper)"
+  },
+  {
+   "repo": "fastapi",
+   "rule": "TAINT_XSS",
+   "severity": "error",
+   "file": "fastapi/openapi/docs.py",
+   "line": 194,
+   "snippet": "return HTMLResponse(html)",
+   "message": "Dynamic unescaped HTML passed to HTMLResponse() (via 'html': unescaped f-string HTML interpolation) (CWE-79).",
+   "label": "by_design",
+   "reason": "same helper for ReDoc"
+  },
+  {
+   "repo": "fastapi",
+   "rule": "SECRET_JWT",
+   "severity": "warning",
+   "file": "docs/zh/docs/tutorial/security/oauth2-jwt.md",
+   "line": 16,
+   "snippet": "eyJh...5c [REDACTED]",
+   "message": "Hardcoded JSON Web Token detected. (documentation or example code)",
+   "label": "by_design",
+   "reason": "sample JWT in translated tutorial docs"
+  },
+  {
+   "repo": "fastapi",
+   "rule": "SECRET_JWT",
+   "severity": "warning",
+   "file": "docs_src/security/tutorial004_non_an.py",
+   "line": 88,
+   "snippet": "encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)",
+   "message": "Hardcoded JWT signing secret passed to jwt.encode() (09d\u2026(64 chars)) (CWE-798). (documentation or example code)",
+   "label": "by_design",
+   "reason": "tutorial example secret, flagged as documentation code"
+  },
+  {
+   "repo": "fastapi",
+   "rule": "SECRET_JWT",
+   "severity": "warning",
+   "file": "docs_src/security/tutorial005.py",
+   "line": 121,
+   "snippet": "payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])",
+   "message": "Hardcoded JWT signing secret passed to jwt.decode() (09d\u2026(64 chars)) (CWE-798). (documentation or example code)",
+   "label": "by_design",
+   "reason": "tutorial example secret"
+  },
+  {
+   "repo": "fastapi",
+   "rule": "SECRET_JWT",
+   "severity": "warning",
+   "file": "docs_src/security/tutorial005_non_an.py",
+   "line": 120,
+   "snippet": "payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])",
+   "message": "Hardcoded JWT signing secret passed to jwt.decode() (09d\u2026(64 chars)) (CWE-798). (documentation or example code)",
+   "label": "by_design",
+   "reason": "tutorial example secret"
+  },
+  {
+   "repo": "fastapi",
+   "rule": "SECRET_JWT",
+   "severity": "warning",
+   "file": "docs/pt/docs/tutorial/security/oauth2-jwt.md",
+   "line": 16,
+   "snippet": "eyJh...5c [REDACTED]",
+   "message": "Hardcoded JSON Web Token detected. (documentation or example code)",
+   "label": "by_design",
+   "reason": "sample JWT in docs"
+  },
+  {
+   "repo": "fastapi",
+   "rule": "SECRET_JWT",
+   "severity": "warning",
+   "file": "docs/tr/docs/tutorial/security/oauth2-jwt.md",
+   "line": 16,
+   "snippet": "eyJh...5c [REDACTED]",
+   "message": "Hardcoded JSON Web Token detected. (documentation or example code)",
+   "label": "by_design",
+   "reason": "sample JWT in docs"
+  },
+  {
+   "repo": "fastapi",
+   "rule": "SECRET_JWT",
+   "severity": "warning",
+   "file": "docs/ja/docs/tutorial/security/oauth2-jwt.md",
+   "line": 16,
+   "snippet": "eyJh...5c [REDACTED]",
+   "message": "Hardcoded JSON Web Token detected. (documentation or example code)",
+   "label": "by_design",
+   "reason": "sample JWT in docs"
+  },
+  {
+   "repo": "fastapi",
+   "rule": "SECRET_JWT",
+   "severity": "warning",
+   "file": "docs_src/security/tutorial005.py",
+   "line": 104,
+   "snippet": "encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)",
+   "message": "Hardcoded JWT signing secret passed to jwt.encode() (09d\u2026(64 chars)) (CWE-798). (documentation or example code)",
+   "label": "by_design",
+   "reason": "tutorial example secret"
+  },
+  {
+   "repo": "openssl",
+   "rule": "CPP_UNSAFE_FUNCTION",
+   "severity": "error",
+   "file": "crypto/dso/dso_vms.c",
+   "line": 493,
+   "snippet": "strcat(translated, p);",
+   "message": "Unsafe C/C++ function 'strcat()' risks buffer overflow or command injection.",
+   "label": "unclear",
+   "reason": "VMS-only path translation; buffer sizes computed elsewhere, not verified"
+  },
+  {
+   "repo": "openssl",
+   "rule": "SECRET_PRIVATE_KEY",
+   "severity": "error",
+   "file": "fuzz/server.c",
+   "line": 285,
+   "snippet": "*  ----...-- [REDACTED]",
+   "message": "Private cryptographic key committed in repository.",
+   "label": "by_design",
+   "reason": "test key embedded in a fuzzer"
+  },
+  {
+   "repo": "openssl",
+   "rule": "SECRET_PRIVATE_KEY",
+   "severity": "error",
+   "file": "fuzz/dtlsserver.c",
+   "line": 222,
+   "snippet": "----...-- [REDACTED]",
+   "message": "Private cryptographic key committed in repository.",
+   "label": "by_design",
+   "reason": "test key embedded in a fuzzer"
+  },
+  {
+   "repo": "openssl",
+   "rule": "SECRET_PRIVATE_KEY",
+   "severity": "error",
+   "file": "apps/s512-key.pem",
+   "line": 1,
+   "snippet": "----...-- [REDACTED]",
+   "message": "Private cryptographic key committed in repository.",
+   "label": "by_design",
+   "reason": "demo key shipped for the apps test scripts"
+  },
+  {
+   "repo": "openssl",
+   "rule": "CPP_UNSAFE_FUNCTION",
+   "severity": "error",
+   "file": "crypto/err/err_local.h",
+   "line": 105,
+   "snippet": "strcpy(es->err_func[i], fn);",
+   "message": "Unsafe C/C++ function 'strcpy()' risks buffer overflow or command injection.",
+   "label": "fp",
+   "reason": "err_storage allocated for filelen+funclen just above"
+  },
+  {
+   "repo": "openssl",
+   "rule": "SECRET_PRIVATE_KEY",
+   "severity": "error",
+   "file": "apps/pca-key.pem",
+   "line": 1,
+   "snippet": "----...-- [REDACTED]",
+   "message": "Private cryptographic key committed in repository.",
+   "label": "by_design",
+   "reason": "demo key shipped for the apps test scripts"
+  },
+  {
+   "repo": "openssl",
+   "rule": "CPP_UNSAFE_FUNCTION",
+   "severity": "error",
+   "file": "crypto/dso/dso_vms.c",
+   "line": 202,
+   "snippet": "strcat(p->imagename, ext);",
+   "message": "Unsafe C/C++ function 'strcat()' risks buffer overflow or command injection.",
+   "label": "unclear",
+   "reason": "VMS-only; buffer sized elsewhere, not verified"
+  },
+  {
+   "repo": "openssl",
+   "rule": "CPP_UNSAFE_FUNCTION",
+   "severity": "error",
+   "file": "providers/implementations/signature/sm2_sig.c",
+   "line": 135,
+   "snippet": "strcpy(ctx->mdname, OSSL_DIGEST_NAME_SM3);",
+   "message": "Unsafe C/C++ function 'strcpy()' risks buffer overflow or command injection.",
+   "label": "fp",
+   "reason": "constant \"SM3\" into a 50-byte name buffer"
+  },
+  {
+   "repo": "openssl",
+   "rule": "CPP_UNSAFE_FUNCTION",
+   "severity": "error",
+   "file": "crypto/LPdir_vms.c",
+   "line": 126,
+   "snippet": "strcpy((*ctx)->filespec, directory);",
+   "message": "Unsafe C/C++ function 'strcpy()' risks buffer overflow or command injection.",
+   "label": "unclear",
+   "reason": "VMS-only; filespec size versus directory length not checked locally"
+  },
+  {
+   "repo": "openssl",
+   "rule": "CPP_UNSAFE_FUNCTION",
+   "severity": "error",
+   "file": "crypto/bio/bio_cb.c",
+   "line": 67,
+   "snippet": "snprintf(p, left, \"gets(%zu) - %s\\n\", len,",
+   "message": "Unsafe C/C++ function 'gets()' risks buffer overflow or command injection.",
+   "label": "fp",
+   "reason": "'gets(' is text inside a format string, not a call"
+  },
+  {
+   "repo": "sqlite",
+   "rule": "JAVA_SQL_INJECTION",
+   "severity": "error",
+   "file": "ext/jni/src/org/sqlite/jni/capi/Tester1.java",
+   "line": 1143,
+   "snippet": "\"SELECT 'w\"+nonBmpChar+\"orld'\");",
+   "message": "SQL query constructed via string concatenation instead of parameterized PreparedStatement (CWE-89).",
+   "label": "fp",
+   "reason": "test builds SQL from a constant character, not input"
+  },
+  {
+   "repo": "sqlite",
+   "rule": "C_COMMAND_INJECTION",
+   "severity": "error",
+   "file": "autosetup/jimsh0.c",
+   "line": 5678,
+   "snippet": "rc = system(Jim_String(cmdlineObj));",
+   "message": "A shell command is passed as a variable; shell metacharacters in it run as commands (CWE-78).",
+   "label": "by_design",
+   "reason": "Tcl interpreter's exec command runs the script's command line"
+  },
+  {
+   "repo": "sqlite",
+   "rule": "CPP_UNSAFE_FUNCTION",
+   "severity": "error",
+   "file": "tool/showdb.c",
+   "line": 592,
+   "snippet": "sprintf(zNm, (iType&1)==0 ? \"blob(%d)\" : \"text(%d)\", sz);",
+   "message": "Unsafe C/C++ function 'sprintf()' risks buffer overflow or command injection.",
+   "label": "fp",
+   "reason": "short format with an int into a sized buffer"
+  },
+  {
+   "repo": "sqlite",
+   "rule": "CPP_UNSAFE_FUNCTION",
+   "severity": "error",
+   "file": "mptest/mptest.c",
+   "line": 658,
+   "snippet": "if( rc ) errorMessage(\"system() fails with error code %d\", rc);",
+   "message": "Unsafe C/C++ function 'system()' risks buffer overflow or command injection.",
+   "label": "fp",
+   "reason": "'system()' is text inside a log message"
+  },
+  {
+   "repo": "sqlite",
+   "rule": "SQL_UNMATCHED_PAREN",
+   "severity": "error",
+   "file": "test/complete_sql.sql",
+   "line": 116,
+   "snippet": "out: */)));",
+   "message": "Unexpected closing ')' in SQL script.",
+   "label": "fp",
+   "reason": "expected-output text in a test script, not SQL"
+  },
+  {
+   "repo": "sqlite",
+   "rule": "HTML_STRUCTURE_ERROR",
+   "severity": "error",
+   "file": "ext/wasm/tester1.c-pp.html",
+   "line": 32,
+   "snippet": "ESM worker:</a>",
+   "message": "Unexpected closing </a> tag; expected </div>.",
+   "label": "tp",
+   "reason": "stray </a> in a test page (minor)"
+  },
+  {
+   "repo": "sqlite",
+   "rule": "CPP_UNSAFE_FUNCTION",
+   "severity": "error",
+   "file": "mptest/mptest.c",
+   "line": 657,
+   "snippet": "rc = system(zSys);",
+   "message": "Unsafe C/C++ function 'system()' risks buffer overflow or command injection.",
+   "label": "by_design",
+   "reason": "multi-process test harness runs its own command"
+  },
+  {
+   "repo": "sqlite",
+   "rule": "CPP_UNSAFE_FUNCTION",
+   "severity": "error",
+   "file": "mptest/mptest.c",
+   "line": 654,
+   "snippet": "if( g.iTrace>=2 ) logMessage(\"system('%q')\", zSys);",
+   "message": "Unsafe C/C++ function 'system()' risks buffer overflow or command injection.",
+   "label": "fp",
+   "reason": "'system(' is text inside a log message"
+  },
+  {
+   "repo": "sqlite",
+   "rule": "CPP_UNSAFE_FUNCTION",
+   "severity": "error",
+   "file": "autosetup/jimsh0.c",
+   "line": 5790,
+   "snippet": "envdata += sprintf(envdata, \"%s=%s\", s1, s2);",
+   "message": "Unsafe C/C++ function 'sprintf()' risks buffer overflow or command injection.",
+   "label": "unclear",
+   "reason": "environment block sized from the strings before; not verified"
+  },
+  {
+   "repo": "sqlite",
+   "rule": "CPP_UNSAFE_FUNCTION",
+   "severity": "error",
+   "file": "autosetup/jimsh0.c",
+   "line": 24918,
+   "snippet": "strcat(strcpy(dir->name, name), all);",
+   "message": "Unsafe C/C++ function 'strcat()' risks buffer overflow or command injection.",
+   "label": "unclear",
+   "reason": "dir->name allocated from name length plus suffix elsewhere; not verified"
   }
  ],
  "notes": {
@@ -1267,7 +1597,8 @@
    "non-UTF-8 legacy source files reported at error severity",
    "SecureDocumentBuilderFactory wrapper not recognised",
    "C range analysis misses bounds established by an enclosing condition or an allocation on the previous line (jq, libpng)",
-   "Python taint does not recognise Django's url_has_allowed_host_and_scheme validation or server-side session values"
+   "Python taint does not recognise Django's url_has_allowed_host_and_scheme validation or server-side session values",
+   "CPP_UNSAFE_FUNCTION matches function names inside string literals (gets(, system()) (openssl, sqlite)"
   ]
  }
 }
