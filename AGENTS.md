@@ -1,6 +1,6 @@
 # CodeGhost for AI coding agents
 
-This file is for AI coding agents (Claude Code, Antigravity, Codex, Cursor, Copilot agent, Aider, ...). If a user gave you
+This file is for AI coding agents (any agent that can run shell commands). If a user gave you
 this repository **and a link to their own repository**, your job is: run CodeGhost on their repository and hand back the
 corrected repository. Do not start the website. Do not call any external AI/API: CodeGhost fixes code with rules plus a small
 model that runs on this machine.

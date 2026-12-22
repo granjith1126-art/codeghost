@@ -14,7 +14,7 @@ sampled findings**.
   (sign-up, order placement) count as *not actionable*.
 
 **Read this before trusting the numbers**
-- One rater (me, Claude), no second opinion. Labels are judgement calls; the label file is in `reports/validation/fp-labels.json`
+- One rater, no second opinion. Labels are judgement calls; the label file is in `reports/validation/fp-labels.json`
   so you can disagree line by line.
 - Sampling is capped per rule, so the "all rules" row is not the precision of the 248 findings. Per-rule rows with 1-4 samples
   have intervals so wide (e.g. 0-79%) that they only mean "no evidence yet".
