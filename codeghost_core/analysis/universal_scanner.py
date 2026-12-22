@@ -1849,7 +1849,15 @@ def _merge_python_project_taint(
 ) -> None:
     """Python flows that need another file: request data passed into a helper module whose function reaches a sink."""
     py = [(rel, txt) for rel, ft, txt in ir_files if ft == "python"]
-    if len(py) < 2 or len(py) > _PY_PROJECT_MAX_FILES:
+    if len(py) < 2:
+        return
+    if len(py) > _PY_PROJECT_MAX_FILES:
+        first = sorted(rel for rel, _ in py)[0]
+        rec = FileErrorRecord(first, "python", 1, 1, "info", "analysis_limitation", "ANALYSIS_LIMITATION",
+                              f"Cross-file Python taint analysis was skipped: {len(py)} Python files is over the "
+                              f"{_PY_PROJECT_MAX_FILES}-file limit. Single-file taint analysis still ran.", "")
+        all_errors.append(rec)
+        errors_by_file[first].append(rec)
         return
     trees: Dict[str, ast.AST] = {}
     for rel, txt in py:
@@ -1890,13 +1898,30 @@ def _merge_c_dataflow(
     errors_by_file: Dict[str, List[FileErrorRecord]],
     errors_by_type: Counter,
     inventory: List[FileInventoryRecord],
+    cache_dir: Optional[Path] = None,
 ) -> None:
-    """C/C++ data-flow and memory-safety findings, from all C/C++ files of the repository analysed together."""
+    """C/C++ data-flow and memory-safety findings, from all C/C++ files of the repository analysed together.
+
+    The whole-project result is cached under ``cache_dir`` keyed by every C/C++ file, the contracts and the scanner
+    version, so an unchanged repository is not analysed again (a change to any C/C++ file re-runs the analysis,
+    because a flow can cross files). When the analysis cannot run, one ANALYSIS_LIMITATION finding says so."""
     files = {rel: txt for rel, ft, txt in parsed_text_files if ft == "cpp" and not _is_test_path(rel)}
-    if not files or sum(len(t) for t in files.values()) > _C_PROJECT_MAX_BYTES:
+    if not files:
+        return
+
+    def limitation(msg: str) -> None:
+        first = sorted(files)[0]
+        rec = FileErrorRecord(first, "cpp", 1, 1, "info", "analysis_limitation", "ANALYSIS_LIMITATION", msg, "")
+        all_errors.append(rec)
+        errors_by_file[first].append(rec)
+
+    total = sum(len(t) for t in files.values())
+    if total > _C_PROJECT_MAX_BYTES:
+        limitation(f"C/C++ data-flow and memory-safety analysis was skipped: {total // 1_000_000} MB of C/C++ source is "
+                   f"over the {_C_PROJECT_MAX_BYTES // 1_000_000} MB limit. Only per-file rules ran.")
         return
     try:
-        from codeghost_core.analysis.c_taint import RULES, analyze_c_files
+        from codeghost_core.analysis.c_taint import RULES, Finding, analyze_c_files
         contracts = None
         if repo is not None:
             try:
@@ -1904,8 +1929,31 @@ def _merge_c_dataflow(
                 contracts = load_config(Path(repo)).c_contracts or None
             except Exception:
                 contracts = None
-        findings = analyze_c_files(files, contracts)
-    except (ImportError, RecursionError):
+        findings = None
+        cache_file = key = None
+        if cache_dir is not None:
+            from codeghost_core.analysis import scan_cache as _sc
+            key = _sc.context_fingerprint(_sc.scanner_fingerprint(), repr(contracts and vars(contracts)),
+                                          _sc.files_fingerprint(files.items()))
+            cache_file = Path(cache_dir) / "c_project.json"
+            try:
+                data = json.loads(cache_file.read_text())
+                if data.get("key") == key:
+                    findings = [Finding(**f) for f in data["findings"]]
+            except (OSError, ValueError, TypeError):
+                findings = None
+        if findings is None:
+            findings = analyze_c_files(files, contracts)
+            if cache_file is not None:
+                try:
+                    cache_file.parent.mkdir(parents=True, exist_ok=True)
+                    cache_file.write_text(json.dumps({"key": key, "findings": [vars(f) for f in findings]}))
+                except OSError:
+                    pass
+    except ImportError:
+        return
+    except RecursionError:
+        limitation("C/C++ data-flow and memory-safety analysis stopped (RecursionError); its findings are missing.")
         return
     inv_map = {rec.file_path: rec for rec in inventory}
     for f in findings:
@@ -2113,7 +2161,7 @@ def scan_repository_all_files(
             )
 
     _merge_project_interprocedural(repo, parsed_text_files, all_errors, errors_by_file, errors_by_type, inventory)
-    _merge_c_dataflow(repo, parsed_text_files, all_errors, errors_by_file, errors_by_type, inventory)
+    _merge_c_dataflow(repo, parsed_text_files, all_errors, errors_by_file, errors_by_type, inventory, cache_dir)
     if cache is not None:
         cache.save()
 
