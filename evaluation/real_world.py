@@ -123,9 +123,8 @@ def run(manifest: Path, work: Path, out: Path, only: List[str]) -> None:
     data = json.loads(manifest.read_text())
     out.mkdir(parents=True, exist_ok=True)
     head = _git(["rev-parse", "HEAD"], ROOT).strip()
-    for r in data["repositories"]:
-        if only and r["name"] not in only:
-            continue
+    repos = {r["name"]: r for r in data["repositories"]}
+    for r in ([repos[n] for n in only if n in repos] if only else data["repositories"]):
         res_file = out / f"{r['name']}.json"
         if res_file.is_file() and json.loads(res_file.read_text()).get("codeghost_commit") == head:
             print(f"[real-world] {r['name']}: done already", file=sys.stderr)
