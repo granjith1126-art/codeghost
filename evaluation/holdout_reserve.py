@@ -9,7 +9,8 @@ Source: DiverseVul 20230702 metadata (project, commit, CWE, CVE, repository URL)
 * it is NOT a CVEfixes commit (any split) and NOT a PrimeVul commit (any file): those are the commits earlier held-out
   runs (PrimeVul v2 pairs, CVEfixes repository level) and dev diagnosis could have touched;
 * its repository is NOT one of the repositories scored in the CVEfixes held-out run, so no scored code base reappears;
-* its CWE maps to a CodeGhost C rule under mapping v2 (cve_repo.CWE_RULES), otherwise it could only ever count as a miss.
+* its CWE maps to a CodeGhost C rule under mapping v3 (independent_benchmark.MAPPINGS[3], fixed before this list was
+  built), otherwise it could only ever count as a miss.
 
 Then the same scope rules as the CVEfixes run apply when it is eventually scored (C/C++ only, repository source <= 30 MB,
 at most 3 commits per repository by sha256 of the commit id). Building the list reads metadata only: no code is fetched,
@@ -28,7 +29,11 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Dict, List, Set
 
-from evaluation.cve_repo import CWE_RULES, MAX_PER_REPO
+from evaluation.cve_repo import MAX_PER_REPO
+from evaluation.independent_benchmark import MAPPINGS
+
+CWE_RULES = {c: r for c, r in MAPPINGS[3]["cwe"].items() if r}
+MAPPING_VERSION = 3
 
 
 def _cwe(s) -> List[int]:
@@ -100,7 +105,8 @@ def main(argv=None) -> int:
     res["meta"] = {"diversevul_metadata_sha256": hashlib.sha256(a.diversevul.read_bytes()).hexdigest(),
                    "split_list_sha256": hashlib.sha256((a.splits / "diversevul" / "heldout.txt").read_bytes()).hexdigest(),
                    "scored_report_sha256": hashlib.sha256(a.scored.read_bytes()).hexdigest(),
-                   "status": "frozen, NOT scored", "max_per_repo": MAX_PER_REPO}
+                   "status": "frozen, NOT scored", "max_per_repo": MAX_PER_REPO,
+                   "mapping_version": MAPPING_VERSION}
     blob = json.dumps(res["advisories"], sort_keys=True).encode()
     res["meta"]["advisories_sha256"] = hashlib.sha256(blob).hexdigest()
     a.out.write_text(json.dumps(res, indent=1))

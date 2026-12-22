@@ -68,7 +68,10 @@ PY_CWE_RULES: Dict[int, Set[str]] = {
 # C/C++ (added before any C/C++ held-out run): the independent benchmark's mapping v2 (v1 rules plus the PR 6 data-flow
 # rules), so a CWE counts the same way here as on Juliet and PrimeVul.
 from evaluation.independent_benchmark import MAPPINGS as _IB_MAPPINGS  # noqa: E402
-C_CWE_RULES: Dict[int, Set[str]] = {c: r for c, r in _IB_MAPPINGS[2]["cwe"].items() if r}
+# CODEGHOST_C_MAPPING=3 selects mapping v3 (post-benchmark rules) for C; v2 stays the default so the frozen runs reproduce.
+C_MAPPING = int(os.environ.get("CODEGHOST_C_MAPPING", "2"))
+C_CWE_RULES: Dict[int, Set[str]] = {c: r for c, r in _IB_MAPPINGS[C_MAPPING]["cwe"].items() if r}
+ADV_SUFFIX = "" if C_MAPPING == 2 else f"-m{C_MAPPING}"     # advisory lists of another mapping get their own file
 C_EXT = (".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".hh", ".hxx")
 LANG = {
     "python": {"ext": (".py",), "cwe_rules": PY_CWE_RULES, "split_ns": "osv-PyPI", "mapping_version": 1,
@@ -268,7 +271,7 @@ def fetch(lang: str, osv_zip: Optional[Path], splits: Path, cache: Path, split: 
             stats.update(c)
             if n % 25 == 0:
                 print(f"[fetch] {n}/{len(by_repo)} repositories {dict(stats)}", file=sys.stderr, flush=True)
-    (cache / f"advisories-{lang}-{split}.json").write_text(json.dumps([advs[k] for k in keys], indent=1))
+    (cache / f"advisories-{lang}-{split}{ADV_SUFFIX if lang == 'c' else ''}.json").write_text(json.dumps([advs[k] for k in keys], indent=1))
     return {"advisories": len(keys), **stats}
 
 
@@ -517,6 +520,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--workers", type=int, default=4, help="parallel scan processes (score) / repositories fetched at once")
     ap.add_argument("--out", type=Path, default=ROOT / "reports" / "validation")
     args = ap.parse_args(argv)
+    if args.lang == "c" and C_MAPPING != 2 and args.split == "heldout":
+        ap.error("the CVEfixes held-out set was scored once with mapping v2 (frozen); it is never refetched or rescored")
     if args.action == "fetch":
         print(json.dumps(fetch(args.lang, args.osv, args.splits, args.cache, args.split, args.limit, workers=args.workers,
                                cvefixes=args.cvefixes, primevul=args.primevul), indent=1))

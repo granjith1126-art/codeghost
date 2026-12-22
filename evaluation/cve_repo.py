@@ -55,7 +55,8 @@ REPO_MAPPING_VERSION = 1
 MAX_C_BYTES = 30_000_000
 MAX_PER_REPO = 3
 MAX_TOTAL_STEPS = 20_000_000
-SECURITY_RULES: Set[str] = MAPPINGS[2]["c_security"]
+from evaluation.cve_pairs import ADV_SUFFIX, C_MAPPING  # noqa: E402
+SECURITY_RULES: Set[str] = MAPPINGS[C_MAPPING]["c_security"]
 CWE_RULES = LANG["c"]["cwe_rules"]
 
 
@@ -298,7 +299,7 @@ def run(cache: Path, repo_cache: Path, split: str, keys: Optional[List[str]] = N
             for owner, repo, sha in a["commits"][:1]:
                 _fetch_one(cache, LANG["c"], owner, repo, sha)
     else:
-        chosen = select(json.loads((cache / f"advisories-c-{split}.json").read_text()))
+        chosen = select(json.loads((cache / f"advisories-c-{split}{ADV_SUFFIX}.json").read_text()))
     os.environ["CODEGHOST_C_TIME_BUDGET_S"] = "0"
     os.environ["CODEGHOST_C_MAX_TOTAL_STEPS"] = str(MAX_TOTAL_STEPS)
     rows, status, out_of_scope = [], Counter(), {}
@@ -350,7 +351,7 @@ def run(cache: Path, repo_cache: Path, split: str, keys: Optional[List[str]] = N
         print(f"[cve-repo] {n}/{len(chosen)} {adv['key']} {owner}/{repo} function={row['function']} "
               f"({time.time() - started:.0f}s)", file=sys.stderr, flush=True)
     return {"dataset": "CVEfixes v1.0.8 C/C++, repository-level (whole C/C++ snapshot before and after the fix)",
-            "split": split, "mapping": "independent benchmark v2 CWE map", "repo_mapping_version": REPO_MAPPING_VERSION,
+            "split": split, "mapping": f"independent benchmark v{C_MAPPING} CWE map", "repo_mapping_version": REPO_MAPPING_VERSION,
             "selected": len(chosen), **summarise(rows, status, out_of_scope), "cves": rows}
 
 
@@ -368,10 +369,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--workers", type=int, default=1, help="repositories scanned in parallel")
     ap.add_argument("--out", type=Path, default=ROOT / "reports" / "validation")
     args = ap.parse_args(argv)
+    if C_MAPPING != 2 and args.split == "heldout":
+        ap.error("the CVEfixes held-out set was scored once with mapping v2 (frozen); it is never rescored")
     if args.keys and args.split == "heldout":
         ap.error("--keys is for dev diagnosis only; held-out uses the pre-registered selection")
     if args.action == "select":
-        advs = json.loads((args.cache / f"advisories-c-{args.split}.json").read_text())
+        advs = json.loads((args.cache / f"advisories-c-{args.split}{ADV_SUFFIX}.json").read_text())
         print(json.dumps([a["key"] for a in select(advs)], indent=0))
         return 0
     started = time.time()
@@ -381,12 +384,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     commit = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     res["meta"] = {"codeghost_commit": commit, "seconds": round(time.time() - started, 1), "mode": "rules only, no model, scan only",
                    "advisories_sha256": None if args.keys else
-                   hashlib.sha256((args.cache / f"advisories-c-{args.split}.json").read_bytes()).hexdigest(),
+                   hashlib.sha256((args.cache / f"advisories-c-{args.split}{ADV_SUFFIX}.json").read_bytes()).hexdigest(),
                    "command": "python -m evaluation.cve_repo " + " ".join(argv if argv is not None else sys.argv[1:])}
     if args.splits:
         res["meta"]["split_list_sha256"] = hashlib.sha256((args.splits / "cvefixes" / f"{args.split}.txt").read_bytes()).hexdigest()
     args.out.mkdir(parents=True, exist_ok=True)
-    path = args.out / f"cve-repo-c{'' if args.split == 'heldout' else '-dev'}.json"
+    path = args.out / f"cve-repo-c{'' if args.split == 'heldout' else '-dev'}{ADV_SUFFIX}.json"
     path.write_text(json.dumps(res, indent=1))
     print(json.dumps({k: v for k, v in res.items() if k != "cves"}, indent=1))
     print(f"wrote {path}", file=sys.stderr)

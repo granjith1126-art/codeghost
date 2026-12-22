@@ -6,6 +6,7 @@
     ignore_rules: [UNGUARDED_DIVISION]
     min_severity: warning          # info (default, report everything) | warning | error
     baseline: .codeghost-baseline.json
+    c_contracts: {infer: medium, functions: [...], callbacks: [...]}   # C/C++ untrusted inputs, see analysis/c_contracts.py
 
 Inline, on the flagged line or the line above it::
 
@@ -45,6 +46,7 @@ class Config:
     ignore_rules: Set[str] = field(default_factory=set)
     min_severity: str = "info"
     baseline: Optional[str] = None
+    c_contracts: Dict = field(default_factory=dict)     # C/C++ API contracts (see analysis/c_contracts.py)
 
 
 def load_config(repo: Path) -> Config:
@@ -69,6 +71,7 @@ def load_config(repo: Path) -> Config:
         ignore_rules={str(r).upper() for r in (raw.get("ignore_rules") or [])},
         min_severity=sev,
         baseline=str(raw["baseline"]) if raw.get("baseline") else None,
+        c_contracts=raw.get("c_contracts") if isinstance(raw.get("c_contracts"), dict) else {},
     )
 
 

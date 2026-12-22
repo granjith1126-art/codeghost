@@ -130,7 +130,32 @@ _V2 = {
 # multi-file cases lost their shared declarations), cases are scanned in fixed batches, and the C analysis time
 # budget is switched off so results do not depend on machine speed.
 JULIET_C_BATCH_V2 = 50
-MAPPINGS = {1: _V1, 2: _V2}
+# Mapping v3 (post-benchmark engineering, fixed BEFORE any scan of reserve v3): v2 plus the rule ids for the memory
+# lifetime, null pointer and integer classes added after the CVEfixes held-out run. Nothing is removed. v2 numbers keep
+# being computed with v2, so the frozen CVEfixes result (cve-repo-c.json) is untouched.
+NEW_RULES_V3: Dict[int, Set[str]] = {
+    416: {"C_FLOW_USE_AFTER_FREE", "C_USE_AFTER_FREE", "C_FLOW_RETURN_LOCAL"},
+    415: {"C_FLOW_DOUBLE_FREE"},
+    **{c: {"C_FLOW_INVALID_FREE"} for c in (590, 761, 763)},
+    762: {"C_FLOW_ALLOC_MISMATCH"},
+    562: {"C_FLOW_RETURN_LOCAL"},
+    **{c: {"C_NULL_DEREFERENCE"} for c in (476, 690)},
+    190: {"C_INT_OVERFLOW"}, 680: {"C_INT_OVERFLOW"},
+    191: {"C_INT_UNDERFLOW"},
+    **{c: {"C_INT_TRUNCATION"} for c in (194, 195, 197, 681)},
+    **{c: {"C_FLOW_RESOURCE_LIFETIME"} for c in (672, 910, 1341)},
+    369: {"C_DIVIDE_BY_ZERO"},
+}
+_V3_NEW_C = set().union(*NEW_RULES_V3.values())
+_V3 = {
+    "owasp": _V2["owasp"], "secbench": _V2["secbench"],
+    "cwe": {**_V2["cwe"], **{c: _V2["cwe"].get(c, NO_RULE) | r for c, r in NEW_RULES_V3.items()}},
+    "c_security": _V2["c_security"] | _V3_NEW_C,
+}
+# also: the integer rules count for the memory CWEs they lead to (an overflowed size is how most CWE-787/122 happen)
+for _c in (119, 120, 122, 131, 787, 805):
+    _V3["cwe"][_c] = _V3["cwe"][_c] | {"C_INT_OVERFLOW", "C_INT_UNDERFLOW", "C_INT_TRUNCATION"}
+MAPPINGS = {1: _V1, 2: _V2, 3: _V3}
 
 
 def set_mapping(version: int) -> None:

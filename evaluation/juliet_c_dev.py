@@ -37,6 +37,18 @@ DEV_CWE_RULES: Dict[int, Set[str]] = {
     416: {"C_FLOW_USE_AFTER_FREE"}, 369: {"C_DIVIDE_BY_ZERO"},
     **{c: _MEM for c in (121, 122, 124, 126, 127, 680, 789)},
 }
+# The CWEs of the rules added after the CVEfixes held-out run (memory lifetime, NULL, integers). Reported on their own
+# (--set new), so the numbers of the earlier rule set stay comparable.
+NEW_CWE_RULES: Dict[int, Set[str]] = {
+    476: {"C_NULL_DEREFERENCE"}, 690: {"C_NULL_DEREFERENCE"},
+    190: {"C_INT_OVERFLOW"}, 191: {"C_INT_UNDERFLOW"},
+    **{c: {"C_INT_TRUNCATION"} for c in (194, 195, 196, 197, 681)},
+    590: {"C_FLOW_INVALID_FREE"}, 761: {"C_FLOW_INVALID_FREE"}, 762: {"C_FLOW_ALLOC_MISMATCH"},
+    562: {"C_FLOW_RETURN_LOCAL"}, 675: {"C_FLOW_RESOURCE_LIFETIME"},
+}
+
+
+ALL_RULES = {**DEV_CWE_RULES, **NEW_CWE_RULES}
 
 
 def _rates(c: Dict[str, int]) -> Dict:
@@ -74,7 +86,7 @@ def run(data: Path, splits: Path, cwes: List[int], max_per_cwe: Optional[int], s
             files["io.c"] = io
             hit = set()
             for f in analyze_c_files(files):
-                if f.rule in DEV_CWE_RULES[cwe] and f.file in reg and reg[f.file].get(f.line):
+                if f.rule in ALL_RULES[cwe] and f.file in reg and reg[f.file].get(f.line):
                     hit.add(reg[f.file][f.line])
             c["tp" if "bad" in hit else "fn"] += 1
             c["fp" if "good" in hit else "tn"] += 1
@@ -93,9 +105,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--splits", type=Path, required=True)
     ap.add_argument("--cwe", type=int, action="append", help="CWE number (repeat); default: every mapped CWE")
     ap.add_argument("--max-per-cwe", type=int, help="sample at most N cases per CWE (seeded)")
+    ap.add_argument("--set", choices=["v2", "new"], default="v2", help="v2: the CWEs of the earlier rules (default); new: the "
+                    "CWEs of the lifetime, NULL and integer rules")
     ap.add_argument("--out", type=Path)
     args = ap.parse_args(argv)
-    res = run(args.data, args.splits, args.cwe or sorted(DEV_CWE_RULES), args.max_per_cwe)
+    res = run(args.data, args.splits, args.cwe or sorted(DEV_CWE_RULES if args.set == "v2" else NEW_CWE_RULES), args.max_per_cwe)
+    res["set"] = args.set
     text = json.dumps(res, indent=1)
     if args.out:
         args.out.write_text(text, encoding="utf-8")

@@ -31,6 +31,9 @@ from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from typing import Dict, FrozenSet, Iterable, List, Optional, Set, Tuple
 
+from codeghost_core.analysis.c_contracts import SOURCE_APIS, Contracts, confidence_of
+from codeghost_core.analysis.c_contracts import label as contract_label
+
 try:
     import tree_sitter_cpp
     from tree_sitter import Language, Node, Parser
@@ -58,6 +61,14 @@ RULES = {
     "C_FLOW_DOUBLE_FREE": ("error", "Memory is freed twice (CWE-415)."),
     "C_FLOW_USE_AFTER_FREE": ("error", "Memory is used after it was freed (CWE-416)."),
     "C_DIVIDE_BY_ZERO": ("error", "Division by a value that can be zero (CWE-369)."),
+    "C_FLOW_INVALID_FREE": ("error", "free()/delete of memory that was not allocated on the heap, or not at its start (CWE-590/761)."),
+    "C_FLOW_ALLOC_MISMATCH": ("error", "Memory is released with the wrong function for how it was allocated (CWE-762)."),
+    "C_FLOW_RETURN_LOCAL": ("error", "Returns the address of a local variable, which is gone after the return (CWE-562)."),
+    "C_FLOW_RESOURCE_LIFETIME": ("error", "A file is used or closed after it was closed (CWE-672/1341)."),
+    "C_NULL_DEREFERENCE": ("warning", "A pointer that can be NULL is dereferenced without a check (CWE-476/690)."),
+    "C_INT_OVERFLOW": ("error", "Integer arithmetic on external input can overflow before it is used as a size or index (CWE-190/680)."),
+    "C_INT_UNDERFLOW": ("error", "Unsigned subtraction on external input can wrap below zero before it is used as a size (CWE-191)."),
+    "C_INT_TRUNCATION": ("warning", "A size from external input is stored in a narrower type and then used as a size (CWE-197/681)."),
 }
 
 _SIZEOF = {"u8": 1, "u16": 2, "u32": 4, "u64": 8, "__u8": 1, "__u16": 2, "__u32": 4, "__u64": 8, "s8": 1, "s16": 2,
@@ -108,6 +119,21 @@ _HEADER_EXT = (".h", ".hh", ".hpp", ".hxx", ".inc")
 _NUMERIC_CONV = {"atoi", "atol", "atoll", "atof", "strtol", "strtoul", "strtoll", "strtoull", "strtod", "strtof"}
 _ALLOC = {"malloc", "alloca", "_alloca", "ALLOCA", "calloc", "realloc", "xmalloc", "g_malloc", "kmalloc"}
 _FREE = {"free", "g_free", "kfree", "xfree"}
+_TAINTED_RULES = {"C_TAINT_COMMAND_INJECTION", "C_TAINT_FORMAT_STRING", "C_TAINT_PATH_TRAVERSAL", "C_TAINT_LDAP_INJECTION",
+                  "C_TAINT_SQL_INJECTION", "C_TAINT_BUFFER_ACCESS", "C_ALLOC_SIZE", "C_DIVIDE_BY_ZERO", "C_INT_OVERFLOW",
+                  "C_INT_UNDERFLOW", "C_INT_TRUNCATION"}
+_MAY_FAIL_ALLOC = {"malloc", "calloc", "realloc"}       # NULL when out of memory (xmalloc/g_malloc abort instead)
+_ASSERT = {"assert", "g_assert", "_ASSERT", "ASSERT", "g_return_if_fail", "g_return_val_if_fail", "BUG_ON", "WARN_ON",
+           "assert_param", "DEBUG_ASSERT", "av_assert0", "Q_ASSERT"}
+# C library functions that read through these pointer arguments (NULL there crashes)
+_DEREF_ARGS = {"memcpy": (0, 1), "memmove": (0, 1), "memset": (0,), "strcpy": (0, 1), "strncpy": (0, 1), "strcat": (0, 1),
+               "strncat": (0, 1), "strlen": (0,), "strcmp": (0, 1), "strncmp": (0, 1), "strchr": (0,), "strrchr": (0,),
+               "strstr": (0, 1), "strdup": (0,), "memcmp": (0, 1), "sprintf": (0,), "snprintf": (0,), "atoi": (0,),
+               "strtol": (0,), "strcasecmp": (0, 1), "fputs": (0,), "puts": (0,)}
+# stdio functions and the argument that is the FILE (-1: the last one)
+_FILE_USE = {"fread": 3, "fwrite": 3, "fgets": 2, "fputs": 1, "fprintf": 0, "vfprintf": 0, "fscanf": 0, "fseek": 0, "ftell": 0,
+             "fflush": 0, "fgetc": 0, "getc": 0, "fputc": 1, "putc": 1, "feof": 0, "ferror": 0, "rewind": 0, "fileno": 0,
+             "getline": 2, "ungetc": 1}
 
 
 # ------------------------------------------------------------------------------------------------ abstract values
@@ -123,6 +149,10 @@ class Val:
     rng: Optional[Tuple[int, int]] = None    # a loop counter: inclusive range
     ref: Optional[str] = None                # a C++ reference: the name of the variable it aliases
     alts: Tuple[Tuple[str, Optional[int]], ...] = ()   # pointer that may point to one of several objects (after a merge)
+    lo: Optional[int] = None                 # a tainted number known to be >= lo (from a check)
+    moved: bool = False                      # a pointer advanced by an amount not known (p++ in a loop)
+    null: int = 0                            # may be NULL: line of the allocation, or -line of a function that can return NULL
+    width: int = 0                           # an integer stored in a type narrower than size_t (bytes), 0: not narrowed
 
 
 UNKNOWN = Val()
@@ -141,6 +171,12 @@ class Obj:
     union: bool = False
     array: bool = False
     size_labels: FrozenSet[str] = EMPTY       # taint of the value the allocation size was computed from
+    lazy: bool = False                        # stands for memory the analysed code did not allocate (a parameter's target)
+    kind: str = ""                            # how it was allocated: malloc, new, new[], file
+    frame: int = 0                            # call frame of a local array / variable whose address was taken (0: none)
+    moved: bool = False                       # realloc() may have moved it (freed unless realloc failed)
+    realloc_of: Optional[str] = None          # the object a realloc() result replaces
+    closed: bool = False                      # a FILE that was fclose()d
 
     def clone(self) -> "Obj":
         o = object.__new__(Obj)
@@ -155,6 +191,7 @@ class Finding:
     line: int
     rule: str
     message: str
+    confidence: str = "high"       # high | medium | low (see c_contracts and "call graph incomplete")
 
 
 class ObjMap(dict):
@@ -214,7 +251,9 @@ def _merge_val(a: Val, b: Val) -> Val:
                obj=a.obj if a.obj == b.obj else None, off=a.off if a.obj == b.obj and a.off == b.off else None,
                func=a.func if a.func == b.func else None, lo_ok=a.lo_ok and b.lo_ok,
                hi=a.hi if a.hi is not None and b.hi is not None and a.hi == b.hi else (max(a.hi, b.hi) if a.hi is not None and b.hi is not None else None),
-               rng=a.rng if a.rng == b.rng else None)
+               rng=a.rng if a.rng == b.rng else None, null=a.null or b.null, moved=a.moved or b.moved,
+               lo=min(a.lo, b.lo) if a.lo is not None and b.lo is not None else None,
+               width=a.width if a.width == b.width else min(a.width or b.width, b.width or a.width))
 
 
 def _merge(a: State, b: State) -> State:
@@ -235,7 +274,9 @@ def _merge(a: State, b: State) -> State:
                   for f in set(x.fields) | set(y.fields)}
         out.objs[k] = Obj(size=x.size if x.size == y.size else None, elem=x.elem, labels=x.labels | y.labels,
                           strlen=x.strlen if x.strlen == y.strlen else (max(x.strlen, y.strlen) if x.strlen is not None and y.strlen is not None else None),
-                          freed=x.freed and y.freed, heap=x.heap, fields=fields, line=x.line, union=x.union, array=x.array)
+                          freed=x.freed and y.freed, heap=x.heap, fields=fields, line=x.line, union=x.union, array=x.array,
+                          lazy=x.lazy, kind=x.kind, frame=x.frame, moved=x.moved and y.moved, realloc_of=x.realloc_of,
+                          closed=x.closed and y.closed)
     return out
 
 
@@ -352,6 +393,7 @@ class Func:
     node: "Node"
     param_types: List[str]
     cls: Optional[str] = None
+    static: bool = False
 
 
 class Program:
@@ -372,6 +414,9 @@ class Program:
         self.methods: Dict[str, Func] = {}
         self.classes: Set[str] = set()
         self.unions: Set[str] = set()
+        self.contracts = Contracts()
+        self.header_names: Set[str] = set()
+        self.field_targets: Dict[str, Set[str]] = defaultdict(set)   # struct field -> functions stored in it
 
     def resolve(self, name: str, file: str) -> Optional["Func"]:
         """The definition a plain call reaches: the one in the calling file first (static functions repeat across files)."""
@@ -393,6 +438,18 @@ class Program:
             return
         tree = p.parse(data)
         self.texts[rel] = data
+        for ip in _descendants(tree.root_node, "initializer_pair"):        # { .read = foo_read }
+            d, v = ip.child_by_field_name("designator"), ip.child_by_field_name("value")
+            if d is not None and v is not None and v.type == "identifier":
+                self.field_targets[_t(d).lstrip(".")].add(_t(v))
+        for a in _descendants(tree.root_node, "assignment_expression"):    # ops->read = foo_read;
+            l, r = a.child_by_field_name("left"), a.child_by_field_name("right")
+            if l is not None and r is not None and l.type == "field_expression" and r.type in ("identifier", "pointer_expression"):
+                nm = _t(r).lstrip("&").strip()
+                if re.match(r"^[A-Za-z_]\w*$", nm):
+                    self.field_targets[_t(l.child_by_field_name("field"))].add(nm)
+        if rel.lower().endswith(_HEADER_EXT):
+            self.header_names.update(m.decode() for m in re.findall(rb"\b([A-Za-z_]\w*)\s*\(", data))
         macros = self.macros.setdefault(rel, {})
         self._walk_top(tree.root_node, rel, macros)
         for kind in ("struct_specifier", "union_specifier"):          # struct layouts, for sizeof(struct x)
@@ -470,7 +527,8 @@ class Program:
         body = n.child_by_field_name("body")
         if body is None or not name:
             return
-        fn = Func(name, rel, params, body, n, types)
+        fn = Func(name, rel, params, body, n, types,
+                  static=any(c.type == "storage_class_specifier" and _t(c) == "static" for c in n.children))
         self.funcs.setdefault(name, fn)
         self.funcs[f"{name}@{rel}:{n.start_point[0]}"] = fn
         self.by_name.setdefault(name, []).append(fn)
@@ -593,11 +651,26 @@ class Program:
     def finish(self) -> None:
         """Globals assigned anywhere inside a function are not constants; note which functions are called."""
         self.called: Set[str] = set()
+        self.callees: Dict[int, List[Func]] = {}
+        seen_bodies: Set[int] = set()
         for f in self.funcs.values():
+            if id(f.body) in seen_bodies:
+                continue
+            seen_bodies.add(id(f.body))
             for c in _descendants(f.body, "call_expression"):
                 fn = c.child_by_field_name("function")
                 if fn is not None:
-                    self.called.add(_t(fn.child_by_field_name("field") if fn.type == "field_expression" else fn).split("::")[-1])
+                    callee = _t(fn.child_by_field_name("field") if fn.type == "field_expression" else fn).split("::")[-1]
+                    self.called.add(callee)
+                    tgt = self.resolve(callee, f.file) if fn.type != "field_expression" else None
+                    tgts = [tgt] if tgt is not None else [self.resolve(x, f.file) for x in self.field_targets.get(callee, ())]
+                    for t in tgts:
+                        if t is not None:
+                            self.callees.setdefault(id(f.node), []).append(t)
+                    if callee in self.contracts.callback_apis:          # a callback registered with an input API
+                        a = c.child_by_field_name("arguments")
+                        self.contracts.note_call(callee, [_t(x) for x in (a.named_children if a is not None else [])],
+                                                 self.by_name)
             for idn in _descendants(f.body, "identifier"):          # function pointers: a name used as a value
                 if _t(idn) in self.by_name:
                     self.called.add(_t(idn))
@@ -663,23 +736,62 @@ class Analyzer:
         self.dtors: List[List[Val]] = []
         self.truncated = False
         self.max_depth, self.max_steps = MAX_DEPTH, MAX_STEPS
+        self.frames: List[int] = [0]
+        self.ret_states: List[List[State]] = []
+        self.contract_evidence: Dict[str, str] = {}
+        self.probe: Optional[str] = None                     # function analysed on its own (its summary is being built)
+        self.summaries: Dict[str, Dict[int, Set[Tuple[str, int, str, str]]]] = {}   # function -> param -> sinks
+        self.unresolved_calls = 0
+        self._quiet = False
+        self.func_stack: List[Func] = []
+        self.frame_seq = 0
+        self.goto_stack: List[Tuple[Set[str], Dict[str, "State"]]] = []
 
     # ---------------------------------------------------------------- reporting
-    def report(self, file: str, node: "Node", rule: str, detail: str = "") -> None:
-        line = node.start_point[0] + 1
+    def report(self, file: str, node: "Node", rule: str, detail: str = "", conf: Optional[str] = None) -> None:
+        if self._quiet:
+            return
+        self.report_at(file, node.start_point[0] + 1, rule, detail, conf_cap=conf)
+
+    def report_at(self, file: str, line: int, rule: str, detail: str = "", conf_cap: Optional[str] = None) -> None:
         key = (file, line, rule)
+        src, _LAST_SRC[0] = _LAST_SRC[0], EMPTY
+        ext = [l for l in src if l.startswith("S") and not l.startswith("Sa")]
+        if self.probe is not None and rule in _TAINTED_RULES and ext and all(l.startswith("Sp") for l in ext):
+            # analysing a function on its own: a parameter reaches this sink; keep it as the function's summary
+            for l in ext:
+                self.summaries.setdefault(self.probe, {}).setdefault(int(l[2:]), set()).add(
+                    (file, line, rule, detail.split(" Reached through")[0].split(" Input reaches it through")[0]))
+            return
+        rank = {"high": 2, "medium": 1, "low": 0}
+        if key in self.findings and rule in _TAINTED_RULES and conf_cap is None and \
+                rank[confidence_of(src)] > rank[self.findings[key].confidence] and not self.unresolved_calls:
+            del self.findings[key]                         # a direct path beats a summary or a contract
         if key not in self.findings:
             sev, msg = RULES[rule]
+            conf = confidence_of(src) if rule in _TAINTED_RULES else "high"
+            notes = []
+            if conf != "high":
+                ev = sorted({self.contract_evidence.get(l, "") for l in src if l[:2] in ("Sm", "Sl")} - {""})
+                notes.append(f"Input from an API contract ({conf} confidence): {'; '.join(ev[:2])}.")
+            if self.unresolved_calls:
+                conf = {"high": "medium", "medium": "low", "low": "low"}[conf]
+                notes.append("Call graph incomplete on this path (an indirect call could not be resolved).")
             if self.call_sites:                              # where the analysis came from: the calls leading here
                 detail = (detail + " " if detail else "") + "Reached through the call at " + \
                     " <- ".join(reversed(self.call_sites[-4:])) + "."
-            self.findings[key] = Finding(file, line, rule, msg + (" " + detail if detail else ""))
+            if conf_cap == "medium" and conf == "high":
+                conf = "medium"
+            elif conf_cap == "low":
+                conf = "low"
+            detail = " ".join([detail] + notes).strip()
+            self.findings[key] = Finding(file, line, rule, msg + (" " + detail if detail else ""), conf)
 
     # ---------------------------------------------------------------- entry
     def analyze_all(self, budget_s: float = TIME_BUDGET_S) -> List[Finding]:
         seen: Set[int] = set()
         started = time.monotonic()
-        for key, f in list(self.prog.funcs.items()):
+        for f in self._root_order():
             if id(f.node) in seen:
                 continue
             if time.monotonic() - started > budget_s or self.total_steps > self.max_total_steps:
@@ -688,15 +800,35 @@ class Analyzer:
             seen.add(id(f.node))
             self.steps = 0
             entry = f.name not in self.prog.called or f.name == "main"
+            contract = self.prog.contracts.for_function(f, entry, f.name in self.prog.header_names)
+            if contract:
+                entry = True                                 # a callback with untrusted inputs: analysed in full
             self.max_depth, self.max_steps = (MAX_DEPTH, MAX_STEPS) if entry else (1, MAX_STEPS // 8)
             self.cur_file_stack, self.ret_stack, self.dtors, self._active, self.call_sites = [], [], [], set(), []
+            self.unresolved_calls = 0
+            self.frames, self.func_stack, self.goto_stack, self.ret_states = [0], [], [], []
+            self.probe = None if entry else _fkey(f)
             st = State()
             st.globals = {}
             args = []
+            fline = f.node.start_point[0] + 1
             for i, (p, typ) in enumerate(zip(f.params, f.param_types)):
+                c = contract.get(i)
                 if f.name == "main" and i == 1:              # argv
-                    oid = self._new_obj(st, None, 8, labels=frozenset({f"Sa{f.node.start_point[0] + 1}"}), line=0)
-                    args.append(Val(obj=oid, labels=frozenset({f"Sa{f.node.start_point[0] + 1}"})))
+                    oid = self._new_obj(st, None, 8, labels=frozenset({f"Sa{fline}"}), line=0)
+                    args.append(Val(obj=oid, labels=frozenset({f"Sa{fline}"})))
+                elif c is not None:
+                    lab = contract_label(c.confidence, fline)
+                    self.contract_evidence[lab] = f"{c.evidence} ({f.name}, parameter {p or i})"
+                    if c.kind in ("untrusted_buffer", "untrusted_string"):
+                        oid = self._new_obj(st, None, 1, labels=frozenset({lab}), line=fline)
+                        st.objs[oid].lazy = True
+                        args.append(Val(obj=oid, off=0, labels=frozenset({f"P{i}"})))
+                    else:
+                        v = Val(labels=frozenset({f"P{i}", lab}))
+                        args.append(self._typed(v, typ, typ.count("*")))
+                elif self.probe is not None:                 # summary probe: which sinks can this parameter reach
+                    args.append(Val(labels=frozenset({f"P{i}", f"Sp{i}"})))
                 else:
                     args.append(Val(labels=frozenset({f"P{i}"})))
             try:
@@ -704,6 +836,54 @@ class Analyzer:
             except (_Exit, RecursionError):
                 continue
         return sorted(self.findings.values(), key=lambda x: (x.file, x.line, x.rule))
+
+    def _root_order(self) -> List[Func]:
+        """Functions that are called come first, callees before callers (their summaries are ready when a caller cannot
+        follow a call: too deep, too long, or recursive); entry points come last."""
+        funcs, seen_ids = [], set()
+        for f in self.prog.funcs.values():
+            if id(f.node) not in seen_ids:
+                seen_ids.add(id(f.node))
+                funcs.append(f)
+        order: List[Func] = []
+        state: Dict[int, int] = {}
+        for root in funcs:
+            if id(root.node) in state:
+                continue
+            stack = [(root, iter(self.prog.callees.get(id(root.node), ())))]
+            state[id(root.node)] = 1
+            while stack:
+                node, it = stack[-1]
+                nxt = next(it, None)
+                if nxt is None:
+                    stack.pop()
+                    state[id(node.node)] = 2
+                    order.append(node)
+                    continue
+                if id(nxt.node) not in state:                # recursion (state 1) is cut here: one pass for a cycle
+                    state[id(nxt.node)] = 1
+                    stack.append((nxt, iter(self.prog.callees.get(id(nxt.node), ()))))
+        called = [f for f in order if f.name in self.prog.called and f.name != "main"]
+        return called + [f for f in order if not (f.name in self.prog.called and f.name != "main")]
+
+    def apply_summary(self, n: "Node", f: Func, args: List[Val], st: State, why: str) -> None:
+        """A call that is not followed: report the sinks of the callee that its tainted arguments reach (call summary)."""
+        summ = self.summaries.get(_fkey(f))
+        if not summ:
+            return
+        line = n.start_point[0] + 1
+        for i, sinks in summ.items():
+            if i >= len(args):
+                continue
+            a = args[i]
+            labs = frozenset(l for l in (a.labels | self.content(a, st)) if l.startswith("S") and not l.startswith("Sa"))
+            if not labs or a.lo_ok and a.hi is not None:
+                continue
+            for file, sline, rule, detail in sorted(sinks):
+                _LAST_SRC[0] = labs
+                self.report_at(file, sline, rule, (detail + " " if detail else "") +
+                               f"Input reaches it through the call at {self.file}:{line} ({why}; call summary of {f.name}()).",
+                               conf_cap="medium")
 
     def _new_obj(self, st: State, size: Optional[int], elem: int, labels: FrozenSet[str] = EMPTY, heap: bool = False,
                  line: int = 0, strlen: Optional[int] = None) -> str:
@@ -726,6 +906,11 @@ class Analyzer:
         self.ret_stack = getattr(self, "ret_stack", [])
         self.ret_stack.append([])
         self.dtors.append([])
+        self.frame_seq += 1
+        self.frames.append(self.frame_seq)
+        self.func_stack.append(f)
+        saved_gotos, self.goto_stack = self.goto_stack, []
+        self.ret_states.append([])
         # caller variables whose address was taken: a write through the pointer inside the call updates them
         addr_before = {k[2:]: (v.obj, st.objs[v.obj].fields.get("*")) for k, v in saved_vars.items()
                        if k.startswith("\0&") and v.obj in st.objs}
@@ -733,8 +918,14 @@ class Analyzer:
             self.block(f.body, st, depth)
         except _Return:
             pass
+        earlier = self.ret_states.pop() if self.ret_states else []
+        for other in earlier:                              # paths that returned before an error label ran
+            self._assign_state(st, _merge(st, other))
         for obj in self.dtors.pop():
             self.destroy(obj, st, depth)
+        self.frames.pop()
+        self.func_stack.pop()
+        self.goto_stack = saved_gotos
         rets = self.ret_stack.pop()
         self.cur_file_stack.pop()
         self.last_params = {p: st.vars.get(p) for p in f.params if p}
@@ -748,7 +939,17 @@ class Analyzer:
         out = rets[0]
         for r in rets[1:]:
             out = _merge_val(out, r)
+        nulls = [r for r in rets if r.const == 0 and r.obj is None and not r.alts and not r.labels]
+        ptrs = [r for r in rets if not (r.const == 0 and r.obj is None and not r.alts and not r.labels)]
+        if nulls and ptrs and _t(f.node.child_by_field_name("declarator")).lstrip().startswith("*"):
+            out = ptrs[0]                                   # a function that returns NULL on some path
+            for r in ptrs[1:]:
+                out = _merge_val(out, r)
+            out = replace(out, null=out.null or -(f.node.start_point[0] + 1))
         return out
+
+    def _cur_func_decl(self) -> Optional["Node"]:
+        return self.func_stack[-1].node.child_by_field_name("declarator") if self.func_stack else None
 
     @property
     def file(self) -> str:
@@ -759,25 +960,71 @@ class Analyzer:
         """Run a statement; returns "normal", "break", "continue" or "goto:<label>"."""
         self.steps += 1
         self.total_steps += 1
+        _LAST_SRC[0] = EMPTY
         if self.steps > self.max_steps:
             raise _Exit()
         t = node.type
         if t in ("compound_statement", "translation_unit", "declaration_list"):
             kids = _flatten(node.named_children)
-            i = 0
-            while i < len(kids):
-                r = self.block(kids[i], st, depth)
-                if r.startswith("goto:"):
-                    label = r[5:]
-                    j = next((k for k, c in enumerate(kids) if c.type == "labeled_statement" and _t(c.child_by_field_name("label")) == label), None)
-                    if j is None:
+            labels = {_t(c.child_by_field_name("label")): k for k, c in enumerate(kids) if c.type == "labeled_statement"}
+            if not labels:
+                i = 0
+                while i < len(kids):
+                    r = self.block(kids[i], st, depth)
+                    if r != "normal":
                         return r
-                    i = j
-                    continue
-                if r != "normal":
-                    return r
-                i += 1
-            return "normal"
+                    i += 1
+                return "normal"
+            # error paths: a `goto out;` taken inside a branch carries its state to the label, and the code at the label
+            # also runs after the straight path returned (cleanup code is analysed with the state of each jump)
+            pend: Dict[str, State] = {}
+            gstack = self.goto_stack
+            gstack.append((set(labels), pend))
+            try:
+                i, jumps = 0, 0
+                while i < len(kids):
+                    c = kids[i]
+                    if c.type == "labeled_statement":
+                        lb = _t(c.child_by_field_name("label"))
+                        if lb in pend:
+                            self._assign_state(st, _merge(st, pend.pop(lb)))
+                    try:
+                        r = self.block(c, st, depth)
+                    except _Return:
+                        ahead = [labels[lb] for lb in pend if labels[lb] > i]
+                        if not ahead:
+                            raise
+                        if self.ret_states:                    # this path returned: the caller sees it too
+                            self.ret_states[-1].append(st.copy())
+                        i = min(ahead)
+                        lb = _t(kids[i].child_by_field_name("label"))
+                        self._assign_state(st, pend.pop(lb))
+                        r = self.block(kids[i], st, depth)
+                    if r.startswith("goto:"):
+                        label = r[5:]
+                        j = labels.get(label)
+                        if j is None:
+                            return r
+                        jumps += 1
+                        if j <= i and jumps > 2:                    # a backward jump (retry loop): twice is enough
+                            return "normal"
+                        if label in pend:
+                            self._assign_state(st, _merge(st, pend.pop(label)))
+                        i = j
+                        if kids[i].type == "labeled_statement":   # run the labelled statement without re-merging
+                            r = self.block(kids[i], st, depth)
+                            if r.startswith("goto:"):
+                                return r if r[5:] not in labels else "normal"
+                            if r != "normal":
+                                return r
+                            i += 1
+                        continue
+                    if r != "normal":
+                        return r
+                    i += 1
+                return "normal"
+            finally:
+                gstack.pop()
         if t in ("preproc_ifdef", "preproc_if"):
             for c in _flatten([node]):
                 r = self.block(c, st, depth)
@@ -799,6 +1046,10 @@ class Analyzer:
             return self.switch(node, st, depth)
         if t == "return_statement":
             v = self.expr(node.named_children[0], st, depth) if node.named_children else UNKNOWN
+            o = st.objs.get(v.obj) if v.obj is not None else None
+            if o is not None and o.frame and o.frame == self.frames[-1] and not o.heap and \
+                    _t(self._cur_func_decl()).lstrip().startswith(("*", "&")):
+                self.report(self.file, node, "C_FLOW_RETURN_LOCAL", f"Returns a pointer to the local declared at line {o.line}.")
             self.ret_stack[-1].append(v)
             raise _Return(st)
         if t == "break_statement":
@@ -841,6 +1092,10 @@ class Analyzer:
         self.apply_guard(cnode, b, False)
         ra = self._run_branch(cons, a, depth)
         rb = self._run_branch(alt, b, depth) if alt is not None else "normal"
+        if ra.startswith("goto:") and self._stash_goto(ra[5:], a):
+            ra = "return"
+        if rb.startswith("goto:") and self._stash_goto(rb[5:], b):
+            rb = "return"
         a_out, b_out = ra in ("return",), rb in ("return",)
         if a_out and b_out:
             raise _Return(st)
@@ -852,6 +1107,14 @@ class Analyzer:
             return ra
         self._assign_state(st, _merge(a, b))
         return ra if ra == rb else "normal"
+
+    def _stash_goto(self, label: str, st: State) -> bool:
+        """Keep the state of a `goto label` for when the label is reached (False: no enclosing block has that label)."""
+        for labels, pend in reversed(self.goto_stack):
+            if label in labels:
+                pend[label] = _merge(pend[label], st) if label in pend else st
+                return True
+        return False
 
     def _run_branch(self, node: Optional["Node"], st: State, depth: int) -> str:
         if node is None:
@@ -887,12 +1150,23 @@ class Analyzer:
             if rng is None:
                 self._first_iteration(body, cond, st, depth)
             self._widen(body, st, skip=rng[0] if rng is not None else None)
-            for _ in range(2):
+            if rng is None and upd is not None:
+                self._widen(upd, st)                       # for (; *p; p++): p moves too
+            before = self._freed_ids(st)
+            for k_it in range(2):
+                if k_it == 1:
+                    self._unfree_new(st, before)
+                if rng is None and cond is not None and _has_side_effect(cond):
+                    self.expr(cond, st, depth)                 # for (...; (n = getline(&l, ..)) != -1; ...)
+                    self.apply_guard(cond, st, True)
                 r = self._run_branch(body, st, depth)
                 if r == "return":
                     raise _Return(st)
                 if r == "break":
                     break
+                if rng is None and upd is not None:
+                    self.expr(upd, st, depth)
+                    self._widen(upd, st)
             if rng is not None:
                 st.vars[rng[0]] = UNKNOWN if body is not None and _has_break(body) else Val(const=rng[2] + 1)
             return "normal"
@@ -908,13 +1182,33 @@ class Analyzer:
         if not once:
             self._first_iteration(body, cnode if node.type == "while_statement" else None, st, depth)
             self._widen(body, st)
-        for _ in range(1 if once else 2):
+        before = self._freed_ids(st)
+        for k in range(1 if once else 2):
+            if k == 1:
+                self._unfree_new(st, before)
+            if node.type == "while_statement" and cnode is not None and _has_side_effect(cnode):
+                self.expr(cnode, st, depth)                    # while ((p = head) != NULL) / ((n = recv(..)) > 0)
+                self.apply_guard(cnode, st, True)
             r = self._run_branch(body, st, depth)
             if r == "return":
                 raise _Return(st)
             if r == "break" or r.startswith("goto:"):
                 break
         return "normal"
+
+    @staticmethod
+    def _freed_ids(st: State) -> Set[str]:
+        return {k for k, o in dict.items(st.objs) if o.freed or o.closed}
+
+    @staticmethod
+    def _unfree_new(st: State, before: Set[str]) -> None:
+        """Memory released in the previous loop iteration: the next iteration usually gets new memory through a path the
+        analysis may not see (a callee, a macro), so it does not start out freed (avoids reports on every loop that frees
+        and refills a buffer; a pointer freed before the loop stays freed)."""
+        for k, o in list(dict.items(st.objs)):
+            if (o.freed or o.closed) and k not in before:
+                o2 = st.objs[k]
+                o2.freed = o2.closed = False
 
     def _first_iteration(self, body: Optional["Node"], cond: Optional["Node"], st: State, depth: int) -> None:
         """Run a loop body once with the values the loop starts with (before widening forgets them), so a check that
@@ -923,6 +1217,8 @@ class Analyzer:
             return
         first = st.copy()
         if cond is not None:
+            if _has_side_effect(cond):
+                self.expr(cond, first, depth)
             self.apply_guard(cond, first, True)
         self._loop_nest += 1
         try:
@@ -943,11 +1239,21 @@ class Analyzer:
             arg = u.child_by_field_name("argument")
             if arg is not None and arg.type == "identifier":
                 names.add(_t(arg))
+        stepped: Set[str] = set()
+        for u in _descendants(body, "update_expression"):
+            arg = u.child_by_field_name("argument")
+            if arg is not None and arg.type == "identifier":
+                stepped.add(_t(arg))
+        for a in _descendants(body, "assignment_expression"):
+            left = a.child_by_field_name("left")
+            if left is not None and left.type == "identifier" and _t(a.child_by_field_name("operator")) in ("+=", "-="):
+                stepped.add(_t(left))
         for name in names - {skip}:
             v = self._var_get(name, st)
             if v is not None:
                 self._var_set(name, replace(v, const=None, rng=None, hi=None if v.labels else v.hi,
-                                            off=None if v.obj is not None else v.off), st)
+                                            off=None if v.obj is not None else v.off,
+                                            moved=v.moved or v.obj is not None and name in stepped), st)
 
     def _loop_range(self, init, cond, upd, st: State) -> Optional[Tuple[str, int, int]]:
         if init is None or cond is None or upd is None or upd.type != "update_expression" or "++" not in _t(upd):
@@ -1013,6 +1319,7 @@ class Analyzer:
     # ---------------------------------------------------------------- declarations
     def declaration(self, node: "Node", st: State, depth: int) -> None:
         typ = _t(node.child_by_field_name("type"))
+        static = any(c.type == "storage_class_specifier" and _t(c) in ("static", "extern") for c in node.children)
         for d in node.named_children:
             if d == node.child_by_field_name("type"):
                 continue
@@ -1061,6 +1368,10 @@ class Analyzer:
                     self.expr(value, st, depth)
                 continue
             name = _t(decl)
+            if static:
+                st.vars["\0s" + name] = UNKNOWN                 # static storage: its address stays valid
+            else:
+                st.vars.pop("\0s" + name, None)
             esize = _SIZEOF.get(typ.replace("const ", "").strip(), None) if not ptr else 8
             if arr_sizes:                                       # char buf[100] / int a[10] = {0}
                 n = 1
@@ -1091,6 +1402,8 @@ class Analyzer:
                 oid = self._new_obj(st, n * elem if isinstance(n, int) else None, elem, labels=labels, line=d.start_point[0] + 1,
                                     strlen=strl)
                 st.objs[oid].array = True
+                if not static and self.func_stack:
+                    st.objs[oid].frame = self.frames[-1]
                 if value is not None and value.type == "initializer_list":
                     st.objs[oid].fields.update(init_fields)
                 st.vars[name] = Val(obj=oid, off=0)
@@ -1111,6 +1424,9 @@ class Analyzer:
                     st.vars[name] = Val(obj=oid, off=0)
                 elif not ptr and typ not in _SIZEOF and typ not in ("auto",):          # a struct value
                     oid = self._new_obj(st, None, 1, line=d.start_point[0] + 1)
+                    st.objs[oid].kind = "value"
+                    if not static and self.func_stack:
+                        st.objs[oid].frame = self.frames[-1]
                     st.vars[name] = Val(obj=oid, off=0)
                 else:
                     st.vars[name] = UNKNOWN
@@ -1127,6 +1443,10 @@ class Analyzer:
             if ptr and isinstance(v.const, str):                # char *p = "literal"
                 oid = self._new_obj(st, len(v.const) + 1, 1, line=d.start_point[0] + 1, strlen=len(v.const))
                 v = Val(obj=oid, off=0)
+            w = _int_width(typ) if not ptr else 0
+            if w and w < 4 and _srcs(v.labels) and v.obj is None and not (v.hi is not None and v.hi < 2 ** (8 * w - 1)) and \
+                    not isinstance(v.const, int):
+                v = replace(v, labels=v.labels | {f"~trc{d.start_point[0] + 1}"}, hi=2 ** (8 * w) - 1 if _is_unsigned(typ) else None)
             st.vars[name] = self._typed(v, typ, ptr)
 
     def _typed(self, v: Val, typ: str, ptr: int) -> Val:
@@ -1377,12 +1697,32 @@ class Analyzer:
                     oid = f"&{name}@{len(self.dtors)}"
                     st.vars["\0&" + name] = Val(obj=oid)
                     if oid not in st.objs:
-                        st.objs[oid] = Obj(size=None, elem=8, fields={"*": v})
+                        st.objs[oid] = Obj(size=None, elem=8, fields={"*": v}, line=arg.start_point[0] + 1,
+                                           frame=self.frames[-1] if name in st.vars and "\0s" + name not in st.vars and
+                                           v.ref is None and self.func_stack else 0)
                     else:
                         st.objs[oid].fields["*"] = v
+                    vo = st.objs.get(v.obj) if v.obj is not None else None
+                    if vo is not None and vo.kind == "value":           # &struct: the callee sees and sets its fields
+                        box = st.objs[oid]
+                        box.fields = {**{k: x for k, x in box.fields.items() if k == "*"}, **vo.fields}
                     return Val(obj=oid, off=0)
+                if arg is not None and arg.type == "subscript_expression":        # &buf[i]: a pointer into buf
+                    base = self.expr(arg.child_by_field_name("argument"), st, depth)
+                    ix = arg.child_by_field_name("indices") or arg.child_by_field_name("index")
+                    if ix is not None and ix.type == "subscript_argument_list" and ix.named_children:
+                        ix = ix.named_children[0]
+                    iv = self.expr(ix, st, depth)
+                    if base.obj is not None:
+                        off = base.off + iv.const * self._elem(base, st) if isinstance(base.off, int) and isinstance(iv.const, int) else None
+                        return replace(base, off=off, labels=base.labels | iv.labels)
+                    return Val(labels=base.labels | iv.labels)
+                if arg is not None and arg.type == "field_expression":            # &s->f: the address, not the value
+                    v = self.expr(arg, st, depth)
+                    return Val(labels=frozenset(l for l in v.labels if not l.startswith("~")))
                 return self.expr(arg, st, depth)
             v = self.expr(arg, st, depth)
+            self.check_null(n, v, arg, st, depth)
             return self.deref(v, n, st, 0)
         if t == "subscript_expression":
             base = self.expr(n.child_by_field_name("argument"), st, depth)
@@ -1390,11 +1730,16 @@ class Analyzer:
             if idx_node is not None and idx_node.type == "subscript_argument_list" and idx_node.named_children:
                 idx_node = idx_node.named_children[0]
             idx = self.expr(idx_node, st, depth)
+            self.check_null(n, base, n.child_by_field_name("argument"), st, depth)
             self.check_index(n, base, idx, st, write=False)
             return self.deref(base, n, st, idx.const if isinstance(idx.const, int) else None)
         if t == "field_expression":
-            base = self.expr(n.child_by_field_name("argument"), st, depth)
+            bnode = n.child_by_field_name("argument")
+            base = self.expr(bnode, st, depth)
             fld = _t(n.child_by_field_name("field"))
+            if _is_arrow(n):
+                self.check_null(n, base, bnode, st, depth)
+                base = self.materialize(bnode, base, st, depth)
             if base.obj and base.obj in st.objs:
                 o = st.objs[base.obj]
                 fld = "u" if o.union else fld
@@ -1425,11 +1770,14 @@ class Analyzer:
                 if isinstance(cnt.const, int) and (cnt.const * esz > 2 ** 31 - 1 or cnt.const < 0):
                     self.report(self.file, n, "C_ALLOC_SIZE", "The size computation overflows.")
                 size = cnt.const * esz if isinstance(cnt.const, int) else None
-                return Val(obj=self._new_obj(st, size, esz, heap=True, line=n.start_point[0] + 1), off=0)
+                oid = self._new_obj(st, size, esz, heap=True, line=n.start_point[0] + 1)
+                st.objs[oid].kind = "new[]"
+                return Val(obj=oid, off=0)
             args = n.child_by_field_name("arguments")
             argn = [a for a in args.named_children if a.type != "comment"] if args is not None else []
             vals = [self.expr(a, st, depth) for a in argn]
             obj = Val(obj=self._new_obj(st, esz if typ in _SIZEOF else None, esz, heap=True, line=n.start_point[0] + 1), off=0)
+            st.objs[obj.obj].kind = "new"
             cls = typ.split("::")[-1]
             if cls in self.prog.classes:
                 obj = replace(obj, func=f"class:{cls}")
@@ -1439,7 +1787,7 @@ class Analyzer:
             arg = n.named_children[-1] if n.named_children else None
             v = self.expr(arg, st, depth)
             self.destroy(v, st, depth)
-            self.free(n, v, st)
+            self.free(n, v, st, how="delete[]" if "[" in _t(n).split(_t(arg))[0] else "delete", node=arg, depth=depth)
             return UNKNOWN
         if t == "initializer_list":
             out = UNKNOWN
@@ -1460,7 +1808,12 @@ class Analyzer:
     def binary(self, n: "Node", st: State, depth: int) -> Val:
         op = _t(n.child_by_field_name("operator"))
         a = self.expr(n.child_by_field_name("left"), st, depth)
-        b = self.expr(n.child_by_field_name("right"), st, depth)
+        if op in ("&&", "||"):                                 # the right side only runs when the left allows it
+            rs = st.copy()
+            self.apply_guard(n.child_by_field_name("left"), rs, op == "&&")
+            b = self.expr(n.child_by_field_name("right"), rs, depth)
+        else:
+            b = self.expr(n.child_by_field_name("right"), st, depth)
         c = self.const_eval(n, st)
         if c is None and a.obj is None and b.obj is None:
             c = _arith(op, a.const, b.const)
@@ -1471,7 +1824,7 @@ class Analyzer:
             off = a.off + (delta if op == "+" else -delta) * self._elem(a, st) if isinstance(a.off, int) and delta is not None else None
             if delta is None and b.rng is not None and isinstance(a.off, int):
                 off = a.off
-            return replace(a, off=off, labels=a.labels | b.labels)
+            return replace(a, off=off, labels=a.labels | b.labels, moved=a.moved or off is None)
         if op in ("==", "!=", "<", ">", "<=", ">=", "&&", "||"):
             return Val(const=c)
         labels = a.labels | b.labels
@@ -1482,15 +1835,24 @@ class Analyzer:
         bh = b.hi if b.labels else (b.const if isinstance(b.const, int) else None)
         if op in ("*", "+") and ah is not None and bh is not None and ah >= 0 and bh >= 0:
             hi = ah * bh if op == "*" else ah + bh
-        elif op in ("/", ">>", "-") and ah is not None:
+        elif op == "-" and ah is not None:
+            hi = ah - b.const if isinstance(b.const, int) and b.const > 0 else ah
+        elif op in ("/", ">>") and ah is not None:
             hi = ah
         elif op in ("%", "&") and isinstance(b.const, int) and b.const > 0:
             hi = b.const - 1 if op == "%" else b.const
         elif op not in ("*", "+", "<<"):
             hi = a.hi if a.labels else b.hi
+        line = n.start_point[0] + 1
+        if op in ("*", "<<") and _srcs(labels) and c is None and (hi is None or hi > 2 ** 32 - 1):
+            labels = labels | {f"~ovf{line}"}                # a product of external input with no bound: can wrap
+        elif op == "-" and _srcs(a.labels) and a.obj is None and isinstance(b.const, int) and b.const > 0 and \
+                (a.lo is None or a.lo < b.const) and c is None:
+            labels = labels | {f"~udf{line}"}                # len - k without a check that len >= k: can wrap below 0
         return Val(labels=labels, const=c,
                    lo_ok=(not a.labels or a.lo_ok) and (not b.labels or b.lo_ok) and op in ("+", "*", "/", "%", ">>", "&"),
-                   hi=hi)
+                   hi=hi, lo=(a.lo - b.const if op == "-" and a.lo is not None and isinstance(b.const, int) else
+                              a.lo if op in ("+", "*") and a.lo is not None and (b.lo_ok or isinstance(b.const, int) and b.const >= 0) else None))
 
     def deref(self, v: Val, n: "Node", st: State, idx: Optional[int]) -> Val:
         if v.obj is not None and v.obj.startswith("&") and idx in (None, 0) and v.off == 0:
@@ -1556,6 +1918,7 @@ class Analyzer:
             return self.store(left.named_children[0], v, st, depth)
         if t == "pointer_expression":
             p = self.expr(left.child_by_field_name("argument"), st, depth)
+            self.check_null(left, p, left.child_by_field_name("argument"), st, depth)
             self.write_mem(left, p, v, st, 0)
             return
         if t == "subscript_expression":
@@ -1564,12 +1927,17 @@ class Analyzer:
             if idx_node is not None and idx_node.type == "subscript_argument_list" and idx_node.named_children:
                 idx_node = idx_node.named_children[0]
             idx = self.expr(idx_node, st, depth)
+            self.check_null(left, base, left.child_by_field_name("argument"), st, depth)
             self.check_index(left, base, idx, st, write=True)
             self.write_mem(left, base, v, st, idx.const if isinstance(idx.const, int) else None, idx)
             return
         if t == "field_expression":
-            base = self.expr(left.child_by_field_name("argument"), st, depth)
+            bnode = left.child_by_field_name("argument")
+            base = self.expr(bnode, st, depth)
             fld = _t(left.child_by_field_name("field"))
+            if _is_arrow(left):
+                self.check_null(left, base, bnode, st, depth)
+                base = self.materialize(bnode, base, st, depth)
             if base.obj and base.obj in st.objs:
                 o = st.objs[base.obj]
                 fld = "u" if o.union else fld
@@ -1592,7 +1960,7 @@ class Analyzer:
         o = st.objs[p.obj]
         if o.freed:
             self.report(self.file, n, "C_FLOW_USE_AFTER_FREE", "The memory was freed before it is written here.")
-        if o.size is None and not o.heap and not o.array:
+        if o.size is None and not o.heap and not o.array and not o.lazy:
             o.fields["elem"] = v                          # a container: map[k] = v
         if isinstance(idx, int) and isinstance(p.off, int):
             o.fields[f"[{p.off // max(o.elem, 1) + idx}]"] = v
@@ -1615,10 +1983,27 @@ class Analyzer:
             return self.apply_guard(cond.named_children[0], st, truth)
         if cond.type == "unary_expression" and _t(cond.child_by_field_name("operator")) == "!":
             return self.apply_guard(cond.child_by_field_name("argument"), st, not truth)
+        if cond.type in ("identifier", "field_expression"):
+            return self._null_guard(cond, st, nonnull=truth)
+        if cond.type == "assignment_expression":                  # if ((p = malloc(n)) == NULL) / if (!(p = f()))
+            return self.apply_guard(cond.child_by_field_name("left"), st, truth)
         if cond.type != "binary_expression":
             return
         op = _t(cond.child_by_field_name("operator"))
         l, r = cond.child_by_field_name("left"), cond.child_by_field_name("right")
+        if op in ("==", "!=") and l is not None and r is not None:
+            for a, b in ((l, r), (r, l)):
+                is_null = b.type in ("null", "nullptr") or b.type == "identifier" and _t(b) == "NULL"
+                if is_null or b.type == "number_literal" and _t(b) == "0":
+                    inner = a
+                    while inner.type == "parenthesized_expression" and inner.named_children:
+                        inner = inner.named_children[0]
+                    if inner.type == "assignment_expression":
+                        inner = inner.child_by_field_name("left")
+                    if inner is not None and inner.type in ("identifier", "field_expression"):
+                        self._null_guard(inner, st, nonnull=(op == "!=") == truth)
+                        if is_null:
+                            return
         if op == "&&":
             if truth:
                 self.apply_guard(l, st, True)
@@ -1642,7 +2027,7 @@ class Analyzer:
             if not isinstance(k, (int, float)):
                 continue
             if o in (">=", ">") and k >= (0 if o == ">=" else -1):
-                self._var_set(name, replace(v, lo_ok=True), st)
+                self._var_set(name, replace(v, lo_ok=True, lo=int(k if o == ">=" else k + 1)), st)
             elif o in ("<", "<="):
                 self._var_set(name, replace(v, hi=int(k - 1 if o == "<" else k)), st)
             elif o == "==" and v.obj is None:
@@ -1658,6 +2043,25 @@ class Analyzer:
                 v = self._var_get(name, st)
                 if v is not None:
                     self._var_set(name, replace(v, labels=v.labels | frozenset({"~nonzero"})), st)
+
+    def _null_guard(self, node: "Node", st: State, nonnull: bool) -> None:
+        """`if (p)` / `if (p != NULL)`: p is not NULL in that branch; `if (!tmp)` after tmp = realloc(p): p was not moved."""
+        if not self._lvalue_path(node):
+            return
+        self._quiet = True
+        try:
+            v = self.expr(node, st, 0)
+        finally:
+            self._quiet = False
+        o = st.objs.get(v.obj) if v.obj is not None else None
+        if o is not None and o.realloc_of and o.realloc_of in st.objs:
+            st.objs[o.realloc_of].moved = nonnull
+        if nonnull and v.const == 0 and v.obj is None and not v.alts:
+            self.store(node, UNKNOWN, st, 0)               # known NULL but checked non-NULL: this branch cannot run
+        elif nonnull and v.null:
+            self.store(node, replace(v, null=0), st, 0)
+        elif not nonnull and v.null:
+            self.store(node, replace(v, null=0, obj=None, alts=(), const=0), st, 0)
 
     def _var_get(self, name: str, st: State) -> Optional[Val]:
         if name in st.vars:
@@ -1683,6 +2087,7 @@ class Analyzer:
 
     # ---------------------------------------------------------------- checks
     def check_index(self, n: "Node", base: Val, idx: Val, st: State, write: bool) -> None:
+        self.arith_sink(idx, "an array index")
         if base.obj is None and base.alts:
             for o, off in base.alts:
                 self.check_index(n, replace(base, obj=o, off=off, alts=()), idx, st, write)
@@ -1720,12 +2125,14 @@ class Analyzer:
             for o, off in p.alts:
                 self.check_range(n, replace(p, obj=o, off=off, alts=()), nbytes, st, write, what)
             return
-        if p.obj is None or p.obj not in st.objs or not isinstance(nbytes, int) or nbytes <= 0:
+        if p.obj is None or p.obj not in st.objs:
             return
         o = st.objs[p.obj]
         if o.freed:
             self.report(self.file, n, "C_FLOW_USE_AFTER_FREE", "The memory was freed before it is used here.")
-        if not isinstance(p.off, int):
+        elif o.moved:
+            self.report(self.file, n, "C_FLOW_USE_AFTER_FREE", "realloc() may have moved this memory before it is used here.")
+        if not isinstance(nbytes, int) or nbytes <= 0 or not isinstance(p.off, int):
             return
         if p.off < 0:
             self.report(self.file, n, "C_BUFFER_UNDERWRITE" if write else "C_BUFFER_UNDERREAD",
@@ -1735,7 +2142,19 @@ class Analyzer:
             self.report(self.file, n, "C_BUFFER_OVERFLOW" if write else "C_BUFFER_OVERREAD",
                         f"{what} touches {p.off + nbytes} bytes of a {o.size}-byte buffer.")
 
+    def arith_sink(self, v: Val, what: str) -> None:
+        """A size, length or index: report the arithmetic that can wrap on its way here (overflow, underflow, truncation)."""
+        if isinstance(v.const, int):
+            return
+        bounded = v.lo_ok and v.hi is not None and v.hi < 2 ** 31
+        for l in sorted(v.labels):
+            if l[:4] in ("~ovf", "~udf", "~trc") and l[4:].isdigit() and not (bounded and l[:4] != "~trc"):
+                rule = {"~ovf": "C_INT_OVERFLOW", "~udf": "C_INT_UNDERFLOW", "~trc": "C_INT_TRUNCATION"}[l[:4]]
+                _LAST_SRC[0] = v.labels
+                self.report_at(self.file, int(l[4:]), rule, f"The result is used as {what}.")
+
     def check_alloc(self, n: "Node", size: Val, size_node: Optional["Node"], st: State) -> None:
+        self.arith_sink(size, "an allocation size")
         if _ext(size.labels) and not (size.hi is not None and size.lo_ok):
             self.report(self.file, n, "C_ALLOC_SIZE", "The size comes from external input and has no upper bound.")
             return
@@ -1749,12 +2168,74 @@ class Analyzer:
         elif _ext(b.labels) and "~nonzero" not in b.labels and b.const is None:
             self.report(self.file, n, "C_DIVIDE_BY_ZERO", "The divisor comes from external input and is not checked for zero.")
 
-    def free(self, n: "Node", v: Val, st: State) -> None:
+    # ---------------------------------------------------------------- memory lifetime
+    @staticmethod
+    def _lvalue_path(n: Optional["Node"]) -> bool:
+        while n is not None and n.type == "parenthesized_expression" and n.named_children:
+            n = n.named_children[0]
+        if n is None:
+            return False
+        if n.type == "identifier":
+            return True
+        if n.type == "field_expression":
+            return Analyzer._lvalue_path(n.child_by_field_name("argument"))
+        return False
+
+    def materialize(self, node: Optional["Node"], v: Val, st: State, depth: int) -> Val:
+        """A pointer the analysed code did not allocate (a parameter, a field of one, a global): give it an object so that
+        freeing it, closing it or reading through it can be followed along this path (ownership across calls)."""
+        if v.obj is not None or v.alts or v.func or v.const is not None or not self._lvalue_path(node):
+            return v
+        while node.type == "parenthesized_expression":
+            node = node.named_children[0]
+        if node.type == "identifier" and (_t(node) in self.prog.by_name or _t(node) in ("NULL", "nullptr")):
+            return v
+        oid = self._new_obj(st, None, 1, labels=frozenset(l for l in v.labels if l[0] in "SP"), line=node.start_point[0] + 1)
+        st.objs[oid].lazy = True
+        nv = replace(v, obj=oid, off=0)
+        self.store(node, nv, st, depth)
+        return nv
+
+    def check_null(self, n: "Node", v: Val, target: Optional["Node"], st: State, depth: int, what: str = "dereferenced") -> None:
+        tgt = target
+        while tgt is not None and tgt.type == "parenthesized_expression" and tgt.named_children:
+            tgt = tgt.named_children[0]
+        if v.const == 0 and v.obj is None and not v.alts and not v.labels and not v.func and tgt is not None and \
+                tgt.type == "identifier" and _t(tgt) in st.vars and "\0&" + _t(tgt) not in st.vars and what == "dereferenced":
+            # a local pointer set to NULL in this function (not a global or a field, whose writers may not be followed)
+            self.report(self.file, n, "C_NULL_DEREFERENCE", "The pointer is NULL on this path.")
+            return
+        if not v.null:
+            return
+        where = (f"the allocation at line {v.null} can return NULL" if v.null > 0 else
+                 f"the function at line {-v.null} returns NULL on some path")
+        # an allocation only returns NULL when memory runs out: a real defect, but rarely reachable by an attacker
+        self.report(self.file, n, "C_NULL_DEREFERENCE", f"The pointer is {what} here without a NULL check; {where}.",
+                    conf="low" if v.null > 0 else None)
+        if target is not None and self._lvalue_path(target):       # one report per pointer
+            self.store(target, replace(v, null=0), st, depth)
+
+    def free(self, n: "Node", v: Val, st: State, how: str = "free", node: Optional["Node"] = None, depth: int = 0) -> None:
+        if v.obj is None and not v.alts and node is not None:
+            v = self.materialize(node, v, st, depth)
         if v.obj is None or v.obj not in st.objs:
             return
         o = st.objs[v.obj]
         if o.freed:
-            self.report(self.file, n, "C_FLOW_DOUBLE_FREE", f"The memory allocated at line {o.line} was already freed.")
+            self.report(self.file, n, "C_FLOW_DOUBLE_FREE", f"The memory allocated at line {o.line} was already freed." if not o.lazy
+                        else "The memory was already freed on this path.")
+            return
+        if o.closed:
+            return
+        if not o.heap and not o.lazy and (o.array or o.frame or v.obj.startswith("&")) and o.kind != "file":
+            self.report(self.file, n, "C_FLOW_INVALID_FREE", f"The memory declared at line {o.line} is not on the heap.")
+        elif isinstance(v.off, int) and v.off != 0 and (o.heap or o.lazy):
+            self.report(self.file, n, "C_FLOW_INVALID_FREE", f"The pointer is {v.off} bytes past the start of the allocation.")
+        elif v.off is None and v.moved and o.heap and not o.lazy and o.kind in ("malloc", "new[]"):
+            self.report(self.file, n, "C_FLOW_INVALID_FREE", f"The pointer was moved inside the allocation of line {o.line} "
+                                                             "(it may no longer point to its start).")
+        elif o.kind and how and o.kind != "file" and {"free": "malloc", "delete": "new", "delete[]": "new[]"}[how] != o.kind:
+            self.report(self.file, n, "C_FLOW_ALLOC_MISMATCH", f"Allocated with {o.kind} at line {o.line}, released with {how}.")
         o.freed = True
 
     # ---------------------------------------------------------------- calls
@@ -1804,17 +2285,35 @@ class Analyzer:
         # function pointer variable
         if fnode is not None and fnode.type == "identifier" and raw in st.vars and st.vars[raw].func:
             name = base = st.vars[raw].func
+        elif fnode is not None and fnode.type == "identifier" and raw in st.vars and raw not in self.prog.by_name:
+            self.unresolved_calls += 1                          # a function pointer whose target is not known here
         if base in _NORETURN or (name in self.prog.noreturn and fnode is not None and fnode.type == "identifier"):
             raise _Return(st)
+        if base in _FILE_USE and argn:
+            i = _FILE_USE[base] if _FILE_USE[base] >= 0 else len(args) - 1
+            if 0 <= i < len(args) and args[i].obj in st.objs and st.objs[args[i].obj].closed:
+                self.report(self.file, n, "C_FLOW_RESOURCE_LIFETIME", f"{base}() uses a file that was closed before.")
         # ---- sources
+        if base in SOURCE_APIS and SOURCE_APIS[base] < len(args):    # more input APIs (TLS reads, recvmsg, ...)
+            b = self.materialize(argn[SOURCE_APIS[base]], args[SOURCE_APIS[base]], st, depth)
+            if b.obj in st.objs:
+                st.objs[b.obj].labels |= S
+                st.objs[b.obj].strlen = None
+            return Val(labels=S)
         if base in ("fgets", "gets", "fread", "read", "recv", "recvfrom", "getline", "getdelim", "ReadFile", "fgetc", "getc", "getchar", "fgetwc"):
             buf_i = {"read": 1, "recv": 1, "recvfrom": 1, "ReadFile": 1}.get(base, 0)
             if base in ("fgetc", "getc", "getchar", "fgetwc"):
                 return Val(labels=S)
             if buf_i < len(args):
                 b = args[buf_i]
-                if base == "getline" and b.obj in st.objs and "*" in st.objs[b.obj].fields:
-                    b = st.objs[b.obj].fields["*"]
+                if base in ("getline", "getdelim") and b.obj in st.objs:      # *lineptr: a (re)allocated buffer
+                    cur = st.objs[b.obj].fields.get("*", UNKNOWN)
+                    if cur.obj is None:
+                        nb = Val(obj=self._new_obj(st, None, 1, heap=True, line=line), off=0)
+                        st.objs[nb.obj].kind = "malloc"
+                        self.write_mem(n, b, nb, st, 0)
+                        cur = nb
+                    b = cur
                 if b.obj in st.objs:
                     o = st.objs[b.obj]
                     o.labels = o.labels | S
@@ -1877,14 +2376,52 @@ class Analyzer:
             sz = size.const if isinstance(size.const, int) and size.const > 0 else None
             oid = self._new_obj(st, sz, elem, heap=base not in ("alloca", "_alloca", "ALLOCA"), line=line)
             st.objs[oid].size_labels = frozenset(l for l in size.labels if l[0] in "SP")
-            return Val(obj=oid, off=0)
+            if base in ("malloc", "calloc", "realloc"):
+                st.objs[oid].kind = "malloc"
+            if base == "realloc" and args:
+                old = self.materialize(argn[0], args[0], st, depth) if argn else args[0]
+                if old.obj in st.objs and not st.objs[old.obj].freed:
+                    st.objs[old.obj].moved = True
+                    st.objs[oid].realloc_of = old.obj
+                    st.objs[oid].labels = st.objs[old.obj].labels
+                    st.objs[oid].fields = dict(st.objs[old.obj].fields)
+            return Val(obj=oid, off=0, null=line if base in _MAY_FAIL_ALLOC else 0)
         if base in _FREE:
             if args:
-                self.free(n, args[0], st)
+                self.free(n, args[0], st, how="free" if base == "free" else "", node=argn[0] if argn else None, depth=depth)
             return UNKNOWN
+        if base in _ASSERT and argn:
+            self.apply_guard(argn[0], st, base not in ("BUG_ON", "WARN_ON"))
+            return UNKNOWN
+        if base in ("fopen", "fdopen", "tmpfile", "popen", "_wfopen") and (base != "popen" or True):
+            if base in _PATH_SINKS and _PATH_SINKS[base] < len(args):
+                self.sink_path(n, args[_PATH_SINKS[base]], st)
+            if base == "popen":
+                idxs = _CMD_SINKS["popen"]
+                if any(_anysrc(self.content(args[i], st)) for i in idxs if i < len(args)):
+                    self.report(self.file, n, "C_TAINT_COMMAND_INJECTION", "The command passed to popen() contains data read from outside.")
+            oid = self._new_obj(st, None, 1, line=line)
+            st.objs[oid].kind = "file"
+            return Val(obj=oid, off=0)
+        if base in ("fclose", "pclose") and argn:
+            fp = self.materialize(argn[0], args[0], st, depth)
+            o = st.objs.get(fp.obj) if fp.obj else None
+            if o is not None:
+                if o.closed:
+                    self.report(self.file, n, "C_FLOW_RESOURCE_LIFETIME", "The file was already closed on this path.")
+                o.closed = True
+                o.kind = o.kind or "file"
+            return UNKNOWN
+        if base in _DEREF_ARGS:
+            for i in _DEREF_ARGS[base]:
+                if i < len(args):
+                    self.check_null(n, args[i], argn[i], st, depth, what=f"passed to {base}()")
+                    o = st.objs.get(args[i].obj) if args[i].obj else None
+                    if o is not None and (o.freed or o.moved) and base not in ("memcpy", "memmove", "strcpy", "strncpy", "memset", "strcat"):
+                        self.report(self.file, n, "C_FLOW_USE_AFTER_FREE", f"The memory was {'freed' if o.freed else 'possibly moved by realloc()'} before {base}() reads it.")
         if base in _FMT_SINKS and _FMT_SINKS[base] < len(args):
             i = _FMT_SINKS[base]
-            if argn[i].type not in ("string_literal", "concatenated_string") and any(l.startswith("S") for l in self.content(args[i], st)):
+            if argn[i].type not in ("string_literal", "concatenated_string") and _anysrc(self.content(args[i], st)):
                 self.report(self.file, n, "C_TAINT_FORMAT_STRING", f"The format string of {base}() contains data read from outside.")
         # ---- copies (also the memory-size checks)
         if base in ("strcpy", "strcat", "strncpy", "strncat", "memcpy", "memmove", "wmemcpy", "wmemmove", "memset", "wmemset",
@@ -1900,7 +2437,7 @@ class Analyzer:
         if base in _CMD_SINKS:
             idxs = _CMD_SINKS[base]
             cand = [args[i] for i in idxs if i < len(args)] if idxs else args
-            if any(any(l.startswith("S") for l in self.content(a, st)) for a in cand):
+            if any(_anysrc(self.content(a, st)) for a in cand):
                 self.report(self.file, n, "C_TAINT_COMMAND_INJECTION", f"The command passed to {base}() contains data read from outside.")
             self._param_sink(n, cand, "C_TAINT_COMMAND_INJECTION", st)
             return UNKNOWN
@@ -1913,11 +2450,11 @@ class Analyzer:
                 return UNKNOWN
             return UNKNOWN
         if base in _LDAP_SINKS and _LDAP_SINKS[base] < len(args):
-            if any(l.startswith("S") for l in self.content(args[_LDAP_SINKS[base]], st)):
+            if _anysrc(self.content(args[_LDAP_SINKS[base]], st)):
                 self.report(self.file, n, "C_TAINT_LDAP_INJECTION", "The LDAP search filter contains data read from outside.")
             return UNKNOWN
         if base in _SQL_SINKS and _SQL_SINKS[base] < len(args):
-            if any(l.startswith("S") for l in self.content(args[_SQL_SINKS[base]], st)):
+            if _anysrc(self.content(args[_SQL_SINKS[base]], st)):
                 self.report(self.file, n, "C_TAINT_SQL_INJECTION", "The SQL statement contains data read from outside.")
             return UNKNOWN
         if name in ("printLine", "printWLine", "printIntLine", "printLongLine", "printHexCharLine", "printStructLine",
@@ -1946,9 +2483,25 @@ class Analyzer:
                     return o.fields.get("elem") or Val(labels=self.content(recv, st))
             elif short in ("c_str", "data", "str", "get") and recv is not None:
                 return recv
+        cands: List[Func] = []
         if recv is not None:
             f = self.prog.methods.get(f"{recv.func[6:]}::{short}") if recv.func and recv.func.startswith("class:") else None
             this = recv
+            if f is None and fnode is not None and fnode.type == "field_expression" and \
+                    not (recv.func and recv.func.startswith("class:")):
+                # a call through a function pointer stored in a struct: the function stored there on this path, else
+                # every function the program stores in a field of that name
+                this = None
+                fv = st.objs[recv.obj].fields.get(short) if recv.obj in st.objs else None
+                if fv is not None and fv.func:
+                    f = self.prog.resolve(fv.func, self.file)
+                else:
+                    cands = [c for c in (self.prog.resolve(x, self.file) for x in sorted(self.prog.field_targets.get(short, ())))
+                             if c is not None][:4]
+                    if len(cands) == 1:
+                        f, cands = cands[0], []
+                    elif not cands and short not in _ALL_KNOWN_CALLS and self.file.endswith((".c", ".h")):
+                        self.unresolved_calls += 1
         elif short in self.prog.classes and fnode is not None and fnode.type in ("identifier", "qualified_identifier"):
             obj = Val(obj=self._new_obj(st, None, 1, line=line), off=0, func=f"class:{short}")
             self.construct(short, obj, args, st, depth)
@@ -1959,7 +2512,33 @@ class Analyzer:
                 cur = st.vars["this"].func
                 f = self.prog.methods.get(f"{cur[6:]}::{short}") if cur and cur.startswith("class:") else None
                 this = st.vars["this"] if f is not None else None
+        if cands and depth < self.max_depth and self.steps < self.max_steps:
+            outs, rets = [], []
+            for c in cands:                                     # each possible target, on its own copy of the state
+                s2 = st.copy()
+                self.call_sites.append(f"{self.file}:{line}")
+                self._active = getattr(self, "_active", set()) | {c.name}
+                try:
+                    rets.append(self.call_func(c, list(args), s2, depth + 1))
+                finally:
+                    self.call_sites.pop()
+                    self._active = self._active - {c.name}
+                outs.append(s2)
+            merged = outs[0]
+            for s2 in outs[1:]:
+                merged = _merge(merged, s2)
+            self._assign_state(st, merged)
+            out = rets[0]
+            for r in rets[1:]:
+                out = _merge_val(out, r)
+            return out
+        if f is not None and not (depth < self.max_depth and self.steps < self.max_steps) or \
+                f is not None and name in getattr(self, "_active", set()):
+            self.apply_summary(n, f, args, st, "recursive call" if name in getattr(self, "_active", set()) else "call not followed")
         if f is not None and depth < self.max_depth and self.steps < self.max_steps and name not in getattr(self, "_active", set()):
+            for i, (an, typ) in enumerate(zip(argn, f.param_types)):     # the callee may free/close what the caller holds
+                if typ.endswith("*") and i < len(args) and args[i].obj is None:
+                    args[i] = self.materialize(an, args[i], st, depth)
             self._active = getattr(self, "_active", set()) | {name}
             self.call_sites.append(f"{self.file}:{line}")
             try:
@@ -1979,7 +2558,11 @@ class Analyzer:
                 tgt = an.child_by_field_name("argument")
                 if tgt is not None and tgt.type == "identifier":
                     old = self.lookup(_t(tgt), st)
-                    self.store(tgt, Val(labels=old.labels, obj=old.obj, off=old.off), st, depth)
+                    gone = old.obj in st.objs and (st.objs[old.obj].freed or st.objs[old.obj].closed)
+                    # asprintf(&p, ..) after free(p): p holds new memory, not the freed one
+                    self.store(tgt, Val(labels=old.labels) if gone else Val(labels=old.labels, obj=old.obj, off=old.off), st, depth)
+                    if not gone and old.obj in st.objs and not st.objs[old.obj].array:   # f(&s): s's fields may be new
+                        st.objs[old.obj].fields = {}
             elif f is not None and i < len(f.param_types) and f.param_types[i].endswith("&") and an.type == "identifier":
                 old = self.lookup(_t(an), st)
                 self.store(an, Val(labels=old.labels), st, depth)
@@ -2012,6 +2595,17 @@ class Analyzer:
                     o = st.objs.get(st.vars.get("\0&" + _t(arg), UNKNOWN).obj or "")
                     if o is not None and "*" in o.fields:
                         self.store(arg, o.fields["*"], st, depth)
+                        sv = o.fields["*"]
+                        if sv.obj in st.objs and st.objs[sv.obj].kind == "value":   # fields the callee set via the pointer
+                            st.objs[sv.obj].fields.update({k: x for k, x in o.fields.items() if k != "*"})
+                    elif o is not None:                        # a call it made forgot what the pointer holds
+                        sv = self.lookup(_t(arg), st)
+                        if sv.obj in st.objs and st.objs[sv.obj].kind == "value":
+                            st.objs[sv.obj].fields = {}
+                    cur = self.lookup(_t(arg), st)
+                    if cur.const == 0 and cur.obj is None or \
+                            cur.obj in st.objs and (st.objs[cur.obj].freed or st.objs[cur.obj].closed):
+                        self.store(arg, Val(labels=cur.labels), st, depth)  # the callee may have set it in ways not followed
 
     def _param_sink(self, n, cand, rule, st) -> None:
         return
@@ -2079,6 +2673,7 @@ class Analyzer:
             self.check_range(n, src, 1, st, False, base)
         if base in ("memcpy", "memmove", "wmemcpy", "wmemmove", "CopyMemory"):
             cnt = args[2] if len(args) > 2 else UNKNOWN
+            self.arith_sink(cnt, f"the length of {base}()")
             unit = 4 if base.startswith("wmem") else 1
             nbytes = cnt.const * unit if isinstance(cnt.const, int) else None
             if nbytes is None and _ext(cnt.labels) and cnt.lo_ok and isinstance(cnt.hi, int):
@@ -2189,10 +2784,42 @@ def _arith(op: str, a: object, b: object) -> Optional[object]:
     return None
 
 
+def _has_side_effect(n: "Node") -> bool:
+    return bool(_descendants(n, "assignment_expression") or _descendants(n, "update_expression") or
+                _descendants(n, "call_expression"))
+
+
+def _fkey(f: "Func") -> str:
+    return f"{f.file}:{f.node.start_point[0]}:{f.name}"
+
+
+def _is_arrow(n: "Node") -> bool:
+    return any(c.type == "->" for c in n.children)
+
+
+_LAST_SRC: List[FrozenSet[str]] = [EMPTY]      # labels of the last tainted value a check found (for the finding's confidence)
+
+
 def _ext(labels: Iterable[str]) -> bool:
     """Data from outside the program, other than the command line (argv: a file or size named on the command line of a
     tool is the user's own choice; argv still counts for shell commands and format strings)."""
+    labels = frozenset(labels)
+    if any(l.startswith("S") and not l.startswith("Sa") for l in labels):
+        _LAST_SRC[0] = labels
+        return True
+    return False
+
+
+def _srcs(labels: Iterable[str]) -> bool:
     return any(l.startswith("S") and not l.startswith("Sa") for l in labels)
+
+
+def _anysrc(labels: Iterable[str]) -> bool:
+    labels = frozenset(labels)
+    if any(l.startswith("S") for l in labels):
+        _LAST_SRC[0] = labels
+        return True
+    return False
 
 
 def _has_break(body: "Node") -> bool:
@@ -2239,6 +2866,17 @@ def _alloc_elem(size_node: Optional["Node"]) -> Optional[int]:
 _UNSIGNED_TYPES = ("unsigned", "size_t", "uint", "u_int", "u_char", "u_short", "u_long", "u8", "u16", "u32", "u64",
                    "__u8", "__u16", "__u32", "__u64", "guint", "gsize", "uInt", "uLong", "ulg", "ush", "uch", "Byte",
                    "DWORD", "WORD", "BYTE", "ULONG", "USHORT", "UINT", "UCHAR", "off_t_unsigned")
+
+
+def _int_width(typ: str) -> int:
+    t = typ.replace("const ", "").replace("volatile ", "").strip()
+    if t in ("char", "signed char", "unsigned char", "uint8_t", "int8_t", "u8", "s8", "__u8", "guint8", "guchar", "gchar", "u_char",
+             "uchar", "BYTE"):
+        return 1
+    if t in ("short", "unsigned short", "short int", "unsigned short int", "int16_t", "uint16_t", "u16", "s16", "__u16",
+             "guint16", "u_short", "ushort", "WORD"):
+        return 2
+    return 0
 
 
 def _is_unsigned(typ: str) -> bool:
@@ -2396,11 +3034,14 @@ def normalize_c(text: str, macros: Optional[Dict[str, str]] = None) -> str:
 
 
 
-def analyze_c_files(files: Dict[str, str]) -> List[Finding]:
-    """Findings for a set of C/C++ files analysed together (functions in one file can call those in another)."""
+def analyze_c_files(files: Dict[str, str], contracts: Optional[dict] = None) -> List[Finding]:
+    """Findings for a set of C/C++ files analysed together (functions in one file can call those in another).
+
+    ``contracts``: the ``c_contracts`` settings of the repository (see c_contracts.py); None: built-in contracts only."""
     if _parser() is None or not files:
         return []
     prog = Program()
+    prog.contracts = Contracts(contracts)
     macros = declaration_macros(files.values())
     for rel, text in files.items():
         try:

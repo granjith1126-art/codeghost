@@ -1838,6 +1838,7 @@ _C_PROJECT_MAX_BYTES = 30_000_000
 
 
 def _merge_c_dataflow(
+    repo: Optional[Path],
     parsed_text_files: Sequence[Tuple[str, str, str]],
     all_errors: List[FileErrorRecord],
     errors_by_file: Dict[str, List[FileErrorRecord]],
@@ -1850,7 +1851,14 @@ def _merge_c_dataflow(
         return
     try:
         from codeghost_core.analysis.c_taint import RULES, analyze_c_files
-        findings = analyze_c_files(files)
+        contracts = None
+        if repo is not None:
+            try:
+                from codeghost_core.config import load_config
+                contracts = load_config(Path(repo)).c_contracts or None
+            except Exception:
+                contracts = None
+        findings = analyze_c_files(files, contracts)
     except (ImportError, RecursionError):
         return
     inv_map = {rec.file_path: rec for rec in inventory}
@@ -1860,7 +1868,8 @@ def _merge_c_dataflow(
         file_errs = errors_by_file[f.file]
         if any(e.line == f.line and e.rule_id == f.rule for e in file_errs):
             continue
-        rec = FileErrorRecord(f.file, "cpp", f.line, 1, RULES[f.rule][0], "security", f.rule, f.message,
+        sev = "warning" if getattr(f, "confidence", "high") == "low" else RULES[f.rule][0]
+        rec = FileErrorRecord(f.file, "cpp", f.line, 1, sev, "security", f.rule, f.message,
                               _line_snippet(files[f.file].splitlines(), f.line))
         all_errors.append(rec)
         file_errs.append(rec)
@@ -2058,7 +2067,7 @@ def scan_repository_all_files(
             )
 
     _merge_project_interprocedural(repo, parsed_text_files, all_errors, errors_by_file, errors_by_type, inventory)
-    _merge_c_dataflow(parsed_text_files, all_errors, errors_by_file, errors_by_type, inventory)
+    _merge_c_dataflow(repo, parsed_text_files, all_errors, errors_by_file, errors_by_type, inventory)
     if cache is not None:
         cache.save()
 
