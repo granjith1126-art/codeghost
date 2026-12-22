@@ -1431,7 +1431,25 @@ def detect_file_errors(
     raw: bytes,
     ast_manager: Optional[ASTParserManager] = None,
 ) -> Tuple[str, int, List[FileErrorRecord]]:
-    """Read raw file bytes of any file type, return (file_type, line_count, errors)."""
+    """Read raw file bytes of any file type, return (file_type, line_count, errors).
+
+    A file that crashes a checker (deep nesting, a parser bug, a hostile file) gives one ANALYSIS_LIMITATION finding
+    instead of aborting the whole repository scan; the file is then reported as not analysed, never as clean."""
+    try:
+        return _detect_file_errors(rel_path, raw, ast_manager)
+    except (RecursionError, MemoryError, Exception) as exc:  # noqa: BLE001 - isolation boundary per file
+        file_type = classify_file_type(rel_path)
+        return file_type, raw.count(b"\n") + 1, [FileErrorRecord(
+            rel_path, file_type, 1, 1, "info", "analysis_limitation", "ANALYSIS_LIMITATION",
+            f"This file was not analysed: the checker stopped with {type(exc).__name__}. Findings in it may be missing.",
+            "")]
+
+
+def _detect_file_errors(
+    rel_path: str,
+    raw: bytes,
+    ast_manager: Optional[ASTParserManager] = None,
+) -> Tuple[str, int, List[FileErrorRecord]]:
     file_type = classify_file_type(rel_path)
     errors: List[FileErrorRecord] = []
     text = _check_universal_text(rel_path, file_type, raw, errors)
