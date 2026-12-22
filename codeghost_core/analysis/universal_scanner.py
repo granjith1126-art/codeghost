@@ -704,8 +704,36 @@ def _collect_tree_sitter_syntax_errors(
         for child in node.children:
             walk(child)
 
-    if tree.root_node.has_error:
-        walk(tree.root_node)
+    if not tree.root_node.has_error:
+        return
+    if file_type in ("c", "cpp"):
+        # Without a preprocessor, macros (K&R OF(), export decorators, comments inside a continued #define, #if
+        # branches) look like syntax errors to Tree-sitter, so on real C/C++ code these are almost always false
+        # (zlib: 60 of 74 files). Report one analysis limitation per file instead of errors: the regions the parser
+        # could not read get no data-flow analysis.
+        regions: List[int] = []
+
+        def collect(node: Any) -> None:
+            if node.type == "ERROR" or getattr(node, "is_missing", False):
+                regions.append(node.start_point[0] + 1)
+                return
+            for child in node.children:
+                collect(child)
+
+        collect(tree.root_node)
+        if regions:
+            first = regions[0]
+            errors.append(
+                FileErrorRecord(
+                    rel_path, file_type, first, 1, "info", "analysis_limitation", "C_PARSE_LIMITATION",
+                    f"The C/C++ parser could not read {len(regions)} region(s) of this file (first at line {first}), "
+                    "usually because of macros it cannot expand. Findings in those regions may be missed; this is not "
+                    "reported as a syntax error because the code is not preprocessed.",
+                    _line_snippet(lines, first),
+                )
+            )
+        return
+    walk(tree.root_node)
 
 
 def _lang_emit(rel_path: str, file_type: str, lines: List[str], errors: List[FileErrorRecord]):
