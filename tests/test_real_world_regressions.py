@@ -430,3 +430,24 @@ def test_php_loadxml_without_noent_is_a_note():
     php = b"<?php\nfunction p($input) {\n  $d = new DOMDocument();\n  $d->loadXML($input);\n  $e = new DOMDocument();\n  $e->loadXML($input, LIBXML_NOENT);\n}\n"
     sev = {e.line: e.severity for e in detect_file_errors("src/P.php", php)[2] if e.rule_id == "XXE_UNPROTECTED_PARSER"}
     assert sev.get(4) == "info" and sev.get(6) == "error"
+
+
+def test_openssl_false_positives():
+    # openssl 6bff038: Perl .conf files parsed as INI, DER test files as broken UTF-8, 6,980 test vectors in one header
+    perl = b"my %targets = (\n    \"vc-win64a\" => {\n        inherit_from => [ \"VC-WIN64-common\" ],\n    },\n);\n"
+    assert not detect_file_errors("Configurations/10-main.conf", perl)[2]
+    ini = b"[section]\nkey = value\nbroken line without equals\n"
+    assert [e.rule_id for e in detect_file_errors("app.cfg", ini)[2]] == ["INI_SYNTAX_ERROR"]
+    der = bytes([0x30, 0x82, 0x01, 0x0a, 0x02, 0x82, 0x01, 0x01, 0x00, 0xc3, 0x9f, 0xff, 0x01, 0x02, 0x03, 0x04] * 20)
+    assert not detect_file_errors("test/d2i-tests/bad-cms.der", der)[2]
+    assert not detect_file_errors("test/d2i-tests/blob", der)[2]
+    import base64
+    import random
+    rnd = random.Random(7)
+    vectors = b"".join(b'    "' + base64.b64encode(bytes(rnd.randrange(256) for _ in range(33))) + b'",\n' for _ in range(60))
+    ent = [e for e in detect_file_errors("test/ecdsatest.h", b"static const char *v[] = {\n" + vectors + b"};\n")[2]
+           if e.rule_id == "SECRET_HIGH_ENTROPY"]
+    assert 0 < len(ent) <= 5
+    # a NUL byte in a fuzz fixture under test/ is a warning, not an error
+    fuzz = b"${const:\x00x}\n"
+    assert {e.rule_id: e.severity for e in detect_file_errors("src/test/resources/oss-fuzz/case-1", fuzz)[2]}.get("UNEXPECTED_NUL_BYTE") == "warning"

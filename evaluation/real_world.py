@@ -174,10 +174,13 @@ def sample(out: Path, per_repo: int, seed: int) -> None:
     for f in sorted((out / "findings").glob("*.json")):
         fs = json.loads(f.read_text())
         rng.shuffle(fs)
-        sec = [x for x in fs if str(x.get("severity")) == "error"] + [x for x in fs if str(x.get("severity")) != "error"]
+        # errors first, then warnings; info-level notes and analysis limitations are not claims, so they are not sampled
+        sec = [x for x in fs if str(x.get("severity")) == "error"] + [x for x in fs if str(x.get("severity")) == "warning"]
         for x in sec[:per_repo]:
             rows.append({"repo": f.stem, "rule": x.get("rule_id") or x.get("rule") or x.get("type"),
-                         "file": x.get("file") or x.get("path"), "line": x.get("line"),
+                         "severity": x.get("severity"),
+                         "file": x.get("file_path") or x.get("file") or x.get("path"), "line": x.get("line"),
+                         "snippet": (x.get("snippet") or "")[:200],
                          "message": (x.get("message") or "")[:300], "label": None, "reason": None})
     (out / "labels-sample.json").write_text(json.dumps({"seed": seed, "per_repo": per_repo, "rows": rows}, indent=1) + "\n")
     print(f"{len(rows)} findings sampled", file=sys.stderr)

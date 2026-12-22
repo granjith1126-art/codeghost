@@ -65,6 +65,7 @@ BINARY_EXTENSIONS: Set[str] = {
     ".exe", ".dll", ".so", ".dylib", ".bin", ".pyc", ".pyo", ".pyd", ".class", ".o", ".a", ".lib",
     ".zip", ".ear", ".egg", ".apk", ".nupkg", ".vsix", ".xpi", ".dex", ".db3", ".tar", ".gz", ".bz2", ".xz", ".7z", ".rar", ".whl", ".jar", ".war",
     ".pdf", ".docx", ".xlsx", ".pptx", ".sqlite", ".sqlite3", ".db", ".joblib", ".gguf", ".onnx",
+    ".der", ".ber", ".p12", ".pfx", ".jks", ".keystore", ".bks",          # binary key and certificate containers (openssl test/)
 }
 
 TREE_SITTER_EXTENSIONS: Dict[str, str] = {
@@ -344,8 +345,22 @@ def _redact_match(text: str) -> str:
 # Language & format specific error checkers
 # ---------------------------------------------------------------------------
 
+def _looks_binary(file_type: str, raw: bytes) -> bool:
+    """A file of a type CodeGhost does not parse whose first 4 KB is mostly control bytes is data, not broken text
+    (openssl test/d2i-tests/*.der, commons-text oss-fuzz inputs): encoding errors in it are not findings."""
+    if file_type != "text" and (file_type in TREE_SITTER_EXTENSIONS.values() or file_type in STRUCTURED_EXTENSIONS.values()):
+        return False
+    head = raw[:4096]
+    if not head:
+        return False
+    ctrl = sum(1 for b in head if b < 9 or 13 < b < 32 or b == 127)
+    return ctrl / len(head) > 0.10
+
+
 def _check_universal_text(rel_path: str, file_type: str, raw: bytes, errors: List[FileErrorRecord]) -> str:
     """Decode bytes, check encoding/NUL corruption, merge conflict markers, and secrets."""
+    if _looks_binary(file_type, raw):
+        return raw.decode("utf-8", errors="replace")
     if b"\x00" in raw:
         errors.append(
             FileErrorRecord(
@@ -1302,6 +1317,9 @@ def _check_html(rel_path: str, text: str, lines: List[str], errors: List[FileErr
 
 
 def _check_ini(rel_path: str, text: str, lines: List[str], errors: List[FileErrorRecord]) -> None:
+    # `.conf` is also Perl, nginx, Apache... (openssl Configurations/*.conf are Perl hashes): only INI-shaped files are parsed
+    if rel_path.endswith((".conf", ".cfg")) and re.search(r"^\s*(?:my\s+[%$@]\w|\w+\s*\{\s*$|\{\s*$|server\s*\{|<\w+[^>]*>\s*$|\w[\w.-]*\s*=>)", text, re.M):
+        return
     # `.properties` files do not require INI [section] headers
     candidate = text if not rel_path.endswith(".properties") else f"[DEFAULT]\n{text}"
     cp = configparser.ConfigParser(interpolation=None)
@@ -1600,19 +1618,37 @@ def _is_bench_path(rel_path: str) -> bool:
     return any(part.lower() in ("bench", "benches", "benchmark", "benchmarks") for part in Path(rel_path).parts[:-1])
 
 
+_ENTROPY_KEEP = 5
+
+
+def _collapse_entropy(errs: List[FileErrorRecord]) -> List[FileErrorRecord]:
+    """A file with dozens of random-looking literals holds test vectors or tables, not dozens of secrets (openssl
+    test/ecdsatest.h: 6,980). Keep the first few and say how many more there are."""
+    ent = [e for e in errs if e.rule_id == "SECRET_HIGH_ENTROPY"]
+    if len(ent) <= 4 * _ENTROPY_KEEP:
+        return errs
+    drop = {id(e) for e in ent[_ENTROPY_KEEP:]}
+    ent[_ENTROPY_KEEP - 1].message += (f" This file has {len(ent) - _ENTROPY_KEEP} more random-looking literals that are not "
+                                       "listed; that many usually means test vectors or lookup tables.")
+    return [e for e in errs if id(e) not in drop]
+
+
 def _rank_by_context(rel_path: str, errs: List[FileErrorRecord]) -> List[FileErrorRecord]:
     """Findings in documentation, example, test and benchmark code (docs/, examples/, tutorials, .md/.rst, tests/,
     *.test.ts, benches/) drop one severity level and say so (hono: 49 sample JWTs in *.test.ts): tutorial secrets and routes without login are usually deliberate (FastAPI docs_src: 27 sample JWTs). Syntax
     errors and live token formats keep their severity."""
     if not errs:
         return errs
+    errs = _collapse_entropy(errs)
     where = ("documentation or example code" if is_docs_or_example_path(rel_path)
              else "test code" if _is_test_path(rel_path) or _is_bench_path(rel_path)
              else "bundled third-party code" if _is_vendored_or_minified(rel_path, []) else "")
     if not where:
         return errs
     for e in errs:
-        if e.category in ("syntax", "analysis_limitation") or e.rule_id in _LIVE_SECRET_RULES or e.severity not in _DOWNGRADE:
+        fixture_bytes = where == "test code" and e.rule_id in ("UNEXPECTED_NUL_BYTE", "UTF8_DECODE_ERROR")   # fuzz inputs
+        if (e.category in ("syntax", "analysis_limitation") and not fixture_bytes) or e.rule_id in _LIVE_SECRET_RULES \
+                or e.severity not in _DOWNGRADE:
             continue
         e.severity = _DOWNGRADE[e.severity]
         if f"({where})" not in e.message:
