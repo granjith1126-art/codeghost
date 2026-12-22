@@ -162,7 +162,10 @@ HTML_OPTIONAL_END_TAGS: Set[str] = {          # their end tag may be omitted in 
     "p", "li", "dt", "dd", "tr", "td", "th", "thead", "tbody", "tfoot", "option", "optgroup", "colgroup", "caption", "rt", "rp",
     "head", "body", "html",
 }
-_TEMPLATE_FRAGMENT = re.compile(r"\{%-?\s*(?:extends|block|include|endblock|call|macro)\b|<%[-=]?\s*(?:include|yield)|@(?:extends|section|yield)\b")
+# Template inheritance, includes and control flow: tags opened in one branch and closed in another or in a parent
+# template are not structure errors (django admin fieldset.html: `{% if c %}<details>{% endif %}`).
+_TEMPLATE_FRAGMENT = re.compile(r"\{%-?\s*(?:extends|block|include|endblock|call|macro|if|for|with|elif|else)\b|"
+                                r"<%[-=]?\s*(?:include|yield|if|for|end)\b|@(?:extends|section|yield|if|foreach)\b|\{\{[#^]\s*(?:if|each|unless)\b")
 HTML_VOID_TAGS: Set[str] = {
     "area", "base", "br", "col", "embed", "hr", "img", "input",
     "link", "meta", "param", "source", "track", "wbr",
@@ -318,6 +321,7 @@ def _is_test_path(rel_path: str) -> bool:
         or name.endswith("tests.java")
         or ".test." in name
         or ".spec." in name
+        or name in ("tests.rs", "test.rs") or name.endswith(("_test.rs", "_tests.rs"))
     )
 
 
@@ -386,6 +390,8 @@ def _check_universal_text(rel_path: str, file_type: str, raw: bytes, errors: Lis
             m = pat.search(line)
             if m and re.search(r"\bre\.(?:compile|search|match|fullmatch|findall|sub)\s*\(", line):
                 m = None               # a regular expression that describes secrets is not a secret
+            if m and rule_id == "SECRET_PRIVATE_KEY" and re.search(r"-----BEGIN [A-Z ]*PRIVATE KEY-----\\n\$\{[^}]+\}\\n-----END", line):
+                m = None               # a PEM wrapper around ${base64} built at run time holds no key (hono jwt.test.ts)
             if m and rule_id == "SECRET_DB_URI_CREDENTIALS" and _PLACEHOLDER_CREDENTIAL.search(m.group(0)):
                 m = None               # "<username>:<password>@host", "${USER}:${PASS}@host" and friends are documentation, not leaks
             if m:
@@ -809,7 +815,11 @@ def _check_tree_sitter_code(
             m_danger = re.search(r"dangerouslySetInnerHTML\s*[:=]\s*\{\s*__html\s*:\s*(.+?)\s*\}", line)
             if not m_danger:
                 m_danger = re.search(r"dangerouslySetInnerHTML\s*=\s*\{\s*([^{}\n]+?)\s*\}", line)
-            if m_danger or ("dangerouslySetInnerHTML" in line and not m_inner) or m_inner:
+            # the prop's name in a type, a string compare or an error message is not a use (hono jsx/base.ts: 4 reports)
+            names_prop_only = "dangerouslySetInnerHTML" in line and not m_danger and not m_inner and (
+                re.search(r"""['"`]dangerouslySetInnerHTML['"`]|dangerouslySetInnerHTML\??\s*:\s*\{?\s*$|props\.dangerouslySetInnerHTML`""", line)
+                or line.strip().startswith(("*", "//")))
+            if (m_danger or ("dangerouslySetInnerHTML" in line and not m_inner) or m_inner) and not names_prop_only:
                 rhs_expr = ""
                 if m_danger:
                     rhs_expr = m_danger.group(1)
@@ -880,7 +890,8 @@ def _check_tree_sitter_code(
                     and not re.search(r'new\s+URL\s*\(\s*"https?://[A-Za-z0-9.-]+(?::\d+)?/', line) \
                     and not guarded("JAVA_SSRF_URL", idx):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "security", "JAVA_SSRF_URL", "Outbound HTTP connection created from unvalidated URL parameter (CWE-918).", _line_snippet(lines, idx)))
-            if ("new ObjectInputStream(" in line or ".readObject(" in line) and not guarded("JAVA_INSECURE_DESERIALIZATION", idx):
+            if ("new ObjectInputStream(" in line or ".readObject(" in line) and not guarded("JAVA_INSECURE_DESERIALIZATION", idx) \
+                    and not _java_serialization_hook(lines, idx, line, text):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_INSECURE_DESERIALIZATION", "Untrusted Java ObjectInputStream deserialization risks RCE (CWE-502).", _line_snippet(lines, idx)))
             if any(k in line for k in (
                 "DocumentBuilderFactory.newInstance(", "SAXParserFactory.newInstance(", "XMLInputFactory.newInstance(",
@@ -925,7 +936,8 @@ def _check_tree_sitter_code(
                 if k < len(lines) and not _JAVA_AUTH_ANNOTATION.search(above) and not _JAVA_AUTH_ANNOTATION.search(_java_annotations_above(lines, k + 1)) \
                         and not re.search(r"@PreAuthorize|isAuthenticated|hasRole|SecurityContextHolder|checkAuth", _java_method_text(lines, k + 1)):
                     errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_MISSING_AUTH", "Admin endpoint has no authentication or authorization check (CWE-862).", _line_snippet(lines, idx)))
-            if re.search(r"System\.getenv\(\s*\)", line) or "System.getProperties(" in line or "getStackTrace()" in line:
+            if (re.search(r"System\.getenv\(\s*\)", line) or "System.getProperties(" in line or "getStackTrace()" in line) \
+                    and _JAVA_WEB_CTX.search(text):   # exposed only where there is a response (commons-text: a holder built from System.getProperties())
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "security", "JAVA_INFO_DISCLOSURE", "Sensitive runtime environment, properties, or stack trace exposed in response (CWE-200/209).", _line_snippet(lines, idx)))
 
         saw_req = _java_dataflow(rel_path, file_type, text, lines, errors)
@@ -947,7 +959,10 @@ def _check_tree_sitter_code(
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "runtime", "LITERAL_ZERO_DIVISION", "Division by literal zero triggers panic.", _line_snippet(lines, idx)))
 
     elif file_type == "rust" and not is_test:
+        test_lines = _rust_test_module_lines(lines)
         for idx, line in enumerate(lines, 1):
+            if idx in test_lines or line.lstrip().startswith("//"):
+                continue        # `#[cfg(test)] mod tests` and doc examples (hyper c8161f4: 138 of 145 unwraps in src/)
             if re.search(r"\b(?:panic|todo|unimplemented)!\s*\(", line):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "runtime", "RUST_PANIC_MACRO", "Macro triggers runtime panic/abort if reached.", _line_snippet(lines, idx)))
             if ".unwrap()" in line:
@@ -960,6 +975,29 @@ def _check_tree_sitter_code(
             m = re.search(r"\b(gets|strcpy|strcat|sprintf|vsprintf|system)\s*\(", line)
             if m:
                 errors.append(FileErrorRecord(rel_path, file_type, idx, m.start() + 1, "error", "security", "CPP_UNSAFE_FUNCTION", f"Unsafe C/C++ function '{m.group(1)}()' risks buffer overflow or command injection.", _line_snippet(lines, idx)))
+
+
+def _rust_test_module_lines(lines: List[str]) -> Set[int]:
+    """1-based line numbers inside `#[cfg(test)] mod name { ... }` blocks."""
+    out: Set[int] = set()
+    i = 0
+    while i < len(lines):
+        if re.match(r"\s*#\[cfg\((?:all\()?test\b", lines[i]):
+            j = i + 1
+            while j < len(lines) and j <= i + 3 and not re.match(r"\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+\w+\s*\{", lines[j]):
+                j += 1
+            if j < len(lines) and j <= i + 3:
+                depth, k = 0, j
+                while k < len(lines):
+                    code = re.sub(r'"(?:[^"\\]|\\.)*"|//.*$', "", lines[k])
+                    depth += code.count("{") - code.count("}")
+                    out.add(k + 1)
+                    if depth <= 0 and k > j or depth <= 0 and "}" in code:
+                        break
+                    k += 1
+                i = k
+        i += 1
+    return out
 
 
 def strip_c_comments(text: str) -> str:
@@ -1448,6 +1486,22 @@ _JAVA_GUARDS = {
         r'startsWith\(\s*"/"|getContextPath\s*\(\s*\)|(?:is|validate|check)\w*(?:Safe|Allowed|Valid|Trusted|Relative|Redirect)\w*\s*\(|(?:allow|white)\w*\s*\.contains\(|ALLOWED_\w+', re.I),
 }
 _HTML_ESCAPED = re.compile(r'\.replace\(\s*"<"|escape\w*\(|htmlEscape|encodeForHtml|forHtml|sanitize\w*\(', re.I)
+
+
+_JAVA_WEB_CTX = re.compile(r"\b(?:Http)?Servlet(?:Response|Request)\b|\bjavax\.servlet\b|\bjakarta\.servlet\b|\bHttpExchange\b|"
+                          r"\bServerHttpResponse\b|\bResponseEntity\b|@(?:Rest)?Controller\b|@(?:Get|Post|Put|Delete|Request)Mapping\b")
+
+
+def _java_serialization_hook(lines: List[str], idx: int, line: str, text: str) -> bool:
+    """`in.readObject()` inside a class's own `private void readObject(ObjectInputStream in)` hook reads that class's
+    fields from a stream someone else already chose to deserialize, and `super.readObject()` in an ObjectInputStream
+    subclass is the filter itself (commons-io SerializableFileTime, ValidatingObjectInputStream)."""
+    if "new ObjectInputStream(" in line:
+        return False
+    if "super.readObject(" in line and re.search(r"\bextends\s+ObjectInputStream\b", text):
+        return True
+    head = _java_method_text(lines, idx).split("{", 1)[0]
+    return bool(re.search(r"\b(?:readObject|readObjectNoData|readExternal)\s*\(\s*(?:final\s+)?(?:java\.io\.)?Object(?:Input(?:Stream)?)\s+\w+", head))
 
 
 def _java_method_text(lines: List[str], idx: int) -> str:

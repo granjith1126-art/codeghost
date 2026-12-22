@@ -73,6 +73,8 @@ def credential_value_ok(value: str) -> bool:
         return False                               # PASSWORD_FIELD, token_type, ...
     if re.match(r"^[a-z]+(?:[A-Z][a-z]+)+$", value):
         return False                               # camelCase word
+    if re.match(r"^\^?\[[^\]]+\][+*?{]", value):
+        return False                               # a regular expression for tokens, e.g. '[A-Za-z0-9._~+/-]+=*' (hono bearer-auth)
     return shannon_entropy(value) >= 2.8 and _classes(value) >= 2
 
 

@@ -181,6 +181,10 @@ _MUTATORS = {"append", "extend", "insert", "add", "update", "set", "setdefault",
              "write", "writelines", "__setitem__", "push", "add_argument_value", "set_value"}
 
 
+def _callee_tail(func: ast.AST) -> str:
+    return func.id if isinstance(func, ast.Name) else func.attr if isinstance(func, ast.Attribute) else ""
+
+
 def _lab(origin: str, kinds: Iterable[str] = ()) -> str:
     ks = sorted(set(kinds))
     return f"{origin}~{'.'.join(ks)}" if ks else origin
@@ -957,7 +961,12 @@ class _Analyzer:
                 call.func.attr == "open" and name.startswith("pathlib.Path."))):
             if call.func.attr in ("extractall", "extract"):
                 return "TAINT_PATH_TRAVERSAL", "an archive extraction", call.func.value
-            if name.startswith("pathlib.Path.") or call.func.attr not in ("replace", "rename", "glob", "chmod") or isinstance(call.func.value, ast.Call):
+            recv_call = call.func.value if isinstance(call.func.value, ast.Call) else None
+            recv_is_path = recv_call is not None and _callee_tail(recv_call.func) in ("Path", "PurePath", "PosixPath", "WindowsPath")
+            # `header.upper().replace("-", "_")` and `request.get_full_path().replace(a, b, 1)` are str.replace, not
+            # Path.replace (django 75c3564: 2 path-traversal reports); Path.replace/rename take exactly one argument
+            if name.startswith("pathlib.Path.") or call.func.attr not in ("replace", "rename", "glob", "chmod") or (
+                    recv_is_path and (call.func.attr not in ("replace", "rename") or len(call.args) == 1)):
                 return "TAINT_PATH_TRAVERSAL", "a file path", call.func.value
         # request(method, url, ...) puts URL at arg index 1
         if last == "request" and (name.startswith(("requests.", "httpx.", "session.", "client.")) or "pool" in name.lower()):

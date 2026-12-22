@@ -340,3 +340,63 @@ def test_go_java_ts_real_world_false_positives():
     # hono: sample JWTs in *.test.ts drop to warning
     jwt = b'const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJqb2huZG9lIn0.abcdefghijklmnop"\n'
     assert {e.rule_id: e.severity for e in detect_file_errors("src/utils/jwt/jwt.test.ts", jwt)[2]}.get("SECRET_JWT") == "warning"
+
+
+def test_django_false_positives():
+    # django 75c3564: conditional template tags are not broken HTML
+    html = b'<fieldset>\n{% if fieldset.is_collapsible %}<details><summary>{% endif %}\n<h2>x</h2>\n{% if fieldset.is_collapsible %}</summary>{% endif %}\n</fieldset>\n'
+    assert not [e for e in detect_file_errors("templates/admin/fieldset.html", html)[2] if e.rule_id.startswith("HTML_")]
+    assert [e for e in detect_file_errors("page.html", b"<div><span>x</div>\n")[2] if e.rule_id.startswith("HTML_")]
+    # jQuery selectors and element wrappers are not DOM XSS; HTML built from input still is
+    js = (b'"use strict";\n(function($) {\n  function f(options, elem) {\n'
+          b'    const totalForms = $("#id_" + options.prefix + "-TOTAL_FORMS").prop("autocomplete", "off");\n'
+          b'    $(elem).trigger("change");\n  }\n'
+          b'  function g(name) { $("<div>" + name + "</div>").appendTo("body"); }\n})(django.jQuery);\n')
+    lines = [e.line for e in detect_file_errors("static/admin/js/inlines.js", js)[2] if e.rule_id == "JS_REFLECTED_XSS"]
+    assert 4 not in lines and 5 not in lines
+    # str.replace on a call result is not pathlib.Path.replace
+    py = (b"from django.http import HttpResponse\n\ndef view(request):\n"
+          b"    url = request.get_full_path().replace('/a/', '/b/', 1)\n"
+          b"    h = request.GET['h'].upper().replace('-', '_')\n    return HttpResponse(status=204)\n")
+    assert "TAINT_PATH_TRAVERSAL" not in {e.rule_id for e in detect_file_errors("app/views.py", py)[2]}
+    py2 = (b"from pathlib import Path\n\ndef view(request):\n    Path(request.GET['src']).replace('/srv/x')\n")
+    assert "TAINT_PATH_TRAVERSAL" in {e.rule_id for e in detect_file_errors("app/views2.py", py2)[2]}
+
+
+def test_java_library_false_positives():
+    # commons-io 126ac97 SerializableFileTime: a class's own readObject hook is not untrusted deserialization
+    hook = (b"import java.io.*;\nclass T implements Serializable {\n  private Object v;\n"
+            b"  private void readObject(final ObjectInputStream in) throws IOException, ClassNotFoundException {\n"
+            b"    this.v = in.readObject();\n  }\n}\n")
+    assert "JAVA_INSECURE_DESERIALIZATION" not in {e.rule_id for e in detect_file_errors("src/main/java/T.java", hook)[2]}
+    bad = (b"import java.io.*;\nclass L {\n  Object load(InputStream s) throws Exception {\n"
+           b"    ObjectInputStream in = new ObjectInputStream(s);\n    return in.readObject();\n  }\n}\n")
+    assert "JAVA_INSECURE_DESERIALIZATION" in {e.rule_id for e in detect_file_errors("src/main/java/L.java", bad)[2]}
+    # commons-text a346c30: a holder built from System.getProperties() exposes nothing without a response
+    lib = b"final class H {\n  static final H INSTANCE = new H(System.getProperties());\n  H(java.util.Properties p) {}\n}\n"
+    assert "JAVA_INFO_DISCLOSURE" not in {e.rule_id for e in detect_file_errors("src/main/java/H.java", lib)[2]}
+
+
+def test_hono_false_positives():
+    ts = (b"/**\n * @example\n * app.post('/entry', async (c) => {\n *   return c.text('ok')\n * })\n */\n"
+          b"export const x = 1\n")
+    assert "JS_ROUTE_NO_AUTH" not in {e.rule_id for e in detect_file_errors("src/request.ts", ts)[2]}
+    jsx = (b"type P = { dangerouslySetInnerHTML?: {\n  __html: string } }\n"
+           b"if (key === 'dangerouslySetInnerHTML' && value) { throw new Error('x') }\n")
+    assert "JS_XSS_INNERHTML" not in {e.rule_id for e in detect_file_errors("src/jsx/base.ts", jsx)[2]}
+    use = b"function r(el, html) {\n  el.innerHTML = html\n}\n"
+    assert "JS_XSS_INNERHTML" in {e.rule_id for e in detect_file_errors("src/r.ts", use)[2]}
+    rx = b"const TOKEN_STRINGS = '[A-Za-z0-9._~+/-]+=*'\n"
+    assert not [e for e in detect_file_errors("src/middleware/bearer-auth/index.ts", rx)[2] if e.rule_id.startswith("SECRET_")]
+    pem = b"const pem = `-----BEGIN PRIVATE KEY-----\\n${encodeBase64(exported)}\\n-----END PRIVATE KEY-----`\n"
+    assert "SECRET_PRIVATE_KEY" not in {e.rule_id for e in detect_file_errors("src/utils/jwt/sign.ts", pem)[2]}
+
+
+def test_rust_test_modules():
+    # hyper c8161f4: 138 of 145 unwrap() reports in src/ were inside #[cfg(test)] modules
+    rs = (b"pub fn parse(s: &str) -> u32 {\n    s.parse().unwrap()\n}\n\n#[cfg(test)]\nmod tests {\n    use super::*;\n"
+          b"    #[test]\n    fn t() {\n        let v: Vec<u8> = \"1\".parse::<u8>().map(|x| vec![x]).unwrap();\n        assert_eq!(v.len(), 1);\n    }\n}\n"
+          b"/// let x = parse(\"1\").checked_add(1).unwrap();\npub fn after() -> Option<u8> { None.unwrap() }\n")
+    lines = sorted(e.line for e in detect_file_errors("src/lib.rs", rs)[2] if e.rule_id == "RUST_UNCHECKED_UNWRAP")
+    assert lines == [2, 15]
+    assert not [e for e in detect_file_errors("src/client/tests.rs", b"fn f() { Some(1).unwrap(); }\n")[2] if e.rule_id == "RUST_UNCHECKED_UNWRAP"]
