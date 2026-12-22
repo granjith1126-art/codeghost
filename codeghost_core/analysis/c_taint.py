@@ -691,8 +691,14 @@ class Program:
         checked = used = 0
         chk = r"(?:if\s*\(\s*!?\s*{v}\s*[)&|]|{v}\s*[!=]=\s*(?:NULL|0|nullptr)\b|(?:NULL|nullptr)\s*[!=]=\s*{v}\b|" \
               r"assert\s*\(\s*{v}\b|!\s*{v}\b|\b{v}\s*\?|\b{v}\s*(?:&&|\|\|)|;\s*{v}\s*;)"
-        for data in self.texts.values():
-            text = data.decode("utf-8", "replace")
+        # decoded once per program, and files that never mention the name are skipped (the pattern needs the name
+        # itself), so a large program no longer decodes and searches every file for every function (FreeRDP: hours)
+        decoded = self.__dict__.get("_decoded_texts")
+        if decoded is None or len(decoded) != len(self.texts):
+            decoded = self.__dict__["_decoded_texts"] = [d.decode("utf-8", "replace") for d in self.texts.values()]
+        for text in decoded:
+            if name not in text:
+                continue
             for m in re.finditer(r"(?:(\b[A-Za-z_][\w.>-]*)\s*=\s*(?:\([^()]*\)\s*)?|(\breturn\s+)|([(,!*&|]\s*))" + n + r"\s*\(", text):
                 if m.group(2):
                     continue                                   # forwarded to the caller's caller
