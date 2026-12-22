@@ -400,3 +400,26 @@ def test_rust_test_modules():
     lines = sorted(e.line for e in detect_file_errors("src/lib.rs", rs)[2] if e.rule_id == "RUST_UNCHECKED_UNWRAP")
     assert lines == [2, 15]
     assert not [e for e in detect_file_errors("src/client/tests.rs", b"fn f() { Some(1).unwrap(); }\n")[2] if e.rule_id == "RUST_UNCHECKED_UNWRAP"]
+
+
+def test_fastapi_dependency_parameters_and_orm_session():
+    # fastapi 2d6a884 docs_src/sql_databases: session.delete(hero) was SSRF (from the injected `session` parameter,
+    # then from hero_id through session.get(Hero, hero_id))
+    head = (b"from typing import Annotated\nfrom fastapi import Depends, FastAPI\nfrom sqlmodel import Session\n"
+            b"app = FastAPI()\ndef get_session():\n    yield None\nSessionDep = Annotated[Session, Depends(get_session)]\n\n")
+    orm = head + (b"@app.delete('/heroes/{hero_id}')\ndef delete_hero(hero_id: int, session: SessionDep):\n"
+                  b"    hero = session.get(Hero, hero_id)\n    session.delete(hero)\n    session.commit()\n    return {'ok': True}\n")
+    assert not [e for e in detect_file_errors("app/heroes.py", orm)[2] if "SSRF" in e.rule_id]
+    http = b"import requests\n" + head + b"@app.get('/fetch')\ndef fetch(url: str, db=Depends(get_session)):\n    return requests.get(url).text\n"
+    assert [e for e in detect_file_errors("app/fetch.py", http)[2] if "SSRF" in e.rule_id]
+
+
+def test_c_unsafe_function_severity():
+    # zlib 3a4e515 / jq 9ec6309: numeric sprintf formats, literal strcpy sources, #warning text and vendored code
+    c = (b'#include <stdio.h>\n#include <string.h>\nvoid f(char *buf, int fd, const char *path, char *msg) {\n'
+         b'    sprintf(buf, "<fd:%d>", fd);\n    strcpy(buf, path);\n    sprintf(buf, "%s", path);\n    strcat(msg, ": ");\n}\n'
+         b'#warning "recompile with ZLIB_INSECURE to use vsprintf()"\n')
+    sev = {e.line: e.severity for e in detect_file_errors("gzlib.c", c)[2] if e.rule_id == "CPP_UNSAFE_FUNCTION"}
+    assert sev == {4: "warning", 5: "error", 6: "error", 7: "warning"}
+    vend = {e.line: e.severity for e in detect_file_errors("vendor/decNumber/decCommon.c", c)[2] if e.rule_id == "CPP_UNSAFE_FUNCTION"}
+    assert vend[5] == "warning" and vend[4] == "info"

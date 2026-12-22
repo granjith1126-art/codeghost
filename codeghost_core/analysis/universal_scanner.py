@@ -974,7 +974,24 @@ def _check_tree_sitter_code(
         for idx, line in enumerate(strip_c_comments(text).splitlines(), 1):
             m = re.search(r"\b(gets|strcpy|strcat|sprintf|vsprintf|system)\s*\(", line)
             if m:
-                errors.append(FileErrorRecord(rel_path, file_type, idx, m.start() + 1, "error", "security", "CPP_UNSAFE_FUNCTION", f"Unsafe C/C++ function '{m.group(1)}()' risks buffer overflow or command injection.", _line_snippet(lines, idx)))
+                if line.lstrip().startswith("#"):
+                    continue                    # `#warning "... vsprintf()"` is a preprocessor message (zlib gzwrite.c)
+                sev, note = _c_unsafe_call_severity(m.group(1), line[m.end():])
+                errors.append(FileErrorRecord(rel_path, file_type, idx, m.start() + 1, sev, "security", "CPP_UNSAFE_FUNCTION", f"Unsafe C/C++ function '{m.group(1)}()' risks buffer overflow or command injection{note}.", _line_snippet(lines, idx)))
+
+
+def _c_unsafe_call_severity(fn: str, rest: str) -> Tuple[str, str]:
+    """`sprintf(buf, "<fd:%d>", fd)` writes a bounded number of characters and `strcpy(p, " ")` copies a literal:
+    still worth a bounded call, but not an error like an unbounded %s or a copy of a caller's string (zlib, jq, sqlite:
+    138 reports, most numeric formats)."""
+    args = rest.split(",")
+    if fn in ("sprintf", "vsprintf"):
+        fmt = re.search(r'"((?:[^"\\]|\\.)*)"', rest)
+        if fmt and fmt.start() <= len(args[0]) + 2 and not re.search(r"%[-+ #0-9.*]*(?:l|h|z|j|t|L)*[sc\[]", fmt.group(1)):
+            return "warning", " (the format writes only numbers and fixed text; check the buffer is large enough)"
+    if fn in ("strcpy", "strcat") and len(args) >= 2 and re.match(r'\s*"(?:[^"\\]|\\.)*"\s*\)', ",".join(args[1:])):
+        return "warning", " (the source is a string literal; check the destination is large enough)"
+    return "error", ""
 
 
 def _rust_test_module_lines(lines: List[str]) -> Set[int]:
@@ -1590,7 +1607,8 @@ def _rank_by_context(rel_path: str, errs: List[FileErrorRecord]) -> List[FileErr
     if not errs:
         return errs
     where = ("documentation or example code" if is_docs_or_example_path(rel_path)
-             else "test code" if _is_test_path(rel_path) or _is_bench_path(rel_path) else "")
+             else "test code" if _is_test_path(rel_path) or _is_bench_path(rel_path)
+             else "bundled third-party code" if _is_vendored_or_minified(rel_path, []) else "")
     if not where:
         return errs
     for e in errs:
