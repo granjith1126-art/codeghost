@@ -5,7 +5,7 @@
   "language": "python",
   "license": "BSD-3-Clause",
   "status": "scanned",
-  "codeghost_commit": "182984101ffeafc0aadd7d0e2544b375ae30bb74",
+  "codeghost_commit": "77fc12b6a16312edb760803c6f219a88deca1dc1",
   "mode": "scan, rules only, no model",
   "files_by_extension": {
     ".py": 2943,
@@ -23,52 +23,48 @@
   },
   "cold": {
     "exit_code": 0,
-    "wall_s": 259.8,
-    "cpu_s": 188.8,
-    "max_rss_mb_upper_bound": 285.6
+    "wall_s": 201.8,
+    "cpu_s": 167.7,
+    "max_rss_mb_upper_bound": 285.0
   },
   "warm": {
     "exit_code": 0,
-    "wall_s": 112.7,
-    "cpu_s": 64.1,
-    "max_rss_mb_upper_bound": 286.8
+    "wall_s": 137.7,
+    "cpu_s": 58.8,
+    "max_rss_mb_upper_bound": 288.5
   },
   "incremental": {
     "exit_code": 0,
-    "wall_s": 97.9,
-    "cpu_s": 59.2,
-    "max_rss_mb_upper_bound": 288.7,
+    "wall_s": 146.2,
+    "cpu_s": 63.2,
+    "max_rss_mb_upper_bound": 288.5,
     "changed_file": "tests/wsgi/tests.py"
   },
   "summary": {
-    "findings": 395,
+    "findings": 305,
     "by_rule": {
       "DJANGO_MARK_SAFE": 89,
       "SECRET_HARDCODED_CREDENTIAL": 58,
-      "GIT_CONFLICT_MARKER": 36,
       "PY_SQL_FORMAT": 33,
       "TAINT_OPEN_REDIRECT": 24,
       "SECRET_HIGH_ENTROPY": 20,
-      "JS_REFLECTED_XSS": 17,
-      "HTML_STRUCTURE_ERROR": 13,
-      "JAVASCRIPT_SYNTAX_ERROR": 11,
-      "HTML_UNCLOSED_TAG": 10,
       "MUTABLE_DEFAULT_ARG": 9,
       "TOCTOU_RACE_CONDITION": 8,
       "UNSAFE_DESERIALIZATION": 7,
-      "TAINT_PATH_TRAVERSAL": 7,
       "DJANGO_CSRF_EXEMPT": 7,
       "TAINT_CODE_INJECTION": 5,
       "DANGEROUS_EVAL_EXEC": 5,
+      "TAINT_PATH_TRAVERSAL": 5,
       "WORKFLOW_MISSING_JOBS": 4,
       "WORKFLOW_MISSING_TRIGGER": 4,
       "PY_WEAK_HASH": 4,
       "TAINT_XSS": 4,
-      "UTF8_DECODE_ERROR": 4,
       "SSTI_EL_INJECTION": 3,
       "PYTHON_SYNTAX_ERROR": 2,
       "UNGUARDED_DIVISION": 2,
-      "UNEXPECTED_NUL_BYTE": 2,
+      "JAVASCRIPT_SYNTAX_ERROR": 2,
+      "UTF8_DECODE_ERROR": 2,
+      "HTML_STRUCTURE_ERROR": 1,
       "INSECURE_PASSWORD_HASH": 1,
       "XXE_UNPROTECTED_PARSER": 1,
       "TAINT_COMMAND_INJECTION": 1,
@@ -78,12 +74,12 @@
       "UNREACHABLE_CODE": 1
     },
     "by_severity": {
-      "error": 151,
-      "warning": 158,
-      "info": 86
+      "error": 56,
+      "warning": 132,
+      "info": 117
     },
     "by_confidence": {},
-    "files_with_findings": 1,
-    "parse_or_limitation": 0
+    "files_with_findings": 121,
+    "parse_or_limitation": 5
   }
 }

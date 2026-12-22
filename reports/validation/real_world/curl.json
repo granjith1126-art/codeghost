@@ -5,7 +5,7 @@
   "language": "c",
   "license": "curl",
   "status": "scanned",
-  "codeghost_commit": "182984101ffeafc0aadd7d0e2544b375ae30bb74",
+  "codeghost_commit": "77fc12b6a16312edb760803c6f219a88deca1dc1",
   "mode": "scan, rules only, no model",
   "files_by_extension": {
     "(none)": 2318,
@@ -23,30 +23,30 @@
   },
   "cold": {
     "exit_code": 0,
-    "wall_s": 194.1,
-    "cpu_s": 156.2,
-    "max_rss_mb_upper_bound": 363.8
+    "wall_s": 169.6,
+    "cpu_s": 157.8,
+    "max_rss_mb_upper_bound": 365.5
   },
   "warm": {
     "exit_code": 0,
-    "wall_s": 9.3,
-    "cpu_s": 6.4,
-    "max_rss_mb_upper_bound": 363.8
+    "wall_s": 5.2,
+    "cpu_s": 4.4,
+    "max_rss_mb_upper_bound": 365.5
   },
   "incremental": {
     "exit_code": 0,
-    "wall_s": 8.6,
-    "cpu_s": 6.5,
-    "max_rss_mb_upper_bound": 363.8,
+    "wall_s": 4.8,
+    "cpu_s": 4.3,
+    "max_rss_mb_upper_bound": 365.5,
     "changed_file": "tests/libtest/lib677.c"
   },
   "summary": {
-    "findings": 505,
+    "findings": 490,
     "by_rule": {
       "C_PARSE_LIMITATION": 366,
-      "C_NULL_DEREFERENCE": 45,
       "SECRET_HIGH_ENTROPY": 39,
-      "C_TAINT_BUFFER_ACCESS": 20,
+      "C_NULL_DEREFERENCE": 33,
+      "C_TAINT_BUFFER_ACCESS": 17,
       "C_INT_OVERFLOW": 11,
       "C_UNCHECKED_ALLOC": 6,
       "C_ALLOC_SIZE": 5,
@@ -59,12 +59,12 @@
       "C_BUFFER_UNDERWRITE": 1
     },
     "by_severity": {
-      "warning": 60,
-      "info": 398,
-      "error": 47
+      "warning": 43,
+      "info": 404,
+      "error": 43
     },
     "by_confidence": {},
-    "files_with_findings": 1,
-    "parse_or_limitation": 0
+    "files_with_findings": 390,
+    "parse_or_limitation": 366
   }
 }

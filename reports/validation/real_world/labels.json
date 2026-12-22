@@ -1036,6 +1036,226 @@
    "message": "External input is used as an array index or copy length without a bounds check (CWE-129/787). The index comes from external input and is not checked against both bounds.",
    "label": "fp",
    "reason": "len>1 checked before the decrement"
+  },
+  {
+   "repo": "curl",
+   "rule": "C_TAINT_PATH_TRAVERSAL",
+   "severity": "error",
+   "file": "lib/vtls/keylog.c",
+   "line": 43,
+   "snippet": "keylog_file_fp = curlx_fopen(keylog_file_name, FOPEN_APPENDTEXT);",
+   "message": "File path comes from external input (CWE-22/23/36). The file path contains data read from outside.",
+   "label": "by_design",
+   "reason": "key log file named by the SSLKEYLOGFILE environment variable, an intended debugging feature"
+  },
+  {
+   "repo": "curl",
+   "rule": "C_TAINT_BUFFER_ACCESS",
+   "severity": "error",
+   "file": "lib/uint-bset.c",
+   "line": 119,
+   "snippet": "bset->slots[islot] |= ((uint64_t)1 << (i % 64));",
+   "message": "External input is used as an array index or copy length without a bounds check (CWE-129/787). The index comes from external input and is not checked against both bounds. Input reaches it through the call at lib/cshutdn.c:273 (call not followed; call summary of Curl_cshutdn_terminate()). Reached thro",
+   "label": "fp",
+   "reason": "islot >= nslots is checked on the line above"
+  },
+  {
+   "repo": "curl",
+   "rule": "C_ALLOC_SIZE",
+   "severity": "error",
+   "file": "docs/examples/postinmemory.c",
+   "line": 44,
+   "snippet": "char *ptr = realloc(mem->memory, mem->size + realsize + 1);",
+   "message": "Allocation size is computed from external input or overflows (CWE-680/789). The size comes from external input and has no upper bound. Input from an API contract (medium confidence): libcurl write callback: receives the response body (registered with curl_easy_setopt) (write_cb, parameter nmemb).",
+   "label": "unclear",
+   "reason": "example code: size+realsize+1 could wrap only for enormous responses; curl's own code checks this, the example does not"
+  },
+  {
+   "repo": "curl",
+   "rule": "C_TAINT_BUFFER_ACCESS",
+   "severity": "error",
+   "file": "docs/examples/postinmemory.c",
+   "line": 54,
+   "snippet": "mem->memory[mem->size] = 0;",
+   "message": "External input is used as an array index or copy length without a bounds check (CWE-129/787). The index comes from external input and is not checked against both bounds. Input from an API contract (medium confidence): libcurl write callback: receives the response body (registered with curl_easy_seto",
+   "label": "fp",
+   "reason": "buffer was just reallocated to size+realsize+1"
+  },
+  {
+   "repo": "curl",
+   "rule": "C_DIVIDE_BY_ZERO",
+   "severity": "error",
+   "file": "lib/ratelimit.c",
+   "line": 54,
+   "snippet": "elapsed_steps = elapsed_us / r->step_us;",
+   "message": "Division by a value that can be zero (CWE-369). The divisor comes from external input and is not checked for zero. Input reaches it through the call at lib/cshutdn.c:273 (call not followed; call summary of Curl_cshutdn_terminate()). Reached through the call at lib/cshutdn.c:476 <- lib/conncache.c:24",
+   "label": "unclear",
+   "reason": "divisor step_us is set at init; zero is not ruled out locally"
+  },
+  {
+   "repo": "curl",
+   "rule": "C_INT_OVERFLOW",
+   "severity": "error",
+   "file": "lib/select.c",
+   "line": 630,
+   "snippet": "(ps->n - (i + 1)) * sizeof(ps->actions[0]));",
+   "message": "Integer arithmetic on external input can overflow before it is used as a size or index (CWE-190/680). The result is used as the length of memmove(). Input reaches it through the call at lib/cshutdn.c:273 (call not followed; call summary of Curl_cshutdn_terminate()). Reached through the call at lib/c",
+   "label": "fp",
+   "reason": "(i+1) < n checked in the enclosing condition"
+  },
+  {
+   "repo": "curl",
+   "rule": "C_TAINT_BUFFER_ACCESS",
+   "severity": "error",
+   "file": "lib/vtls/wolfssl.c",
+   "line": 586,
+   "snippet": "if(!curlx_dyn_len(&crl) && !line[strspn(line, \" \\t\\r\\n\")])",
+   "message": "External input is used as an array index or copy length without a bounds check (CWE-129/787). The index comes from external input and is not checked against both bounds.",
+   "label": "fp",
+   "reason": "strspn result is at most strlen(line)"
+  },
+  {
+   "repo": "curl",
+   "rule": "SECRET_AWS_KEY",
+   "severity": "error",
+   "file": "docs/examples/aws-sigv4.c",
+   "line": 51,
+   "snippet": "\"AKIA...LE [REDACTED]:\"",
+   "message": "Hardcoded AWS Access Key ID detected.",
+   "label": "fp",
+   "reason": "AWS's documented example key (AKIA...EXAMPLE) in a docs example"
+  },
+  {
+   "repo": "curl",
+   "rule": "C_TAINT_BUFFER_ACCESS",
+   "severity": "error",
+   "file": "docs/examples/synctime.c",
+   "line": 137,
+   "snippet": "if(nmemb && (field[nmemb - 1] == '\\n')) {",
+   "message": "External input is used as an array index or copy length without a bounds check (CWE-129/787). The index comes from external input and is not checked against both bounds. Input from an API contract (medium confidence): libcurl header callback: receives response headers (registered with curl_easy_seto",
+   "label": "fp",
+   "reason": "nmemb is checked non-zero in the same condition"
+  },
+  {
+   "repo": "curl",
+   "rule": "C_ALLOC_SIZE",
+   "severity": "error",
+   "file": "docs/examples/xmlstream.c",
+   "line": 76,
+   "snippet": "char *ptr = realloc(mem->memory, mem->size + (unsigned long)len + 1);",
+   "message": "Allocation size is computed from external input or overflows (CWE-680/789). The size comes from external input and has no upper bound. Input from an API contract (medium confidence): expat character data handler (registered with XML_SetCharacterDataHandler) (characterDataHandler, parameter len).",
+   "label": "unclear",
+   "reason": "same pattern as row 2"
+  },
+  {
+   "repo": "django",
+   "rule": "DANGEROUS_EVAL_EXEC",
+   "severity": "error",
+   "file": "scripts/manage_translations.py",
+   "line": 404,
+   "snippet": "eval(cmd)(**kwargs)",
+   "message": "Unsafe dynamic code execution via 'eval()'.",
+   "label": "by_design",
+   "reason": "maintenance script dispatches its own sub-commands"
+  },
+  {
+   "repo": "django",
+   "rule": "DJANGO_MARK_SAFE",
+   "severity": "error",
+   "file": "django/contrib/flatpages/views.py",
+   "line": 67,
+   "snippet": "f.title = mark_safe(f.title)",
+   "message": "mark_safe() on a variable skips HTML escaping, which allows XSS (CWE-79). Confirmed by data-flow analysis: user-controlled data (read at line 49) reaches HTML marked safe without sanitization.",
+   "label": "by_design",
+   "reason": "flatpage content is admin-authored HTML; documented behaviour"
+  },
+  {
+   "repo": "django",
+   "rule": "DANGEROUS_EVAL_EXEC",
+   "severity": "error",
+   "file": "django/core/management/commands/shell.py",
+   "line": 262,
+   "snippet": "exec(options[\"command\"], {**globals(), **self.get_namespace(**options)})",
+   "message": "Unsafe dynamic code execution via 'exec()'.",
+   "label": "by_design",
+   "reason": "manage.py shell -c runs the operator's command"
+  },
+  {
+   "repo": "django",
+   "rule": "TAINT_CODE_INJECTION",
+   "severity": "error",
+   "file": "django/contrib/auth/middleware.py",
+   "line": 256,
+   "snippet": "stored_backend = load_backend(",
+   "message": "User-controlled data (read at line 257) reaches a dynamic import inside cached_import() inside import_string() inside load_backend() without sanitization. (The flow passes through a function in another file.)",
+   "label": "fp",
+   "reason": "backend path comes from the server-side session written by Django's own login"
+  },
+  {
+   "repo": "django",
+   "rule": "TAINT_CODE_INJECTION",
+   "severity": "error",
+   "file": "django/contrib/auth/middleware.py",
+   "line": 235,
+   "snippet": "backend = auth.load_backend(backend_str)",
+   "message": "User-controlled data (read at line 234) reaches a dynamic import inside cached_import() inside import_string() inside load_backend() without sanitization. (The flow passes through a function in another file.)",
+   "label": "fp",
+   "reason": "same as row 13"
+  },
+  {
+   "repo": "django",
+   "rule": "TAINT_OPEN_REDIRECT",
+   "severity": "error",
+   "file": "django/contrib/auth/views.py",
+   "line": 149,
+   "snippet": "return HttpResponseRedirect(redirect_to)",
+   "message": "User-controlled data (read at line 51) reaches a redirect target without sanitization.",
+   "label": "fp",
+   "reason": "success URL is validated with url_has_allowed_host_and_scheme in get_success_url"
+  },
+  {
+   "repo": "django",
+   "rule": "SECRET_HARDCODED_CREDENTIAL",
+   "severity": "error",
+   "file": "django/contrib/auth/views.py",
+   "line": 246,
+   "snippet": "INTERNAL_RESET_SESSION_TOKEN = \"_pa\u2026(21 chars)\"",
+   "message": "Hardcoded credential assigned to 'INTERNAL_RESET_SESSION_TOKEN' (CWE-798): keep it out of the source and read it from the environment or a secret store.",
+   "label": "fp",
+   "reason": "constant is a session key name, not a credential"
+  },
+  {
+   "repo": "django",
+   "rule": "TAINT_PATH_TRAVERSAL",
+   "severity": "error",
+   "file": "scripts/prepare_commit_msg.py",
+   "line": 116,
+   "snippet": "with open(msg_path, \"w\", encoding=\"utf-8\") as f:",
+   "message": "User-controlled data (read at line 100) reaches a file path without sanitization.",
+   "label": "by_design",
+   "reason": "git hook script writes the message file git passes on its command line"
+  },
+  {
+   "repo": "django",
+   "rule": "TAINT_OPEN_REDIRECT",
+   "severity": "error",
+   "file": "django/contrib/admin/options.py",
+   "line": 1922,
+   "snippet": "return HttpResponseRedirect(request.get_full_path())",
+   "message": "User-controlled data (read at line 1922) reaches a redirect target without sanitization.",
+   "label": "fp",
+   "reason": "redirect to the current request path on the same host"
+  },
+  {
+   "repo": "django",
+   "rule": "TAINT_OPEN_REDIRECT",
+   "severity": "error",
+   "file": "django/views/i18n.py",
+   "line": 63,
+   "snippet": "response = HttpResponseRedirect(next_trans)",
+   "message": "User-controlled data (read at line 41) reaches a redirect target without sanitization.",
+   "label": "fp",
+   "reason": "next_url is validated with url_has_allowed_host_and_scheme before translation"
   }
  ],
  "notes": {
@@ -1046,7 +1266,8 @@
    "C unsafe-function fallbacks behind #ifdef NO_snprintf",
    "non-UTF-8 legacy source files reported at error severity",
    "SecureDocumentBuilderFactory wrapper not recognised",
-   "C range analysis misses bounds established by an enclosing condition or an allocation on the previous line (jq, libpng)"
+   "C range analysis misses bounds established by an enclosing condition or an allocation on the previous line (jq, libpng)",
+   "Python taint does not recognise Django's url_has_allowed_host_and_scheme validation or server-side session values"
   ]
  }
 }
