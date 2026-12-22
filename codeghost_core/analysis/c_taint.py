@@ -939,7 +939,7 @@ class Analyzer:
         if not summ:
             return
         line = n.start_point[0] + 1
-        for i, sinks in summ.items():
+        for i, sinks in list(summ.items()):        # reports below can add to this summary (sqlite: probe of a caller)
             if i >= len(args):
                 continue
             a = args[i]

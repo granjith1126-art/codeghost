@@ -236,3 +236,22 @@ int f(int n){ unsigned char rb[4]; int j = 0, s = 0; for (int i=0;i<n;i++){ if (
     assert analyze_c_files({"i.c": idx}) == []
     assert [x.rule for x in analyze_c_files({"p.c": post})] == ["C_BUFFER_OVERREAD"]
     assert [x.rule for x in analyze_c_files({"u.c": div.replace("if (e > 0.0) ", "")})] == ["C_DIVIDE_BY_ZERO"]
+
+
+def test_c_analysis_failure_does_not_abort_the_scan(tmp_path, monkeypatch):
+    # sqlite aa57340: RuntimeError (dictionary changed size during iteration) in the C pass ended the whole scan
+    import codeghost_core.analysis.c_taint as ct
+    from codeghost_core.analysis.universal_scanner import scan_repository_all_files
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "a.c").write_text("int main(void){ return 0; }\n")
+    (repo / "b.py").write_text("import os\nos.system(input())\n")
+
+    def boom(*a, **k):
+        raise RuntimeError("dictionary changed size during iteration")
+
+    monkeypatch.setattr(ct, "analyze_c_files", boom)
+    rep = scan_repository_all_files(repo)
+    assert any(e.rule_id == "ANALYSIS_LIMITATION" and "RuntimeError" in e.message for e in rep.errors)
+    assert any(e.file_path == "b.py" and e.severity == "error" for e in rep.errors)

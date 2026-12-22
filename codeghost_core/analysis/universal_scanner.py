@@ -1986,6 +1986,10 @@ def _merge_c_dataflow(
     except RecursionError:
         limitation("C/C++ data-flow and memory-safety analysis stopped (RecursionError); its findings are missing.")
         return
+    except Exception as exc:  # noqa: BLE001 - an analyzer defect must not abort the repository scan
+        limitation(f"C/C++ data-flow and memory-safety analysis stopped ({type(exc).__name__}: {str(exc)[:120]}); "
+                   "its findings are missing. Per-file rules still ran.")
+        return
     inv_map = {rec.file_path: rec for rec in inventory}
     for f in findings:
         if f.file not in files:
