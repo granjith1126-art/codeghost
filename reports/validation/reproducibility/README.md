@@ -38,6 +38,11 @@ real-world sampler).
 
 ## Known non-reproducible parts
 
+- The C/C++ data-flow analysis stops at a wall-clock budget (120 s per repository by default; functions not reached in
+  time are not analysed as roots). Plain `scan` / `fix` results on large C code can therefore differ with machine load. The
+  benchmark harnesses set `CODEGHOST_C_TIME_BUDGET_S=0` (no limit, step-bounded instead) so their results do not; the
+  real-world suite runs the CLI with the default budget, like a user would. Example: jq takes 147 s with the budget and
+  501 s without it, with the same 99 findings.
 - Wall-clock times depend on machine load.
 - Vulnerable-dependency findings depend on the offline vulnerability database snapshot (`codeghost update-db` refreshes it).
 - Tree-sitter grammar versions decide which newer syntax is reported as a parse limitation.

@@ -42,6 +42,12 @@ What the table shows:
 - **Django's warm scan is slow (138 s).** The cause has not been profiled yet; it is a known limitation.
 - **Memory** stays under 400 MB except openssl (980 MB), where the C program is 5,686 files.
 
+## C/C++ time budget
+
+The C/C++ data-flow analysis has a default wall-clock budget of 120 s per repository, which keeps plain scans bounded
+but makes results on large C code depend on machine load (see `../reproducibility/README.md`). Without the budget,
+bounded only by steps: zlib 39 to 54 s, jq 502 to 513 s, libpng 272 s, with identical findings on 77fc12b and 6df05f2.
+
 ## C/C++ repository snapshots (dev CVEs)
 
 In the CVEfixes dev run at f12f9d6 (33 snapshots scanned, both sides), the slowest snapshots were openssl (13 MB of C,
@@ -59,4 +65,4 @@ change. Measured:
 |---|---|---|
 | FreeRDP vulnerable snapshot | over 37 min (killed by a restart, twice) | 245 s |
 | Juliet C/C++ dev, earlier rule set | 704 s | 466 s (different machine load), identical counts on every CWE |
-| zlib, jq, libpng findings | 113 / 99 / 201 | identical lists (file, line, rule, message) |
+| zlib, jq, libpng findings, time budget off | 113 / 99 / 214 | identical lists (file, line, rule, message) |
