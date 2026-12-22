@@ -1,0 +1,78 @@
+{
+  "name": "sqlite",
+  "url": "https://github.com/sqlite/sqlite",
+  "sha": "aa57340633b57ef50363265dcc314fa3143a7b59",
+  "language": "c",
+  "license": "Public domain",
+  "status": "scanned",
+  "codeghost_commit": "182984101ffeafc0aadd7d0e2544b375ae30bb74",
+  "mode": "scan, rules only, no model",
+  "files_by_extension": {
+    ".test": 1573,
+    ".c": 326,
+    ".tcl": 111,
+    ".java": 58,
+    ".h": 53,
+    ".js": 40,
+    ".sql": 32,
+    ".md": 28,
+    ".html": 21,
+    ".txt": 18,
+    "(none)": 16,
+    ".sh": 16
+  },
+  "cold": {
+    "exit_code": 0,
+    "wall_s": 121.6,
+    "cpu_s": 98.4,
+    "max_rss_mb_upper_bound": 363.8
+  },
+  "warm": {
+    "exit_code": 0,
+    "wall_s": 47.6,
+    "cpu_s": 30.4,
+    "max_rss_mb_upper_bound": 363.8
+  },
+  "incremental": {
+    "exit_code": 0,
+    "wall_s": 42.0,
+    "cpu_s": 27.9,
+    "max_rss_mb_upper_bound": 363.8,
+    "changed_file": "ext/wasm/api/sqlite3-vfs-opfs.c-pp.js"
+  },
+  "summary": {
+    "findings": 424,
+    "by_rule": {
+      "C_PARSE_LIMITATION": 223,
+      "CPP_UNSAFE_FUNCTION": 64,
+      "SQL_UNBOUNDED_MUTATION": 36,
+      "SECRET_HIGH_ENTROPY": 21,
+      "JAVASCRIPT_SYNTAX_ERROR": 14,
+      "C_ALLOC_OVERFLOW": 11,
+      "C_SIZEOF_POINTER": 11,
+      "TAINT_SSRF": 10,
+      "C_UNCHECKED_ALLOC": 5,
+      "JAVA_SQL_INJECTION": 4,
+      "HTML_STRUCTURE_ERROR": 4,
+      "SQL_UNMATCHED_PAREN": 3,
+      "SQL_UNCLOSED_PAREN": 3,
+      "SQL_UNCLOSED_STRING": 3,
+      "C_COMMAND_INJECTION": 2,
+      "TAINT_PATH_TRAVERSAL": 2,
+      "PY_SQL_FORMAT": 2,
+      "SECRET_HARDCODED_CREDENTIAL": 2,
+      "REDOS_CATASTROPHIC_BACKTRACKING": 1,
+      "TOCTOU_RACE_CONDITION": 1,
+      "SECRET_IN_ARCHIVE": 1,
+      "ANALYSIS_LIMITATION": 1
+    },
+    "by_severity": {
+      "info": 246,
+      "error": 98,
+      "warning": 80
+    },
+    "by_confidence": {},
+    "files_with_findings": 1,
+    "parse_or_limitation": 1
+  }
+}

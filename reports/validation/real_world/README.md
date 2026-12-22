@@ -1,0 +1,36 @@
+# Real-world repositories
+
+Public projects at pinned commits, scanned with rules only (no model). No ground truth exists for these, so accuracy is estimated by hand-labelling a sample of the error and warning findings. CodeGhost commit(s): 1829841, 77fc12b. Manifest: `evaluation/real_world_manifest.json`.
+
+Times are wall-clock seconds on a shared 4-core container (other benchmarks ran at the same time, so they are upper bounds). Warm = second run with `--cache-dir`; incremental = warm run after a comment was appended to one source file. Memory is the peak resident size of the process tree (upper bound).
+
+| Repository | Language | Commit | Files | Cold s | Warm s | Incr. s | Peak MB | Findings | error / warning / info | Parse limits | Sample | TP | FP | by design | unclear | Observed FP rate |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| curl | c | `9fd1c2a` | 4666 | 194.1 | 9.3 | 8.6 | 364 | 505 | 47 / 60 / 398 | 0 | 0 | 0 | 0 | 0 | 0 | - |
+| jq | c | `9ec6309` | 410 | 138.9 | 6.2 | 131.3 | 186 | 100 | 71 / 5 / 24 | 0 | 0 | 0 | 0 | 0 | 0 | - |
+| libpng | c | `cd08bc1` | 508 | 97.7 | 3.8 | 81.3 | 186 | 214 | 119 / 39 / 56 | 0 | 0 | 0 | 0 | 0 | 0 | - |
+| openssl | c | `6bff038` | 5686 | 377.5 | 48.7 | 240.7 | 986 | 9314 | 1233 / 25 / 8056 | 0 | 0 | 0 | 0 | 0 | 0 | - |
+| sqlite | c | `aa57340` | 2292 | 121.6 | 47.6 | 42.0 | 364 | 424 | 98 / 80 / 246 | 1 | 0 | 0 | 0 | 0 | 0 | - |
+| zlib | c | `3a4e515` | 218 | 25.9 | 3.1 | 18.6 | 186 | 113 | 19 / 17 / 77 | 60 | 10 | 0 | 9 | 1 | 0 | 90% (n=10) |
+| gin | go | `fb80bbd` | 130 | 6.7 | 2.1 | 2.6 | 128 | 8 | 1 / 7 / 0 | 1 | 8 | 1 | 1 | 6 | 0 | 12% (n=8) |
+| commons-io | java | `126ac97` | 721 | 38.0 | 14.9 | 33.6 | 186 | 3 | 1 / 2 / 0 | 0 | 3 | 0 | 0 | 3 | 0 | 0% (n=3) |
+| commons-text | java | `a346c30` | 273 | 16.2 | 6.5 | 15.5 | 128 | 12 | 4 / 5 / 3 | 2 | 9 | 0 | 4 | 3 | 2 | 57% (n=7) |
+| spring-petclinic | java | `3be767b` | 120 | 3.6 | 2.0 | 2.3 | 128 | 4 | 2 / 1 / 1 | 0 | 3 | 3 | 0 | 0 | 0 | 0% (n=3) |
+| express | javascript | `43fca52` | 216 | 5.2 | 1.9 | 1.6 | 128 | 29 | 7 / 12 / 10 | 0 | 10 | 1 | 9 | 0 | 0 | 90% (n=10) |
+| koa | javascript | `87a1107` | 127 | 2.9 | 1.7 | 1.8 | 128 | 2 | 0 / 2 / 0 | 0 | 2 | 2 | 0 | 0 | 0 | 0% (n=2) |
+| slim | php | `ac00f5b` | 144 | 2.5 | 1.3 | 1.1 | 128 | 3 | 0 / 0 / 3 | 0 | 0 | 0 | 0 | 0 | 0 | - |
+| django | python | `75c3564` | 6936 | 259.8 | 112.7 | 97.9 | 286 | 395 | 151 / 158 / 86 | 0 | 0 | 0 | 0 | 0 | 0 | - |
+| fastapi | python | `2d6a884` | 3300 | 56.9 | 11.9 | 13.1 | 186 | 175 | 2 / 36 / 137 | 0 | 0 | 0 | 0 | 0 | 0 | - |
+| flask | python | `49943b5` | 229 | 10.0 | 3.3 | 4.3 | 128 | 10 | 2 / 2 / 6 | 0 | 4 | 1 | 0 | 3 | 0 | 0% (n=4) |
+| requests | python | `76dfda3` | 117 | 5.6 | 3.2 | 3.7 | 128 | 5 | 0 / 5 / 0 | 0 | 5 | 0 | 0 | 5 | 0 | 0% (n=5) |
+| hyper | rust | `c8161f4` | 142 | 5.9 | 2.0 | 1.9 | 128 | 186 | 0 / 33 / 153 | 1 | 10 | 4 | 0 | 6 | 0 | 0% (n=10) |
+| hono | typescript | `f740898` | 550 | 18.9 | 4.3 | 5.0 | 186 | 201 | 0 / 76 / 125 | 10 | 10 | 1 | 4 | 5 | 0 | 40% (n=10) |
+
+Across all labelled samples: 74 findings, 13 true, 27 false, 32 by design, 2 unclear; observed false-positive rate 38% of 72 decided.
+
+## Notes per repository
+
+- **fp_classes**: ['JS taint treats req.user and app-owned data as request input (express)', 'tree-sitter grammars older than the code report syntax errors (TS 5, Go 1.26)', 'C unsafe-function fallbacks behind #ifdef NO_snprintf', 'non-UTF-8 legacy source files reported at error severity', 'SecureDocumentBuilderFactory wrapper not recognised']
+- **method**: Up to 10 error/warning findings per repository, drawn with real_world.py sample --seed 1 (per-repo stream). Each read in the source by hand. tp = real issue a maintainer would act on; fp = wrong; by_design = correct observation of intended behaviour (library APIs, test fixtures); unclear = needs maintainer knowledge.
+
+Findings: `findings/<repo>.json`. Labels with a reason for each: `labels.json`. Each false-positive class found here was fixed and has a regression test in `tests/test_real_world_regressions.py`.

@@ -1,0 +1,62 @@
+{
+  "name": "hyper",
+  "url": "https://github.com/hyperium/hyper",
+  "sha": "c8161f4358fd8f09949785c93d57fca852491bdf",
+  "language": "rust",
+  "license": "MIT",
+  "status": "scanned",
+  "codeghost_commit": "77fc12b6a16312edb760803c6f219a88deca1dc1",
+  "mode": "scan, rules only, no model",
+  "files_by_extension": {
+    ".rs": 100,
+    ".md": 24,
+    ".yml": 6,
+    ".toml": 3,
+    "(none)": 3,
+    ".c": 2,
+    ".html": 1,
+    ".sh": 1,
+    ".svg": 1,
+    ".h": 1
+  },
+  "cold": {
+    "exit_code": 0,
+    "wall_s": 5.9,
+    "cpu_s": 3.9,
+    "max_rss_mb_upper_bound": 127.8
+  },
+  "warm": {
+    "exit_code": 0,
+    "wall_s": 2.0,
+    "cpu_s": 1.3,
+    "max_rss_mb_upper_bound": 127.8
+  },
+  "incremental": {
+    "exit_code": 0,
+    "wall_s": 1.9,
+    "cpu_s": 1.2,
+    "max_rss_mb_upper_bound": 128.0,
+    "changed_file": "src/client/conn/http2.rs"
+  },
+  "summary": {
+    "findings": 186,
+    "by_rule": {
+      "RUST_UNCHECKED_UNWRAP": 104,
+      "RUST_UNSAFE_BLOCK": 43,
+      "RUST_UNCHECKED_ACCESS": 17,
+      "RUST_PANIC_MACRO": 11,
+      "GHA_UNPINNED_ACTION": 4,
+      "C_UNCHECKED_ALLOC": 2,
+      "RUST_TRANSMUTE": 2,
+      "C_NULL_DEREFERENCE": 2,
+      "C_PARSE_LIMITATION": 1
+    },
+    "by_severity": {
+      "warning": 33,
+      "info": 153
+    },
+    "by_confidence": {},
+    "files_with_findings": 35,
+    "parse_or_limitation": 1
+  }
+}

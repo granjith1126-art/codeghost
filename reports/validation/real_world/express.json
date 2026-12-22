@@ -1,0 +1,62 @@
+{
+  "name": "express",
+  "url": "https://github.com/expressjs/express",
+  "sha": "43fca52d28a422c8be48fd489cbd4f2d6152bab6",
+  "language": "javascript",
+  "license": "MIT",
+  "status": "scanned",
+  "codeghost_commit": "77fc12b6a16312edb760803c6f219a88deca1dc1",
+  "mode": "scan, rules only, no model",
+  "files_by_extension": {
+    ".js": 142,
+    ".ejs": 21,
+    ".txt": 11,
+    ".html": 8,
+    "(none)": 7,
+    ".yml": 7,
+    ".tmpl": 7,
+    ".md": 4,
+    ".css": 4,
+    ".hbs": 3,
+    ".json": 1,
+    ".send": 1
+  },
+  "cold": {
+    "exit_code": 0,
+    "wall_s": 5.2,
+    "cpu_s": 3.4,
+    "max_rss_mb_upper_bound": 127.8
+  },
+  "warm": {
+    "exit_code": 0,
+    "wall_s": 1.9,
+    "cpu_s": 1.0,
+    "max_rss_mb_upper_bound": 127.8
+  },
+  "incremental": {
+    "exit_code": 0,
+    "wall_s": 1.6,
+    "cpu_s": 1.0,
+    "max_rss_mb_upper_bound": 127.8,
+    "changed_file": "index.js"
+  },
+  "summary": {
+    "findings": 29,
+    "by_rule": {
+      "JS_REFLECTED_XSS": 9,
+      "TAINT_XSS": 9,
+      "TAINT_OPEN_REDIRECT": 4,
+      "HEURISTIC_IDOR_MISSING_AUTHZ": 4,
+      "TAINT_PATH_TRAVERSAL": 2,
+      "JS_ROUTE_NO_AUTH": 1
+    },
+    "by_severity": {
+      "warning": 12,
+      "info": 10,
+      "error": 7
+    },
+    "by_confidence": {},
+    "files_with_findings": 16,
+    "parse_or_limitation": 0
+  }
+}

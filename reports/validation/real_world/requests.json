@@ -1,0 +1,56 @@
+{
+  "name": "requests",
+  "url": "https://github.com/psf/requests",
+  "sha": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+  "language": "python",
+  "license": "Apache-2.0",
+  "status": "scanned",
+  "codeghost_commit": "77fc12b6a16312edb760803c6f219a88deca1dc1",
+  "mode": "scan, rules only, no model",
+  "files_by_extension": {
+    ".py": 37,
+    "(none)": 18,
+    ".rst": 16,
+    ".md": 13,
+    ".yml": 10,
+    ".png": 5,
+    ".key": 4,
+    ".cnf": 4,
+    ".csr": 3,
+    ".pem": 3,
+    ".yaml": 2,
+    ".txt": 2
+  },
+  "cold": {
+    "exit_code": 0,
+    "wall_s": 5.6,
+    "cpu_s": 4.3,
+    "max_rss_mb_upper_bound": 127.7
+  },
+  "warm": {
+    "exit_code": 0,
+    "wall_s": 3.2,
+    "cpu_s": 2.4,
+    "max_rss_mb_upper_bound": 127.7
+  },
+  "incremental": {
+    "exit_code": 0,
+    "wall_s": 3.7,
+    "cpu_s": 2.4,
+    "max_rss_mb_upper_bound": 127.7,
+    "changed_file": "tests/conftest.py"
+  },
+  "summary": {
+    "findings": 5,
+    "by_rule": {
+      "SECRET_PRIVATE_KEY": 4,
+      "TAINT_SSRF": 1
+    },
+    "by_severity": {
+      "warning": 5
+    },
+    "by_confidence": {},
+    "files_with_findings": 5,
+    "parse_or_limitation": 0
+  }
+}

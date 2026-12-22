@@ -1,0 +1,65 @@
+{
+  "name": "zlib",
+  "url": "https://github.com/madler/zlib",
+  "sha": "3a4e51569cbdf19726935cd308e69d395d051935",
+  "language": "c",
+  "license": "Zlib",
+  "status": "scanned",
+  "codeghost_commit": "77fc12b6a16312edb760803c6f219a88deca1dc1",
+  "mode": "scan, rules only, no model",
+  "files_by_extension": {
+    ".c": 43,
+    ".in": 39,
+    ".txt": 39,
+    ".h": 31,
+    "(none)": 19,
+    ".cmake": 11,
+    ".cs": 9,
+    ".yml": 8,
+    ".adb": 7,
+    ".md": 4,
+    ".mak": 4,
+    ".rc": 4
+  },
+  "cold": {
+    "exit_code": 0,
+    "wall_s": 25.9,
+    "cpu_s": 18.9,
+    "max_rss_mb_upper_bound": 186.3
+  },
+  "warm": {
+    "exit_code": 0,
+    "wall_s": 3.1,
+    "cpu_s": 1.8,
+    "max_rss_mb_upper_bound": 186.3
+  },
+  "incremental": {
+    "exit_code": 0,
+    "wall_s": 18.6,
+    "cpu_s": 14.1,
+    "max_rss_mb_upper_bound": 186.3,
+    "changed_file": "inffast.c"
+  },
+  "summary": {
+    "findings": 113,
+    "by_rule": {
+      "C_PARSE_LIMITATION": 60,
+      "CPP_UNSAFE_FUNCTION": 37,
+      "UTF8_DECODE_ERROR": 7,
+      "GHA_UNPINNED_ACTION": 3,
+      "C_TAINT_PATH_TRAVERSAL": 2,
+      "C_ALLOC_SIZE": 1,
+      "C_NULL_DEREFERENCE": 1,
+      "C_INT_OVERFLOW": 1,
+      "C_TAINT_BUFFER_ACCESS": 1
+    },
+    "by_severity": {
+      "info": 77,
+      "warning": 17,
+      "error": 19
+    },
+    "by_confidence": {},
+    "files_with_findings": 70,
+    "parse_or_limitation": 60
+  }
+}

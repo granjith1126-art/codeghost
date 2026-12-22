@@ -1,0 +1,67 @@
+{
+  "name": "hono",
+  "url": "https://github.com/honojs/hono",
+  "sha": "f740898a125172f74040fcbd6d75f3f5d1ea624e",
+  "language": "typescript",
+  "license": "MIT",
+  "status": "scanned",
+  "codeghost_commit": "77fc12b6a16312edb760803c6f219a88deca1dc1",
+  "mode": "scan, rules only, no model",
+  "files_by_extension": {
+    ".ts": 367,
+    ".json": 58,
+    ".tsx": 33,
+    ".mts": 27,
+    ".md": 19,
+    ".yml": 15,
+    "(none)": 13,
+    ".txt": 6,
+    ".html": 4,
+    ".lock": 4,
+    ".yaml": 2,
+    ".ico": 2
+  },
+  "cold": {
+    "exit_code": 0,
+    "wall_s": 18.9,
+    "cpu_s": 14.3,
+    "max_rss_mb_upper_bound": 186.3
+  },
+  "warm": {
+    "exit_code": 0,
+    "wall_s": 4.3,
+    "cpu_s": 2.9,
+    "max_rss_mb_upper_bound": 186.3
+  },
+  "incremental": {
+    "exit_code": 0,
+    "wall_s": 5.0,
+    "cpu_s": 3.1,
+    "max_rss_mb_upper_bound": 186.3,
+    "changed_file": "src/hono.test.ts"
+  },
+  "summary": {
+    "findings": 201,
+    "by_rule": {
+      "TS_ANY_CAST": 75,
+      "SECRET_JWT": 49,
+      "SECRET_HIGH_ENTROPY": 23,
+      "TS_NON_NULL_ASSERTION": 15,
+      "TYPESCRIPT_SYNTAX_ERROR": 10,
+      "SECRET_HARDCODED_CREDENTIAL": 9,
+      "EMPTY_CATCH_BLOCK": 8,
+      "TS_TYPE_CHECK_OFF": 8,
+      "DEBUGGER_STATEMENT": 1,
+      "REDOS_CATASTROPHIC_BACKTRACKING": 1,
+      "JS_XSS_INNERHTML": 1,
+      "EXPRESS_CORS_WILDCARD": 1
+    },
+    "by_severity": {
+      "warning": 76,
+      "info": 125
+    },
+    "by_confidence": {},
+    "files_with_findings": 71,
+    "parse_or_limitation": 10
+  }
+}

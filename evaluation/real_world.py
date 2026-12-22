@@ -24,7 +24,7 @@ import sys
 import time
 from collections import Counter
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -167,12 +167,15 @@ def run(manifest: Path, work: Path, out: Path, only: List[str]) -> None:
               f"warm {warm['wall_s']}s, incremental {inc.get('wall_s')}s", file=sys.stderr)
 
 
-def sample(out: Path, per_repo: int, seed: int) -> None:
-    """Draw a reproducible sample of findings per repository for hand labelling (security rules first)."""
-    rng = random.Random(seed)
+def sample(out: Path, per_repo: int, seed: int, only: Optional[List[str]] = None) -> None:
+    """Draw a reproducible sample of findings per repository for hand labelling (errors first, then warnings). Each
+    repository has its own random stream (seed + name), so sampling a subset first gives the same rows later."""
     rows = []
     for f in sorted((out / "findings").glob("*.json")):
-        fs = json.loads(f.read_text())
+        if only and f.stem not in only:
+            continue
+        rng = random.Random(f"{seed}:{f.stem}")
+        fs = sorted(json.loads(f.read_text()), key=lambda x: (str(x.get("file_path")), x.get("line") or 0, str(x.get("rule_id"))))
         rng.shuffle(fs)
         # errors first, then warnings; info-level notes and analysis limitations are not claims, so they are not sampled
         sec = [x for x in fs if str(x.get("severity")) == "error"] + [x for x in fs if str(x.get("severity")) == "warning"]
@@ -182,7 +185,8 @@ def sample(out: Path, per_repo: int, seed: int) -> None:
                          "file": x.get("file_path") or x.get("file") or x.get("path"), "line": x.get("line"),
                          "snippet": (x.get("snippet") or "")[:200],
                          "message": (x.get("message") or "")[:300], "label": None, "reason": None})
-    (out / "labels-sample.json").write_text(json.dumps({"seed": seed, "per_repo": per_repo, "rows": rows}, indent=1) + "\n")
+    name = "labels-sample.json" if not only else f"labels-sample-{'-'.join(only)[:60]}.json"
+    (out / name).write_text(json.dumps({"seed": seed, "per_repo": per_repo, "rows": rows}, indent=1) + "\n")
     print(f"{len(rows)} findings sampled", file=sys.stderr)
 
 
@@ -195,13 +199,14 @@ def main() -> None:
     p.add_argument("--only", nargs="*", default=[])
     p = sub.add_parser("sample"); p.add_argument("--out", type=Path, required=True)
     p.add_argument("--per-repo", type=int, default=5); p.add_argument("--seed", type=int, default=1)
+    p.add_argument("--only", nargs="*", default=[])
     a = ap.parse_args()
     if a.cmd == "pin":
         pin(a.manifest)
     elif a.cmd == "run":
         run(a.manifest, a.work, a.out, a.only)
     else:
-        sample(a.out, a.per_repo, a.seed)
+        sample(a.out, a.per_repo, a.seed, a.only)
 
 
 if __name__ == "__main__":

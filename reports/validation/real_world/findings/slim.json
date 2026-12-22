@@ -1,0 +1,41 @@
+[
+ {
+  "file_path": "Slim/Middleware/BodyParsingMiddleware.php",
+  "file_type": "php",
+  "line": 211,
+  "column": 1,
+  "severity": "info",
+  "category": "security",
+  "rule_id": "XXE_UNPROTECTED_PARSER",
+  "message": "PHP XML parser loads dynamic XML without LIBXML_NONET; external entities are only expanded with LIBXML_NOENT or on libxml2 older than 2.9 (CWE-611).",
+  "snippet": "if (!$document->loadXML($input)) {",
+  "confidence": 0.45,
+  "explanation": "Low-confidence heuristic/advisory signal (XXE_UNPROTECTED_PARSER); preserve for human triage."
+ },
+ {
+  "file_path": "tests/ResponseEmitterTest.php",
+  "file_type": "php",
+  "line": 72,
+  "column": 34,
+  "severity": "info",
+  "category": "security",
+  "rule_id": "SECRET_HIGH_ENTROPY",
+  "message": "A long random-looking string literal: if it is a key or token it must not be committed (CWE-798).",
+  "snippet": "$iv = base64_decode('Z6w\u2026(24 chars)');",
+  "confidence": 0.35,
+  "explanation": "Low-confidence heuristic/advisory signal (SECRET_HIGH_ENTROPY); preserve for human triage."
+ },
+ {
+  "file_path": "tests/Middleware/BodyParsingMiddlewareTest.php",
+  "file_type": "php",
+  "line": 249,
+  "column": 22,
+  "severity": "info",
+  "category": "security",
+  "rule_id": "SECRET_HIGH_ENTROPY",
+  "message": "A long random-looking string literal: if it is a key or token it must not be committed (CWE-798).",
+  "snippet": "'4c6\u2026(98 chars)'",
+  "confidence": 0.35,
+  "explanation": "Low-confidence heuristic/advisory signal (SECRET_HIGH_ENTROPY); preserve for human triage."
+ }
+]

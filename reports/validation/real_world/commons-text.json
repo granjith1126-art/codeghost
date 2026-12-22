@@ -1,0 +1,64 @@
+{
+  "name": "commons-text",
+  "url": "https://github.com/apache/commons-text",
+  "sha": "a346c30d8881a8cf3895c8bf77e43ac5eea8cc7c",
+  "language": "java",
+  "license": "Apache-2.0",
+  "status": "scanned",
+  "codeghost_commit": "77fc12b6a16312edb760803c6f219a88deca1dc1",
+  "mode": "scan, rules only, no model",
+  "files_by_extension": {
+    ".java": 220,
+    ".xml": 21,
+    ".md": 7,
+    ".txt": 7,
+    ".yml": 5,
+    "(none)": 3,
+    ".png": 3,
+    ".xcf": 2,
+    ".properties": 2,
+    ".yaml": 1,
+    ".vm": 1,
+    ".jacoco": 1
+  },
+  "cold": {
+    "exit_code": 0,
+    "wall_s": 16.2,
+    "cpu_s": 12.1,
+    "max_rss_mb_upper_bound": 128.0
+  },
+  "warm": {
+    "exit_code": 0,
+    "wall_s": 6.5,
+    "cpu_s": 4.8,
+    "max_rss_mb_upper_bound": 128.0
+  },
+  "incremental": {
+    "exit_code": 0,
+    "wall_s": 15.5,
+    "cpu_s": 11.9,
+    "max_rss_mb_upper_bound": 128.0,
+    "changed_file": "src/test/java/org/apache/commons/text/StrTokenizerTest.java"
+  },
+  "summary": {
+    "findings": 12,
+    "by_rule": {
+      "XML_ENTITY_DECLARATION": 3,
+      "XXE_UNPROTECTED_PARSER": 2,
+      "UNEXPECTED_NUL_BYTE": 2,
+      "JAVA_SSRF_URL": 1,
+      "JAVA_XXE_INJECTION": 1,
+      "JAVA_SYNTAX_ERROR": 1,
+      "XML_SYNTAX_ERROR": 1,
+      "UTF8_DECODE_ERROR": 1
+    },
+    "by_severity": {
+      "warning": 5,
+      "error": 4,
+      "info": 3
+    },
+    "by_confidence": {},
+    "files_with_findings": 8,
+    "parse_or_limitation": 2
+  }
+}

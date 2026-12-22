@@ -24,7 +24,7 @@ def _fmt(x, nd=1):
 
 def render(out: Path) -> str:
     results = sorted((json.loads(p.read_text()) for p in out.glob("*.json")
-                      if p.name not in ("labels.json", "labels-sample.json")), key=lambda r: (r.get("language", ""), r["name"]))
+                      if not p.name.startswith("labels")), key=lambda r: (r.get("language", ""), r["name"]))
     labels = json.loads((out / "labels.json").read_text()) if (out / "labels.json").exists() else {"rows": []}
     by_repo = {}
     for row in labels.get("rows", []):

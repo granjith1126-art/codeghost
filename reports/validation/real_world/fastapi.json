@@ -1,0 +1,68 @@
+{
+  "name": "fastapi",
+  "url": "https://github.com/fastapi/fastapi",
+  "sha": "2d6a88492474311028f2e5d98b7995a6b3b7f114",
+  "language": "python",
+  "license": "MIT",
+  "status": "scanned",
+  "codeghost_commit": "77fc12b6a16312edb760803c6f219a88deca1dc1",
+  "mode": "scan, rules only, no model",
+  "files_by_extension": {
+    ".md": 1747,
+    ".py": 1245,
+    ".png": 187,
+    ".svg": 56,
+    ".yml": 39,
+    ".sh": 5,
+    ".html": 5,
+    ".jpg": 4,
+    ".js": 4,
+    "(none)": 3,
+    ".css": 3,
+    ".lock": 2
+  },
+  "cold": {
+    "exit_code": 0,
+    "wall_s": 56.9,
+    "cpu_s": 32.5,
+    "max_rss_mb_upper_bound": 186.3
+  },
+  "warm": {
+    "exit_code": 0,
+    "wall_s": 11.9,
+    "cpu_s": 6.7,
+    "max_rss_mb_upper_bound": 186.3
+  },
+  "incremental": {
+    "exit_code": 0,
+    "wall_s": 13.1,
+    "cpu_s": 7.5,
+    "max_rss_mb_upper_bound": 186.3,
+    "changed_file": "tests/test_tutorial/test_query_params_str_validations/test_tutorial011.py"
+  },
+  "summary": {
+    "findings": 175,
+    "by_rule": {
+      "PY_ROUTE_NO_AUTH": 127,
+      "SECRET_JWT": 27,
+      "MUTABLE_DEFAULT_ARG": 5,
+      "SECRET_HARDCODED_CREDENTIAL": 4,
+      "DJANGO_INSECURE_COOKIE": 2,
+      "TAINT_XSS": 2,
+      "REDOS_CATASTROPHIC_BACKTRACKING": 2,
+      "UNSAFE_DESERIALIZATION": 2,
+      "EMPTY_CATCH_BLOCK": 1,
+      "TAINT_SSRF": 1,
+      "JS_XSS_INNERHTML": 1,
+      "HEURISTIC_IDOR_MISSING_AUTHZ": 1
+    },
+    "by_severity": {
+      "warning": 36,
+      "info": 137,
+      "error": 2
+    },
+    "by_confidence": {},
+    "files_with_findings": 141,
+    "parse_or_limitation": 0
+  }
+}

@@ -1,0 +1,41 @@
+[
+ {
+  "file_path": "src/main/java/org/apache/commons/io/CloseableURLConnection.java",
+  "file_type": "java",
+  "line": 40,
+  "column": 1,
+  "severity": "warning",
+  "category": "security",
+  "rule_id": "JAVA_SSRF_URL",
+  "message": "Outbound HTTP connection created from unvalidated URL parameter (CWE-918).",
+  "snippet": "return new CloseableURLConnection(url.openConnection());",
+  "confidence": 0.68,
+  "explanation": "Rule match (JAVA_SSRF_URL, severity=warning)."
+ },
+ {
+  "file_path": "src/main/java/org/apache/commons/io/input/MessageDigestCalculatingInputStream.java",
+  "file_type": "java",
+  "line": 198,
+  "column": 1,
+  "severity": "error",
+  "category": "security",
+  "rule_id": "JAVA_WEAK_CRYPTO",
+  "message": "Weak cryptographic hash algorithm (MD5/SHA-1) used (CWE-327).",
+  "snippet": "return MessageDigest.getInstance(DEFAULT_ALGORITHM);",
+  "confidence": 0.78,
+  "explanation": "Rule match (JAVA_WEAK_CRYPTO, severity=error)."
+ },
+ {
+  "file_path": "src/main/java/org/apache/commons/io/input/XmlStreamReader.java",
+  "file_type": "java",
+  "line": 665,
+  "column": 1,
+  "severity": "warning",
+  "category": "security",
+  "rule_id": "JAVA_SSRF_URL",
+  "message": "Outbound HTTP connection created from unvalidated URL parameter (CWE-918).",
+  "snippet": "this(Objects.requireNonNull(url, \"url\").openConnection(), null);",
+  "confidence": 0.68,
+  "explanation": "Rule match (JAVA_SSRF_URL, severity=warning)."
+ }
+]

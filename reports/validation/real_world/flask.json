@@ -1,0 +1,61 @@
+{
+  "name": "flask",
+  "url": "https://github.com/pallets/flask",
+  "sha": "49943b5a94413a530761350f04e896f76e8d620e",
+  "language": "python",
+  "license": "BSD-3-Clause",
+  "status": "scanned",
+  "codeghost_commit": "77fc12b6a16312edb760803c6f219a88deca1dc1",
+  "mode": "scan, rules only, no model",
+  "files_by_extension": {
+    ".py": 83,
+    ".rst": 79,
+    ".html": 20,
+    ".txt": 10,
+    ".yaml": 7,
+    "(none)": 7,
+    ".md": 6,
+    ".toml": 5,
+    ".png": 5,
+    ".svg": 3,
+    ".json": 2,
+    ".css": 2
+  },
+  "cold": {
+    "exit_code": 0,
+    "wall_s": 10.0,
+    "cpu_s": 6.2,
+    "max_rss_mb_upper_bound": 127.7
+  },
+  "warm": {
+    "exit_code": 0,
+    "wall_s": 3.3,
+    "cpu_s": 2.3,
+    "max_rss_mb_upper_bound": 127.7
+  },
+  "incremental": {
+    "exit_code": 0,
+    "wall_s": 4.3,
+    "cpu_s": 2.8,
+    "max_rss_mb_upper_bound": 127.7,
+    "changed_file": "src/flask/sansio/scaffold.py"
+  },
+  "summary": {
+    "findings": 10,
+    "by_rule": {
+      "PY_ROUTE_NO_AUTH": 4,
+      "DEPENDENCY_VULNERABLE": 2,
+      "DANGEROUS_EVAL_EXEC": 2,
+      "PY_WEAK_HASH": 1,
+      "DJANGO_MARK_SAFE": 1
+    },
+    "by_severity": {
+      "info": 6,
+      "warning": 2,
+      "error": 2
+    },
+    "by_confidence": {},
+    "files_with_findings": 7,
+    "parse_or_limitation": 0
+  }
+}
