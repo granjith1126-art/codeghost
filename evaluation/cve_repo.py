@@ -136,6 +136,12 @@ def snapshot_findings(repo_cache: Path, owner: str, repo: str, sha: str, parent:
         if side == "vulnerable" and size > MAX_C_BYTES:
             res = {"status": "out_of_scope_c_source_over_30MB", "c_bytes": size, "c_files": len(tree)}
             break
+        # each side is saved as soon as it is scanned, so a run killed between the two sides resumes with the second
+        # (large repositories take longer per side than the interval between container restarts)
+        side_p = out_p.with_name(out_p.stem + f".{side}.partial.json")
+        if side_p.exists():
+            res["sides"][side] = json.loads(side_p.read_text())
+            continue
         try:
             findings, secs = _scan_snapshot(g, commit, [p for p, _ in tree])
         except (RuntimeError, subprocess.SubprocessError, OSError) as e:
@@ -146,7 +152,10 @@ def snapshot_findings(repo_cache: Path, owner: str, repo: str, sha: str, parent:
                                             "snippet": (f.get("code_snippet") or f.get("snippet") or "")[:200],
                                             "message": (f.get("message") or "")[-300:]}
                                            for f in findings]}
+        side_p.write_text(json.dumps(res["sides"][side]))
     out_p.write_text(json.dumps(res))
+    for side in ("vulnerable", "fixed"):
+        out_p.with_name(out_p.stem + f".{side}.partial.json").unlink(missing_ok=True)
     return res
 
 
