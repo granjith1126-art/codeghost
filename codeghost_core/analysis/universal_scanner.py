@@ -1076,9 +1076,27 @@ def _check_iac(rel_path: str, file_type: str, text: str, lines: List[str], error
         errors.append(FileErrorRecord(rel_path, file_type, ln, 1, severity, "security" if severity == "error" else "config", rule_id, message, _line_snippet(lines, ln)))
 
 
+class _TagTolerantLoader(yaml.SafeLoader):
+    """SafeLoader that reads application tags (!!python/name:..., !Ref, !include) as plain data instead of failing:
+    an unknown tag is valid YAML (mkdocs, CloudFormation, Home Assistant use them), so it is not a syntax error.
+    Nothing is constructed from the tag."""
+
+
+def _construct_unknown(loader: yaml.SafeLoader, suffix: str, node: yaml.Node) -> Any:
+    if isinstance(node, yaml.ScalarNode):
+        return loader.construct_scalar(node)
+    if isinstance(node, yaml.SequenceNode):
+        return loader.construct_sequence(node)
+    return loader.construct_mapping(node)
+
+
+_TagTolerantLoader.add_multi_constructor("!", _construct_unknown)
+_TagTolerantLoader.add_multi_constructor("tag:", _construct_unknown)
+
+
 def _check_yaml(rel_path: str, text: str, lines: List[str], errors: List[FileErrorRecord]) -> None:
     try:
-        docs = list(yaml.safe_load_all(text))
+        docs = list(yaml.load_all(text, Loader=_TagTolerantLoader))  # noqa: S506 - SafeLoader subclass
     except yaml.YAMLError as exc:
         mark = getattr(exc, "problem_mark", None)
         ln = (mark.line + 1) if mark else 1
@@ -1477,13 +1495,44 @@ def detect_file_errors(
     A file that crashes a checker (deep nesting, a parser bug, a hostile file) gives one ANALYSIS_LIMITATION finding
     instead of aborting the whole repository scan; the file is then reported as not analysed, never as clean."""
     try:
-        return _detect_file_errors(rel_path, raw, ast_manager)
+        ft, n, errs = _detect_file_errors(rel_path, raw, ast_manager)
+        return ft, n, _rank_by_context(rel_path, errs)
     except (RecursionError, MemoryError, Exception) as exc:  # noqa: BLE001 - isolation boundary per file
         file_type = classify_file_type(rel_path)
         return file_type, raw.count(b"\n") + 1, [FileErrorRecord(
             rel_path, file_type, 1, 1, "info", "analysis_limitation", "ANALYSIS_LIMITATION",
             f"This file was not analysed: the checker stopped with {type(exc).__name__}. Findings in it may be missing.",
             "")]
+
+
+DOC_DIR_NAMES: Set[str] = {"docs", "doc", "docs_src", "documentation", "examples", "example", "samples", "sample",
+                           "tutorial", "tutorials", "demo", "demos", "cookbook"}
+# token formats that are live credentials wherever they appear (a real key pasted into a tutorial is still leaked)
+_LIVE_SECRET_RULES = {"SECRET_AWS_KEY", "SECRET_GITHUB_TOKEN", "SECRET_OPENAI_KEY", "SECRET_GOOGLE_API_KEY",
+                      "SECRET_GOOGLE_OAUTH_SECRET", "SECRET_STRIPE_KEY", "SECRET_SENDGRID_KEY", "SECRET_SLACK_TOKEN",
+                      "SECRET_SLACK_WEBHOOK", "SECRET_DISCORD_WEBHOOK", "SECRET_NPM_TOKEN", "SECRET_PYPI_TOKEN",
+                      "SECRET_GITLAB_TOKEN", "SECRET_HUGGINGFACE_TOKEN", "SECRET_AZURE_STORAGE_KEY"}
+_DOWNGRADE = {"error": "warning", "warning": "info"}
+
+
+def is_docs_or_example_path(rel_path: str) -> bool:
+    p = Path(rel_path.replace("\\", "/"))
+    return any(part.lower() in DOC_DIR_NAMES for part in p.parts[:-1]) or p.suffix.lower() in (".md", ".rst", ".adoc")
+
+
+def _rank_by_context(rel_path: str, errs: List[FileErrorRecord]) -> List[FileErrorRecord]:
+    """Findings in documentation and example code (docs/, examples/, tutorials, .md/.rst) drop one severity level and
+    say so: tutorial secrets and routes without login are usually deliberate (FastAPI docs_src: 27 sample JWTs). Syntax
+    errors and live token formats keep their severity."""
+    if not errs or not is_docs_or_example_path(rel_path):
+        return errs
+    for e in errs:
+        if e.category in ("syntax", "analysis_limitation") or e.rule_id in _LIVE_SECRET_RULES or e.severity not in _DOWNGRADE:
+            continue
+        e.severity = _DOWNGRADE[e.severity]
+        if "(documentation or example code)" not in e.message:
+            e.message += " (documentation or example code)"
+    return errs
 
 
 def _detect_file_errors(

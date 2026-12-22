@@ -297,3 +297,18 @@ def page():
 """
     _, _, errs = detect_file_errors("ctx.py", ctx)
     assert 4 not in [e.line for e in errs if e.rule_id == "TAINT_XSS"]
+
+
+def test_yaml_tags_and_docs_examples():
+    # fastapi 2d6a884: mkdocs.yml '!!python/name:...' was a YAML syntax error; 27 tutorial JWTs in docs_src/ were errors
+    _, _, errs = detect_file_errors("docs/en/mkdocs.yml", b"x:\n  emoji_index: !!python/name:material.extensions.emoji.twemoji\n  y: !Ref Foo\n")
+    assert not errs
+    _, _, errs = detect_file_errors("bad.yml", b"a: [1, 2\nb: c\n")
+    assert [e.rule_id for e in errs] == ["YAML_SYNTAX_ERROR"]
+    jwt = b'TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJqb2huZG9lIn0.abcdefghijklmnop"\n'
+    sev = {e.rule_id: e.severity for e in detect_file_errors("docs_src/security/tutorial004.py", jwt)[2]}
+    sev_src = {e.rule_id: e.severity for e in detect_file_errors("app/auth.py", jwt)[2]}
+    assert sev_src.get("SECRET_JWT") == "error" and sev.get("SECRET_JWT") == "warning"
+    aws = b'KEY = "AKIAIOSFODNN7EXAMPLEX"\n'
+    assert {e.rule_id: e.severity for e in detect_file_errors("examples/s3.py", aws)[2]}.get("SECRET_AWS_KEY") == \
+        {e.rule_id: e.severity for e in detect_file_errors("app/s3.py", aws)[2]}.get("SECRET_AWS_KEY")
