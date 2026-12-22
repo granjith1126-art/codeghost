@@ -363,9 +363,18 @@ def _check_universal_text(rel_path: str, file_type: str, raw: bytes, errors: Lis
         text = raw.decode("utf-8", errors="replace")
 
     lines = text.splitlines()
+    # "=======" alone is also a reStructuredText/Markdown heading underline (flask docs/changes.rst): it only counts as
+    # a conflict marker inside an open "<<<<<<<" block
+    open_conflict = False
     for idx, line in enumerate(lines, 1):
         stripped = line.rstrip()
-        if stripped.startswith("<<<<<<< ") or stripped == "<<<<<<<" or stripped == "=======" or stripped.startswith(">>>>>>> "):
+        if stripped.startswith("<<<<<<< ") or stripped == "<<<<<<<":
+            open_conflict = True
+        is_marker = stripped.startswith("<<<<<<< ") or stripped == "<<<<<<<" or stripped.startswith(">>>>>>> ") or \
+            (stripped == "=======" and open_conflict)
+        if stripped.startswith(">>>>>>> "):
+            open_conflict = False
+        if is_marker:
             errors.append(
                 FileErrorRecord(
                     rel_path, file_type, idx, 1, "error", "syntax", "GIT_CONFLICT_MARKER",
@@ -451,7 +460,8 @@ def _check_python(
                     zero_try_spans.append((node.lineno, getattr(node, "end_lineno", node.lineno)))
 
         if isinstance(node, ast.ExceptHandler):
-            if node.type is None:
+            if node.type is None and not any(isinstance(n, ast.Raise) and n.exc is None for n in ast.walk(node)):
+                # `except: <cleanup>; raise` re-raises everything, which is the correct use of a bare except (flask app.py)
                 errors.append(
                     FileErrorRecord(
                         rel_path, "python", node.lineno, node.col_offset + 1, "warning", "quality", "BARE_EXCEPT",

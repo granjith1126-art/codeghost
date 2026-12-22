@@ -263,3 +263,37 @@ def test_delete_form_is_read_from_the_tokens():
 
     src = "void f(){\n int *p = new int[4];\n delete p;\n int *q = new int;\n delete[] q;\n int *r = new int[2];\n delete [] r;\n}"
     assert [(x.rule, x.line) for x in analyze_c_files({"a.cpp": src})] == [("C_FLOW_ALLOC_MISMATCH", 3), ("C_FLOW_ALLOC_MISMATCH", 5)]
+
+
+def test_python_and_docs_false_positives_from_flask():
+    # flask 49943b5: rst heading underlines, a bare except that re-raises, __repr__ returning "<flask.g of ...>"
+    _, _, errs = detect_file_errors("docs/changes.rst", b"Changes\n=======\n\nVersion 3\n---------\n")
+    assert not [e for e in errs if e.rule_id == "GIT_CONFLICT_MARKER"]
+    _, _, errs = detect_file_errors("a.txt", b"x\n<<<<<<< HEAD\na\n=======\nb\n>>>>>>> other\n")
+    assert sorted(e.line for e in errs if e.rule_id == "GIT_CONFLICT_MARKER") == [2, 4, 6]
+    src = b"""import sys
+def run():
+    try:
+        work()
+    except:
+        cleanup()
+        raise
+
+def swallow():
+    try:
+        work()
+    except:
+        pass
+"""
+    _, _, errs = detect_file_errors("app.py", src)
+    assert [e.line for e in errs if e.rule_id == "BARE_EXCEPT"] == [12]
+    ctx = b"""from flask import request
+class G:
+    def __repr__(self):
+        return f"<flask.g of '{self.name}'>"
+@app.route("/x")
+def page():
+    return f"<b>{request.args['q']}</b>"
+"""
+    _, _, errs = detect_file_errors("ctx.py", ctx)
+    assert 4 not in [e.line for e in errs if e.rule_id == "TAINT_XSS"]
