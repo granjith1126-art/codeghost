@@ -451,3 +451,42 @@ def test_openssl_false_positives():
     # a NUL byte in a fuzz fixture under test/ is a warning, not an error
     fuzz = b"${const:\x00x}\n"
     assert {e.rule_id: e.severity for e in detect_file_errors("src/test/resources/oss-fuzz/case-1", fuzz)[2]}.get("UNEXPECTED_NUL_BYTE") == "warning"
+
+
+def test_openssl_c_guards():
+    # openssl 6bff038: `(p == NULL) ? NULL : p->string`, `for (c = head; c != NULL; c = c->next)` and
+    # `if (bl == NULL && (bl = BN_new()) == NULL) goto err;` all guard the dereference that follows
+    from codeghost_core.analysis.c_taint import analyze_c_files
+    src = """#include <stdlib.h>
+typedef struct item { const char *string; int job; struct item *next; } ITEM;
+extern int lock(void);
+static ITEM *get_item(int k) { ITEM *p = NULL; if (!lock()) return NULL; p = malloc(sizeof(ITEM)); return p; }
+const char *lookup(int k) { ITEM *p = get_item(k); return ((p == NULL) ? NULL : p->string); }
+int walk(ITEM *head, int job) {
+    ITEM *current; int n = 0;
+    for (current = head; current != NULL; current = current->next) {
+        if (current->job != job)
+            continue;
+        n++;
+    }
+    return n;
+}
+int walk2(int job) { ITEM *head = get_item(1); return walk(head, job); }
+int set_word(ITEM *a, int w) { a->job = w; return 1; }
+int parse(const unsigned char *p, int n) {
+    ITEM *bl = NULL;
+    int i;
+    for (i = 0; i < n; i++) {
+        if (bl == NULL && (bl = get_item(i)) == NULL)
+            goto err;
+        if (!set_word(bl, p[i]))
+            goto err;
+    }
+    return 0;
+err:
+    return -1;
+}
+int bad(int k) { ITEM *p = get_item(k); const char *s = (k > 1) ? p->string : NULL; return s != NULL; }
+"""
+    rules = [(f.rule, f.line) for f in analyze_c_files({"b.c": src})]
+    assert ("C_NULL_DEREFERENCE", 30) in rules and all(line == 30 for r, line in rules if r == "C_NULL_DEREFERENCE")

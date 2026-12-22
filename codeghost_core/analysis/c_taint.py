@@ -1227,7 +1227,24 @@ class Analyzer:
                 if rng is None and cond is not None and _has_side_effect(cond):
                     self.expr(cond, st, depth)                 # for (...; (n = getline(&l, ..)) != -1; ...)
                     self.apply_guard(cond, st, True)
-                r = self._run_branch(body, st, depth)
+                    r = self._run_branch(body, st, depth)
+                elif rng is None and cond is not None:
+                    # the body runs only while the condition holds: `for (c = head; c != NULL; c = c->next)` (openssl
+                    # rand_lib.c); the state after the loop joins "not entered" and "after the body"
+                    g = st.copy()
+                    self.apply_guard(cond, g, True)
+                    r = self._run_branch(body, g, depth)
+                    if r == "return":
+                        raise _Return(g)
+                    if upd is not None and r != "break":         # the update runs after the body, still guarded
+                        self.expr(upd, g, depth)
+                        self._widen(upd, g)
+                    self._assign_state(st, _merge(st, g))
+                    if r == "break":
+                        break
+                    continue
+                else:
+                    r = self._run_branch(body, st, depth)
                 if r == "return":
                     raise _Return(st)
                 if r == "break":
@@ -1257,7 +1274,16 @@ class Analyzer:
             if node.type == "while_statement" and cnode is not None and _has_side_effect(cnode):
                 self.expr(cnode, st, depth)                    # while ((p = head) != NULL) / ((n = recv(..)) > 0)
                 self.apply_guard(cnode, st, True)
-            r = self._run_branch(body, st, depth)
+                r = self._run_branch(body, st, depth)
+            elif node.type == "while_statement" and cnode is not None and v is None:
+                g = st.copy()                                   # while (p != NULL) { ... p->next ... }
+                self.apply_guard(cnode, g, True)
+                r = self._run_branch(body, g, depth)
+                if r == "return":
+                    raise _Return(g)
+                self._assign_state(st, _merge(st, g))
+            else:
+                r = self._run_branch(body, st, depth)
             if r == "return":
                 raise _Return(st)
             if r == "break" or r.startswith("goto:"):
@@ -1834,8 +1860,14 @@ class Analyzer:
             self.expr(n.child_by_field_name("condition"), st, depth)
             if c is not None:
                 return self.expr(n.child_by_field_name("consequence" if c else "alternative"), st, depth)
-            return _merge_val(self.expr(n.child_by_field_name("consequence"), st, depth),
-                              self.expr(n.child_by_field_name("alternative"), st, depth))
+            # each arm runs only when the condition says so: `(p == NULL) ? NULL : p->string` (openssl err.c)
+            ca, cb = st.copy(), st.copy()
+            self.apply_guard(n.child_by_field_name("condition"), ca, True)
+            self.apply_guard(n.child_by_field_name("condition"), cb, False)
+            va = self.expr(n.child_by_field_name("consequence"), ca, depth)
+            vb = self.expr(n.child_by_field_name("alternative"), cb, depth)
+            self._assign_state(st, _merge(ca, cb))
+            return _merge_val(va, vb)
         if t == "call_expression":
             return self.call(n, st, depth)
         if t == "new_expression":
@@ -2096,15 +2128,18 @@ class Analyzer:
                         self._null_guard(inner, st, nonnull=(op == "!=") == truth)
                         if is_null:
                             return
-        if op == "&&":
-            if truth:
-                self.apply_guard(l, st, True)
-                self.apply_guard(r, st, True)
-            return
-        if op == "||":
-            if not truth:
-                self.apply_guard(l, st, False)
-                self.apply_guard(r, st, False)
+        if op in ("&&", "||"):
+            if (op == "&&") == truth:                 # both sides hold (&& true) / both fail (|| false)
+                self.apply_guard(l, st, truth)
+                self.apply_guard(r, st, truth)
+                return
+            # `A && B` false is `!A || (A && !B)`; `A || B` true is `A || (!A && B)`: guard each case and join them.
+            # openssl bn: `if (bl == NULL && (bl = BN_new()) == NULL) goto err;` leaves bl non-NULL either way.
+            first, second = st.copy(), st.copy()
+            self.apply_guard(l, first, truth)
+            self.apply_guard(l, second, not truth)
+            self.apply_guard(r, second, truth)
+            self._assign_state(st, _merge(first, second))
             return
         if not truth:
             op = {"<": ">=", ">=": "<", ">": "<=", "<=": ">", "==": "!=", "!=": "=="}.get(op, "")

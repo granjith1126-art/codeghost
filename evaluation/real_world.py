@@ -103,9 +103,9 @@ def _summarise(findings: List[Dict[str, Any]]) -> Dict[str, Any]:
     by_sev = Counter(str(g(f, "severity")) for f in findings)
     by_conf = Counter(str(g(f, "confidence_level", "confidence")) for f in findings
                       if not isinstance(g(f, "confidence_level", "confidence"), float))
-    files = Counter(str(g(f, "file", "path")) for f in findings)
-    parse = [f for f in findings if str(g(f, "rule_id", "rule", "type")).upper() in
-             ("SYNTAX_ERROR", "PARSE_ERROR", "PARSE_FAILURE", "ANALYSIS_LIMITATION")]
+    files = Counter(str(g(f, "file_path", "file", "path")) for f in findings)
+    rid = lambda f: str(g(f, "rule_id", "rule", "type")).upper()
+    parse = [f for f in findings if rid(f).endswith(("_SYNTAX_ERROR", "PARSE_ERROR", "PARSE_FAILURE", "_LIMITATION"))]
     return {"findings": len(findings), "by_rule": dict(by_rule.most_common()), "by_severity": dict(by_sev),
             "by_confidence": dict(by_conf), "files_with_findings": len(files), "parse_or_limitation": len(parse)}
 
