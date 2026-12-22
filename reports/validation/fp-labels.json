@@ -1,5 +1,5 @@
 {
- "note": "Single-rater labels (Claude) from reading the code around each finding; sample drawn before the rule fixes. 'condition_true' = the finding's stated condition holds in the code; 'actionable' = condition holds AND it is deployed, hand-written, un-suppressed code where a maintainer would plausibly change something.",
+ "note": "Single-rater labels from reading the code around each finding; sample drawn before the rule fixes. 'condition_true' = the finding's stated condition holds in the code; 'actionable' = condition holds AND it is deployed, hand-written, un-suppressed code where a maintainer would plausibly change something.",
  "labels": [
   {
    "rule": "C_DOUBLE_FREE",
