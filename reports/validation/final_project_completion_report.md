@@ -66,6 +66,11 @@ never reported as independent.
 - Juliet Java dev: 13 CWEs identical.
 - Python real-CVE dev: recall 21.6% on both, one fewer false positive.
 - SecBench.js dev: identical.
+- C/C++ repository-level CVE dev (37 CVEs, 33 in scope; before f12f9d6, after 6df05f2, time budget off on both sides):
+  every level scores the same. Repository recall 84.8% at specificity 15.2%, file 36.4%, function 18.2%,
+  function-or-call-path 21.2%, MCC 0.0 at every level (each hit flags the fixed version too). Raw findings fell from 10,847
+  to 10,137 (fewer in 19 CVEs, more in 6) and total scan time from 12,443 s to 10,816 s. Files:
+  `detection/cve-repo-c-dev-base-f12f9d6.json`, `detection/cve-repo-c-dev-rc2-6df05f2.json`.
 
 ## 4. Real-world repositories
 
