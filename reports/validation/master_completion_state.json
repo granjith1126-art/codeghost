@@ -1,0 +1,73 @@
+{
+  "updated": "2026-12-22T06:30Z",
+  "branch": "rc/completion (based on feat/c-interproc)",
+  "policy": [
+    "feature branches and PRs only",
+    "no merge to main, no tag, no release, no force-push",
+    "no assistant names in commits or files",
+    "no submissions to third-party projects",
+    "each held-out set scored once; never tuned on"
+  ],
+  "baseline": {
+    "main": "683ee38 (= de4a3a8 before the 2026-12-22 history rewrite)",
+    "open_prs": {
+      "5": "feat/python-taint",
+      "6": "feat/c-taint",
+      "7": "bench/independent-v2",
+      "8": "bench/repair-v2",
+      "9": "feat/c-interproc",
+      "10": "docs/readme-refresh"
+    }
+  },
+  "tasks": {
+    "baseline_inventory": {
+      "status": "done",
+      "evidence": "reports/validation/architecture/baseline-inventory.md"
+    },
+    "c_interprocedural_lifetime_contracts_integer": {
+      "status": "implemented, dev-validated",
+      "commit": "66f839d",
+      "pr": 9,
+      "tests": "tests/test_c_engineering.py (23)",
+      "evidence": "Juliet C dev v2 set 589/600 TP 0 FP; new-CWE set 218/497 TP 1 FP",
+      "blockers": "needs dev CVE before/after and a scored reserve-v3 run"
+    },
+    "reserve_v3_holdout": {
+      "status": "frozen, not scored",
+      "detail": "49 DiverseVul commits / 38 repos, advisories sha256 fa038234\u2026",
+      "blockers": "score once after the analyzer is frozen"
+    },
+    "real_world_suite": {
+      "status": "running",
+      "commit": "ba7f3ed harness, e2d364d analyzer",
+      "evidence": "reports/validation/real_world/",
+      "found_defects": [
+        "438 false CPP_SYNTAX_ERROR on zlib (fixed e2d364d)"
+      ]
+    },
+    "real_world_labelling": {
+      "status": "not started"
+    },
+    "repair_benchmark_heldout": {
+      "status": "running",
+      "detail": "Defects4J 60/249, BugsInPy 57/166 at 05:04Z; slow (Closure ~17 min/bug, pandas ~50 min/bug)",
+      "pr": 8
+    },
+    "dev_cve_before_after": {
+      "status": "running"
+    },
+    "self_security_suite": {
+      "status": "not started"
+    },
+    "performance": {
+      "status": "partly (cold/warm/incremental in the real-world suite)"
+    },
+    "docs_release_candidate": {
+      "status": "not started"
+    },
+    "ai_model_arm": {
+      "status": "blocked",
+      "blockers": "huggingface.co not reachable from this environment; models/ empty. No model results will be reported."
+    }
+  }
+}
