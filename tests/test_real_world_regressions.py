@@ -123,3 +123,80 @@ int main(void) {
 }
 """
     assert not [x for x in analyze_c_files({"b.c": src}) if x.rule == "C_NULL_DEREFERENCE"]
+
+
+def test_conditional_between_if_and_else_in_a_body():
+    # jq src/jv_dtoa.c Bfree: if (v->k > Kmax) #ifdef FREE FREE(v); #else free(v); #endif else { v->next = ...; }
+    from codeghost_core.analysis.c_taint import analyze_c_files, resolve_body_conditionals
+
+    src = """#include <stdlib.h>
+struct B { int k; struct B *next; };
+struct B *freelist[8];
+void Bfree(struct B *v) {
+    if (v) {
+        if (v->k > 7)
+#ifdef FREE
+            FREE((void*)v);
+#else
+            free((void*)v);
+#endif
+        else {
+            v->next = freelist[v->k];
+            freelist[v->k] = v;
+        }
+    }
+}
+"""
+    assert resolve_body_conditionals(src).count("\\n") == src.count("\\n")
+    assert not [x for x in analyze_c_files({"d.c": src}) if x.rule == "C_FLOW_USE_AFTER_FREE"]
+
+
+def test_short_circuit_decided_by_constant_left_side():
+    # zlib contrib/minizip/zip.c: comment NULL => size_comment = 0; (size_comment == 0 || isutf8(comment, ...))
+    from codeghost_core.analysis.c_taint import analyze_c_files
+
+    src = """#include <string.h>
+static int first(const unsigned char *s, unsigned n) { return n ? s[0] : 0; }
+static int head(const unsigned char *s) { return s[0]; }
+int open_entry(const char *comment) {
+    unsigned size_comment;
+    if (comment == 0)
+        size_comment = 0;
+    else
+        size_comment = (unsigned)strlen(comment);
+    return size_comment == 0 || head((const unsigned char *)comment);
+}
+int main(void) { return open_entry(0); }
+"""
+    assert not [x for x in analyze_c_files({"z.c": src}) if x.rule == "C_NULL_DEREFERENCE"]
+
+
+def test_address_of_parenthesized_field_is_not_its_value():
+    # zlib inflate.c: syncsearch(&(state->have), buf, len) with state->have = 0 read as a NULL pointer
+    from codeghost_core.analysis.c_taint import analyze_c_files
+
+    src = """
+struct st { unsigned have; };
+static unsigned search(unsigned *have, unsigned len) { unsigned got = *have; *have = got + len; return got; }
+int sync(struct st *state, unsigned len) {
+    state->have = 0;
+    return (int)search(&(state->have), len);
+}
+"""
+    assert not [x for x in analyze_c_files({"i.c": src}) if x.rule == "C_NULL_DEREFERENCE"]
+
+
+def test_header_arithmetic_through_a_cast_is_not_an_invalid_free():
+    # jq src/jv_dtoa.c: rv_alloc returns (char *)(r + 1); freedtoa frees (Bigint *)((int *)s - 1)
+    from codeghost_core.analysis.c_taint import analyze_c_files
+
+    src = """#include <stdlib.h>
+char *rv_alloc(int k) { int *r = (int *)malloc(64); *r = k; return (char *)(r + 1); }
+void freedtoa(char *s) { void *b = (void *)((int *)s - 1); free(b); }
+int main(void) { char *s = rv_alloc(3); freedtoa(s); return 0; }
+"""
+    moved = """#include <stdlib.h>
+int main(void) { char *p = malloc(16); p++; free(p); return 0; }
+"""
+    assert not [x for x in analyze_c_files({"d.c": src}) if x.rule == "C_FLOW_INVALID_FREE"]
+    assert [x for x in analyze_c_files({"m.c": moved}) if x.rule == "C_FLOW_INVALID_FREE"]

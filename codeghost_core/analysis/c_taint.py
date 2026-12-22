@@ -1732,6 +1732,8 @@ class Analyzer:
             op = _t(n.child_by_field_name("operator"))
             arg = n.child_by_field_name("argument")
             if op == "&":
+                while arg is not None and arg.type == "parenthesized_expression" and arg.named_children:
+                    arg = arg.named_children[0]                # &(state->have) is &state->have
                 if arg is not None and arg.type == "identifier":
                     name = _t(arg)
                     v = self.lookup(name, st)
@@ -1761,7 +1763,8 @@ class Analyzer:
                 if arg is not None and arg.type == "field_expression":            # &s->f: the address, not the value
                     v = self.expr(arg, st, depth)
                     return Val(labels=frozenset(l for l in v.labels if not l.startswith("~")))
-                return self.expr(arg, st, depth)
+                v = self.expr(arg, st, depth)                  # &*p, &f(): an address, never a known constant
+                return replace(v, const=None) if v.obj is not None else Val(labels=v.labels)
             v = self.expr(arg, st, depth)
             self.check_null(n, v, arg, st, depth)
             return self.deref(v, n, st, 0)
@@ -1850,6 +1853,9 @@ class Analyzer:
         op = _t(n.child_by_field_name("operator"))
         a = self.expr(n.child_by_field_name("left"), st, depth)
         if op in ("&&", "||"):                                 # the right side only runs when the left allows it
+            lc = a.const if a.obj is None and not a.alts else None
+            if lc is not None and (op == "&&" and not lc or op == "||" and lc):
+                return Val(const=0 if op == "&&" else 1)      # decided by the left side: the right side never runs
             rs = st.copy()
             self.apply_guard(n.child_by_field_name("left"), rs, op == "&&")
             b = self.expr(n.child_by_field_name("right"), rs, depth)
@@ -1861,6 +1867,13 @@ class Analyzer:
         if op in ("/", "%"):
             self.check_divisor(n, b, n.child_by_field_name("right"), st)
         if op in ("+", "-") and a.obj is not None and b.obj is None:                 # pointer arithmetic
+            left = n.child_by_field_name("left")
+            while left is not None and left.type == "parenthesized_expression" and left.named_children:
+                left = left.named_children[0]
+            if left is not None and left.type == "cast_expression":
+                # ((int *)s - 1): arithmetic in another element type, usually deliberate header arithmetic (dtoa's
+                # Bigint behind the string); the offset in bytes is not tracked, and it is not counted as a move
+                return replace(a, off=None, labels=a.labels | b.labels, moved=False)
             delta = b.const if isinstance(b.const, int) else None
             off = a.off + (delta if op == "+" else -delta) * self._elem(a, st) if isinstance(a.off, int) and delta is not None else None
             if delta is None and b.rng is not None and isinstance(a.off, int):
@@ -3055,8 +3068,91 @@ def _kr_to_ansi(lines: List[str]) -> List[str]:
     return lines
 
 
+_PP_IF = re.compile(r"^[ \t]*#[ \t]*(if|ifdef|ifndef|elif|else|endif)\b(.*)$")
+
+
+def resolve_body_conditionals(text: str) -> str:
+    """Inside function bodies, keep one branch of each #if/#ifdef (the one a POSIX build compiles: the first branch,
+    or the #else of a Windows-only condition) and blank the directives and the other branches. Without this,
+    tree-sitter mis-nests `if (x) #ifdef A f(); #else g(); #endif else {...}` (jq Bfree) and both branches run one
+    after the other. File-level conditionals are left alone. Every line keeps its number."""
+    if "#" not in text:
+        return text
+    lines = text.split("\n")
+    code = strip_comments_keep_lines(text).split("\n")
+    out = list(lines)
+    depth = 0
+    stack: List[List[bool]] = []          # per open conditional: [keeping this branch, a branch was kept, inside body]
+    i = 0
+    while i < len(lines):
+        m = _PP_IF.match(code[i])
+        live = all(f[0] for f in stack if f[2])
+        if m and (depth > 0 or (stack and stack[-1][2])) and not (m.group(1) in ("elif", "else", "endif") and
+                                                                  (not stack or not stack[-1][2])):
+            kw, cond = m.group(1), m.group(2)
+            win = bool(re.search(r"_WIN32|_WIN64|_MSC_VER|__MINGW32__", cond))
+            if kw in ("if", "ifdef", "ifndef"):
+                keep = not (win and kw != "ifndef" and "!" not in cond)
+                stack.append([keep, keep, True])
+            elif kw in ("elif", "else") and stack:
+                f = stack[-1]
+                f[0] = not f[1] and (kw == "else" or not win)
+                f[1] = f[1] or f[0]
+            elif kw == "endif" and stack:
+                stack.pop()
+            j = i
+            while True:                                # the directive and its continuation lines
+                out[j] = ""
+                if not lines[j].rstrip().endswith("\\") or j + 1 >= len(lines):
+                    break
+                j += 1
+            i = j + 1
+            continue
+        if m and depth == 0:
+            kw = m.group(1)
+            if kw in ("if", "ifdef", "ifndef"):
+                stack.append([True, True, False])
+            elif kw == "endif" and stack:
+                stack.pop()
+        if not live:
+            out[i] = ""
+        else:
+            depth = max(0, depth + code[i].count("{") - code[i].count("}")) if not code[i].lstrip().startswith("#") else depth
+        i += 1
+    return "\n".join(out)
+
+
+def strip_comments_keep_lines(text: str) -> str:
+    """C comments and string/char literal contents replaced by spaces; newlines kept."""
+    out: List[str] = []
+    i, n = 0, len(text)
+    while i < n:
+        ch = text[i]
+        if ch in "\"'":
+            j = i + 1
+            while j < n and text[j] != ch and text[j] != "\n":
+                j += 2 if text[j] == "\\" else 1
+            out.append(ch + " " * max(0, min(j, n) - i - 1) + (ch if j < n and text[j] == ch else ""))
+            i = j + 1 if j < n and text[j] == ch else j
+        elif text.startswith("//", i):
+            j = text.find("\n", i)
+            j = n if j < 0 else j
+            out.append(" " * (j - i))
+            i = j
+        elif text.startswith("/*", i):
+            j = text.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            out.append(re.sub(r"[^\n]", " ", text[i:j]))
+            i = j
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
 def normalize_c(text: str, macros: Optional[Dict[str, str]] = None) -> str:
     """Rewrite K&R definitions and declaration macros into plain C that tree-sitter parses; line numbers are kept."""
+    text = resolve_body_conditionals(text)
     if macros is None:
         macros = declaration_macros([text])
     if macros:
