@@ -80,7 +80,7 @@ def _fix_go_loop_var(lines, i, f, ft) -> Edit:
 
 def _fix_c_calloc(lines, i, f, ft) -> Edit:
     line = lines[i]
-    m = re.search(r"\bmalloc\s*\(", line)
+    m = re.search(r"(?<![\w.>])malloc\s*\(", line)        # libc malloc only, not a struct's ->malloc / .malloc pointer
     if not m:
         return None
     close = match_paren(line, m.end() - 1)

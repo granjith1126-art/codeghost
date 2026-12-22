@@ -28,7 +28,7 @@ from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 import yaml
 
 from codeghost_core.analysis import java_taint
-from codeghost_core.analysis.taint import PATTERN_TWIN, find_taint_flows, is_constant_expr
+from codeghost_core.analysis.taint import PATTERN_TWIN, find_taint_flows_with_safety, is_constant_expr
 from codeghost_core.ingestion.ast_parser import ASTParserManager
 from codeghost_core.models.schemas import CodeUnitType
 from codeghost_core.risk.features import CodeRiskFeatureExtractor
@@ -603,9 +603,10 @@ def _check_python(
 def _merge_taint_flows(rel_path: str, tree: ast.AST, lines: List[str], errors: List[FileErrorRecord]) -> None:
     """Add the data-flow findings. Where an older pattern rule already flags the same call, upgrade that finding instead."""
     try:
-        flows = find_taint_flows(tree)
+        flows, safe = find_taint_flows_with_safety(tree)
     except RecursionError:
         return
+    _PY_SAFE_SINKS[rel_path] = safe
     for flow in flows:
         twin = PATTERN_TWIN.get(flow.rule_id)
         existing = next((e for e in errors if e.file_path == rel_path and e.line == flow.line and e.rule_id == twin), None) if twin else None
@@ -615,6 +616,24 @@ def _merge_taint_flows(rel_path: str, tree: ast.AST, lines: List[str], errors: L
             continue
         errors.append(FileErrorRecord(rel_path, "python", flow.line, flow.col, "error", "security", flow.rule_id, flow.message,
                                       _line_snippet(lines, flow.line)))
+
+
+def _fold_taint_into_pattern_twins(errors: List[FileErrorRecord]) -> None:
+    """A data-flow finding on the line of the pattern rule for the same call (added by a later pass) confirms that rule's
+    finding instead of reporting the call twice."""
+    drop = []
+    for k, e in enumerate(errors):
+        twin = PATTERN_TWIN.get(e.rule_id)
+        if not twin:
+            continue
+        other = next((o for o in errors if o.line == e.line and o.rule_id == twin and o.file_path == e.file_path), None)
+        if other is not None:
+            if "Confirmed by data-flow analysis" not in other.message:
+                other.severity = "error"
+                other.message += " Confirmed by data-flow analysis: " + e.message[0].lower() + e.message[1:]
+            drop.append(k)
+    for k in reversed(drop):
+        del errors[k]
 
 
 def _exc_matches_zero(exc_node: ast.AST) -> bool:
@@ -1468,6 +1487,8 @@ def detect_file_errors(
 
     if file_type == "java":
         _drop_proven_safe_java(rel_path, errors)        # last, so it also covers findings added by later passes
+    if file_type == "python":
+        _fold_taint_into_pattern_twins(errors)
     _downgrade_example_findings(rel_path, errors)
     _calibrate_confidences(rel_path, errors)
     return file_type, len(lines), errors
@@ -1524,6 +1545,8 @@ def _apply_engine_cfg_and_calibration(
         if str(df.file_path).endswith(".java") and df.line in _JAVA_SAFE_SINKS.get(df.file_path, {}).get(
                 _JAVA_SAFE_ALIASES.get(target_rule, target_rule), ()):
             continue                                     # the Java analysis proved only known, clean values reach it
+        if file_type == "python" and df.line in _PY_SAFE_SINKS.get(rel_path, {}).get(target_rule, ()):
+            continue                                     # the Python taint analysis proved only clean values reach it
         equiv_tokens = _DF_CAT_TO_EQUIV.get(df.category, (df.category.upper(),))
         path_note = " -> ".join(df.path_steps) if df.path_steps else df.message
         matched = next(
@@ -1712,6 +1735,7 @@ def _prepare_java_context(repo: Path) -> None:
 
 
 _JAVA_SAFE_SINKS: Dict[str, Dict[str, Set[int]]] = {}
+_PY_SAFE_SINKS: Dict[str, Dict[str, Set[int]]] = {}       # rel path -> rule -> sink lines the Python taint analysis proved clean
 # generic data-flow rule ids that make the same claim as a Java sink rule
 _JAVA_SAFE_ALIASES = {"TAINT_SQL_INJECTION": "JAVA_SQL_INJECTION", "SPRING_QUERY_CONCAT": "JAVA_SQL_INJECTION",
                       "TAINT_COMMAND_INJECTION": "JAVA_COMMAND_EXEC", "TAINT_XSS": "JAVA_XSS_RAW_HTML",
@@ -1767,6 +1791,93 @@ def _inspect_container(rel, path, size, file_types, inventory, all_errors, error
 _SYNTHETIC_CASE_RE = re.compile(r"^case\d+\.")
 
 
+_PY_PROJECT_MAX_FILES = 3000
+
+
+def _merge_python_project_taint(
+    ir_files: Sequence[Tuple[str, str, str]],
+    all_errors: List[FileErrorRecord],
+    errors_by_file: Dict[str, List[FileErrorRecord]],
+    errors_by_type: Counter,
+    inventory: List[FileInventoryRecord],
+) -> None:
+    """Python flows that need another file: request data passed into a helper module whose function reaches a sink."""
+    py = [(rel, txt) for rel, ft, txt in ir_files if ft == "python"]
+    if len(py) < 2 or len(py) > _PY_PROJECT_MAX_FILES:
+        return
+    trees: Dict[str, ast.AST] = {}
+    for rel, txt in py:
+        try:
+            trees[rel] = ast.parse(txt)
+        except (SyntaxError, ValueError, RecursionError):
+            continue
+    try:
+        from codeghost_core.analysis.taint import find_project_taint_flows
+        extra = find_project_taint_flows(trees)
+    except RecursionError:
+        return
+    inv_map = {rec.file_path: rec for rec in inventory}
+    text_map = dict(py)
+    for rel, flows in extra.items():
+        file_errs = errors_by_file[rel]
+        lines = text_map[rel].splitlines()
+        for flow in flows:
+            if any(e.line == flow.line and e.rule_id in (flow.rule_id, PATTERN_TWIN.get(flow.rule_id)) for e in file_errs):
+                continue
+            rec = FileErrorRecord(rel, "python", flow.line, flow.col, "error", "security", flow.rule_id,
+                                  flow.message + " (The flow passes through a function in another file.)",
+                                  _line_snippet(lines, flow.line))
+            all_errors.append(rec)
+            file_errs.append(rec)
+            errors_by_type["python"] += 1
+            if rel in inv_map:
+                inv_map[rel].error_count += 1
+
+
+_C_PROJECT_MAX_BYTES = 30_000_000
+
+
+def _merge_c_dataflow(
+    repo: Optional[Path],
+    parsed_text_files: Sequence[Tuple[str, str, str]],
+    all_errors: List[FileErrorRecord],
+    errors_by_file: Dict[str, List[FileErrorRecord]],
+    errors_by_type: Counter,
+    inventory: List[FileInventoryRecord],
+) -> None:
+    """C/C++ data-flow and memory-safety findings, from all C/C++ files of the repository analysed together."""
+    files = {rel: txt for rel, ft, txt in parsed_text_files if ft == "cpp" and not _is_test_path(rel)}
+    if not files or sum(len(t) for t in files.values()) > _C_PROJECT_MAX_BYTES:
+        return
+    try:
+        from codeghost_core.analysis.c_taint import RULES, analyze_c_files
+        contracts = None
+        if repo is not None:
+            try:
+                from codeghost_core.config import load_config
+                contracts = load_config(Path(repo)).c_contracts or None
+            except Exception:
+                contracts = None
+        findings = analyze_c_files(files, contracts)
+    except (ImportError, RecursionError):
+        return
+    inv_map = {rec.file_path: rec for rec in inventory}
+    for f in findings:
+        if f.file not in files:
+            continue
+        file_errs = errors_by_file[f.file]
+        if any(e.line == f.line and e.rule_id == f.rule for e in file_errs):
+            continue
+        sev = "warning" if getattr(f, "confidence", "high") == "low" else RULES[f.rule][0]
+        rec = FileErrorRecord(f.file, "cpp", f.line, 1, sev, "security", f.rule, f.message,
+                              _line_snippet(files[f.file].splitlines(), f.line))
+        all_errors.append(rec)
+        file_errs.append(rec)
+        errors_by_type["cpp"] += 1
+        if f.file in inv_map:
+            inv_map[f.file].error_count += 1
+
+
 def _merge_project_interprocedural(
     repo: Path,
     parsed_text_files: Sequence[Tuple[str, str, str]],
@@ -1783,6 +1894,7 @@ def _merge_project_interprocedural(
     ]
     if len(ir_files) < 2:
         return
+    _merge_python_project_taint(ir_files, all_errors, errors_by_file, errors_by_type, inventory)
     # Avoid spurious cross-file resolution inside flat synthetic benchmark temp folders (case0.*, case1.*, ...)
     synthetic_hits = sum(1 for rel, _, _ in ir_files if _SYNTHETIC_CASE_RE.match(Path(rel).name))
     if synthetic_hits > len(ir_files) * 0.5:
@@ -1805,6 +1917,8 @@ def _merge_project_interprocedural(
         if str(df.file_path).endswith(".java") and df.line in _JAVA_SAFE_SINKS.get(df.file_path, {}).get(
                 _JAVA_SAFE_ALIASES.get(target_rule, target_rule), ()):
             continue                                     # the Java analysis proved only known, clean values reach it
+        if str(df.file_path).endswith(".py") and df.line in _PY_SAFE_SINKS.get(df.file_path, {}).get(target_rule, ()):
+            continue                                     # the Python taint analysis proved only clean values reach it
         equiv_tokens = _DF_CAT_TO_EQUIV.get(df.category, (df.category.upper(),))
         path_note = " -> ".join(df.path_steps) if df.path_steps else df.message
         file_errs = errors_by_file[df.file_path]
@@ -1953,6 +2067,7 @@ def scan_repository_all_files(
             )
 
     _merge_project_interprocedural(repo, parsed_text_files, all_errors, errors_by_file, errors_by_type, inventory)
+    _merge_c_dataflow(repo, parsed_text_files, all_errors, errors_by_file, errors_by_type, inventory)
     if cache is not None:
         cache.save()
 

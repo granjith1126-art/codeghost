@@ -577,3 +577,52 @@ def test_secret_fix_puts_import_os_after_shebang_docstring_and_future_import(tmp
     assert out[:5] == ['#!/usr/bin/env python3', '"""Doc', 'more"""', 'from __future__ import annotations', 'import os']
     assert _add_python_import(['#!/usr/bin/env python3', 'x = 1'])[:2] == ['#!/usr/bin/env python3', 'import os']
     assert _add_python_import(['import os', 'x = 1']) == ['import os', 'x = 1']
+
+
+URL_ONLY_RESOLVED = """import java.net.MalformedURLException;
+import java.net.URL;
+
+public class Node {
+    public String absUrl(String relUrl) throws MalformedURLException {
+        URL abs = new URL(relUrl);
+        return abs.toExternalForm();
+    }
+}
+"""
+
+
+def test_ssrf_guard_only_where_the_url_is_opened(tmp_path):
+    # jsoup's Node.absUrl only resolves a URL string; the old guard added a DNS lookup and broke 4 tests (Defects4J Jsoup-1)
+    (tmp_path / "Node.java").write_text(URL_ONLY_RESOLVED)
+    res = FindingsFixer(model=None, compile_check=False).fix(tmp_path)
+    assert "Node.java" not in res.changed_files
+
+
+DELIMITER_TOKENS = """public class GitContributionsProvider {
+    public String split(String log) {
+        String commitToken = "@@commit@@";
+        String infoToken = "@@info@@";
+        return log.replace(commitToken, "").replace(infoToken, "");
+    }
+}
+"""
+
+CONSOLE_ONLY = """class Step {
+    private final String description;
+    Step(String d) { this.description = d; }
+    public void rollback() {
+        System.out.println("No rollback found for step '" + description + "'");
+    }
+}
+"""
+
+
+def test_format_tokens_are_not_moved_to_the_environment(tmp_path):
+    # Defects4J Mockito-1: "@@commit@@" became System.getenv("COMMIT_TOKEN") -> null -> NullPointerException
+    (tmp_path / "GitContributionsProvider.java").write_text(DELIMITER_TOKENS)
+    res = FindingsFixer(model=None, compile_check=False).fix(tmp_path)
+    assert "System.getenv" not in res.changed_files.get("GitContributionsProvider.java", "")
+
+
+def test_console_output_is_not_html():
+    assert "JAVA_XSS_RAW_HTML" not in _scan(None, "Step.java", CONSOLE_ONLY)

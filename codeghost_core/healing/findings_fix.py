@@ -427,6 +427,9 @@ def _fix_ssrf(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
     if j is None:
         return None
     v, ind = m.group(1), _indent_of(lines[j])
+    lo, hi = _method_bounds(lines, i)
+    if not re.search(rf"\b{re.escape(v)}\s*\.\s*(?:openConnection|openStream|getContent)\s*\(", "\n".join(lines[j + 1: hi])):
+        return None     # the URL is never opened here (e.g. only resolved to a string): a guard would only add a DNS lookup
     guard = [f"{ind}try {{",
              f"{ind}    java.net.InetAddress ssrfAddress = java.net.InetAddress.getByName({v}.getHost());",
              f'{ind}    boolean ssrfWebUrl = "http".equals({v}.getProtocol()) || "https".equals({v}.getProtocol());',
@@ -478,11 +481,21 @@ def _fix_permissive_cors(lines: List[str], i: int, f: dict, file_type: str) -> E
     return None
 
 
+def _looks_like_credential(value: str) -> bool:
+    """Long enough and random enough to be a key or password, not a label, delimiter or format token."""
+    import math
+    if len(value) < 8 or re.fullmatch(r"[@%#$<>{}\[\]_\-.:|]*[A-Za-z]+[@%#$<>{}\[\]_\-.:|]*", value):
+        return False
+    freq = {c: value.count(c) for c in set(value)}
+    entropy = -sum(n / len(value) * math.log2(n / len(value)) for n in freq.values())
+    return entropy >= 3.0
+
+
 def _fix_secret_constant(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
-    m = re.match(r'^(\s*(?:(?:public|private|protected|static|final)\s+)*String\s+(\w+)\s*=\s*)"[^"\\]*"(\s*;.*)$', lines[i].rstrip("\r"))
-    if not m:
-        return None
-    return lines[:i] + [f'{m.group(1)}System.getenv("{env_name(m.group(2))}"){m.group(3)}'] + lines[i + 1:]
+    m = re.match(r'^(\s*(?:(?:public|private|protected|static|final)\s+)*String\s+(\w+)\s*=\s*)"([^"\\]*)"(\s*;.*)$', lines[i].rstrip("\r"))
+    if not m or not _looks_like_credential(m.group(3)):
+        return None          # a delimiter or label such as "@@commit@@": moving it to the environment would only break the code
+    return lines[:i] + [f'{m.group(1)}System.getenv("{env_name(m.group(2))}"){m.group(4)}'] + lines[i + 1:]
 
 
 def _fix_predictable_token(lines: List[str], i: int, f: dict, file_type: str) -> Edit:
@@ -1287,6 +1300,15 @@ def guidance_for(rule_id: str) -> str:
 
 
 # --------------------------------------------------------------------------- driver
+def _through_symlink(root: Path, rel: str) -> bool:
+    cur = root
+    for part in Path(rel).parts:
+        cur = cur / part
+        if cur.is_symlink():
+            return True
+    return False
+
+
 class FindingsFixer:
     def __init__(self, model=None, max_model_tries: int = 2, max_findings: int = 200, compile_check: bool = True,
                  candidates: int = 3,
@@ -1311,7 +1333,7 @@ class FindingsFixer:
         files = sorted({f["file_path"] for f in findings}) if findings is not None else None
         with tempfile.TemporaryDirectory(prefix="codeghost_fix_") as tmp:
             work = Path(tmp) / repo.name
-            shutil.copytree(repo, work, ignore=IGNORE)
+            shutil.copytree(repo, work, symlinks=True, ignore=IGNORE)   # keep links as links: a dangling one must not abort the run
             self._gate = JavaCompileGate(work) if self.compile_check and JavaCompileGate.available() else None
             from codeghost_core.healing.sql_params import detect_repo_paramstyle
             self._sql_style = detect_repo_paramstyle(work)
@@ -1331,6 +1353,8 @@ class FindingsFixer:
     # one file: fix findings bottom-to-top, re-scanning after every accepted patch
     def _fix_file(self, work: Path, repo: Path, rel: str, result: FindingsFixResult) -> None:
         path = work / rel
+        if _through_symlink(work, rel):                 # never edit (or read) a file through a link: it may point outside the repo
+            return
         if not path.is_file() or (classify_file_type(rel) in SKIP_FILE_TYPES and not _is_requirements(rel)):
             return
         original = path.read_bytes()

@@ -299,7 +299,7 @@ def run_fix(
 
             from codeghost_core.healing.findings_fix import IGNORE
             base = Path(tmp) / "fixbase"
-            shutil.copytree(repo, base, ignore=IGNORE)
+            shutil.copytree(repo, base, symlinks=True, ignore=IGNORE)
             for rel, text in test_changed.items():
                 (base / rel).write_bytes(text.encode("utf-8"))
 

@@ -211,3 +211,12 @@ def test_copying_npmrc_is_a_note_not_a_secret_leak():
     recs = {e.rule_id: e.severity for e in detect_file_errors("Dockerfile", df.encode())[2]}
     assert recs.get("DOCKER_COPY_NPMRC") == "info"
     assert recs.get("DOCKER_COPY_SECRETS") == "error"          # .env is still a leak
+
+
+def test_struct_allocator_field_is_not_libc_malloc():
+    # pandas' ujson calls an allocator through a struct field; rewriting it to ->calloc(...) broke the build (BugsInPy pandas/1)
+    code = ("#include <stdlib.h>\nvoid *f(Dec *ds, size_t n) {\n    void *p = ds->dec->malloc(n * sizeof(int));\n"
+            "    void *q = alloc.malloc(n * sizeof(int));\n    return p ? p : q;\n}\n")
+    assert "C_ALLOC_OVERFLOW" not in found("a.c", code)
+    from codeghost_core.healing.langfix_ext import _fix_c_calloc
+    assert _fix_c_calloc(code.splitlines(keepends=True), 2, {}, "c") is None
