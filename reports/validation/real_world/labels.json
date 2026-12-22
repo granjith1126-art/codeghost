@@ -816,6 +816,226 @@
    "message": "Unsafe C/C++ function 'strcpy()' risks buffer overflow or command injection.",
    "label": "fp",
    "reason": "buffer sized for both strings; fallback only without snprintf"
+  },
+  {
+   "repo": "jq",
+   "rule": "C_INT_UNDERFLOW",
+   "severity": "error",
+   "file": "src/jv_print.c",
+   "line": 221,
+   "snippet": "color = colors[(int)jv_get_kind(x) - 1];",
+   "message": "Unsigned subtraction on external input can wrap below zero before it is used as a size (CWE-191). The result is used as an array index. Input reaches it through the call at src/jv_print.c:391 (call not followed; call summary of jv_dumpf()). Reached through the call at src/jq_test.c:210. Call graph i",
+   "label": "fp",
+   "reason": "jv_get_kind(x) is never JV_KIND_INVALID (0) on this branch, so kind-1 cannot wrap"
+  },
+  {
+   "repo": "jq",
+   "rule": "CPP_UNSAFE_FUNCTION",
+   "severity": "error",
+   "file": "src/compile.c",
+   "line": 384,
+   "snippet": "strcpy(tname+matchlen, curr->symbol);",
+   "message": "Unsafe C/C++ function 'strcpy()' risks buffer overflow or command injection.",
+   "label": "fp",
+   "reason": "tname allocated as strlen(symbol)+matchlen+1 on the line above"
+  },
+  {
+   "repo": "jq",
+   "rule": "CPP_UNSAFE_FUNCTION",
+   "severity": "error",
+   "file": "src/compile.c",
+   "line": 383,
+   "snippet": "strcpy(tname, matchname);",
+   "message": "Unsafe C/C++ function 'strcpy()' risks buffer overflow or command injection.",
+   "label": "fp",
+   "reason": "same allocation as row 1"
+  },
+  {
+   "repo": "jq",
+   "rule": "C_TAINT_BUFFER_ACCESS",
+   "severity": "error",
+   "file": "src/jv.c",
+   "line": 1199,
+   "snippet": "news->data[currlen + len] = 0;",
+   "message": "External input is used as an array index or copy length without a bounds check (CWE-129/787). The index comes from external input and is not checked against both bounds. Input reaches it through the call at src/jv.c:1550 (call not followed; call summary of jv_string_concat()). Reached through the ca",
+   "label": "fp",
+   "reason": "buffer allocated with (currlen+len)*2 (at least 32) just above, so currlen+len is in bounds"
+  },
+  {
+   "repo": "jq",
+   "rule": "JSON_SYNTAX_ERROR",
+   "severity": "error",
+   "file": "tests/torture/input0.json",
+   "line": 1,
+   "snippet": "0 12 true false null [] {} [{}] [[]]",
+   "message": "Invalid JSON: Extra data",
+   "label": "fp",
+   "reason": "jq test input is a stream of JSON values, valid input for jq; not a single JSON document"
+  },
+  {
+   "repo": "jq",
+   "rule": "C_TAINT_BUFFER_ACCESS",
+   "severity": "error",
+   "file": "vendor/decNumber/decNumber.c",
+   "line": 7889,
+   "snippet": "if (i==len-1) printf(\"%ld \", (LI)ar[i]);",
+   "message": "External input is used as an array index or copy length without a bounds check (CWE-129/787). The index comes from external input and is not checked against both bounds. Input reaches it through the call at src/jv.c:2134 (call not followed; call summary of jvp_equal()). Reached through the call at s",
+   "label": "fp",
+   "reason": "debug print loop bounded by len in vendored decNumber"
+  },
+  {
+   "repo": "jq",
+   "rule": "C_BUFFER_OVERREAD",
+   "severity": "error",
+   "file": "src/jv_unicode.c",
+   "line": 43,
+   "snippet": "if (utf8_coding_length[(unsigned char)in[length]] != UTF8_CONTINUATION_BYTE)",
+   "message": "Read past the end of a buffer (CWE-126/125). Accesses byte 1 of a 1-byte buffer. Reached through the call at src/jv_unicode.h:22 <- src/jv.c:1124 <- src/jv.c:1319 <- src/jv.c:1327.",
+   "label": "fp",
+   "reason": "loop is bounded by in+length<end; the 1-byte buffer model is wrong"
+  },
+  {
+   "repo": "jq",
+   "rule": "C_BUFFER_OVERREAD",
+   "severity": "error",
+   "file": "src/jv_unicode.c",
+   "line": 49,
+   "snippet": "unsigned ch = (unsigned char)in[i];",
+   "message": "Read past the end of a buffer (CWE-126/125). Accesses byte 1 of a 1-byte buffer. Reached through the call at src/jv_unicode.h:22 <- src/jv.c:1124 <- src/jv.c:1319 <- src/jv.c:1327.",
+   "label": "fp",
+   "reason": "i<length and length<=end-in checked above"
+  },
+  {
+   "repo": "jq",
+   "rule": "C_INT_OVERFLOW",
+   "severity": "error",
+   "file": "src/util.h",
+   "line": 46,
+   "snippet": "wchar_t *ws = wlen > 0 ? malloc(wlen * sizeof(*ws)) : NULL;",
+   "message": "Integer arithmetic on external input can overflow before it is used as a size or index (CWE-190/680). The result is used as an allocation size. Input reaches it through the call at src/jv_print.c:391 (call not followed; call summary of jv_dumpf()). Reached through the call at src/jq_test.c:210. Call",
+   "label": "fp",
+   "reason": "len bounded by INT_MAX/sizeof(wchar_t) above; wlen from MultiByteToWideChar of len bytes (Windows only)"
+  },
+  {
+   "repo": "jq",
+   "rule": "C_ALLOC_SIZE",
+   "severity": "error",
+   "file": "src/util.h",
+   "line": 46,
+   "snippet": "wchar_t *ws = wlen > 0 ? malloc(wlen * sizeof(*ws)) : NULL;",
+   "message": "Allocation size is computed from external input or overflows (CWE-680/789). The size comes from external input and has no upper bound. Input reaches it through the call at src/jv_print.c:391 (call not followed; call summary of jv_dumpf()). Reached through the call at src/jq_test.c:210. Call graph in",
+   "label": "fp",
+   "reason": "same as row 8"
+  },
+  {
+   "repo": "libpng",
+   "rule": "CPP_UNSAFE_FUNCTION",
+   "severity": "error",
+   "file": "contrib/libtests/pngstest.c",
+   "line": 3262,
+   "snippet": "strcpy(output->tmpfile_name, name);",
+   "message": "Unsafe C/C++ function 'strcpy()' risks buffer overflow or command injection.",
+   "label": "unclear",
+   "reason": "test tool copies a generated temp file name into a fixed buffer; length not visible locally"
+  },
+  {
+   "repo": "libpng",
+   "rule": "C_INT_OVERFLOW",
+   "severity": "error",
+   "file": "pngrtran.c",
+   "line": 3478,
+   "snippet": "unsigned int g = (gamma_table[p | (p << 4)] >> 4) &",
+   "message": "Integer arithmetic on external input can overflow before it is used as a size or index (CWE-190/680). The result is used as an array index. Input reaches it through the call at pngpread.c:835 (call not followed; call summary of png_do_read_transformations()). Reached through the call at pngpread.c:7",
+   "label": "fp",
+   "reason": "index p|(p<<4) with p<=15 is at most 255"
+  },
+  {
+   "repo": "libpng",
+   "rule": "CPP_UNSAFE_FUNCTION",
+   "severity": "error",
+   "file": "contrib/libtests/pngstest.c",
+   "line": 2331,
+   "snippet": "sprintf(string, \"%s(%d)\", format_names[format], pixel->g);",
+   "message": "Unsafe C/C++ function 'sprintf()' risks buffer overflow or command injection.",
+   "label": "fp",
+   "reason": "string[64] receives a short format name and small integers"
+  },
+  {
+   "repo": "libpng",
+   "rule": "C_TAINT_BUFFER_ACCESS",
+   "severity": "error",
+   "file": "pngrtran.c",
+   "line": 4475,
+   "snippet": "*dp-- = palette[*sp].blue;",
+   "message": "External input is used as an array index or copy length without a bounds check (CWE-129/787). The index comes from external input and is not checked against both bounds. Input reaches it through the call at pngpread.c:835 (call not followed; call summary of png_do_read_transformations()). Reached th",
+   "label": "fp",
+   "reason": "libpng allocates the palette at 256 entries, so a byte index is in bounds"
+  },
+  {
+   "repo": "libpng",
+   "rule": "C_INT_UNDERFLOW",
+   "severity": "error",
+   "file": "contrib/gregbook/wpng.c",
+   "line": 617,
+   "snippet": "if (p[len-1] == '\\n')",
+   "message": "Unsigned subtraction on external input can wrap below zero before it is used as a size (CWE-191). The result is used as an array index.",
+   "label": "fp",
+   "reason": "len>1 checked in the same condition"
+  },
+  {
+   "repo": "libpng",
+   "rule": "C_INT_OVERFLOW",
+   "severity": "error",
+   "file": "contrib/tools/pngfix.c",
+   "line": 3038,
+   "snippet": "file_crc = (file_crc << 8) + ch;",
+   "message": "Integer arithmetic on external input can overflow before it is used as a size or index (CWE-190/680). The result is used as an array index. Reached through the call at contrib/tools/pngfix.c:3037. Call graph incomplete on this path (an indirect call could not be resolved).",
+   "label": "fp",
+   "reason": "CRC accumulation relies on defined unsigned wrap-around"
+  },
+  {
+   "repo": "libpng",
+   "rule": "C_TAINT_BUFFER_ACCESS",
+   "severity": "error",
+   "file": "contrib/gregbook/wpng.c",
+   "line": 618,
+   "snippet": "p[--len] = '\\0';",
+   "message": "External input is used as an array index or copy length without a bounds check (CWE-129/787). The index comes from external input and is not checked against both bounds.",
+   "label": "fp",
+   "reason": "len>1 checked before the decrement"
+  },
+  {
+   "repo": "libpng",
+   "rule": "TAINT_PATH_TRAVERSAL",
+   "severity": "error",
+   "file": "contrib/pngexif/exifinfo.py",
+   "line": 304,
+   "snippet": "with open(arg, \"rb\") as test_stream:",
+   "message": "User-controlled data (read at line 303) reaches a file path without sanitization.",
+   "label": "by_design",
+   "reason": "CLI script opens the file named on its command line"
+  },
+  {
+   "repo": "libpng",
+   "rule": "CPP_UNSAFE_FUNCTION",
+   "severity": "error",
+   "file": "contrib/libtests/pngstest.c",
+   "line": 2335,
+   "snippet": "sprintf(string, \"%s(%d,%d)\", format_names[format], pixel->g,",
+   "message": "Unsafe C/C++ function 'sprintf()' risks buffer overflow or command injection.",
+   "label": "fp",
+   "reason": "same as row 12"
+  },
+  {
+   "repo": "libpng",
+   "rule": "C_TAINT_BUFFER_ACCESS",
+   "severity": "error",
+   "file": "contrib/gregbook/wpng.c",
+   "line": 558,
+   "snippet": "p[--len] = '\\0';",
+   "message": "External input is used as an array index or copy length without a bounds check (CWE-129/787). The index comes from external input and is not checked against both bounds.",
+   "label": "fp",
+   "reason": "len>1 checked before the decrement"
   }
  ],
  "notes": {
@@ -825,7 +1045,8 @@
    "tree-sitter grammars older than the code report syntax errors (TS 5, Go 1.26)",
    "C unsafe-function fallbacks behind #ifdef NO_snprintf",
    "non-UTF-8 legacy source files reported at error severity",
-   "SecureDocumentBuilderFactory wrapper not recognised"
+   "SecureDocumentBuilderFactory wrapper not recognised",
+   "C range analysis misses bounds established by an enclosing condition or an allocation on the previous line (jq, libpng)"
   ]
  }
 }
