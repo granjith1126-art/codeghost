@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-23T00:45Z",
+  "updated": "2026-12-23T11:20Z",
   "branch": "rc/completion (based on feat/c-interproc)",
   "policy": [
     "feature branches and PRs only",
@@ -52,11 +52,11 @@
       "evidence": "reports/validation/real_world/README.md, labels.json"
     },
     "repair_benchmark_heldout": {
-      "status": "Defects4J done (249: 0 plausible, 215 bug remains, 1 breaks tests, 33 abstained); BugsInPy partial (68/166 at 00:45Z, still running)",
+      "status": "Defects4J complete (249: 0 plausible, 215 bug remains, 1 breaks tests, 33 abstained). BugsInPy PARTIAL: stopped on request at 77/166 (0 plausible, 47 bug remains, 8 breaks tests, 5 abstained, 17 not reproduced); 89 not evaluated; resumable",
       "detail": "Defects4J running (106/249 at 16:30Z); BugsInPy 58/166, held until reserve finishes so it gets CPU",
       "pr": 8,
-      "evidence": "bench/repair-v2 commit 2b1b053, reports/validation/repair_benchmark/",
-      "blockers": "BugsInPy pandas bugs take 15-25 min each"
+      "evidence": "bench/repair-v2 commits 2b1b053, 357e901",
+      "blockers": "BugsInPy remaining 89 bugs deferred by Ranjith (2026-12-23)"
     },
     "dev_cve_before_after": {
       "status": "done: f12f9d6 vs 6df05f2, all levels identical, 6.5% fewer raw findings, 13% less scan time",

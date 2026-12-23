@@ -92,19 +92,37 @@ programme.
 Deterministic rule repairs only. No model was available (huggingface.co is blocked), so there is no AI-repair result, and
 none is claimed. Held-out runs are frozen at e49098e / c069818 (= 5c6a3b8 / 6c49caa after the rewrite):
 
-| Benchmark | Done | Correct | Incorrect (bug remains) | Incorrect (breaks tests) | Abstained | Bug not reproduced here |
-|---|---|---|---|---|---|---|
-| Defects4J (249 held-out) | **249, complete** | 0 | 215 | 1 | 33 | 0 |
-| BugsInPy (166 held-out) | **68, partial, still running** | 0 | 38 | 8 | 5 | 17 |
+**Defects4J: complete.** All 249 held-out bugs were evaluated once.
 
-"Correct" means the bug's failing tests pass with no regression (plausible); there were none, and no patch matches the
-human fix. On Defects4J no patch touches a line the human fix touches. The one Java regression is Mockito-30
-(`JUnitFailureHackerTest::shouldReplaceException`). BugsInPy pandas bugs take 15 to 25 minutes each in this container, so
-that run will not finish soon; its rows are in `bench/repair-v2` and are reported as partial, not extrapolated.
+| Defects4J (249 held-out, complete) | Bugs |
+|---|---|
+| plausible (bug fixed, no regression) | 0 |
+| incorrect, bug remains | 215 |
+| incorrect, breaks tests | 1 (Mockito-30, `JUnitFailureHackerTest::shouldReplaceException`) |
+| abstained | 33 |
 
-CodeGhost's rule repairs fix none of these real bugs. That is expected: they target security and quality findings, not
-functional bugs. They broke tests in 1 Defects4J and 8 BugsInPy cases, which `--verify-tests` would undo.
-Details: `reports/validation/repair_benchmark/README.md` on `bench/repair-v2` (PR 8, commit 2b1b053).
+No Defects4J patch matches the human fix or touches a line that the human fix touches.
+
+**BugsInPy: partial, not a complete benchmark.** The run was stopped on request after **77 of 166** held-out bugs; the
+remaining **89 were not evaluated** (34 pandas, 16 youtube-dl, 14 scrapy, 11 thefuck, 8 tornado, 6 others). The list is
+run in a fixed order, so the evaluated subset is not a random sample and contains no bug from those projects.
+
+| BugsInPy (77 of 166 evaluated) | Bugs |
+|---|---|
+| plausible (bug fixed, no regression) | 0 |
+| incorrect, bug remains | 47 |
+| incorrect, breaks tests | 8 |
+| abstained | 5 |
+| patch made, bug did not reproduce here (cannot be judged) | 17 |
+| not evaluated | 89 |
+
+What this shows: no successful repair was demonstrated on Defects4J or on the evaluated BugsInPy subset. It does not show
+that every repair capability fails. Only the deterministic rules were measured (no model was available), the rules target
+security and quality findings rather than functional bugs, and 89 BugsInPy bugs are unmeasured. The rule repairs broke
+tests in 1 Defects4J and 8 BugsInPy cases, which `--verify-tests` would undo.
+
+The BugsInPy run can be resumed from the same commit; it skips the 77 recorded bugs. Details, rows and the resume command:
+`reports/validation/repair_benchmark/README.md` on `bench/repair-v2` (PR 8, commits 2b1b053 and 357e901).
 
 ## 6. Performance
 
@@ -141,7 +159,8 @@ What blocks a claim of effectiveness, from the evidence above:
 1. Held-out C/C++ CVE detection at function level is 2.3% (reserve v3), and on the C dev set every hit also fires on the
    fixed version (MCC 0.0).
 2. About half of the sampled real-world error and warning findings are false positives.
-3. Rule repairs fixed none of the held-out Defects4J or BugsInPy bugs.
+3. Rule repairs fixed none of the 249 Defects4J held-out bugs, nor any of the 77 BugsInPy held-out bugs evaluated (89
+   were not evaluated).
 4. The AI-repair arm has never been measured, because no model could be downloaded here.
 
 What can be said honestly: CodeGhost is a working multi-language scanner with conservative, verified rule fixes for the
