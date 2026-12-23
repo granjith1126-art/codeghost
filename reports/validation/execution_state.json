@@ -1,0 +1,26 @@
+{
+ "updated": "2026-12-21T21:35Z",
+ "baseline_commit": "de4a3a8",
+ "branches": {
+  "feat/python-taint": {"pr": 5, "head": "487e592", "merged": false},
+  "feat/c-taint": {"pr": 6, "head": "251fa22", "base": "feat/python-taint", "merged": false},
+  "bench/independent-v2": {"pr": null, "head": "8291b6b", "base": "feat/c-taint", "merged": false},
+  "bench/repair-v2": {"pr": null, "base": "bench/independent-v2", "merged": false}
+ },
+ "held_out_runs": [
+  {"name": "OWASP BenchmarkPython (mapping v2)", "commit": "c2b9da6", "scored": 1, "result": "reports/validation/independent-owasp-python-v2.json"},
+  {"name": "PrimeVul pairs (mapping v2)", "commit": "c2b9da6", "scored": 1, "result": "reports/validation/independent-primevul-v2.json"},
+  {"name": "Juliet C/C++ (mapping v2)", "commit": "c2b9da6", "scored": 1, "result": "reports/validation/independent-juliet-c-v2.json"},
+  {"name": "Python real-CVE pairs (OSV/GHSA PyPI)", "commit": "c2b9da6", "scored": 1, "result": "reports/validation/cve-pairs-python.json", "immutable": true},
+  {"name": "CVEfixes C/C++ repository level", "commit": "249ac20", "preregistration": "8291b6b", "scored": 0, "status": "running"},
+  {"name": "BugsInPy repair", "scored": 0, "status": "harness frozen after the second dev batch"},
+  {"name": "Defects4J repair", "scored": 0, "status": "harness frozen after the second dev batch"}
+ ],
+ "held_out_sets_used_up": ["Juliet Java (scored twice before this phase)", "OWASP Python v2", "PrimeVul v2", "Juliet C v2", "Python real-CVE pairs"],
+ "blocked": [
+  {"what": "AI repair arm", "why": "huggingface.co unreachable; no local model"},
+  {"what": "Defects4J mutation analysis (Major)", "why": "mutation-testing.org unreachable; not needed for repair scoring"},
+  {"what": "Python 3.6/3.7 from uv", "why": "releases.astral.sh unreachable; conda-forge interpreters used instead"}
+ ],
+ "not_done_yet": ["CVEfixes repair arm", "library-boundary sources for C and Python", "performance work", "release (needs explicit approval)"]
+}
