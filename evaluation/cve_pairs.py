@@ -394,7 +394,9 @@ def rates(c: Dict[str, int]) -> Dict:
     spec = tn / (tn + fp) if tn + fp else None
     f1 = 2 * prec * rec / (prec + rec) if prec and rec else (0.0 if prec is not None and rec is not None else None)
     r4 = lambda x: None if x is None else round(x, 4)
-    return {"tp": tp, "fp": fp, "fn": fn, "tn": tn, "precision": r4(prec), "recall": r4(rec), "specificity": r4(spec), "f1": r4(f1)}
+    from evaluation.metrics import mcc
+    return {"tp": tp, "fp": fp, "fn": fn, "tn": tn, "precision": r4(prec), "recall": r4(rec), "specificity": r4(spec), "f1": r4(f1),
+            "mcc": mcc(tp, fp, fn, tn)}
 
 
 def score(lang: str, cache: Path, split: str, *, keep_details: bool = True, workers: int = 4) -> Dict:

@@ -1,0 +1,60 @@
+{
+  "name": "spring-petclinic",
+  "url": "https://github.com/spring-projects/spring-petclinic",
+  "sha": "3be767b4d6ebde5e331302c546d31a3e6884737c",
+  "language": "java",
+  "license": "Apache-2.0",
+  "status": "scanned",
+  "codeghost_commit": "77fc12b6a16312edb760803c6f219a88deca1dc1",
+  "mode": "scan, rules only, no model",
+  "files_by_extension": {
+    ".java": 50,
+    ".properties": 17,
+    ".html": 12,
+    ".yml": 8,
+    ".sql": 7,
+    "(none)": 6,
+    ".txt": 4,
+    ".scss": 4,
+    ".png": 4,
+    ".xml": 3,
+    ".svg": 3,
+    ".gradle": 2
+  },
+  "cold": {
+    "exit_code": 0,
+    "wall_s": 3.6,
+    "cpu_s": 2.2,
+    "max_rss_mb_upper_bound": 127.7
+  },
+  "warm": {
+    "exit_code": 0,
+    "wall_s": 2.0,
+    "cpu_s": 1.1,
+    "max_rss_mb_upper_bound": 127.7
+  },
+  "incremental": {
+    "exit_code": 0,
+    "wall_s": 2.3,
+    "cpu_s": 1.5,
+    "max_rss_mb_upper_bound": 127.8,
+    "changed_file": "src/test/java/org/springframework/samples/petclinic/owner/OwnerControllerTests.java"
+  },
+  "summary": {
+    "findings": 4,
+    "by_rule": {
+      "DOCKER_RUN_AS_ROOT": 1,
+      "K8S_UNPINNED_IMAGE": 1,
+      "CONFIG_EXPOSED_ACTUATOR": 1,
+      "HTML_STRUCTURE_ERROR": 1
+    },
+    "by_severity": {
+      "info": 1,
+      "warning": 1,
+      "error": 2
+    },
+    "by_confidence": {},
+    "files_with_findings": 4,
+    "parse_or_limitation": 0
+  }
+}

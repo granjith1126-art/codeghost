@@ -325,10 +325,16 @@ def _is_safe_parameterized_sql(call: CallSite) -> bool:
     return False
 
 
-def _classify_sink(call: CallSite, language: str) -> Optional[Tuple[str, str, str, str]]:
+_ORM_SESSION_USE = re.compile(r"\bsession\.(?:add|add_all|commit|exec|execute|query|refresh|flush|rollback|scalars?)\s*\(|"
+                              r"\bSessionDep\b|\bAsyncSession\b|:\s*Session\b")
+
+
+def _classify_sink(call: CallSite, language: str, fn_ir: Optional[FunctionIR] = None) -> Optional[Tuple[str, str, str, str]]:
     """Return (rule_id, cwe, category, severity) if ``call`` is a dangerous sink, else None."""
     full = call.full_name
     callee = call.callee
+    if language == "python" and full.startswith("session.") and fn_ir is not None and _ORM_SESSION_USE.search(fn_ir.source_text):
+        return None        # an ORM session (session.get(Hero, id), session.delete(hero), session.commit()), not HTTP
 
     if full in _CMD_SINKS or (callee == "system" and call.receiver == "os") or full.startswith(("os.spawn", "os.exec", "os.posix_spawn")) or full in ("pty.spawn", "asyncio.create_subprocess_shell"):
         if language == "python" and callee in ("run", "Popen", "call", "check_output", "check_call", "create_subprocess_exec"):
@@ -428,6 +434,43 @@ def _sink_payload_exprs(call: CallSite, cat: str) -> List[str]:
     return []
 
 
+_INJECTED_ANNOTATION = re.compile(r"\b(?:Depends|Security)\s*\(|^\s*(?:\w+\.)*(?:\w*Deps?|\w*Dependency|Session|AsyncSession|"
+                                  r"BackgroundTasks|Response|HTTPConnection|SecurityScopes)\s*$")
+
+
+def injected_params(fn_ir: FunctionIR) -> Set[str]:
+    """FastAPI parameters the framework fills from dependencies (`session: SessionDep`, `db=Depends(get_db)`,
+    `background: BackgroundTasks`): they are not request input (FastAPI SQLModel tutorials: session.delete(hero)
+    was SSRF from `param:session`)."""
+    if fn_ir.language != "python" or not fn_ir.source_text:
+        return set()
+    head = fn_ir.source_text.split(":\n", 1)[0]
+    m = re.search(r"\bdef\s+\w+\s*\((.*)\)\s*(?:->[^:]*)?$", head, re.S)
+    if not m:
+        return set()
+    out: Set[str] = set()
+    depth, cur, parts = 0, "", []
+    for ch in m.group(1):
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        if ch == "," and depth == 0:
+            parts.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    parts.append(cur)
+    for part in parts:
+        pm = re.match(r"\s*\**(\w+)\s*(?::\s*(.*?))?\s*(?:=\s*(.*))?$", part, re.S)
+        if not pm:
+            continue
+        ann, default = pm.group(2) or "", pm.group(3) or ""
+        if _INJECTED_ANNOTATION.search(ann) or re.search(r"\b(?:Depends|Security)\s*\(", default):
+            out.add(pm.group(1))
+    return out
+
+
 def _is_entry_route(fn_ir: FunctionIR) -> bool:
     if any(_ROUTE_DECORATOR_HINT.search(d) for d in fn_ir.decorators):
         return True
@@ -455,8 +498,9 @@ def analyze_function_flow(
     # Initial environment at entry block
     entry_env: Dict[str, _VarState] = {}
     auto_tainted = _is_entry_route(fn_ir)
+    injected = injected_params(fn_ir) if auto_tainted else set()
     for p in fn_ir.params:
-        if p in ("self", "cls"):
+        if p in ("self", "cls") or p in injected and not (tainted_params and p in tainted_params):
             continue
         if (tainted_params and p in tainted_params) or auto_tainted:
             entry_env[p] = _VarState(
@@ -542,7 +586,7 @@ def analyze_function_flow(
                 env[asg.target] = rhs
             else:
                 call: CallSite = obj
-                sink_info = _classify_sink(call, fn_ir.language)
+                sink_info = _classify_sink(call, fn_ir.language, fn_ir)
                 if sink_info is None:
                     continue
                 rule_id, cwe, cat, sev = sink_info

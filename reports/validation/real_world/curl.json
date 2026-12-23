@@ -1,0 +1,70 @@
+{
+  "name": "curl",
+  "url": "https://github.com/curl/curl",
+  "sha": "9fd1c2a1a6467cd0cf91d671bf1c1d91b747b004",
+  "language": "c",
+  "license": "curl",
+  "status": "scanned",
+  "codeghost_commit": "77fc12b6a16312edb760803c6f219a88deca1dc1",
+  "mode": "scan, rules only, no model",
+  "files_by_extension": {
+    "(none)": 2318,
+    ".md": 931,
+    ".c": 862,
+    ".h": 268,
+    ".pl": 66,
+    ".py": 53,
+    ".txt": 35,
+    ".sh": 32,
+    ".cmake": 30,
+    ".yml": 25,
+    ".am": 24,
+    ".m4": 22
+  },
+  "cold": {
+    "exit_code": 0,
+    "wall_s": 169.6,
+    "cpu_s": 157.8,
+    "max_rss_mb_upper_bound": 365.5
+  },
+  "warm": {
+    "exit_code": 0,
+    "wall_s": 5.2,
+    "cpu_s": 4.4,
+    "max_rss_mb_upper_bound": 365.5
+  },
+  "incremental": {
+    "exit_code": 0,
+    "wall_s": 4.8,
+    "cpu_s": 4.3,
+    "max_rss_mb_upper_bound": 365.5,
+    "changed_file": "tests/libtest/lib677.c"
+  },
+  "summary": {
+    "findings": 490,
+    "by_rule": {
+      "C_PARSE_LIMITATION": 366,
+      "SECRET_HIGH_ENTROPY": 39,
+      "C_NULL_DEREFERENCE": 33,
+      "C_TAINT_BUFFER_ACCESS": 17,
+      "C_INT_OVERFLOW": 11,
+      "C_UNCHECKED_ALLOC": 6,
+      "C_ALLOC_SIZE": 5,
+      "C_INT_UNDERFLOW": 3,
+      "C_DIVIDE_BY_ZERO": 3,
+      "C_INT_TRUNCATION": 2,
+      "C_TAINT_PATH_TRAVERSAL": 2,
+      "SECRET_AWS_KEY": 1,
+      "SECRET_PRIVATE_KEY": 1,
+      "C_BUFFER_UNDERWRITE": 1
+    },
+    "by_severity": {
+      "warning": 43,
+      "info": 404,
+      "error": 43
+    },
+    "by_confidence": {},
+    "files_with_findings": 390,
+    "parse_or_limitation": 366
+  }
+}

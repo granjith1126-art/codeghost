@@ -22,6 +22,7 @@ from typing import Dict, List, Optional, Sequence, Set, Tuple
 from codeghost_core.analysis.provenance import REQUEST_INPUT_RE
 from codeghost_core.engine.ast_ir import parse_module_ir
 from codeghost_core.engine.ir import CallSite, DataFlowFinding, FunctionIR, ModuleIR
+from codeghost_core.engine.semantics import injected_params
 from codeghost_core.engine.semantics import (
     _PURE_CONST_RE,
     _VarState,
@@ -335,9 +336,13 @@ def _propagate_with_summaries(
     """Evaluate CFG blocks for ``fn_ir``. Returns (in_states, out_states, reachable_calls_with_env)."""
     entry_env: Dict[str, _VarState] = {}
     auto_tainted = (not param_mode) and _is_entry_route(fn_ir)
+    injected = injected_params(fn_ir) if auto_tainted else set()
 
     for p_idx, pname in enumerate(fn_ir.params):
         if pname in ("self", "cls"):
+            continue
+        if auto_tainted and pname in injected:
+            entry_env[pname] = _VarState(tainted=False)
             continue
         if param_mode:
             entry_env[pname] = _VarState(
@@ -503,7 +508,7 @@ def compute_function_summaries(
 
             # 1. Parameter -> direct or transitive sink
             for _, _, call, env in call_envs:
-                sink_info = _classify_sink(call, fn.language)
+                sink_info = _classify_sink(call, fn.language, fn)
                 if sink_info is not None:
                     rule_id, cwe, cat, sev = sink_info
                     for target_arg in _sink_payload_exprs(call, cat):
@@ -645,7 +650,7 @@ def _analyze_index(idx: ProjectIRIndex) -> Tuple[Dict[str, FunctionSummary], Lis
         _, _, call_envs = _propagate_with_summaries(fn, idx, summaries, param_mode=False, resolve_cache=resolve_cache)
         for blk_id, file_path, call, env in call_envs:
             # 1. Direct sink at call-site (with summary-enriched RHS taint)
-            sink_info = _classify_sink(call, fn.language)
+            sink_info = _classify_sink(call, fn.language, fn)
             if sink_info is not None:
                 rule_id, cwe, cat, sev = sink_info
                 for target_arg in _sink_payload_exprs(call, cat):

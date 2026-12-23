@@ -1,0 +1,58 @@
+{
+  "name": "gin",
+  "url": "https://github.com/gin-gonic/gin",
+  "sha": "fb80bbdcf8d22f4e2fdc49adaae49ea2b58509f7",
+  "language": "go",
+  "license": "MIT",
+  "status": "scanned",
+  "codeghost_commit": "77fc12b6a16312edb760803c6f219a88deca1dc1",
+  "mode": "scan, rules only, no model",
+  "files_by_extension": {
+    ".go": 99,
+    ".md": 9,
+    ".yml": 8,
+    "(none)": 3,
+    ".yaml": 3,
+    ".pem": 2,
+    ".tmpl": 2,
+    ".mod": 1,
+    ".sum": 1,
+    ".txt": 1,
+    ".proto": 1
+  },
+  "cold": {
+    "exit_code": 0,
+    "wall_s": 6.7,
+    "cpu_s": 4.6,
+    "max_rss_mb_upper_bound": 127.8
+  },
+  "warm": {
+    "exit_code": 0,
+    "wall_s": 2.1,
+    "cpu_s": 1.5,
+    "max_rss_mb_upper_bound": 127.8
+  },
+  "incremental": {
+    "exit_code": 0,
+    "wall_s": 2.6,
+    "cpu_s": 1.5,
+    "max_rss_mb_upper_bound": 127.8,
+    "changed_file": "codec/json/sonic.go"
+  },
+  "summary": {
+    "findings": 8,
+    "by_rule": {
+      "TAINT_PATH_TRAVERSAL": 5,
+      "TAINT_OPEN_REDIRECT": 1,
+      "GO_SYNTAX_ERROR": 1,
+      "SECRET_PRIVATE_KEY": 1
+    },
+    "by_severity": {
+      "warning": 7,
+      "error": 1
+    },
+    "by_confidence": {},
+    "files_with_findings": 5,
+    "parse_or_limitation": 1
+  }
+}

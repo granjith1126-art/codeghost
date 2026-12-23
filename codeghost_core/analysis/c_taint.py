@@ -194,6 +194,37 @@ class Finding:
     confidence: str = "high"       # high | medium | low (see c_contracts and "call graph incomplete")
 
 
+def _state_machine_sets(n: "Node", name: str) -> bool:
+    """True when ``n`` is in one case of a switch inside a loop and another case of that switch assigns ``name``.
+
+    A state machine (zlib inflate: ``for (;;) switch (mode)``) runs its cases in an order the analysis does not know,
+    so "NULL on the first iteration" there is not evidence; a later case usually sets the pointer first."""
+    case = sw = None
+    p = n.parent
+    while p is not None:
+        if p.type == "case_statement" and case is None:
+            case = p
+        elif p.type == "switch_statement" and case is not None:
+            sw = p
+            break
+        elif p.type in ("function_definition",):
+            return False
+        p = p.parent
+    if sw is None:
+        return False
+    loop = sw.parent
+    while loop is not None and loop.type not in ("for_statement", "while_statement", "do_statement", "function_definition"):
+        loop = loop.parent
+    if loop is None or loop.type == "function_definition":
+        return False
+    assign = re.compile(r"(?<![\w.>])" + re.escape(name) + r"\s*=(?!=)\s*(?!(?:NULL|Z_NULL|nullptr|0)\s*;)")
+    body = sw.child_by_field_name("body")
+    for c in (body.named_children if body is not None else []):
+        if c.type == "case_statement" and c.id != case.id and assign.search(_t(c)):
+            return True
+    return False
+
+
 class ObjMap(dict):
     """Objects of one state. After a copy both states share the Obj instances; an object is cloned the first time a
     state looks it up (copy on access), so a branch only pays for the objects it touches."""
@@ -648,6 +679,48 @@ class Program:
         self._struct_size_cache[name] = out
         return out
 
+    def null_checked_by_callers(self, name: str) -> bool:
+        """Whether the program treats NULL from ``name`` as a real outcome: at least half of the call sites that use the
+        result check it for NULL, or there are fewer than two such sites (belief inferred from the code, as in "bugs as deviant behaviour"). A function that
+        returns NULL only for arguments its callers never pass (jq jvp_array_read(a, i) for i out of range) is then
+        not reported at every unchecked use."""
+        cache = self.__dict__.setdefault("_null_belief", {})
+        if name in cache:
+            return cache[name]
+        n = re.escape(name)
+        checked = used = 0
+        chk = r"(?:if\s*\(\s*!?\s*{v}\s*[)&|]|{v}\s*[!=]=\s*(?:NULL|0|nullptr)\b|(?:NULL|nullptr)\s*[!=]=\s*{v}\b|" \
+              r"assert\s*\(\s*{v}\b|!\s*{v}\b|\b{v}\s*\?|\b{v}\s*(?:&&|\|\|)|;\s*{v}\s*;)"
+        # decoded once per program, and files that never mention the name are skipped (the pattern needs the name
+        # itself), so a large program no longer decodes and searches every file for every function (FreeRDP: hours)
+        decoded = self.__dict__.get("_decoded_texts")
+        if decoded is None or len(decoded) != len(self.texts):
+            decoded = self.__dict__["_decoded_texts"] = [d.decode("utf-8", "replace") for d in self.texts.values()]
+        for text in decoded:
+            if name not in text:
+                continue
+            for m in re.finditer(r"(?:(\b[A-Za-z_][\w.>-]*)\s*=\s*(?:\([^()]*\)\s*)?|(\breturn\s+)|([(,!*&|]\s*))" + n + r"\s*\(", text):
+                if m.group(2):
+                    continue                                   # forwarded to the caller's caller
+                if m.group(3) and m.group(3).strip() == "*":
+                    line_start = text.rfind("\n", 0, m.start()) + 1
+                    if re.fullmatch(r"\s*[A-Za-z_][\w \t]*", text[line_start:m.start()]):
+                        continue                               # `struct node *find(`: the declaration itself
+                used += 1
+                after = text[m.end():m.end() + 400]
+                if m.group(1):
+                    v = re.escape(m.group(1).split("->")[-1].split(".")[-1])
+                    if re.search(chk.format(v=v), after):
+                        checked += 1
+                else:
+                    tail = text[max(0, m.start() - 12):m.end()]
+                    close = after.split(")", 1)[1][:16] if ")" in after else ""
+                    if re.search(r"(?:if|while)\s*\(\s*!?\s*$", tail[:-len(name) - 1].rstrip("( ") + "(") or \
+                            re.match(r"\s*[!=]=\s*(?:NULL|0|nullptr)\b", close) or re.search(r"(?:if|while)\s*\(\s*!?\s*" + n, tail):
+                        checked += 1
+        cache[name] = used < 2 or checked * 2 >= used          # one call site is no evidence either way
+        return cache[name]
+
     def finish(self) -> None:
         """Globals assigned anywhere inside a function are not constants; note which functions are called."""
         self.called: Set[str] = set()
@@ -872,7 +945,7 @@ class Analyzer:
         if not summ:
             return
         line = n.start_point[0] + 1
-        for i, sinks in summ.items():
+        for i, sinks in list(summ.items()):        # reports below can add to this summary (sqlite: probe of a caller)
             if i >= len(args):
                 continue
             a = args[i]
@@ -941,7 +1014,8 @@ class Analyzer:
             out = _merge_val(out, r)
         nulls = [r for r in rets if r.const == 0 and r.obj is None and not r.alts and not r.labels]
         ptrs = [r for r in rets if not (r.const == 0 and r.obj is None and not r.alts and not r.labels)]
-        if nulls and ptrs and _t(f.node.child_by_field_name("declarator")).lstrip().startswith("*"):
+        if nulls and ptrs and _t(f.node.child_by_field_name("declarator")).lstrip().startswith("*") and \
+                self.prog.null_checked_by_callers(f.name):
             out = ptrs[0]                                   # a function that returns NULL on some path
             for r in ptrs[1:]:
                 out = _merge_val(out, r)
@@ -1159,7 +1233,24 @@ class Analyzer:
                 if rng is None and cond is not None and _has_side_effect(cond):
                     self.expr(cond, st, depth)                 # for (...; (n = getline(&l, ..)) != -1; ...)
                     self.apply_guard(cond, st, True)
-                r = self._run_branch(body, st, depth)
+                    r = self._run_branch(body, st, depth)
+                elif rng is None and cond is not None:
+                    # the body runs only while the condition holds: `for (c = head; c != NULL; c = c->next)` (openssl
+                    # rand_lib.c); the state after the loop joins "not entered" and "after the body"
+                    g = st.copy()
+                    self.apply_guard(cond, g, True)
+                    r = self._run_branch(body, g, depth)
+                    if r == "return":
+                        raise _Return(g)
+                    if upd is not None and r != "break":         # the update runs after the body, still guarded
+                        self.expr(upd, g, depth)
+                        self._widen(upd, g)
+                    self._assign_state(st, _merge(st, g))
+                    if r == "break":
+                        break
+                    continue
+                else:
+                    r = self._run_branch(body, st, depth)
                 if r == "return":
                     raise _Return(st)
                 if r == "break":
@@ -1189,7 +1280,16 @@ class Analyzer:
             if node.type == "while_statement" and cnode is not None and _has_side_effect(cnode):
                 self.expr(cnode, st, depth)                    # while ((p = head) != NULL) / ((n = recv(..)) > 0)
                 self.apply_guard(cnode, st, True)
-            r = self._run_branch(body, st, depth)
+                r = self._run_branch(body, st, depth)
+            elif node.type == "while_statement" and cnode is not None and v is None:
+                g = st.copy()                                   # while (p != NULL) { ... p->next ... }
+                self.apply_guard(cnode, g, True)
+                r = self._run_branch(body, g, depth)
+                if r == "return":
+                    raise _Return(g)
+                self._assign_state(st, _merge(st, g))
+            else:
+                r = self._run_branch(body, st, depth)
             if r == "return":
                 raise _Return(st)
             if r == "break" or r.startswith("goto:"):
@@ -1548,6 +1648,12 @@ class Analyzer:
             return _string_value(n)
         if t == "parenthesized_expression" and n.named_children:
             return self.const_eval(n.named_children[0], st, seen)
+        if t == "pointer_expression" and _t(n.child_by_field_name("operator")) == "*":
+            arg = n.child_by_field_name("argument")            # *p where p = &x: the value of x (blast: *left)
+            pv = self._var_get(_t(arg), st) if arg is not None and arg.type == "identifier" else None
+            box = st.objs.get(pv.obj) if pv is not None and pv.obj is not None and pv.off == 0 else None
+            inner = box.fields.get("*") if box is not None and pv.obj.startswith("&") else None
+            return inner.const if inner is not None and not inner.labels else None
         if t == "identifier":
             name = _t(n)
             if name in st.vars:
@@ -1613,6 +1719,10 @@ class Analyzer:
             if op == "||" and a:
                 return 1
             b = self.const_eval(n.child_by_field_name("right"), st, seen)
+            if op == "&&" and b is not None and not b:                # x && 0 is 0 whatever x is
+                return 0
+            if op == "||" and b:
+                return 1
             return _arith(op, a, b)
         if t == "call_expression":
             fn = _t(n.child_by_field_name("function"))
@@ -1680,7 +1790,8 @@ class Analyzer:
             if v.obj is not None and isinstance(v.off, int) and not isinstance(v.const, int):
                 nv = replace(v, off=v.off + (self._elem(v, st) if "++" in _t(n) else -self._elem(v, st)))
             self.store(arg, nv, st, depth)
-            return v
+            prefix = n.children and n.children[0].type in ("++", "--")
+            return nv if prefix else v                     # --j is the new value, j-- the old one
         if t == "binary_expression":
             return self.binary(n, st, depth)
         if t == "unary_expression":
@@ -1691,6 +1802,8 @@ class Analyzer:
             op = _t(n.child_by_field_name("operator"))
             arg = n.child_by_field_name("argument")
             if op == "&":
+                while arg is not None and arg.type == "parenthesized_expression" and arg.named_children:
+                    arg = arg.named_children[0]                # &(state->have) is &state->have
                 if arg is not None and arg.type == "identifier":
                     name = _t(arg)
                     v = self.lookup(name, st)
@@ -1720,7 +1833,8 @@ class Analyzer:
                 if arg is not None and arg.type == "field_expression":            # &s->f: the address, not the value
                     v = self.expr(arg, st, depth)
                     return Val(labels=frozenset(l for l in v.labels if not l.startswith("~")))
-                return self.expr(arg, st, depth)
+                v = self.expr(arg, st, depth)                  # &*p, &f(): an address, never a known constant
+                return replace(v, const=None) if v.obj is not None else Val(labels=v.labels)
             v = self.expr(arg, st, depth)
             self.check_null(n, v, arg, st, depth)
             return self.deref(v, n, st, 0)
@@ -1752,8 +1866,14 @@ class Analyzer:
             self.expr(n.child_by_field_name("condition"), st, depth)
             if c is not None:
                 return self.expr(n.child_by_field_name("consequence" if c else "alternative"), st, depth)
-            return _merge_val(self.expr(n.child_by_field_name("consequence"), st, depth),
-                              self.expr(n.child_by_field_name("alternative"), st, depth))
+            # each arm runs only when the condition says so: `(p == NULL) ? NULL : p->string` (openssl err.c)
+            ca, cb = st.copy(), st.copy()
+            self.apply_guard(n.child_by_field_name("condition"), ca, True)
+            self.apply_guard(n.child_by_field_name("condition"), cb, False)
+            va = self.expr(n.child_by_field_name("consequence"), ca, depth)
+            vb = self.expr(n.child_by_field_name("alternative"), cb, depth)
+            self._assign_state(st, _merge(ca, cb))
+            return _merge_val(va, vb)
         if t == "call_expression":
             return self.call(n, st, depth)
         if t == "new_expression":
@@ -1787,7 +1907,7 @@ class Analyzer:
             arg = n.named_children[-1] if n.named_children else None
             v = self.expr(arg, st, depth)
             self.destroy(v, st, depth)
-            self.free(n, v, st, how="delete[]" if "[" in _t(n).split(_t(arg))[0] else "delete", node=arg, depth=depth)
+            self.free(n, v, st, how="delete[]" if any(c.type == "[" for c in n.children) else "delete", node=arg, depth=depth)
             return UNKNOWN
         if t == "initializer_list":
             out = UNKNOWN
@@ -1809,6 +1929,9 @@ class Analyzer:
         op = _t(n.child_by_field_name("operator"))
         a = self.expr(n.child_by_field_name("left"), st, depth)
         if op in ("&&", "||"):                                 # the right side only runs when the left allows it
+            lc = a.const if a.obj is None and not a.alts else None
+            if lc is not None and (op == "&&" and not lc or op == "||" and lc):
+                return Val(const=0 if op == "&&" else 1)      # decided by the left side: the right side never runs
             rs = st.copy()
             self.apply_guard(n.child_by_field_name("left"), rs, op == "&&")
             b = self.expr(n.child_by_field_name("right"), rs, depth)
@@ -1820,6 +1943,13 @@ class Analyzer:
         if op in ("/", "%"):
             self.check_divisor(n, b, n.child_by_field_name("right"), st)
         if op in ("+", "-") and a.obj is not None and b.obj is None:                 # pointer arithmetic
+            left = n.child_by_field_name("left")
+            while left is not None and left.type == "parenthesized_expression" and left.named_children:
+                left = left.named_children[0]
+            if left is not None and left.type == "cast_expression":
+                # ((int *)s - 1): arithmetic in another element type, usually deliberate header arithmetic (dtoa's
+                # Bigint behind the string); the offset in bytes is not tracked, and it is not counted as a move
+                return replace(a, off=None, labels=a.labels | b.labels, moved=False)
             delta = b.const if isinstance(b.const, int) else None
             off = a.off + (delta if op == "+" else -delta) * self._elem(a, st) if isinstance(a.off, int) and delta is not None else None
             if delta is None and b.rng is not None and isinstance(a.off, int):
@@ -2004,15 +2134,18 @@ class Analyzer:
                         self._null_guard(inner, st, nonnull=(op == "!=") == truth)
                         if is_null:
                             return
-        if op == "&&":
-            if truth:
-                self.apply_guard(l, st, True)
-                self.apply_guard(r, st, True)
-            return
-        if op == "||":
-            if not truth:
-                self.apply_guard(l, st, False)
-                self.apply_guard(r, st, False)
+        if op in ("&&", "||"):
+            if (op == "&&") == truth:                 # both sides hold (&& true) / both fail (|| false)
+                self.apply_guard(l, st, truth)
+                self.apply_guard(r, st, truth)
+                return
+            # `A && B` false is `!A || (A && !B)`; `A || B` true is `A || (!A && B)`: guard each case and join them.
+            # openssl bn: `if (bl == NULL && (bl = BN_new()) == NULL) goto err;` leaves bl non-NULL either way.
+            first, second = st.copy(), st.copy()
+            self.apply_guard(l, first, truth)
+            self.apply_guard(l, second, not truth)
+            self.apply_guard(r, second, truth)
+            self._assign_state(st, _merge(first, second))
             return
         if not truth:
             op = {"<": ">=", ">=": "<", ">": "<=", "<=": ">", "==": "!=", "!=": "=="}.get(op, "")
@@ -2163,6 +2296,8 @@ class Analyzer:
             self.report(self.file, n, "C_ALLOC_SIZE", "The size computation overflows.")
 
     def check_divisor(self, n: "Node", b: Val, bnode: Optional["Node"], st: State) -> None:
+        if b.lo is not None and b.lo >= 1 or b.hi is not None and b.hi <= -1:
+            return                                         # checked: if (e > 0.0) d = 1.0 / e;  (libpng wpng.c)
         if isinstance(b.const, (int, float)) and b.const == 0 and bnode is not None and bnode.type == "identifier":
             self.report(self.file, n, "C_DIVIDE_BY_ZERO", "The divisor is zero on this path.")
         elif _ext(b.labels) and "~nonzero" not in b.labels and b.const is None:
@@ -2203,7 +2338,8 @@ class Analyzer:
         if v.const == 0 and v.obj is None and not v.alts and not v.labels and not v.func and tgt is not None and \
                 tgt.type == "identifier" and _t(tgt) in st.vars and "\0&" + _t(tgt) not in st.vars and what == "dereferenced":
             # a local pointer set to NULL in this function (not a global or a field, whose writers may not be followed)
-            self.report(self.file, n, "C_NULL_DEREFERENCE", "The pointer is NULL on this path.")
+            if not _state_machine_sets(n, _t(tgt)):
+                self.report(self.file, n, "C_NULL_DEREFERENCE", "The pointer is NULL on this path.")
             return
         if not v.null:
             return
@@ -3013,8 +3149,91 @@ def _kr_to_ansi(lines: List[str]) -> List[str]:
     return lines
 
 
+_PP_IF = re.compile(r"^[ \t]*#[ \t]*(if|ifdef|ifndef|elif|else|endif)\b(.*)$")
+
+
+def resolve_body_conditionals(text: str) -> str:
+    """Inside function bodies, keep one branch of each #if/#ifdef (the one a POSIX build compiles: the first branch,
+    or the #else of a Windows-only condition) and blank the directives and the other branches. Without this,
+    tree-sitter mis-nests `if (x) #ifdef A f(); #else g(); #endif else {...}` (jq Bfree) and both branches run one
+    after the other. File-level conditionals are left alone. Every line keeps its number."""
+    if "#" not in text:
+        return text
+    lines = text.split("\n")
+    code = strip_comments_keep_lines(text).split("\n")
+    out = list(lines)
+    depth = 0
+    stack: List[List[bool]] = []          # per open conditional: [keeping this branch, a branch was kept, inside body]
+    i = 0
+    while i < len(lines):
+        m = _PP_IF.match(code[i])
+        live = all(f[0] for f in stack if f[2])
+        if m and (depth > 0 or (stack and stack[-1][2])) and not (m.group(1) in ("elif", "else", "endif") and
+                                                                  (not stack or not stack[-1][2])):
+            kw, cond = m.group(1), m.group(2)
+            win = bool(re.search(r"_WIN32|_WIN64|_MSC_VER|__MINGW32__", cond))
+            if kw in ("if", "ifdef", "ifndef"):
+                keep = not (win and kw != "ifndef" and "!" not in cond)
+                stack.append([keep, keep, True])
+            elif kw in ("elif", "else") and stack:
+                f = stack[-1]
+                f[0] = not f[1] and (kw == "else" or not win)
+                f[1] = f[1] or f[0]
+            elif kw == "endif" and stack:
+                stack.pop()
+            j = i
+            while True:                                # the directive and its continuation lines
+                out[j] = ""
+                if not lines[j].rstrip().endswith("\\") or j + 1 >= len(lines):
+                    break
+                j += 1
+            i = j + 1
+            continue
+        if m and depth == 0:
+            kw = m.group(1)
+            if kw in ("if", "ifdef", "ifndef"):
+                stack.append([True, True, False])
+            elif kw == "endif" and stack:
+                stack.pop()
+        if not live:
+            out[i] = ""
+        else:
+            depth = max(0, depth + code[i].count("{") - code[i].count("}")) if not code[i].lstrip().startswith("#") else depth
+        i += 1
+    return "\n".join(out)
+
+
+def strip_comments_keep_lines(text: str) -> str:
+    """C comments and string/char literal contents replaced by spaces; newlines kept."""
+    out: List[str] = []
+    i, n = 0, len(text)
+    while i < n:
+        ch = text[i]
+        if ch in "\"'":
+            j = i + 1
+            while j < n and text[j] != ch and text[j] != "\n":
+                j += 2 if text[j] == "\\" else 1
+            out.append(ch + " " * max(0, min(j, n) - i - 1) + (ch if j < n and text[j] == ch else ""))
+            i = j + 1 if j < n and text[j] == ch else j
+        elif text.startswith("//", i):
+            j = text.find("\n", i)
+            j = n if j < 0 else j
+            out.append(" " * (j - i))
+            i = j
+        elif text.startswith("/*", i):
+            j = text.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            out.append(re.sub(r"[^\n]", " ", text[i:j]))
+            i = j
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
 def normalize_c(text: str, macros: Optional[Dict[str, str]] = None) -> str:
     """Rewrite K&R definitions and declaration macros into plain C that tree-sitter parses; line numbers are kept."""
+    text = resolve_body_conditionals(text)
     if macros is None:
         macros = declaration_macros([text])
     if macros:

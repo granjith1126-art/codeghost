@@ -1,0 +1,70 @@
+{
+  "name": "libpng",
+  "url": "https://github.com/pnggroup/libpng",
+  "sha": "cd08bc1a156bbea2a981977936c7405d985a06f6",
+  "language": "c",
+  "license": "libpng-2.0",
+  "status": "scanned",
+  "codeghost_commit": "77fc12b6a16312edb760803c6f219a88deca1dc1",
+  "mode": "scan, rules only, no model",
+  "files_by_extension": {
+    ".png": 206,
+    ".c": 82,
+    "(none)": 73,
+    ".sh": 53,
+    ".h": 23,
+    ".dfa": 21,
+    ".txt": 15,
+    ".md": 14,
+    ".yml": 7,
+    ".in": 6,
+    ".cmake": 4,
+    ".bat": 4
+  },
+  "cold": {
+    "exit_code": 0,
+    "wall_s": 142.8,
+    "cpu_s": 85.8,
+    "max_rss_mb_upper_bound": 176.3
+  },
+  "warm": {
+    "exit_code": 0,
+    "wall_s": 3.7,
+    "cpu_s": 2.0,
+    "max_rss_mb_upper_bound": 176.3
+  },
+  "incremental": {
+    "exit_code": 0,
+    "wall_s": 135.7,
+    "cpu_s": 74.2,
+    "max_rss_mb_upper_bound": 176.3,
+    "changed_file": "contrib/arm-neon/linux-auxv.c"
+  },
+  "summary": {
+    "findings": 201,
+    "by_rule": {
+      "CPP_UNSAFE_FUNCTION": 68,
+      "C_PARSE_LIMITATION": 56,
+      "C_TAINT_BUFFER_ACCESS": 18,
+      "C_NULL_DEREFERENCE": 14,
+      "C_INT_OVERFLOW": 14,
+      "C_ALLOC_OVERFLOW": 13,
+      "C_INT_UNDERFLOW": 7,
+      "C_DIVIDE_BY_ZERO": 4,
+      "C_TAINT_PATH_TRAVERSAL": 2,
+      "C_FORMAT_STRING": 1,
+      "GHA_UNPINNED_ACTION": 1,
+      "C_UNCHECKED_ALLOC": 1,
+      "TAINT_PATH_TRAVERSAL": 1,
+      "C_ALLOC_SIZE": 1
+    },
+    "by_severity": {
+      "info": 58,
+      "error": 85,
+      "warning": 58
+    },
+    "by_confidence": {},
+    "files_with_findings": 62,
+    "parse_or_limitation": 56
+  }
+}

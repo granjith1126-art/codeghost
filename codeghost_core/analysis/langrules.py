@@ -172,9 +172,14 @@ def check_js(text: str, lines: List[str], emit: Emit) -> None:
                 )
 
         if has_jquery:
-            if c.method in ("$", "jQuery") and not c.receiver and c.args:
+            # Since jQuery 1.9 a string is HTML only if it starts with "<"; `$("#id_" + prefix)` is a selector
+            # (django admin inlines.js: 8 reports)
+            # `$(elem)`, `$(this)`, `$(selector)` wrap elements or selectors; flag only request input or HTML markup
+            # (django admin RelatedObjectLookups.js: 5 reports for function parameters)
+            if c.method in ("$", "jQuery") and not c.receiver and c.args and not re.match(r"""^\s*(['"`])\s*[^<'"`\s$]""", c.args[0]):
                 prov = _prov.analyze_braced_expr(c.args[0], sc, c.line, language="javascript", context_kind="html")
-                if prov.is_dynamic and not prov.is_sanitized and (prov.has_request_input or prov.params_used or _HTML_TAG_RE.search(c.args[0])):
+                if prov.is_dynamic and not prov.is_sanitized and (prov.has_request_input or _HTML_TAG_RE.search(c.args[0])
+                                                                  or _HTML_TAG_RE.search(" ".join(s for _, _, s in prov.var_chain))):
                     send(
                         "JS_REFLECTED_XSS", "error", "security",
                         f"Dynamic input passed to jQuery selector '{c.method}()' risks DOM XSS ({prov.evidence}) (CWE-79).",

@@ -65,6 +65,7 @@ BINARY_EXTENSIONS: Set[str] = {
     ".exe", ".dll", ".so", ".dylib", ".bin", ".pyc", ".pyo", ".pyd", ".class", ".o", ".a", ".lib",
     ".zip", ".ear", ".egg", ".apk", ".nupkg", ".vsix", ".xpi", ".dex", ".db3", ".tar", ".gz", ".bz2", ".xz", ".7z", ".rar", ".whl", ".jar", ".war",
     ".pdf", ".docx", ".xlsx", ".pptx", ".sqlite", ".sqlite3", ".db", ".joblib", ".gguf", ".onnx",
+    ".der", ".ber", ".p12", ".pfx", ".jks", ".keystore", ".bks",          # binary key and certificate containers (openssl test/)
 }
 
 TREE_SITTER_EXTENSIONS: Dict[str, str] = {
@@ -162,7 +163,10 @@ HTML_OPTIONAL_END_TAGS: Set[str] = {          # their end tag may be omitted in 
     "p", "li", "dt", "dd", "tr", "td", "th", "thead", "tbody", "tfoot", "option", "optgroup", "colgroup", "caption", "rt", "rp",
     "head", "body", "html",
 }
-_TEMPLATE_FRAGMENT = re.compile(r"\{%-?\s*(?:extends|block|include|endblock|call|macro)\b|<%[-=]?\s*(?:include|yield)|@(?:extends|section|yield)\b")
+# Template inheritance, includes and control flow: tags opened in one branch and closed in another or in a parent
+# template are not structure errors (django admin fieldset.html: `{% if c %}<details>{% endif %}`).
+_TEMPLATE_FRAGMENT = re.compile(r"\{%-?\s*(?:extends|block|include|endblock|call|macro|if|for|with|elif|else)\b|"
+                                r"<%[-=]?\s*(?:include|yield|if|for|end)\b|@(?:extends|section|yield|if|foreach)\b|\{\{[#^]\s*(?:if|each|unless)\b")
 HTML_VOID_TAGS: Set[str] = {
     "area", "base", "br", "col", "embed", "hr", "img", "input",
     "link", "meta", "param", "source", "track", "wbr",
@@ -318,6 +322,7 @@ def _is_test_path(rel_path: str) -> bool:
         or name.endswith("tests.java")
         or ".test." in name
         or ".spec." in name
+        or name in ("tests.rs", "test.rs") or name.endswith(("_test.rs", "_tests.rs"))
     )
 
 
@@ -340,8 +345,22 @@ def _redact_match(text: str) -> str:
 # Language & format specific error checkers
 # ---------------------------------------------------------------------------
 
+def _looks_binary(file_type: str, raw: bytes) -> bool:
+    """A file of a type CodeGhost does not parse whose first 4 KB is mostly control bytes is data, not broken text
+    (openssl test/d2i-tests/*.der, commons-text oss-fuzz inputs): encoding errors in it are not findings."""
+    if file_type != "text" and (file_type in TREE_SITTER_EXTENSIONS.values() or file_type in STRUCTURED_EXTENSIONS.values()):
+        return False
+    head = raw[:4096]
+    if not head:
+        return False
+    ctrl = sum(1 for b in head if b < 9 or 13 < b < 32 or b == 127)
+    return ctrl / len(head) > 0.10
+
+
 def _check_universal_text(rel_path: str, file_type: str, raw: bytes, errors: List[FileErrorRecord]) -> str:
     """Decode bytes, check encoding/NUL corruption, merge conflict markers, and secrets."""
+    if _looks_binary(file_type, raw):
+        return raw.decode("utf-8", errors="replace")
     if b"\x00" in raw:
         errors.append(
             FileErrorRecord(
@@ -363,9 +382,18 @@ def _check_universal_text(rel_path: str, file_type: str, raw: bytes, errors: Lis
         text = raw.decode("utf-8", errors="replace")
 
     lines = text.splitlines()
+    # "=======" alone is also a reStructuredText/Markdown heading underline (flask docs/changes.rst): it only counts as
+    # a conflict marker inside an open "<<<<<<<" block
+    open_conflict = False
     for idx, line in enumerate(lines, 1):
         stripped = line.rstrip()
-        if stripped.startswith("<<<<<<< ") or stripped == "<<<<<<<" or stripped == "=======" or stripped.startswith(">>>>>>> "):
+        if stripped.startswith("<<<<<<< ") or stripped == "<<<<<<<":
+            open_conflict = True
+        is_marker = stripped.startswith("<<<<<<< ") or stripped == "<<<<<<<" or stripped.startswith(">>>>>>> ") or \
+            (stripped == "=======" and open_conflict)
+        if stripped.startswith(">>>>>>> "):
+            open_conflict = False
+        if is_marker:
             errors.append(
                 FileErrorRecord(
                     rel_path, file_type, idx, 1, "error", "syntax", "GIT_CONFLICT_MARKER",
@@ -377,6 +405,8 @@ def _check_universal_text(rel_path: str, file_type: str, raw: bytes, errors: Lis
             m = pat.search(line)
             if m and re.search(r"\bre\.(?:compile|search|match|fullmatch|findall|sub)\s*\(", line):
                 m = None               # a regular expression that describes secrets is not a secret
+            if m and rule_id == "SECRET_PRIVATE_KEY" and re.search(r"-----BEGIN [A-Z ]*PRIVATE KEY-----\\n\$\{[^}]+\}\\n-----END", line):
+                m = None               # a PEM wrapper around ${base64} built at run time holds no key (hono jwt.test.ts)
             if m and rule_id == "SECRET_DB_URI_CREDENTIALS" and _PLACEHOLDER_CREDENTIAL.search(m.group(0)):
                 m = None               # "<username>:<password>@host", "${USER}:${PASS}@host" and friends are documentation, not leaks
             if m:
@@ -451,7 +481,8 @@ def _check_python(
                     zero_try_spans.append((node.lineno, getattr(node, "end_lineno", node.lineno)))
 
         if isinstance(node, ast.ExceptHandler):
-            if node.type is None:
+            if node.type is None and not any(isinstance(n, ast.Raise) and n.exc is None for n in ast.walk(node)):
+                # `except: <cleanup>; raise` re-raises everything, which is the correct use of a bare except (flask app.py)
                 errors.append(
                     FileErrorRecord(
                         rel_path, "python", node.lineno, node.col_offset + 1, "warning", "quality", "BARE_EXCEPT",
@@ -682,30 +713,61 @@ def _collect_tree_sitter_syntax_errors(
     max_per_file: int = 12,
 ) -> None:
     """Walk a Tree-sitter parse tree to locate all ERROR and MISSING syntax nodes."""
-    reported_lines: Set[int] = set()
+    if not tree.root_node.has_error:
+        return
+    if file_type in ("c", "cpp"):
+        # Without a preprocessor, macros (K&R OF(), export decorators, comments inside a continued #define, #if
+        # branches) look like syntax errors to Tree-sitter, so on real C/C++ code these are almost always false
+        # (zlib: 60 of 74 files). Report one analysis limitation per file instead of errors: the regions the parser
+        # could not read get no data-flow analysis.
+        regions: List[int] = []
 
-    def walk(node: Any) -> None:
-        if len(reported_lines) >= max_per_file:
-            return
-        if node.type == "ERROR" or getattr(node, "is_missing", False):
-            ln = node.start_point[0] + 1
-            col = node.start_point[1] + 1
-            if ln not in reported_lines:
-                reported_lines.add(ln)
-                kind = "Missing expected token" if getattr(node, "is_missing", False) else "Syntax error in expression or statement"
-                errors.append(
-                    FileErrorRecord(
-                        rel_path, file_type, ln, col, "error", "syntax", f"{file_type.upper()}_SYNTAX_ERROR",
-                        f"{file_type.capitalize()} syntax error: {kind}.",
-                        _line_snippet(lines, ln),
-                    )
+        def collect(node: Any) -> None:
+            if node.type == "ERROR" or getattr(node, "is_missing", False):
+                regions.append(node.start_point[0] + 1)
+                return
+            for child in node.children:
+                collect(child)
+
+        collect(tree.root_node)
+        if regions:
+            first = regions[0]
+            errors.append(
+                FileErrorRecord(
+                    rel_path, file_type, first, 1, "info", "analysis_limitation", "C_PARSE_LIMITATION",
+                    f"The C/C++ parser could not read {len(regions)} region(s) of this file (first at line {first}), "
+                    "usually because of macros it cannot expand. Findings in those regions may be missed; this is not "
+                    "reported as a syntax error because the code is not preprocessed.",
+                    _line_snippet(lines, first),
                 )
-            return  # Don't spam nested ERROR children for the same broken subtree
-        for child in node.children:
-            walk(child)
+            )
+        return
+    regions2: List[Any] = []
 
-    if tree.root_node.has_error:
-        walk(tree.root_node)
+    def collect2(node: Any) -> None:
+        if node.type == "ERROR" or getattr(node, "is_missing", False):
+            regions2.append(node)
+            return
+        for child in node.children:
+            collect2(child)
+
+    collect2(tree.root_node)
+    if not regions2:
+        return
+    # Real projects hit grammar gaps (hono: TypeScript call signatures `<K extends keyof T>(k: K): T[K]` in an
+    # interface; gin: Go 1.26 `new("yes")`), and every gap used to be its own error. One finding per file, as a
+    # warning, says where the parser stopped and that newer syntax is a possible cause.
+    first = regions2[0]
+    ln = first.start_point[0] + 1
+    kind = "missing expected token" if getattr(first, "is_missing", False) else "unparsable code"
+    errors.append(
+        FileErrorRecord(
+            rel_path, file_type, ln, first.start_point[1] + 1, "warning", "syntax", f"{file_type.upper()}_SYNTAX_ERROR",
+            f"{file_type.capitalize()} syntax error ({kind}) in {len(regions2)} region(s), first at line {ln}. If the "
+            "project builds, the bundled parser does not support this newer syntax; findings in those regions may be missed.",
+            _line_snippet(lines, ln),
+        )
+    )
 
 
 def _lang_emit(rel_path: str, file_type: str, lines: List[str], errors: List[FileErrorRecord]):
@@ -742,8 +804,11 @@ def _check_tree_sitter_code(
             langrules.check_go(text, lines, emit)
             langrules_ext.check_go_ext(text, lines, emit)
         elif file_type == "cpp":
-            langrules.check_c(text, lines, emit)
-            langrules_ext.check_c_ext(text, lines, emit)
+            # rules match code, not prose: "operating system (gzip)" in a comment is not a call to system()
+            c_text = strip_c_comments(text)
+            c_lines = c_text.splitlines()
+            langrules.check_c(c_text, c_lines, emit)
+            langrules_ext.check_c_ext(c_text, c_lines, emit)
         elif file_type == "java":
             langrules.check_spring_java(text, lines, emit)
             langrules_ext.check_spring_ext(text, lines, emit)
@@ -765,7 +830,11 @@ def _check_tree_sitter_code(
             m_danger = re.search(r"dangerouslySetInnerHTML\s*[:=]\s*\{\s*__html\s*:\s*(.+?)\s*\}", line)
             if not m_danger:
                 m_danger = re.search(r"dangerouslySetInnerHTML\s*=\s*\{\s*([^{}\n]+?)\s*\}", line)
-            if m_danger or ("dangerouslySetInnerHTML" in line and not m_inner) or m_inner:
+            # the prop's name in a type, a string compare or an error message is not a use (hono jsx/base.ts: 4 reports)
+            names_prop_only = "dangerouslySetInnerHTML" in line and not m_danger and not m_inner and (
+                re.search(r"""['"`]dangerouslySetInnerHTML['"`]|dangerouslySetInnerHTML\??\s*:\s*\{?\s*$|props\.dangerouslySetInnerHTML`""", line)
+                or line.strip().startswith(("*", "//")))
+            if (m_danger or ("dangerouslySetInnerHTML" in line and not m_inner) or m_inner) and not names_prop_only:
                 rhs_expr = ""
                 if m_danger:
                     rhs_expr = m_danger.group(1)
@@ -836,7 +905,8 @@ def _check_tree_sitter_code(
                     and not re.search(r'new\s+URL\s*\(\s*"https?://[A-Za-z0-9.-]+(?::\d+)?/', line) \
                     and not guarded("JAVA_SSRF_URL", idx):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "security", "JAVA_SSRF_URL", "Outbound HTTP connection created from unvalidated URL parameter (CWE-918).", _line_snippet(lines, idx)))
-            if ("new ObjectInputStream(" in line or ".readObject(" in line) and not guarded("JAVA_INSECURE_DESERIALIZATION", idx):
+            if ("new ObjectInputStream(" in line or ".readObject(" in line) and not guarded("JAVA_INSECURE_DESERIALIZATION", idx) \
+                    and not _java_serialization_hook(lines, idx, line, text):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_INSECURE_DESERIALIZATION", "Untrusted Java ObjectInputStream deserialization risks RCE (CWE-502).", _line_snippet(lines, idx)))
             if any(k in line for k in (
                 "DocumentBuilderFactory.newInstance(", "SAXParserFactory.newInstance(", "XMLInputFactory.newInstance(",
@@ -881,7 +951,8 @@ def _check_tree_sitter_code(
                 if k < len(lines) and not _JAVA_AUTH_ANNOTATION.search(above) and not _JAVA_AUTH_ANNOTATION.search(_java_annotations_above(lines, k + 1)) \
                         and not re.search(r"@PreAuthorize|isAuthenticated|hasRole|SecurityContextHolder|checkAuth", _java_method_text(lines, k + 1)):
                     errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "security", "JAVA_MISSING_AUTH", "Admin endpoint has no authentication or authorization check (CWE-862).", _line_snippet(lines, idx)))
-            if re.search(r"System\.getenv\(\s*\)", line) or "System.getProperties(" in line or "getStackTrace()" in line:
+            if (re.search(r"System\.getenv\(\s*\)", line) or "System.getProperties(" in line or "getStackTrace()" in line) \
+                    and _JAVA_WEB_CTX.search(text):   # exposed only where there is a response (commons-text: a holder built from System.getProperties())
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "security", "JAVA_INFO_DISCLOSURE", "Sensitive runtime environment, properties, or stack trace exposed in response (CWE-200/209).", _line_snippet(lines, idx)))
 
         saw_req = _java_dataflow(rel_path, file_type, text, lines, errors)
@@ -894,14 +965,19 @@ def _check_tree_sitter_code(
             )
 
     elif file_type == "go" and not is_test:
+        from codeghost_core.analysis import provenance as _gprov
+        code_lines = _gprov.prepare_text(text, "go").masked.split("\n")   # strings and comments blanked: "0.0.0.0/0" is a CIDR
         for idx, line in enumerate(lines, 1):
             if re.search(r"if\s+err\s*!=\s*nil\s*\{\s*\}", line):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "quality", "GO_SWALLOWED_ERROR", "Empty 'if err != nil {}' block swallows error.", _line_snippet(lines, idx)))
-            if re.search(r"(?:^|[^/])/\s*0(?![.0-9xobA-Za-z_])", line):
+            if idx <= len(code_lines) and re.search(r"(?:^|[^/])/\s*0(?![.0-9xobA-Za-z_])", code_lines[idx - 1]):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "error", "runtime", "LITERAL_ZERO_DIVISION", "Division by literal zero triggers panic.", _line_snippet(lines, idx)))
 
     elif file_type == "rust" and not is_test:
+        test_lines = _rust_test_module_lines(lines)
         for idx, line in enumerate(lines, 1):
+            if idx in test_lines or line.lstrip().startswith("//"):
+                continue        # `#[cfg(test)] mod tests` and doc examples (hyper c8161f4: 138 of 145 unwraps in src/)
             if re.search(r"\b(?:panic|todo|unimplemented)!\s*\(", line):
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "warning", "runtime", "RUST_PANIC_MACRO", "Macro triggers runtime panic/abort if reached.", _line_snippet(lines, idx)))
             if ".unwrap()" in line:
@@ -910,10 +986,78 @@ def _check_tree_sitter_code(
                 errors.append(FileErrorRecord(rel_path, file_type, idx, 1, "info", "security", "RUST_UNSAFE_BLOCK", "Unsafe memory block requires manual soundness audit.", _line_snippet(lines, idx)))
 
     elif file_type == "cpp" and not is_test:
-        for idx, line in enumerate(lines, 1):
+        for idx, line in enumerate(strip_c_comments(text).splitlines(), 1):
             m = re.search(r"\b(gets|strcpy|strcat|sprintf|vsprintf|system)\s*\(", line)
             if m:
-                errors.append(FileErrorRecord(rel_path, file_type, idx, m.start() + 1, "error", "security", "CPP_UNSAFE_FUNCTION", f"Unsafe C/C++ function '{m.group(1)}()' risks buffer overflow or command injection.", _line_snippet(lines, idx)))
+                if line.lstrip().startswith("#"):
+                    continue                    # `#warning "... vsprintf()"` is a preprocessor message (zlib gzwrite.c)
+                sev, note = _c_unsafe_call_severity(m.group(1), line[m.end():])
+                errors.append(FileErrorRecord(rel_path, file_type, idx, m.start() + 1, sev, "security", "CPP_UNSAFE_FUNCTION", f"Unsafe C/C++ function '{m.group(1)}()' risks buffer overflow or command injection{note}.", _line_snippet(lines, idx)))
+
+
+def _c_unsafe_call_severity(fn: str, rest: str) -> Tuple[str, str]:
+    """`sprintf(buf, "<fd:%d>", fd)` writes a bounded number of characters and `strcpy(p, " ")` copies a literal:
+    still worth a bounded call, but not an error like an unbounded %s or a copy of a caller's string (zlib, jq, sqlite:
+    138 reports, most numeric formats)."""
+    args = rest.split(",")
+    if fn in ("sprintf", "vsprintf"):
+        fmt = re.search(r'"((?:[^"\\]|\\.)*)"', rest)
+        if fmt and fmt.start() <= len(args[0]) + 2 and not re.search(r"%[-+ #0-9.*]*(?:l|h|z|j|t|L)*[sc\[]", fmt.group(1)):
+            return "warning", " (the format writes only numbers and fixed text; check the buffer is large enough)"
+    if fn in ("strcpy", "strcat") and len(args) >= 2 and re.match(r'\s*"(?:[^"\\]|\\.)*"\s*\)', ",".join(args[1:])):
+        return "warning", " (the source is a string literal; check the destination is large enough)"
+    return "error", ""
+
+
+def _rust_test_module_lines(lines: List[str]) -> Set[int]:
+    """1-based line numbers inside `#[cfg(test)] mod name { ... }` blocks."""
+    out: Set[int] = set()
+    i = 0
+    while i < len(lines):
+        if re.match(r"\s*#\[cfg\((?:all\()?test\b", lines[i]):
+            j = i + 1
+            while j < len(lines) and j <= i + 3 and not re.match(r"\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+\w+\s*\{", lines[j]):
+                j += 1
+            if j < len(lines) and j <= i + 3:
+                depth, k = 0, j
+                while k < len(lines):
+                    code = re.sub(r'"(?:[^"\\]|\\.)*"|//.*$', "", lines[k])
+                    depth += code.count("{") - code.count("}")
+                    out.add(k + 1)
+                    if depth <= 0 and k > j or depth <= 0 and "}" in code:
+                        break
+                    k += 1
+                i = k
+        i += 1
+    return out
+
+
+def strip_c_comments(text: str) -> str:
+    """Replace C/C++ comments with spaces, keeping every newline and column (string and char literals are kept)."""
+    out: List[str] = []
+    i, n = 0, len(text)
+    while i < n:
+        ch = text[i]
+        if ch in "\"'":
+            j = i + 1
+            while j < n and text[j] != ch and text[j] != "\n":
+                j += 2 if text[j] == "\\" else 1
+            out.append(text[i:j + 1])
+            i = j + 1
+        elif text.startswith("//", i):
+            j = text.find("\n", i)
+            j = n if j < 0 else j
+            out.append(" " * (j - i))
+            i = j
+        elif text.startswith("/*", i):
+            j = text.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            out.append(re.sub(r"[^\n]", " ", text[i:j]))
+            i = j
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
 
 
 def _strip_jsonc_comments(text: str) -> str:
@@ -1007,9 +1151,27 @@ def _check_iac(rel_path: str, file_type: str, text: str, lines: List[str], error
         errors.append(FileErrorRecord(rel_path, file_type, ln, 1, severity, "security" if severity == "error" else "config", rule_id, message, _line_snippet(lines, ln)))
 
 
+class _TagTolerantLoader(yaml.SafeLoader):
+    """SafeLoader that reads application tags (!!python/name:..., !Ref, !include) as plain data instead of failing:
+    an unknown tag is valid YAML (mkdocs, CloudFormation, Home Assistant use them), so it is not a syntax error.
+    Nothing is constructed from the tag."""
+
+
+def _construct_unknown(loader: yaml.SafeLoader, suffix: str, node: yaml.Node) -> Any:
+    if isinstance(node, yaml.ScalarNode):
+        return loader.construct_scalar(node)
+    if isinstance(node, yaml.SequenceNode):
+        return loader.construct_sequence(node)
+    return loader.construct_mapping(node)
+
+
+_TagTolerantLoader.add_multi_constructor("!", _construct_unknown)
+_TagTolerantLoader.add_multi_constructor("tag:", _construct_unknown)
+
+
 def _check_yaml(rel_path: str, text: str, lines: List[str], errors: List[FileErrorRecord]) -> None:
     try:
-        docs = list(yaml.safe_load_all(text))
+        docs = list(yaml.load_all(text, Loader=_TagTolerantLoader))  # noqa: S506 - SafeLoader subclass
     except yaml.YAMLError as exc:
         mark = getattr(exc, "problem_mark", None)
         ln = (mark.line + 1) if mark else 1
@@ -1155,6 +1317,9 @@ def _check_html(rel_path: str, text: str, lines: List[str], errors: List[FileErr
 
 
 def _check_ini(rel_path: str, text: str, lines: List[str], errors: List[FileErrorRecord]) -> None:
+    # `.conf` is also Perl, nginx, Apache... (openssl Configurations/*.conf are Perl hashes): only INI-shaped files are parsed
+    if rel_path.endswith((".conf", ".cfg")) and re.search(r"^\s*(?:my\s+[%$@]\w|\w+\s*\{\s*$|\{\s*$|server\s*\{|<\w+[^>]*>\s*$|\w[\w.-]*\s*=>)", text, re.M):
+        return
     # `.properties` files do not require INI [section] headers
     candidate = text if not rel_path.endswith(".properties") else f"[DEFAULT]\n{text}"
     cp = configparser.ConfigParser(interpolation=None)
@@ -1358,6 +1523,22 @@ _JAVA_GUARDS = {
 _HTML_ESCAPED = re.compile(r'\.replace\(\s*"<"|escape\w*\(|htmlEscape|encodeForHtml|forHtml|sanitize\w*\(', re.I)
 
 
+_JAVA_WEB_CTX = re.compile(r"\b(?:Http)?Servlet(?:Response|Request)\b|\bjavax\.servlet\b|\bjakarta\.servlet\b|\bHttpExchange\b|"
+                          r"\bServerHttpResponse\b|\bResponseEntity\b|@(?:Rest)?Controller\b|@(?:Get|Post|Put|Delete|Request)Mapping\b")
+
+
+def _java_serialization_hook(lines: List[str], idx: int, line: str, text: str) -> bool:
+    """`in.readObject()` inside a class's own `private void readObject(ObjectInputStream in)` hook reads that class's
+    fields from a stream someone else already chose to deserialize, and `super.readObject()` in an ObjectInputStream
+    subclass is the filter itself (commons-io SerializableFileTime, ValidatingObjectInputStream)."""
+    if "new ObjectInputStream(" in line:
+        return False
+    if "super.readObject(" in line and re.search(r"\bextends\s+ObjectInputStream\b", text):
+        return True
+    head = _java_method_text(lines, idx).split("{", 1)[0]
+    return bool(re.search(r"\b(?:readObject|readObjectNoData|readExternal)\s*\(\s*(?:final\s+)?(?:java\.io\.)?Object(?:Input(?:Stream)?)\s+\w+", head))
+
+
 def _java_method_text(lines: List[str], idx: int) -> str:
     """Source of the method that contains 1-based line ``idx`` (signature line to the next signature)."""
     start = idx - 1
@@ -1403,7 +1584,83 @@ def detect_file_errors(
     raw: bytes,
     ast_manager: Optional[ASTParserManager] = None,
 ) -> Tuple[str, int, List[FileErrorRecord]]:
-    """Read raw file bytes of any file type, return (file_type, line_count, errors)."""
+    """Read raw file bytes of any file type, return (file_type, line_count, errors).
+
+    A file that crashes a checker (deep nesting, a parser bug, a hostile file) gives one ANALYSIS_LIMITATION finding
+    instead of aborting the whole repository scan; the file is then reported as not analysed, never as clean."""
+    try:
+        ft, n, errs = _detect_file_errors(rel_path, raw, ast_manager)
+        return ft, n, _rank_by_context(rel_path, errs)
+    except (RecursionError, MemoryError, Exception) as exc:  # noqa: BLE001 - isolation boundary per file
+        file_type = classify_file_type(rel_path)
+        return file_type, raw.count(b"\n") + 1, [FileErrorRecord(
+            rel_path, file_type, 1, 1, "info", "analysis_limitation", "ANALYSIS_LIMITATION",
+            f"This file was not analysed: the checker stopped with {type(exc).__name__}. Findings in it may be missing.",
+            "")]
+
+
+DOC_DIR_NAMES: Set[str] = {"docs", "doc", "docs_src", "documentation", "examples", "example", "samples", "sample",
+                           "tutorial", "tutorials", "demo", "demos", "cookbook"}
+# token formats that are live credentials wherever they appear (a real key pasted into a tutorial is still leaked)
+_LIVE_SECRET_RULES = {"SECRET_AWS_KEY", "SECRET_GITHUB_TOKEN", "SECRET_OPENAI_KEY", "SECRET_GOOGLE_API_KEY",
+                      "SECRET_GOOGLE_OAUTH_SECRET", "SECRET_STRIPE_KEY", "SECRET_SENDGRID_KEY", "SECRET_SLACK_TOKEN",
+                      "SECRET_SLACK_WEBHOOK", "SECRET_DISCORD_WEBHOOK", "SECRET_NPM_TOKEN", "SECRET_PYPI_TOKEN",
+                      "SECRET_GITLAB_TOKEN", "SECRET_HUGGINGFACE_TOKEN", "SECRET_AZURE_STORAGE_KEY"}
+_DOWNGRADE = {"error": "warning", "warning": "info"}
+
+
+def is_docs_or_example_path(rel_path: str) -> bool:
+    p = Path(rel_path.replace("\\", "/"))
+    return any(part.lower() in DOC_DIR_NAMES for part in p.parts[:-1]) or p.suffix.lower() in (".md", ".rst", ".adoc")
+
+
+def _is_bench_path(rel_path: str) -> bool:
+    return any(part.lower() in ("bench", "benches", "benchmark", "benchmarks") for part in Path(rel_path).parts[:-1])
+
+
+_ENTROPY_KEEP = 5
+
+
+def _collapse_entropy(errs: List[FileErrorRecord]) -> List[FileErrorRecord]:
+    """A file with dozens of random-looking literals holds test vectors or tables, not dozens of secrets (openssl
+    test/ecdsatest.h: 6,980). Keep the first few and say how many more there are."""
+    ent = [e for e in errs if e.rule_id == "SECRET_HIGH_ENTROPY"]
+    if len(ent) <= 4 * _ENTROPY_KEEP:
+        return errs
+    drop = {id(e) for e in ent[_ENTROPY_KEEP:]}
+    ent[_ENTROPY_KEEP - 1].message += (f" This file has {len(ent) - _ENTROPY_KEEP} more random-looking literals that are not "
+                                       "listed; that many usually means test vectors or lookup tables.")
+    return [e for e in errs if id(e) not in drop]
+
+
+def _rank_by_context(rel_path: str, errs: List[FileErrorRecord]) -> List[FileErrorRecord]:
+    """Findings in documentation, example, test and benchmark code (docs/, examples/, tutorials, .md/.rst, tests/,
+    *.test.ts, benches/) drop one severity level and say so (hono: 49 sample JWTs in *.test.ts): tutorial secrets and routes without login are usually deliberate (FastAPI docs_src: 27 sample JWTs). Syntax
+    errors and live token formats keep their severity."""
+    if not errs:
+        return errs
+    errs = _collapse_entropy(errs)
+    where = ("documentation or example code" if is_docs_or_example_path(rel_path)
+             else "test code" if _is_test_path(rel_path) or _is_bench_path(rel_path)
+             else "bundled third-party code" if _is_vendored_or_minified(rel_path, []) else "")
+    if not where:
+        return errs
+    for e in errs:
+        fixture_bytes = where == "test code" and e.rule_id in ("UNEXPECTED_NUL_BYTE", "UTF8_DECODE_ERROR")   # fuzz inputs
+        if (e.category in ("syntax", "analysis_limitation") and not fixture_bytes) or e.rule_id in _LIVE_SECRET_RULES \
+                or e.severity not in _DOWNGRADE:
+            continue
+        e.severity = _DOWNGRADE[e.severity]
+        if f"({where})" not in e.message:
+            e.message += f" ({where})"
+    return errs
+
+
+def _detect_file_errors(
+    rel_path: str,
+    raw: bytes,
+    ast_manager: Optional[ASTParserManager] = None,
+) -> Tuple[str, int, List[FileErrorRecord]]:
     file_type = classify_file_type(rel_path)
     errors: List[FileErrorRecord] = []
     text = _check_universal_text(rel_path, file_type, raw, errors)
@@ -1803,7 +2060,15 @@ def _merge_python_project_taint(
 ) -> None:
     """Python flows that need another file: request data passed into a helper module whose function reaches a sink."""
     py = [(rel, txt) for rel, ft, txt in ir_files if ft == "python"]
-    if len(py) < 2 or len(py) > _PY_PROJECT_MAX_FILES:
+    if len(py) < 2:
+        return
+    if len(py) > _PY_PROJECT_MAX_FILES:
+        first = sorted(rel for rel, _ in py)[0]
+        rec = FileErrorRecord(first, "python", 1, 1, "info", "analysis_limitation", "ANALYSIS_LIMITATION",
+                              f"Cross-file Python taint analysis was skipped: {len(py)} Python files is over the "
+                              f"{_PY_PROJECT_MAX_FILES}-file limit. Single-file taint analysis still ran.", "")
+        all_errors.append(rec)
+        errors_by_file[first].append(rec)
         return
     trees: Dict[str, ast.AST] = {}
     for rel, txt in py:
@@ -1844,13 +2109,30 @@ def _merge_c_dataflow(
     errors_by_file: Dict[str, List[FileErrorRecord]],
     errors_by_type: Counter,
     inventory: List[FileInventoryRecord],
+    cache_dir: Optional[Path] = None,
 ) -> None:
-    """C/C++ data-flow and memory-safety findings, from all C/C++ files of the repository analysed together."""
+    """C/C++ data-flow and memory-safety findings, from all C/C++ files of the repository analysed together.
+
+    The whole-project result is cached under ``cache_dir`` keyed by every C/C++ file, the contracts and the scanner
+    version, so an unchanged repository is not analysed again (a change to any C/C++ file re-runs the analysis,
+    because a flow can cross files). When the analysis cannot run, one ANALYSIS_LIMITATION finding says so."""
     files = {rel: txt for rel, ft, txt in parsed_text_files if ft == "cpp" and not _is_test_path(rel)}
-    if not files or sum(len(t) for t in files.values()) > _C_PROJECT_MAX_BYTES:
+    if not files:
+        return
+
+    def limitation(msg: str) -> None:
+        first = sorted(files)[0]
+        rec = FileErrorRecord(first, "cpp", 1, 1, "info", "analysis_limitation", "ANALYSIS_LIMITATION", msg, "")
+        all_errors.append(rec)
+        errors_by_file[first].append(rec)
+
+    total = sum(len(t) for t in files.values())
+    if total > _C_PROJECT_MAX_BYTES:
+        limitation(f"C/C++ data-flow and memory-safety analysis was skipped: {total // 1_000_000} MB of C/C++ source is "
+                   f"over the {_C_PROJECT_MAX_BYTES // 1_000_000} MB limit. Only per-file rules ran.")
         return
     try:
-        from codeghost_core.analysis.c_taint import RULES, analyze_c_files
+        from codeghost_core.analysis.c_taint import RULES, Finding, analyze_c_files
         contracts = None
         if repo is not None:
             try:
@@ -1858,8 +2140,35 @@ def _merge_c_dataflow(
                 contracts = load_config(Path(repo)).c_contracts or None
             except Exception:
                 contracts = None
-        findings = analyze_c_files(files, contracts)
-    except (ImportError, RecursionError):
+        findings = None
+        cache_file = key = None
+        if cache_dir is not None:
+            from codeghost_core.analysis import scan_cache as _sc
+            key = _sc.context_fingerprint(_sc.scanner_fingerprint(), repr(contracts and vars(contracts)),
+                                          _sc.files_fingerprint(files.items()))
+            cache_file = Path(cache_dir) / "c_project.json"
+            try:
+                data = json.loads(cache_file.read_text())
+                if data.get("key") == key:
+                    findings = [Finding(**f) for f in data["findings"]]
+            except (OSError, ValueError, TypeError):
+                findings = None
+        if findings is None:
+            findings = analyze_c_files(files, contracts)
+            if cache_file is not None:
+                try:
+                    cache_file.parent.mkdir(parents=True, exist_ok=True)
+                    cache_file.write_text(json.dumps({"key": key, "findings": [vars(f) for f in findings]}))
+                except OSError:
+                    pass
+    except ImportError:
+        return
+    except RecursionError:
+        limitation("C/C++ data-flow and memory-safety analysis stopped (RecursionError); its findings are missing.")
+        return
+    except Exception as exc:  # noqa: BLE001 - an analyzer defect must not abort the repository scan
+        limitation(f"C/C++ data-flow and memory-safety analysis stopped ({type(exc).__name__}: {str(exc)[:120]}); "
+                   "its findings are missing. Per-file rules still ran.")
         return
     inv_map = {rec.file_path: rec for rec in inventory}
     for f in findings:
@@ -2067,7 +2376,7 @@ def scan_repository_all_files(
             )
 
     _merge_project_interprocedural(repo, parsed_text_files, all_errors, errors_by_file, errors_by_type, inventory)
-    _merge_c_dataflow(repo, parsed_text_files, all_errors, errors_by_file, errors_by_type, inventory)
+    _merge_c_dataflow(repo, parsed_text_files, all_errors, errors_by_file, errors_by_type, inventory, cache_dir)
     if cache is not None:
         cache.save()
 

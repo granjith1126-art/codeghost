@@ -2,6 +2,48 @@
 
 All notable changes to CodeGhost are documented in this file.
 
+## [Unreleased] — Release candidate: real repositories, hardening, documentation (2026-12-22)
+
+Branch `rc/completion` (draft PR 11), stacked on the C/C++ work in PR 9. No tag or release.
+
+### Added
+- **Real-world suite** (`evaluation/real_world.py`, `evaluation/real_world_manifest.json`): 19 public repositories at
+  pinned commits (C, Python, Java, JavaScript/TypeScript, Go, Rust, PHP); records cold, warm (cache) and incremental scan
+  time, CPU, peak memory, findings, parse limitations; `sample` draws findings for hand labelling.
+- **Self-security tests** for hostile repositories (`tests/test_self_security.py`) and a report of what is and is not
+  isolated (`reports/validation/security/self-security.md`).
+- **Whole-project C/C++ cache**: zlib 16.1 s cold → 3.4 s warm.
+- **Documentation** in `docs/` and `CONTRIBUTING.md`; MCC in the benchmark harnesses (`evaluation/metrics.py`).
+- Supported-language matrix with evidence, baseline inventory, risk register, completion tracker.
+
+### Fixed (each found on a real repository, each with a regression test in `tests/test_real_world_regressions.py`)
+- **Crashes**: an exception in the C analysis (SQLite) or a 100,000-deep JSON file ended the whole scan; each file and
+  each whole-project analysis is now isolated and reports `ANALYSIS_LIMITATION`. A dev CVE snapshot crashed on `delete`.
+- **C/C++**: macro regions were 438 syntax errors in zlib (now one info limitation per file); comment text matched
+  pattern rules; state-machine NULLs; short-circuits decided by constants; `&(expr)`; `#ifdef` between `if` and `else`
+  gave a use-after-free; cast pointer arithmetic gave an invalid free; NULL-returning functions reported where callers
+  never check (jq 30 → 2); `--j` indexes; divisors checked `> 0.0`; numeric `sprintf` formats and literal `strcpy`
+  sources were errors; `#warning` text.
+- **Python**: rst headings and changelog rules as merge conflicts; `except: ... raise` as a bare except; `__repr__` as an
+  XSS handler; YAML application tags (`!!python/name:`) as syntax errors; `str.replace` on a call result as
+  `Path.replace`; FastAPI dependency parameters (`SessionDep`, `Depends(...)`) as request input; ORM `session.delete()`
+  as an HTTP request.
+- **Java**: library writers (`IOUtils`, escapers) as HTTP-response XSS; `readObject` serialization hooks as insecure
+  deserialization; `System.getProperties()` without a response as information disclosure.
+- **JavaScript/TypeScript**: jQuery selectors and `$(elem)` as DOM XSS; the `dangerouslySetInnerHTML` prop's name as a use;
+  doc-comment examples as routes without auth; a token regex as a credential; a run-time PEM wrapper as a private key;
+  grammar gaps reported once per line (now one warning per file).
+- **Go**: `"0.0.0.0/0"` as division by zero; a method declaration as a SQL call.
+- **Rust**: `unwrap()` inside `#[cfg(test)]` modules and `tests.rs`.
+- **Templates and PHP**: conditional template tags as broken HTML; `loadXML` without `LIBXML_NOENT` as an XXE vulnerability
+  (now an info note).
+- Findings in documentation, examples, tests, benchmarks and vendored folders drop one severity level and say so; live
+  credential formats keep theirs.
+
+### Not changed
+- No held-out set was rescored. Development checks after the false-positive fixes: Juliet C dev 589/600, 0 FP; FN suite
+  12 missed / 2 false alarms (unchanged); OWASP Python dev identical; Juliet Java dev identical.
+
 ## [Unreleased] — Stabilization: correctness defects and honest reporting (2026-12-21)
 
 ### Fixed

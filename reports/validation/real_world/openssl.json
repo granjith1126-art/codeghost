@@ -1,0 +1,73 @@
+{
+  "name": "openssl",
+  "url": "https://github.com/openssl/openssl",
+  "sha": "6bff038d4c7b5cf7224e3dbed292c11b14586dcc",
+  "language": "c",
+  "license": "Apache-2.0",
+  "status": "scanned",
+  "codeghost_commit": "77fc12b6a16312edb760803c6f219a88deca1dc1",
+  "mode": "scan, rules only, no model",
+  "files_by_extension": {
+    ".c": 1707,
+    ".pod": 930,
+    ".pem": 906,
+    ".h": 495,
+    ".t": 441,
+    ".pl": 301,
+    ".in": 262,
+    ".txt": 223,
+    ".info": 136,
+    ".md": 117,
+    ".cnf": 103,
+    ".der": 65
+  },
+  "cold": {
+    "exit_code": 0,
+    "wall_s": 294.1,
+    "cpu_s": 279.1,
+    "max_rss_mb_upper_bound": 979.7
+  },
+  "warm": {
+    "exit_code": 0,
+    "wall_s": 22.4,
+    "cpu_s": 20.6,
+    "max_rss_mb_upper_bound": 979.7
+  },
+  "incremental": {
+    "exit_code": 0,
+    "wall_s": 190.8,
+    "cpu_s": 187.0,
+    "max_rss_mb_upper_bound": 979.7,
+    "changed_file": "providers/implementations/keymgmt/dsa_kmgmt.c"
+  },
+  "summary": {
+    "findings": 2302,
+    "by_rule": {
+      "SECRET_PRIVATE_KEY": 1143,
+      "C_PARSE_LIMITATION": 991,
+      "SECRET_HIGH_ENTROPY": 78,
+      "CPP_UNSAFE_FUNCTION": 58,
+      "SECRET_HARDCODED_CREDENTIAL": 13,
+      "C_UNBOUNDED_SCANF": 3,
+      "C_NULL_DEREFERENCE": 3,
+      "GHA_UNPINNED_ACTION": 2,
+      "C_SIZEOF_POINTER": 2,
+      "C_UNCHECKED_ALLOC": 2,
+      "TAINT_COMMAND_INJECTION": 1,
+      "DOCKER_UNPINNED_LATEST": 1,
+      "DOCKER_RUN_AS_ROOT": 1,
+      "UTF8_DECODE_ERROR": 1,
+      "BARE_EXCEPT": 1,
+      "UNGUARDED_DIVISION": 1,
+      "TAINT_PATH_TRAVERSAL": 1
+    },
+    "by_severity": {
+      "warning": 1165,
+      "error": 50,
+      "info": 1087
+    },
+    "by_confidence": {},
+    "files_with_findings": 1318,
+    "parse_or_limitation": 991
+  }
+}

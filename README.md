@@ -28,12 +28,12 @@ never touched unless you pass `--in-place` on a folder. `--pr` opens a pull requ
 repo if you cannot push). `python codeghost.py scan <repo>` only lists problems. Vulnerable dependencies are bumped only within the same
 major version unless you add `--allow-major-upgrades`; unpinned GitHub Actions are pinned to the latest release commit; Java string-built SQL becomes `PreparedStatement`. Private repo: set `GITHUB_TOKEN`.
 
-**With an AI coding agent** (Claude Code, Antigravity, Codex, Cursor, ...): tell it
+**With an AI coding agent** (any agent that can run shell commands): tell it
 
 > Clone https://github.com/granjith1126-art/codeghost, follow its AGENTS.md, and run it on https://github.com/you/your-repo.
 > Give me the corrected repository.
 
-`AGENTS.md`, `CLAUDE.md`, `GEMINI.md` and a Claude Code skill (`.claude/skills/codeghost`) tell the agent exactly what to run. It
+`AGENTS.md` and `GEMINI.md` tell the agent exactly what to run. It
 never starts the website unless you ask: `python codeghost.py serve` is the only thing that does.
 
 ## Results
@@ -124,13 +124,37 @@ Reproduce: `git clone --depth 1 <project>` then `python codeghost.py fix <folder
 
 ## Accuracy on independent data (held-out, never tuned on)
 
-The numbers further down come from datasets CodeGhost was built against. On five public datasets it was **not** built against,
-scoring only a 30% held-out slice with a scorer committed before the run ([`independent-benchmark.md`](reports/validation/independent-benchmark.md)):
-OWASP Benchmark Python TPR 46.8% / FPR 14.9% on covered categories; SecBench.js (real npm packages) 65% of code, command and
-path injection sinks found, no rule for prototype pollution or ReDoS; Juliet Java 50.5% / 13.8% (score +0.37; it was
-49.4% / 46.2% before Java sinks became taint-aware, tuned on the dev slice only); Juliet C/C++ 5.7% / 6.2% (C still flags the
-sink whether or not the data is tainted, so it barely separates vulnerable from fixed code); PrimeVul paired real C/C++ CVE
-fixes 3 of 420 told apart. Read the BenchmarkJava 100% below with this in mind.
+The numbers further down come from datasets CodeGhost was built against. The numbers here come from public datasets it was
+**not** built against: only a 30% held-out slice is scored, with a scorer and mapping committed before the run, and each
+held-out slice is scored once ([`independent-benchmark.md`](reports/validation/independent-benchmark.md)).
+
+**On `main` (merged pull requests 2, 3 and 4):** OWASP Benchmark Python TPR 46.8% / FPR 14.9% on covered categories;
+SecBench.js (real npm packages) 65% of code, command and path injection sinks found, no rule for prototype pollution or
+ReDoS; Juliet Java 50.5% / 13.8% (score +0.37; 49.4% / 46.2% before Java sinks became taint-aware, tuned on the dev slice
+only); Juliet C/C++ 5.7% / 6.2%; PrimeVul paired real C/C++ CVE fixes 3 of 420 told apart.
+
+**In open pull requests (not merged yet, measured once with mapping v2):**
+
+| Benchmark | Result | What it means |
+|---|---|---|
+| OWASP Benchmark Python | TPR 60.3% / FPR 12.3% | Python taint analysis ([#5](https://github.com/granjith1126-art/codeghost/pull/5)) |
+| Real Python CVE fix pairs (314 CVEs) | recall 21.3%, precision 63.2%, specificity 87.6% | Most misses are library code, where function parameters are the input |
+| Juliet C/C++ | TPR 81.4% / FPR 6.1% | C/C++ data-flow analysis ([#6](https://github.com/granjith1126-art/codeghost/pull/6)); dev was 97.2%, so part of it is fitted to the synthetic suite |
+| PrimeVul real C/C++ pairs | 3 of 420 told apart | Unchanged |
+| CVEfixes C/C++, whole repository before and after each fix (171 CVEs) | function recall 11.7%, but 17 of the 20 hits are still flagged after the fix; only 3 CVEs are flagged before the fix and not after | [#7](https://github.com/granjith1126-art/codeghost/pull/7), [`cve-repo-c.md`](https://github.com/granjith1126-art/codeghost/blob/bench/independent-v2/reports/validation/cve-repo-c.md) |
+
+**C/C++ limits, stated plainly.** On real C/C++ code the detector barely separates vulnerable from fixed code. Synthetic
+Juliet results (81.4%) do not transfer to real CVEs (11.7%). The main reasons for misses: no security finding in the fixed
+files at all, flaws that span a call into the changed function, and library code whose callers are elsewhere. Use-after-free
+and divide-by-zero CVEs were never detected in that run. Work on these (cross-function memory lifetime, API contracts for
+library entry points, integer checks) is in [#9](https://github.com/granjith1126-art/codeghost/pull/9) with development-set
+results only; it will be measured on a new untouched CVE set, not on the one above.
+
+**Repair on real bugs:** a deterministic (rules only, no model) repair benchmark on held-out BugsInPy and Defects4J bugs is
+running ([#8](https://github.com/granjith1126-art/codeghost/pull/8)); results will report correct, incorrect, rejected,
+abstained and regressions separately. No repair model is recommended.
+
+Read the BenchmarkJava 100% below with all of this in mind.
 
 ## Accuracy: OWASP BenchmarkJava (Java security rules, no model)
 
@@ -579,7 +603,7 @@ together with the fixes they test. The rows below are the history; where a row's
 
 Overall assessment with evidence: [`production-readiness.md`](reports/validation/production-readiness.md).
 
-Still missing evidence: an independent corpus beyond the Semgrep held-out partition, a real-world repair benchmark, the fork path on GitHub, a second repository and a second reviewer for the model comparison, `--verify-tests` on a real project, and deeper interprocedural taint for Go/JS/Java. Treat every automatic fix as a suggestion to review. For release history see [`CHANGELOG.md`](CHANGELOG.md).
+Still missing evidence: a real-world repair benchmark (running, see above), the fork path on GitHub, a second repository and a second reviewer for the model comparison, `--verify-tests` on a real project, and deeper interprocedural taint for Go/JS/Java. Treat every automatic fix as a suggestion to review. For release history see [`CHANGELOG.md`](CHANGELOG.md).
 
 ## How it works
 

@@ -260,7 +260,7 @@ def check_authz_js(text: str, lines: List[str], emit: Emit) -> None:
         return
     for idx, line in enumerate(lines, 1):
         m = EXPRESS_ROUTE.search(line)
-        if not m or PUBLIC_PATH.search(m.group(3)):
+        if not m or PUBLIC_PATH.search(m.group(3)) or line.lstrip().startswith(("*", "//", "/*")):   # usage examples in doc comments (hono)
             continue
         stop = next((j for j in range(idx, min(idx + 25, len(lines))) if re.match(r"\s*(?:app|router|api|server)\.\w+\(", lines[j])), min(idx + 25, len(lines)))
         window = "\n".join(lines[idx - 1:stop])

@@ -1,0 +1,28 @@
+[
+ {
+  "file_path": "package-lock.json",
+  "file_type": "json",
+  "line": 1670,
+  "column": 1,
+  "severity": "warning",
+  "category": "security",
+  "rule_id": "DEPENDENCY_VULNERABLE_LOCKED",
+  "message": "semver 6.3.1 is vulnerable: CVE-2022-25883 (ReDoS). Fixed in 7.5.2. Update it in the lockfile: npm update semver (or yarn upgrade semver).",
+  "snippet": "\"node_modules/eslint-plugin-import/node_modules/semver\": {",
+  "confidence": 0.68,
+  "explanation": "Rule match (DEPENDENCY_VULNERABLE_LOCKED, severity=warning)."
+ },
+ {
+  "file_path": "package-lock.json",
+  "file_type": "json",
+  "line": 3174,
+  "column": 1,
+  "severity": "warning",
+  "category": "security",
+  "rule_id": "DEPENDENCY_VULNERABLE_LOCKED",
+  "message": "json5 1.0.2 is vulnerable: CVE-2022-46175 (prototype pollution). Fixed in 2.2.2. Update it in the lockfile: npm update json5 (or yarn upgrade json5).",
+  "snippet": "\"node_modules/json5\": {",
+  "confidence": 0.68,
+  "explanation": "Rule match (DEPENDENCY_VULNERABLE_LOCKED, severity=warning)."
+ }
+]

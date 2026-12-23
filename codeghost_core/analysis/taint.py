@@ -181,6 +181,10 @@ _MUTATORS = {"append", "extend", "insert", "add", "update", "set", "setdefault",
              "write", "writelines", "__setitem__", "push", "add_argument_value", "set_value"}
 
 
+def _callee_tail(func: ast.AST) -> str:
+    return func.id if isinstance(func, ast.Name) else func.attr if isinstance(func, ast.Attribute) else ""
+
+
 def _lab(origin: str, kinds: Iterable[str] = ()) -> str:
     ks = sorted(set(kinds))
     return f"{origin}~{'.'.join(ks)}" if ks else origin
@@ -936,6 +940,13 @@ class _Analyzer:
         return [n for n in ast.iter_child_nodes(st) if isinstance(n, ast.expr)]
 
     # ---------------------------------------------------------------- sinks
+    def _db_session_module(self) -> bool:
+        """`session.delete(hero)` is an ORM call when the module imports an ORM and no HTTP client (FastAPI SQLModel
+        tutorials: 4 SSRF reports)."""
+        roots = {v.split(".")[0] for v in self.aliases.values()}
+        return bool(roots & {"sqlalchemy", "sqlmodel", "peewee", "pony", "mongoengine", "neomodel"}) and \
+            not roots & {"requests", "httpx", "aiohttp", "urllib3", "http"}
+
     def _sink_of(self, call: ast.Call, env: Optional[Dict[str, Labels]] = None) -> Optional[Tuple[str, str, ast.AST]]:
         name = self._qname(call.func)
         kw_map = {k.arg: k.value for k in call.keywords if k.arg}
@@ -957,14 +968,20 @@ class _Analyzer:
                 call.func.attr == "open" and name.startswith("pathlib.Path."))):
             if call.func.attr in ("extractall", "extract"):
                 return "TAINT_PATH_TRAVERSAL", "an archive extraction", call.func.value
-            if name.startswith("pathlib.Path.") or call.func.attr not in ("replace", "rename", "glob", "chmod") or isinstance(call.func.value, ast.Call):
+            recv_call = call.func.value if isinstance(call.func.value, ast.Call) else None
+            recv_is_path = recv_call is not None and _callee_tail(recv_call.func) in ("Path", "PurePath", "PosixPath", "WindowsPath")
+            # `header.upper().replace("-", "_")` and `request.get_full_path().replace(a, b, 1)` are str.replace, not
+            # Path.replace (django 75c3564: 2 path-traversal reports); Path.replace/rename take exactly one argument
+            if name.startswith("pathlib.Path.") or call.func.attr not in ("replace", "rename", "glob", "chmod") or (
+                    recv_is_path and (call.func.attr not in ("replace", "rename") or len(call.args) == 1)):
                 return "TAINT_PATH_TRAVERSAL", "a file path", call.func.value
         # request(method, url, ...) puts URL at arg index 1
         if last == "request" and (name.startswith(("requests.", "httpx.", "session.", "client.")) or "pool" in name.lower()):
             url_arg = kw_map.get("url") or (call.args[1] if len(call.args) >= 2 else (call.args[0] if call.args else None))
             if url_arg is not None:
                 return "TAINT_SSRF", "an outgoing request URL", url_arg
-        if isinstance(call.func, ast.Attribute) and last in _SSRF_REQ_METHODS and name.startswith(("session.", "http_client.", "aiohttp.", "self.session.", "self.client.", "http.")):
+        if isinstance(call.func, ast.Attribute) and last in _SSRF_REQ_METHODS and name.startswith(("session.", "http_client.", "aiohttp.", "self.session.", "self.client.", "http.")) \
+                and not (name.startswith(("session.", "self.session.")) and self._db_session_module()):
             url_arg = kw_map.get("url") or (call.args[0] if call.args else None)
             if url_arg is not None:
                 return "TAINT_SSRF", "an outgoing request URL", url_arg
@@ -1183,11 +1200,30 @@ def _params(fn) -> List[str]:
     return [x.arg for x in a.posonlyargs + a.args + a.kwonlyargs]
 
 
+_INJECTED_TYPE = re.compile(r"^(?:\w+\.)*(?:\w*Deps?|\w*Dependency|Session|AsyncSession|BackgroundTasks|Response|SecurityScopes)$")
+
+
+def _injected(fn) -> Set[str]:
+    """FastAPI parameters filled from dependencies (`session: SessionDep`, `db=Depends(get_db)`): not request input
+    (FastAPI SQLModel tutorials: `session.delete(hero)` was SSRF from the `session` parameter)."""
+    a = fn.args
+    pos = a.posonlyargs + a.args
+    defaults = dict(zip([x.arg for x in pos][len(pos) - len(a.defaults):], a.defaults))
+    defaults.update({x.arg: d for x, d in zip(a.kwonlyargs, a.kw_defaults) if d is not None})
+    out: Set[str] = set()
+    for x in pos + a.kwonlyargs:
+        ann = ast.unparse(x.annotation) if x.annotation is not None else ""
+        dflt = ast.unparse(defaults[x.arg]) if x.arg in defaults else ""
+        if _INJECTED_TYPE.match(ann) or re.search(r"\b(?:Depends|Security)\s*\(", ann + " " + dflt):
+            out.add(x.arg)
+    return out
+
+
 def _entry_sources(fn, params: List[str], django: bool = False) -> Set[str]:
     """Parameters an attacker sets: all parameters of a route handler; the URL parameters of a Django view (everything
     after `request`, in a module that imports Django); `event` of an AWS Lambda handler."""
     if _is_route(fn):
-        return {p for p in params if p not in ("self", "cls", "request", "req")}
+        return {p for p in params if p not in ("self", "cls", "request", "req")} - _injected(fn)
     if django and (params[:1] == ["request"] or params[:2] == ["self", "request"]):
         start = params.index("request") + 1
         return set(params[start:])

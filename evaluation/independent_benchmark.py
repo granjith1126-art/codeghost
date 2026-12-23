@@ -209,6 +209,8 @@ def rates(c: Dict[str, int]) -> Dict:
         out["recall"] = out["tpr"]
         out["specificity"] = None if fpr is None else round(1 - fpr, 4)
         out["f1"] = round(2 * prec * tpr / (prec + tpr), 4) if prec and tpr else (0.0 if tpr is not None else None)
+        from evaluation.metrics import mcc
+        out["mcc"] = mcc(tp, fp, c.get("fn", 0), c.get("tn", 0))
     return out
 
 

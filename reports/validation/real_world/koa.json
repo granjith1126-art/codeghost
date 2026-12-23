@@ -1,0 +1,50 @@
+{
+  "name": "koa",
+  "url": "https://github.com/koajs/koa",
+  "sha": "87a110705c2e108d30cc87bb8e4468eb34904e45",
+  "language": "javascript",
+  "license": "MIT",
+  "status": "scanned",
+  "codeghost_commit": "77fc12b6a16312edb760803c6f219a88deca1dc1",
+  "mode": "scan, rules only, no model",
+  "files_by_extension": {
+    ".js": 92,
+    ".md": 15,
+    ".json": 8,
+    "(none)": 5,
+    ".yml": 5,
+    ".gif": 1,
+    ".png": 1
+  },
+  "cold": {
+    "exit_code": 0,
+    "wall_s": 2.9,
+    "cpu_s": 2.0,
+    "max_rss_mb_upper_bound": 127.7
+  },
+  "warm": {
+    "exit_code": 0,
+    "wall_s": 1.7,
+    "cpu_s": 1.1,
+    "max_rss_mb_upper_bound": 127.7
+  },
+  "incremental": {
+    "exit_code": 0,
+    "wall_s": 1.8,
+    "cpu_s": 0.9,
+    "max_rss_mb_upper_bound": 127.7,
+    "changed_file": "tests/unit/request/accepts.test.js"
+  },
+  "summary": {
+    "findings": 2,
+    "by_rule": {
+      "DEPENDENCY_VULNERABLE_LOCKED": 2
+    },
+    "by_severity": {
+      "warning": 2
+    },
+    "by_confidence": {},
+    "files_with_findings": 1,
+    "parse_or_limitation": 0
+  }
+}

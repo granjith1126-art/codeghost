@@ -445,7 +445,7 @@ def check_python_security(text: str, lines: List[str], emit: Emit, *, ast_tree: 
         elif isinstance(node, ast.Return) and node.value is not None:
             # --- Returning formatted HTML from a web route/request handler function
             fn_nm = funcs.get(node.lineno, "")
-            if fn_nm and func_has_web_input.get(fn_nm, False) and ("@app." in text or "@router." in text or "flask" in text or "django" in text or "fastapi" in text):
+            if fn_nm and not (fn_nm.startswith("__") and fn_nm.endswith("__")) and func_has_web_input.get(fn_nm, False) and ("@app." in text or "@router." in text or "flask" in text or "django" in text or "fastapi" in text):
                 vmap, _ = _scope_maps(node.lineno)
                 ev = _py_dynamic_html(node.value, al, vmap)
                 if ev:

@@ -136,6 +136,12 @@ def snapshot_findings(repo_cache: Path, owner: str, repo: str, sha: str, parent:
         if side == "vulnerable" and size > MAX_C_BYTES:
             res = {"status": "out_of_scope_c_source_over_30MB", "c_bytes": size, "c_files": len(tree)}
             break
+        # each side is saved as soon as it is scanned, so a run killed between the two sides resumes with the second
+        # (large repositories take longer per side than the interval between container restarts)
+        side_p = out_p.with_name(out_p.stem + f".{side}.partial.json")
+        if side_p.exists():
+            res["sides"][side] = json.loads(side_p.read_text())
+            continue
         try:
             findings, secs = _scan_snapshot(g, commit, [p for p, _ in tree])
         except (RuntimeError, subprocess.SubprocessError, OSError) as e:
@@ -146,7 +152,10 @@ def snapshot_findings(repo_cache: Path, owner: str, repo: str, sha: str, parent:
                                             "snippet": (f.get("code_snippet") or f.get("snippet") or "")[:200],
                                             "message": (f.get("message") or "")[-300:]}
                                            for f in findings]}
+        side_p.write_text(json.dumps(res["sides"][side]))
     out_p.write_text(json.dumps(res))
+    for side in ("vulnerable", "fixed"):
+        out_p.with_name(out_p.stem + f".{side}.partial.json").unlink(missing_ok=True)
     return res
 
 
@@ -280,8 +289,14 @@ def _scan_repo(job) -> None:
 
 
 def run(cache: Path, repo_cache: Path, split: str, keys: Optional[List[str]] = None, dev_source: Optional[dict] = None,
-        workers: int = 1) -> dict:
-    if keys:                                         # dev diagnosis: these CVEs, fetched on demand
+        workers: int = 1, reserve: Optional[List[dict]] = None) -> dict:
+    if reserve is not None:                          # reserve v3: the frozen list, scored once (see main)
+        from evaluation.cve_pairs import _fetch_one
+        chosen = reserve
+        for a in chosen:
+            for owner, repo, sha in a["commits"][:1]:
+                _fetch_one(cache, LANG["c"], owner, repo, sha)
+    elif keys:                                         # dev diagnosis: these CVEs, fetched on demand
         from evaluation.cve_pairs import _fetch_one, cvefixes_advisories
         all_dev = cvefixes_advisories(dev_source["cvefixes"], dev_source["primevul"], "dev", dev_source["splits"], CWE_RULES)
         chosen = [all_dev[k] for k in keys if k in all_dev]
@@ -350,9 +365,40 @@ def run(cache: Path, repo_cache: Path, split: str, keys: Optional[List[str]] = N
         rows.append(row)
         print(f"[cve-repo] {n}/{len(chosen)} {adv['key']} {owner}/{repo} function={row['function']} "
               f"({time.time() - started:.0f}s)", file=sys.stderr, flush=True)
-    return {"dataset": "CVEfixes v1.0.8 C/C++, repository-level (whole C/C++ snapshot before and after the fix)",
-            "split": split, "mapping": f"independent benchmark v{C_MAPPING} CWE map", "repo_mapping_version": REPO_MAPPING_VERSION,
+    return {"dataset": ("DiverseVul reserve v3 C/C++ (frozen before scoring), repository-level" if reserve is not None else
+                        "CVEfixes v1.0.8 C/C++, repository-level (whole C/C++ snapshot before and after the fix)"),
+            "split": "reserve-v3" if reserve is not None else split, "mapping": f"independent benchmark v{C_MAPPING} CWE map", "repo_mapping_version": REPO_MAPPING_VERSION,
             "selected": len(chosen), **summarise(rows, status, out_of_scope), "cves": rows}
+
+
+RESERVE_V3_SHA256 = "fa038234ee46cb60b3d7c0dc6133ac9d53115f01b1c5d22e692289d502d3eac1"
+
+
+def _run_reserve(args, argv) -> int:
+    """Score reserve v3 exactly once: the advisory list must hash to the value frozen before any scoring, the mapping
+    must be v3 (the one the list was built with), and an existing result is never overwritten."""
+    if C_MAPPING != 3:
+        raise SystemExit("reserve v3 was built with mapping v3: run with CODEGHOST_C_MAPPING=3")
+    data = json.loads(args.reserve.read_text())
+    advs = data["advisories"]
+    digest = hashlib.sha256(json.dumps(advs, sort_keys=True).encode()).hexdigest()
+    frozen = data.get("meta", {}).get("advisories_sha256")
+    if digest != RESERVE_V3_SHA256 or frozen != RESERVE_V3_SHA256:
+        raise SystemExit(f"reserve list changed since it was frozen (sha256 {digest}); refusing to score")
+    path = args.out / "cve-repo-c-reserve-v3.json"
+    if path.exists():
+        raise SystemExit(f"{path} exists: reserve v3 is scored once and never rescored")
+    started = time.time()
+    res = run(args.cache, args.repo_cache, "reserve-v3", workers=args.workers, reserve=advs)
+    commit = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    res["meta"] = {"codeghost_commit": commit, "seconds": round(time.time() - started, 1), "mode": "rules only, no model, scan only",
+                   "advisories_sha256": digest, "reserve_meta": data.get("meta"), "mapping_version": C_MAPPING,
+                   "command": "python -m evaluation.cve_repo " + " ".join(argv if argv is not None else sys.argv[1:])}
+    args.out.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(res, indent=1))
+    print(json.dumps({k: v for k, v in res.items() if k != "cves"}, indent=1))
+    print(f"wrote {path}", file=sys.stderr)
+    return 0
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -368,7 +414,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--cwe-override", nargs="*", default=[], help="dev diagnosis only: CVE=CWE[,CWE] for CVEs PrimeVul lacks")
     ap.add_argument("--workers", type=int, default=1, help="repositories scanned in parallel")
     ap.add_argument("--out", type=Path, default=ROOT / "reports" / "validation")
+    ap.add_argument("--reserve", type=Path, help="score the frozen reserve-v3 list ONCE (needs CODEGHOST_C_MAPPING=3)")
     args = ap.parse_args(argv)
+    if args.reserve:
+        return _run_reserve(args, argv)
     if C_MAPPING != 2 and args.split == "heldout":
         ap.error("the CVEfixes held-out set was scored once with mapping v2 (frozen); it is never rescored")
     if args.keys and args.split == "heldout":

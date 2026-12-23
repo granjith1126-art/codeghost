@@ -1,0 +1,85 @@
+{
+  "name": "django",
+  "url": "https://github.com/django/django",
+  "sha": "75c356457b9c742933124e6dc2eb7422135c5c30",
+  "language": "python",
+  "license": "BSD-3-Clause",
+  "status": "scanned",
+  "codeghost_commit": "77fc12b6a16312edb760803c6f219a88deca1dc1",
+  "mode": "scan, rules only, no model",
+  "files_by_extension": {
+    ".py": 2943,
+    ".po": 1274,
+    ".mo": 1263,
+    ".txt": 735,
+    ".html": 371,
+    ".js": 111,
+    ".json": 58,
+    ".css": 44,
+    ".png": 41,
+    ".svg": 36,
+    "(none)": 35,
+    ".yml": 25
+  },
+  "cold": {
+    "exit_code": 0,
+    "wall_s": 201.8,
+    "cpu_s": 167.7,
+    "max_rss_mb_upper_bound": 285.0
+  },
+  "warm": {
+    "exit_code": 0,
+    "wall_s": 137.7,
+    "cpu_s": 58.8,
+    "max_rss_mb_upper_bound": 288.5
+  },
+  "incremental": {
+    "exit_code": 0,
+    "wall_s": 146.2,
+    "cpu_s": 63.2,
+    "max_rss_mb_upper_bound": 288.5,
+    "changed_file": "tests/wsgi/tests.py"
+  },
+  "summary": {
+    "findings": 305,
+    "by_rule": {
+      "DJANGO_MARK_SAFE": 89,
+      "SECRET_HARDCODED_CREDENTIAL": 58,
+      "PY_SQL_FORMAT": 33,
+      "TAINT_OPEN_REDIRECT": 24,
+      "SECRET_HIGH_ENTROPY": 20,
+      "MUTABLE_DEFAULT_ARG": 9,
+      "TOCTOU_RACE_CONDITION": 8,
+      "UNSAFE_DESERIALIZATION": 7,
+      "DJANGO_CSRF_EXEMPT": 7,
+      "TAINT_CODE_INJECTION": 5,
+      "DANGEROUS_EVAL_EXEC": 5,
+      "TAINT_PATH_TRAVERSAL": 5,
+      "WORKFLOW_MISSING_JOBS": 4,
+      "WORKFLOW_MISSING_TRIGGER": 4,
+      "PY_WEAK_HASH": 4,
+      "TAINT_XSS": 4,
+      "SSTI_EL_INJECTION": 3,
+      "PYTHON_SYNTAX_ERROR": 2,
+      "UNGUARDED_DIVISION": 2,
+      "JAVASCRIPT_SYNTAX_ERROR": 2,
+      "UTF8_DECODE_ERROR": 2,
+      "HTML_STRUCTURE_ERROR": 1,
+      "INSECURE_PASSWORD_HASH": 1,
+      "XXE_UNPROTECTED_PARSER": 1,
+      "TAINT_COMMAND_INJECTION": 1,
+      "SECRET_DB_URI_CREDENTIALS": 1,
+      "SECRET_IN_ARCHIVE": 1,
+      "XML_SYNTAX_ERROR": 1,
+      "UNREACHABLE_CODE": 1
+    },
+    "by_severity": {
+      "error": 56,
+      "warning": 132,
+      "info": 117
+    },
+    "by_confidence": {},
+    "files_with_findings": 121,
+    "parse_or_limitation": 5
+  }
+}

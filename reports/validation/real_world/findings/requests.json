@@ -1,0 +1,67 @@
+[
+ {
+  "file_path": "src/requests/adapters.py",
+  "file_type": "python",
+  "line": 696,
+  "column": 1,
+  "severity": "warning",
+  "category": "security",
+  "rule_id": "TAINT_SSRF",
+  "message": "Tainted data from param:proxies (src/requests/adapters.py:634) flows to ssrf sink 'conn.urlopen' (CWE-918).",
+  "snippet": "resp = conn.urlopen(",
+  "confidence": 0.9,
+  "explanation": "CFG data-flow trace: entry(send:proxies)@634 -> via(self.request_url)@669 -> url=self.request_url(request, proxies)@669 -> sink:conn.urlopen@src/requests/adapters.py:696"
+ },
+ {
+  "file_path": "tests/certs/expired/ca/ca-private.key",
+  "file_type": "key",
+  "line": 1,
+  "column": 1,
+  "severity": "warning",
+  "category": "security",
+  "rule_id": "SECRET_PRIVATE_KEY",
+  "message": "Private cryptographic key committed in repository. (test code)",
+  "snippet": "----...-- [REDACTED]",
+  "confidence": 0.45,
+  "explanation": "Rule match (SECRET_PRIVATE_KEY, severity=error)."
+ },
+ {
+  "file_path": "tests/certs/expired/server/server.key",
+  "file_type": "key",
+  "line": 1,
+  "column": 1,
+  "severity": "warning",
+  "category": "security",
+  "rule_id": "SECRET_PRIVATE_KEY",
+  "message": "Private cryptographic key committed in repository. (test code)",
+  "snippet": "----...-- [REDACTED]",
+  "confidence": 0.45,
+  "explanation": "Rule match (SECRET_PRIVATE_KEY, severity=error)."
+ },
+ {
+  "file_path": "tests/certs/mtls/client/client.key",
+  "file_type": "key",
+  "line": 1,
+  "column": 1,
+  "severity": "warning",
+  "category": "security",
+  "rule_id": "SECRET_PRIVATE_KEY",
+  "message": "Private cryptographic key committed in repository. (test code)",
+  "snippet": "----...-- [REDACTED]",
+  "confidence": 0.45,
+  "explanation": "Rule match (SECRET_PRIVATE_KEY, severity=error)."
+ },
+ {
+  "file_path": "tests/certs/valid/server/server.key",
+  "file_type": "key",
+  "line": 1,
+  "column": 1,
+  "severity": "warning",
+  "category": "security",
+  "rule_id": "SECRET_PRIVATE_KEY",
+  "message": "Private cryptographic key committed in repository. (test code)",
+  "snippet": "----...-- [REDACTED]",
+  "confidence": 0.45,
+  "explanation": "Rule match (SECRET_PRIVATE_KEY, severity=error)."
+ }
+]

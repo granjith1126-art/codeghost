@@ -1,0 +1,57 @@
+{
+  "name": "commons-io",
+  "url": "https://github.com/apache/commons-io",
+  "sha": "126ac9755e571c1926c5bc854944970cae90776b",
+  "language": "java",
+  "license": "Apache-2.0",
+  "status": "scanned",
+  "codeghost_commit": "77fc12b6a16312edb760803c6f219a88deca1dc1",
+  "mode": "scan, rules only, no model",
+  "files_by_extension": {
+    ".java": 595,
+    ".xml": 35,
+    ".bin": 35,
+    ".txt": 26,
+    ".md": 6,
+    ".zip": 6,
+    ".yml": 5,
+    "(none)": 4,
+    ".png": 3,
+    ".html": 2,
+    ".xcf": 2,
+    ".svg": 2
+  },
+  "cold": {
+    "exit_code": 0,
+    "wall_s": 38.0,
+    "cpu_s": 25.4,
+    "max_rss_mb_upper_bound": 186.3
+  },
+  "warm": {
+    "exit_code": 0,
+    "wall_s": 14.9,
+    "cpu_s": 10.8,
+    "max_rss_mb_upper_bound": 186.3
+  },
+  "incremental": {
+    "exit_code": 0,
+    "wall_s": 33.6,
+    "cpu_s": 24.0,
+    "max_rss_mb_upper_bound": 186.3,
+    "changed_file": "src/test/java/org/apache/commons/io/input/QueueInputStreamTest.java"
+  },
+  "summary": {
+    "findings": 3,
+    "by_rule": {
+      "JAVA_SSRF_URL": 2,
+      "JAVA_WEAK_CRYPTO": 1
+    },
+    "by_severity": {
+      "warning": 2,
+      "error": 1
+    },
+    "by_confidence": {},
+    "files_with_findings": 3,
+    "parse_or_limitation": 0
+  }
+}

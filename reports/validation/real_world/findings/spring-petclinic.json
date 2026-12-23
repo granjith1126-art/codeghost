@@ -1,0 +1,54 @@
+[
+ {
+  "file_path": ".devcontainer/Dockerfile",
+  "file_type": "dockerfile",
+  "line": 3,
+  "column": 1,
+  "severity": "info",
+  "category": "security",
+  "rule_id": "DOCKER_RUN_AS_ROOT",
+  "message": "The final image runs as root (no USER instruction, or USER root); a bug in the app then owns the container. Create and switch to an unprivileged user. (example/test/tooling file: reported as info)",
+  "snippet": "FROM mcr.microsoft.com/vscode/devcontainers/java:0-${VARIANT}",
+  "confidence": 0.35,
+  "explanation": "Low-confidence heuristic/advisory signal (DOCKER_RUN_AS_ROOT); preserve for human triage."
+ },
+ {
+  "file_path": "k8s/petclinic.yml",
+  "file_type": "yaml",
+  "line": 33,
+  "column": 1,
+  "severity": "warning",
+  "category": "config",
+  "rule_id": "K8S_UNPINNED_IMAGE",
+  "message": "Image dsyer/petclinic has no fixed tag or digest, so deployments are not reproducible.",
+  "snippet": "image: dsyer/petclinic",
+  "confidence": 0.68,
+  "explanation": "Rule match (K8S_UNPINNED_IMAGE, severity=warning)."
+ },
+ {
+  "file_path": "src/main/resources/application.properties",
+  "file_type": "ini",
+  "line": 21,
+  "column": 1,
+  "severity": "error",
+  "category": "security",
+  "rule_id": "CONFIG_EXPOSED_ACTUATOR",
+  "message": "All management/actuator endpoints exposed via wildcard '*'.",
+  "snippet": "management.endpoints.web.exposure.include=*",
+  "confidence": 0.78,
+  "explanation": "Rule match (CONFIG_EXPOSED_ACTUATOR, severity=error)."
+ },
+ {
+  "file_path": "src/main/resources/templates/owners/ownersList.html",
+  "file_type": "html",
+  "line": 22,
+  "column": 105,
+  "severity": "error",
+  "category": "syntax",
+  "rule_id": "HTML_STRUCTURE_ERROR",
+  "message": "Unexpected closing </a> tag; expected </td>.",
+  "snippet": "<a th:href=\"@{/owners/__${owner.id}__}\" th:text=\"${owner.firstName + ' ' + owner.lastName}\" /></a>",
+  "confidence": 0.78,
+  "explanation": "Rule match (HTML_STRUCTURE_ERROR, severity=error)."
+ }
+]

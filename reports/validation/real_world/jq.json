@@ -1,0 +1,68 @@
+{
+  "name": "jq",
+  "url": "https://github.com/jqlang/jq",
+  "sha": "9ec630989563aa53c5f9f3af31f82c07cba7b926",
+  "language": "c",
+  "license": "MIT",
+  "status": "scanned",
+  "codeghost_commit": "77fc12b6a16312edb760803c6f219a88deca1dc1",
+  "mode": "scan, rules only, no model",
+  "files_by_extension": {
+    ".asc": 213,
+    ".c": 46,
+    ".h": 33,
+    "(none)": 27,
+    ".jq": 24,
+    ".yml": 21,
+    ".txt": 15,
+    ".m4": 8,
+    ".test": 7,
+    ".j2": 6,
+    ".md": 5,
+    ".py": 5
+  },
+  "cold": {
+    "exit_code": 0,
+    "wall_s": 141.4,
+    "cpu_s": 95.3,
+    "max_rss_mb_upper_bound": 186.3
+  },
+  "warm": {
+    "exit_code": 0,
+    "wall_s": 6.8,
+    "cpu_s": 3.6,
+    "max_rss_mb_upper_bound": 186.3
+  },
+  "incremental": {
+    "exit_code": 0,
+    "wall_s": 140.0,
+    "cpu_s": 73.9,
+    "max_rss_mb_upper_bound": 186.3,
+    "changed_file": "src/jv_dtoa.c"
+  },
+  "summary": {
+    "findings": 99,
+    "by_rule": {
+      "CPP_UNSAFE_FUNCTION": 35,
+      "C_PARSE_LIMITATION": 24,
+      "C_TAINT_BUFFER_ACCESS": 11,
+      "C_INT_OVERFLOW": 7,
+      "C_INT_UNDERFLOW": 7,
+      "C_ALLOC_SIZE": 6,
+      "DJANGO_MARK_SAFE": 2,
+      "C_NULL_DEREFERENCE": 2,
+      "C_BUFFER_OVERREAD": 2,
+      "TAINT_PATH_TRAVERSAL": 1,
+      "JSON_SYNTAX_ERROR": 1,
+      "C_INT_TRUNCATION": 1
+    },
+    "by_severity": {
+      "info": 56,
+      "warning": 5,
+      "error": 38
+    },
+    "by_confidence": {},
+    "files_with_findings": 36,
+    "parse_or_limitation": 25
+  }
+}

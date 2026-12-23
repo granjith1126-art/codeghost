@@ -1,0 +1,157 @@
+{
+  "note": "Pinned public repositories for the real-world suite. Not assumed vulnerable. SHAs resolved once by `pin` and never changed afterwards.",
+  "repositories": [
+    {
+      "name": "zlib",
+      "url": "https://github.com/madler/zlib",
+      "language": "c",
+      "license": "Zlib",
+      "sha": "3a4e51569cbdf19726935cd308e69d395d051935",
+      "pinned_at": "2026-12-22"
+    },
+    {
+      "name": "jq",
+      "url": "https://github.com/jqlang/jq",
+      "language": "c",
+      "license": "MIT",
+      "sha": "9ec630989563aa53c5f9f3af31f82c07cba7b926",
+      "pinned_at": "2026-12-22"
+    },
+    {
+      "name": "libpng",
+      "url": "https://github.com/pnggroup/libpng",
+      "language": "c",
+      "license": "libpng-2.0",
+      "sha": "cd08bc1a156bbea2a981977936c7405d985a06f6",
+      "pinned_at": "2026-12-22"
+    },
+    {
+      "name": "curl",
+      "url": "https://github.com/curl/curl",
+      "language": "c",
+      "license": "curl",
+      "sha": "9fd1c2a1a6467cd0cf91d671bf1c1d91b747b004",
+      "pinned_at": "2026-12-22"
+    },
+    {
+      "name": "sqlite",
+      "url": "https://github.com/sqlite/sqlite",
+      "language": "c",
+      "license": "Public domain",
+      "sha": "aa57340633b57ef50363265dcc314fa3143a7b59",
+      "pinned_at": "2026-12-22"
+    },
+    {
+      "name": "openssl",
+      "url": "https://github.com/openssl/openssl",
+      "language": "c",
+      "license": "Apache-2.0",
+      "sha": "6bff038d4c7b5cf7224e3dbed292c11b14586dcc",
+      "pinned_at": "2026-12-22"
+    },
+    {
+      "name": "flask",
+      "url": "https://github.com/pallets/flask",
+      "language": "python",
+      "license": "BSD-3-Clause",
+      "sha": "49943b5a94413a530761350f04e896f76e8d620e",
+      "pinned_at": "2026-12-22"
+    },
+    {
+      "name": "requests",
+      "url": "https://github.com/psf/requests",
+      "language": "python",
+      "license": "Apache-2.0",
+      "sha": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+      "pinned_at": "2026-12-22"
+    },
+    {
+      "name": "fastapi",
+      "url": "https://github.com/fastapi/fastapi",
+      "language": "python",
+      "license": "MIT",
+      "sha": "2d6a88492474311028f2e5d98b7995a6b3b7f114",
+      "pinned_at": "2026-12-22"
+    },
+    {
+      "name": "django",
+      "url": "https://github.com/django/django",
+      "language": "python",
+      "license": "BSD-3-Clause",
+      "sha": "75c356457b9c742933124e6dc2eb7422135c5c30",
+      "pinned_at": "2026-12-22"
+    },
+    {
+      "name": "commons-text",
+      "url": "https://github.com/apache/commons-text",
+      "language": "java",
+      "license": "Apache-2.0",
+      "sha": "a346c30d8881a8cf3895c8bf77e43ac5eea8cc7c",
+      "pinned_at": "2026-12-22"
+    },
+    {
+      "name": "commons-io",
+      "url": "https://github.com/apache/commons-io",
+      "language": "java",
+      "license": "Apache-2.0",
+      "sha": "126ac9755e571c1926c5bc854944970cae90776b",
+      "pinned_at": "2026-12-22"
+    },
+    {
+      "name": "spring-petclinic",
+      "url": "https://github.com/spring-projects/spring-petclinic",
+      "language": "java",
+      "license": "Apache-2.0",
+      "sha": "3be767b4d6ebde5e331302c546d31a3e6884737c",
+      "pinned_at": "2026-12-22"
+    },
+    {
+      "name": "express",
+      "url": "https://github.com/expressjs/express",
+      "language": "javascript",
+      "license": "MIT",
+      "sha": "43fca52d28a422c8be48fd489cbd4f2d6152bab6",
+      "pinned_at": "2026-12-22"
+    },
+    {
+      "name": "koa",
+      "url": "https://github.com/koajs/koa",
+      "language": "javascript",
+      "license": "MIT",
+      "sha": "87a110705c2e108d30cc87bb8e4468eb34904e45",
+      "pinned_at": "2026-12-22"
+    },
+    {
+      "name": "hono",
+      "url": "https://github.com/honojs/hono",
+      "language": "typescript",
+      "license": "MIT",
+      "sha": "f740898a125172f74040fcbd6d75f3f5d1ea624e",
+      "pinned_at": "2026-12-22"
+    },
+    {
+      "name": "gin",
+      "url": "https://github.com/gin-gonic/gin",
+      "language": "go",
+      "license": "MIT",
+      "sha": "fb80bbdcf8d22f4e2fdc49adaae49ea2b58509f7",
+      "pinned_at": "2026-12-22"
+    },
+    {
+      "name": "hyper",
+      "url": "https://github.com/hyperium/hyper",
+      "language": "rust",
+      "license": "MIT",
+      "sha": "c8161f4358fd8f09949785c93d57fca852491bdf",
+      "pinned_at": "2026-12-22"
+    },
+    {
+      "name": "slim",
+      "url": "https://github.com/slimphp/Slim",
+      "language": "php",
+      "license": "MIT",
+      "sha": "ac00f5b242be32668e39e11c72cf301b97bec331",
+      "pinned_at": "2026-12-22"
+    }
+  ]
+}
