@@ -2,11 +2,13 @@
 
 import datetime
 import logging
+import os
 import re
 from pathlib import Path
 from typing import Iterator, List, Optional, Tuple
 
-import git
+os.environ.setdefault("GIT_PYTHON_REFRESH", "quiet")     # without a git program, GitPython would fail at import; report it where git is needed
+import git  # noqa: E402
 from git.exc import GitCommandError
 
 from codeghost_core.models.schemas import CommitFileDiff, CommitRecord

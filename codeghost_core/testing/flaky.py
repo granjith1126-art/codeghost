@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
 from codeghost_core.analysis.codegraph import _walk
+from codeghost_core.healing.isolation import copy_without_escaping_links
 from codeghost_core.healing.runner import run_with_tree_kill
 from codeghost_core.healing.test_gate import IGNORE_COPY, Suite, SuiteResult, run_suite
 from codeghost_core.testing.select import is_test_file
@@ -124,7 +125,7 @@ def rerun(repo: Path, tests: List[str], runs: int = 5, timeout: int = 600, sandb
         return res
     with tempfile.TemporaryDirectory(prefix="codeghost-flaky-") as tmp:
         work = Path(tmp) / "repo"
-        shutil.copytree(repo, work, ignore=IGNORE_COPY, symlinks=True)
+        copy_without_escaping_links(repo, work, ignore=IGNORE_COPY)
         xml = work / ".codeghost-junit.xml"
         suite = _suite_for(work, tests, xml)
         if suite is None:
@@ -138,9 +139,9 @@ def rerun(repo: Path, tests: List[str], runs: int = 5, timeout: int = 600, sandb
             log(f"run {i + 1}/{runs}")
             if xml.exists():
                 xml.unlink()
-            r: SuiteResult = run_suite(work, suite, timeout, sandbox, install_deps and i == 0, runner)
+            r: SuiteResult = run_suite(work, suite, timeout, sandbox, install_deps and i == 0, runner, Path(tmp))
             if not r.ran or not r.per_test:
-                res.note = r.note or "The tests did not produce per-test results."
+                res.note = " ".join(p.message for p in r.environment) or r.note or "The tests did not produce per-test results."
                 if not r.ran:
                     return res
                 continue

@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Set
 
+from codeghost_core.healing.isolation import copy_without_escaping_links
 from codeghost_core.healing.java_runner import run_java_tests
 from codeghost_core.healing.local_model import CodeModel
 from codeghost_core.healing.localize import Suspect, localize
@@ -47,17 +48,21 @@ class Attempt:
 
 @dataclass
 class HealingResult:
-    status: str  # already_passing | healed | partially_healed | not_healed
+    status: str  # already_passing | healed | partially_healed | not_healed | environment_blocked (no bug found: the tests could not run here)
     initial_failures: List[str]
     remaining_failures: List[str]
     attempts: List[Attempt]
     diff: str
     changed_files: Dict[str, str]
+    environment: List[dict] = field(default_factory=list)   # what this machine lacks to run the tests (EnvProblem.to_dict)
     build_error: str = ""   # tail of the build output when the project could not even reach its tests
 
     def summary(self) -> str:
         fixed = len(self.initial_failures) - len(self.remaining_failures)
-        return (f"{self.status}: fixed {fixed}/{len(self.initial_failures)} failing tests "
+        blocked = sum(len(p["tests"]) for p in self.environment)
+        if self.environment and not self.initial_failures:
+            return f"{self.status}: {self.environment[0]['message']}"
+        return ((f"{blocked} test(s) could not run here; " if blocked else "") + f"{self.status}: fixed {fixed}/{len(self.initial_failures)} failing tests "
                 f"in {len(self.attempts)} attempts")
 
 
@@ -123,7 +128,7 @@ class HealingLoop:
         repo = Path(repo).resolve()
         with tempfile.TemporaryDirectory(prefix="codeghost_heal_") as tmp:
             work = Path(tmp) / repo.name
-            shutil.copytree(repo, work, symlinks=True, ignore=IGNORE)
+            copy_without_escaping_links(repo, work, ignore=IGNORE)
             result = self._heal_copy(repo, work)
             if in_place and result.changed_files:
                 for rel, text in result.changed_files.items():
@@ -134,8 +139,11 @@ class HealingLoop:
         self._tried_java = {}
         baseline = self._run(work)
         initial = baseline.failed_ids
+        environment = [p.to_dict() for p in baseline.environment]
         if baseline.ok:
             return HealingResult("already_passing", [], [], [], "", {})
+        if environment and not initial:                 # nothing failed because of the code: there is nothing to repair
+            return HealingResult("environment_blocked", [], [], [], "", {}, environment)
 
         originally_passing: Set[str] = set(baseline.passed)
         current = baseline
@@ -166,8 +174,12 @@ class HealingLoop:
                 (work / rel).write_text(new, encoding="utf-8")
             rerun = self._run(work)
 
-            target_fixed = failure.test_id not in rerun.failed_ids and not rerun.timed_out
-            regressions = sorted(originally_passing & set(rerun.failed_ids))
+            not_passing = {*rerun.failed_ids, *(b.test_id for b in rerun.blocked)}
+            # A patch that stops a test module from loading makes its tests vanish instead of fail.
+            ordinary = not failure.test_id.startswith(("::", "<"))           # "::module" and "<build>" are not tests: they go away when fixed
+            target_fixed = not rerun.timed_out and (failure.test_id in rerun.passed if ordinary else failure.test_id not in not_passing)
+            lost = originally_passing - set(rerun.passed)
+            regressions = sorted(lost if not_passing - set(current.failed_ids) - {b.test_id for b in current.blocked} else lost & not_passing)
             improved = len(rerun.failed) < len(current.failed)
             if target_fixed and not regressions and improved:
                 outcome = "accepted"
@@ -200,7 +212,7 @@ class HealingLoop:
         build_error = ""
         if "<build>" in initial:
             build_error = "\n".join(baseline.errors_output.strip().splitlines()[-40:])[-4000:]
-        return HealingResult(status, initial, remaining, attempts, diff, changed, build_error)
+        return HealingResult(status, initial, remaining, attempts, diff, changed, environment, build_error)
 
     def _propose(self, work: Path, failure: TestFailure, feedback, suspect_cursor, attempts):
         """Next candidate change for ``failure``: a rule first, then the model on the next suspect."""

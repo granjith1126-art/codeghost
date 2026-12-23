@@ -319,9 +319,11 @@ class VerificationEngine:
         timeout_sec: int,
         reasons: List[str],
         sandbox: str = "none",
-    ) -> bool:
+    ) -> Optional[bool]:
         """Run the project's pytest suite on a throwaway copy with the patch applied (see healing/isolation.py for what
-        ``sandbox="none"`` and ``"docker"`` do and do not contain)."""
+        ``sandbox="none"`` and ``"docker"`` do and do not contain). None means the tests say nothing about the patch: there
+        are none, or this machine cannot run them."""
+        from codeghost_core.healing.environment import diagnose
         from codeghost_core.healing.isolation import confined_env, copy_without_escaping_links
         from codeghost_core.healing.runner import run_with_tree_kill
         from codeghost_core.healing.test_gate import docker_command, run_in_docker
@@ -343,7 +345,7 @@ class VerificationEngine:
                 if sandbox == "docker":
                     if not shutil.which("docker"):
                         reasons.append("Docker is not installed, so the isolated tests could not run (sandbox=docker).")
-                        return False
+                        return None
                     cmd = docker_command("pytest", sandbox_dir, [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"], [])
                     proc = run_in_docker(cmd, str(sandbox_dir), timeout_sec)
                 else:
@@ -352,9 +354,17 @@ class VerificationEngine:
             except (subprocess.TimeoutExpired, OSError, subprocess.SubprocessError) as exc:
                 reasons.append(f"Isolated test execution failed to run: {exc}")
                 return False
-            # exit code 5 means "no tests collected" (treat as N/A rather than failure if project has no pytest suite)
-            if proc.returncode in (0, 5):
+            if proc.returncode == 0:
                 return True
-            tail = ((proc.stdout or "") + "\n" + (proc.stderr or "")).strip().splitlines()[-8:]
+            if proc.returncode == 5:                     # "no tests collected": nothing was checked, so nothing was proven
+                reasons.append("The project has no pytest tests, so the patch was not test-checked.")
+                return None
+            output = (proc.stdout or "") + "\n" + (proc.stderr or "")
+            missing = diagnose("pytest", sandbox_dir, output)
+            # Only when every problem is of that kind: a failing assertion is still a failure on a half-equipped machine.
+            if missing and not re.search(r"\b[1-9]\d* failed\b", output):
+                reasons.append(f"The tests could not run on this machine, so the patch was not test-checked. {missing.message}")
+                return None
+            tail = output.strip().splitlines()[-8:]
             reasons.append("Isolated regression tests failed: " + " | ".join(tail))
             return False

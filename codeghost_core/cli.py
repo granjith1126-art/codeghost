@@ -73,7 +73,7 @@ def build_parser() -> argparse.ArgumentParser:
     fix.add_argument("--verify-tests", action="store_true",
                      help="run the project's own tests before and after, and undo fixes that break a passing test. RUNS the repository's code")
     fix.add_argument("--sandbox", choices=["none", "docker"], default="none",
-                     help="with --verify-tests: run the tests inside a locked-down Docker container")
+                     help="with --verify-tests or --run-tests: run the tests inside a locked-down Docker container")
     fix.add_argument("--install-deps", action="store_true", help="with --verify-tests: install the project's dependencies first (pip/npm)")
     fix.add_argument("--ask", action="store_true",
                      help="after the automatic pass, show a proposed fix for every finding that needs a decision and apply it only if you say yes")
@@ -543,6 +543,9 @@ def cmd_setup(args: argparse.Namespace) -> int:
         print("Could not install the model engine (it may need a C++ compiler). CodeGhost still works with its built-in rules; "
               "see README 'The built-in repair model' to add the model later.", file=sys.stderr)
         return 0
+    from codeghost_core.healing.model_download import license_note
+    if license_note(args.size):
+        print(license_note(args.size))
     print(f"Downloading the {args.size} fix model (one time, runs offline afterwards)...")
     return subprocess.run([sys.executable, "-m", "codeghost_core.healing.model_download", "--size", args.size],
                           cwd=str(ROOT) if (ROOT / "codeghost.py").is_file() else None).returncode
@@ -618,7 +621,8 @@ def cmd_doctor(_: argparse.Namespace) -> int:
 
     print("CodeGhost doctor")
     check("Python 3.10+", sys.version_info >= (3, 10), "install Python 3.10 or newer")
-    check("git", subprocess.run(["git", "--version"], capture_output=True).returncode == 0, "install git")
+    check("git", bool(_which("git")) and subprocess.run(["git", "--version"], capture_output=True).returncode == 0,
+          "install git: https://git-scm.com/downloads")
     try:
         import tree_sitter  # noqa: F401
         scanner = True
@@ -658,6 +662,10 @@ def _which(name: str) -> Optional[str]:
 
 def main(argv: Optional[List[str]] = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.command not in ("doctor", "setup", "update-db") and not _which("git"):
+        from codeghost_core.pipeline import GIT_MISSING
+        print(f"codeghost: {GIT_MISSING}", file=sys.stderr)
+        return 1
     if args.command == "fix":
         return cmd_fix(args)
     if args.command == "scan":

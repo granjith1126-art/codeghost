@@ -13,17 +13,17 @@ import logging
 import os
 import re
 import shutil
+import stat
 import subprocess
 import tempfile
 import time
-import zipfile
 from dataclasses import replace, asdict, dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
 from codeghost_core.config import DEFAULT_BASELINE, ConfigError, apply_filters, load_baseline, load_config, write_baseline
 from codeghost_core.analysis.universal_scanner import scan_repository_all_files
-from codeghost_core.api.export import build_patch, save_fix, write_fixed_zip
+from codeghost_core.api.export import check_delivery, extract_fixed_zip, save_fix, write_fixed_zip
 from codeghost_core.api.report import to_markdown, to_sarif
 from codeghost_core.healing.languages import SUPPORTED_FOR_HEALING, detect_language
 
@@ -50,8 +50,9 @@ class FixRun:
     findings_remaining: int
     files_changed: int
     tests_fixed: int = 0
-    tests_failing_before: int = 0
-    status: str = "no_findings"    # no_findings | healed | partially_healed | not_healed
+    tests_failing_before: int = 0  # failures of the software; tests this machine cannot run are in ``environment``
+    environment: List[Dict] = field(default_factory=list)        # what this machine lacks to run the project's tests
+    status: str = "no_findings"    # no_findings | healed | partially_healed | not_healed | environment_blocked
     model: Optional[str] = None
     model_note: str = ""
     manual_review: List[Dict] = field(default_factory=list)       # findings that need a human decision
@@ -65,6 +66,7 @@ class FixRun:
     baseline_written: str = ""
     sbom: Dict = field(default_factory=dict)                    # components / vulnerabilities in sbom.cdx.json
     tests_gate: Dict = field(default_factory=dict)              # result of --verify-tests
+    delivery: Dict = field(default_factory=dict)                # corrected copy compared with the original, file by file
     fix_diffs: List[Dict] = field(default_factory=list, repr=False)   # [{file_path, line, rule_id, diff}] of accepted fixes
     fixes: List[Dict] = field(default_factory=list)              # every verified fix with its confidence and explanation
     reviews: List[Dict] = field(default_factory=list, repr=False)     # reviewer verdicts (investigate command), in memory only
@@ -74,6 +76,11 @@ class FixRun:
         d.pop("reviews", None)
         d.pop("fix_diffs", None)                    # in-memory only: full diffs belong in the patch, not in summary.json
         return d
+
+
+GIT_MISSING = ("git is not installed or not on PATH, and CodeGhost needs it. Install it from https://git-scm.com/downloads "
+               "(or with your package manager, for example `apt install git`, `brew install git` or `winget install Git.Git`), "
+               "open a new terminal and try again.")
 
 
 def normalize_target(target: str) -> str:
@@ -105,6 +112,8 @@ def _git(*args: str, cwd: Optional[Path] = None, token: Optional[str] = None, ti
         env.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="http.https://github.com/.extraheader",
                    GIT_CONFIG_VALUE_0=f"AUTHORIZATION: basic {basic}")
     cmd = ["git", *args]
+    if not shutil.which("git"):
+        raise PipelineError(GIT_MISSING)
     try:
         return subprocess.run(cmd, cwd=cwd, check=True, capture_output=True, text=True, errors="replace",
                               timeout=timeout, env=env).stdout
@@ -117,8 +126,9 @@ def _git(*args: str, cwd: Optional[Path] = None, token: Optional[str] = None, ti
 
 
 def prepare_workdir(target: str, work: Path, token: Optional[str] = None, full_history: bool = False,
-                    ref: Optional[str] = None) -> str:
-    """Put a pristine copy of the repository in ``work`` as a git checkout and return its commit. Never touches the original."""
+                    ref: Optional[str] = None, skip: Optional[Path] = None) -> str:
+    """Put a pristine copy of the repository in ``work`` as a git checkout and return its commit. Never touches the original.
+    ``skip`` is a folder inside it to leave out (CodeGhost's own output folder)."""
     if "://" in target or target.startswith("git@"):
         args = ["clone", "--quiet"]
         if not full_history and not ref:
@@ -140,30 +150,108 @@ def prepare_workdir(target: str, work: Path, token: Optional[str] = None, full_h
     src = Path(target)
     if not src.is_dir():
         raise PipelineError(f"{target} is not a folder.")
-    shutil.copytree(src, work, symlinks=True, ignore=shutil.ignore_patterns("node_modules", ".venv", "venv", "__pycache__", "target", "dist", "build"))
+    try:
+        shutil.copytree(src, work, symlinks=True, ignore=_copy_filter(src, skip))
+        if (src / ".git").is_file():
+            # A linked worktree or a submodule: its .git file points at the user's own git data, so using it here would
+            # commit to THEIR branch. Give the copy its own history instead.
+            bare = work.parent / (work.name + ".history")
+            _git("clone", "--quiet", "--no-checkout", "--no-hardlinks", "--", str(src), str(bare))
+            shutil.move(str(bare / ".git"), str(work / ".git"))
+            shutil.rmtree(bare, ignore_errors=True)
+    except shutil.Error as exc:
+        first = exc.args[0][0] if exc.args and exc.args[0] else ("?", "?", str(exc))
+        raise PipelineError(f"Could not copy {len(exc.args[0]) if exc.args else 1} file(s), for example {first[0]}: {first[2]}")
+    except subprocess.CalledProcessError as exc:
+        raise PipelineError(f"Could not read the folder's git history: {(exc.stderr or '').strip()[-300:]}")
     if not (work / ".git").exists():
         _git("init", "--quiet", cwd=work)
     # Record the working tree exactly as it is now (uncommitted edits included), so the patch is relative to what the user has.
-    _git("add", "-A", cwd=work)
+    # The user's own commit hooks came along with .git and must not run for this internal snapshot.
+    no_hooks = ["-c", f"core.hooksPath={work / '.git' / 'codeghost-no-hooks'}"]
+    try:
+        _git("add", "-A", cwd=work)
+    except subprocess.CalledProcessError as exc:
+        raise PipelineError(f"git could not read the folder: {(exc.stderr or '').strip()[-300:]}")
     status = _git("status", "--porcelain", cwd=work)
     has_head = subprocess.run(["git", "rev-parse", "--verify", "HEAD"], cwd=work, capture_output=True).returncode == 0
     if status.strip() or not has_head:
-        _git(*GIT_IDENT, "commit", "--quiet", "--allow-empty", "-m", "codeghost snapshot", cwd=work)
+        _git(*GIT_IDENT, *no_hooks, "commit", "--quiet", "--allow-empty", "-m", "codeghost snapshot", cwd=work)
     return _git("rev-parse", "HEAD", cwd=work).strip()
 
 
-def _write_tree(zip_path: Path, dest: Path, top: str) -> None:
-    dest.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(zip_path) as z:
-        for info in z.infolist():
-            rel = info.filename[len(top) + 1:]
-            if not rel or info.is_dir():
+INSTALLED_DIRS = {"node_modules", ".venv", "venv", "__pycache__"}       # put there by a package manager or the interpreter
+OUTPUT_DIRS = {"target", "dist", "build"}                                # usually build output, but some repositories keep sources there
+
+
+def _own_folders(src: Path) -> Optional[set]:
+    """Every folder that holds a file git tracks or would add, or None when ``src`` is not a git checkout."""
+    if not (src / ".git").exists():
+        return None
+    try:
+        names = _git("ls-files", "-z", "--cached", "--others", "--exclude-standard", cwd=src)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return {str(p) for n in names.split("\0") if n for p in Path(n).parents}
+
+
+def _output_inside(src: Path, out: Path) -> Optional[Path]:
+    """The folder to leave out of the copy when the output goes inside the repository itself (``fix .`` does that by
+    default), or None. Never a folder that holds anything else."""
+    src, out = src.resolve(), out.resolve()
+    if src not in out.parents:
+        return None
+    if out.exists() and any(out.iterdir()) and not ((out / "summary.json").is_file() and (out / "report.sarif").is_file()):
+        return None
+    while out.parent != src and out.parent.exists() and all(p == out for p in out.parent.iterdir()):
+        out = out.parent
+    return out
+
+
+def _copy_filter(src: Path, leave: Optional[Path] = None) -> Callable:
+    """Which folders not to copy. One named ``build`` or ``node_modules`` is skipped only when it is not part of the
+    repository; without git to say so, only folders of installed packages are."""
+    own = _own_folders(src)
+
+    def skip(here: str, names: List[str]) -> set:
+        out = set()
+        for n in names:
+            path = Path(here) / n
+            if leave is not None and n == leave.name and path.resolve() == leave:
+                out.add(n)
                 continue
-            target = (dest / rel).resolve()
-            if dest.resolve() not in target.parents:     # never write outside the output folder
+            try:
+                mode = path.lstat().st_mode
+            except OSError:
                 continue
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(z.read(info))
+            if not (stat.S_ISDIR(mode) or stat.S_ISREG(mode) or stat.S_ISLNK(mode)):
+                out.add(n)                                              # a socket or pipe has no content to copy
+            elif stat.S_ISDIR(mode) and n in INSTALLED_DIRS | OUTPUT_DIRS:
+                part = str(path.relative_to(src)) in own if own is not None else n in OUTPUT_DIRS
+                if not part and next(os.scandir(path), None) is not None:       # an empty one costs nothing to keep
+                    out.add(n)
+            elif n == ".git" and Path(here) == src and not stat.S_ISDIR(mode):
+                out.add(n)
+        return out
+    return skip
+
+
+def _left_out(src: Path, work: Path, leave: Optional[Path] = None) -> List[Dict[str, str]]:
+    """What is in the user's folder but not in the corrected copy, and why. Nothing is left out silently."""
+    rows: List[Dict[str, str]] = []
+    skip = _copy_filter(src, leave)
+    for here, dirs, files in os.walk(src):
+        gone = skip(here, dirs + files) - {".git"}
+        for n in sorted(gone):
+            reason = ("CodeGhost's own output" if (Path(here) / n).resolve() == leave else
+                      "installed packages or caches: reinstall them" if n in INSTALLED_DIRS else
+                      "build output ignored by git" if n in OUTPUT_DIRS else "not a regular file")
+            rows.append({"path": (Path(here) / n).relative_to(src).as_posix(), "reason": reason})
+        dirs[:] = [d for d in dirs if d not in gone and d != ".git"]
+    ignored = _git("ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory", cwd=work)
+    rows += [{"path": n.rstrip("/"), "reason": "ignored by git, so not part of the repository (it may hold secrets)"}
+             for n in ignored.split("\0") if n]
+    return sorted(rows, key=lambda r: r["path"])
 
 
 def run_fix(
@@ -211,12 +299,13 @@ def run_fix(
         raise PipelineError("--in-place only works on a folder on this machine. For a link, use the patch or corrected-repo output.")
     name = _repo_name(resolved)
     out = Path(out_dir) if out_dir else Path.cwd() / "codeghost-out" / name
+    own_output = _output_inside(Path(resolved), out) if is_local else None
     out.mkdir(parents=True, exist_ok=True)
 
     with tempfile.TemporaryDirectory(prefix="codeghost_run_") as tmp:
         repo = Path(tmp) / name
         log(f"Getting {resolved}")
-        commit = prepare_workdir(resolved, repo, token=token, full_history=full_history or history, ref=ref)
+        commit = prepare_workdir(resolved, repo, token=token, full_history=full_history or history, ref=ref, skip=own_output)
 
         language = detect_language(repo)
         log("Reading every file")
@@ -291,11 +380,19 @@ def run_fix(
             test_changed: Dict[str, str] = {}
             if run_tests and language in SUPPORTED_FOR_HEALING:
                 from codeghost_core.healing.loop import HealingLoop
-                log("Running the project's tests (this executes the repository's code)")
-                t = HealingLoop(model, max_attempts=max_attempts, language=language).heal(repo)
-                run.tests_failing_before = len(t.initial_failures)
-                run.tests_fixed = len(t.initial_failures) - len(t.remaining_failures)
-                test_changed = dict(t.changed_files)
+                if sandbox == "docker" and language != "python":
+                    # Never run the code on this machine when a container was asked for.
+                    run.environment = [{"kind": "missing_tool", "name": "docker runner", "declared": None, "tests": [],
+                                        "message": f"Repairing failing {language} tests inside Docker is not supported yet, so they were not run."}]
+                else:
+                    log("Running the project's tests (this executes the repository's code)")
+                    t = HealingLoop(model, max_attempts=max_attempts, language=language, use_docker=sandbox == "docker").heal(repo)
+                    run.tests_failing_before = len(t.initial_failures)
+                    run.tests_fixed = len(t.initial_failures) - len(t.remaining_failures)
+                    run.environment = t.environment
+                    test_changed = dict(t.changed_files)
+                for p in run.environment:
+                    log(f"Not a software failure: {p['message']}")
 
             from codeghost_core.healing.findings_fix import IGNORE
             base = Path(tmp) / "fixbase"
@@ -316,6 +413,8 @@ def run_fix(
                 from codeghost_core.healing.test_gate import gate_changes
                 fixed_files, gate = gate_changes(repo, fixed_files, sandbox=sandbox, install_deps=install_deps, log=log)
                 run.tests_gate = gate.to_dict()
+                known_missing = {(p["kind"], p["name"]) for p in run.environment}
+                run.environment = run.environment + [p for p in gate.environment if (p["kind"], p["name"]) not in known_missing]
                 if gate.reverted:
                     log(f"Tests: undid the fixes in {len(gate.reverted)} file(s) that broke passing tests")
                 elif gate.status == "skipped":
@@ -368,7 +467,7 @@ def run_fix(
 
         total_fixed = run.findings_fixed + run.tests_fixed
         total = run.findings_before + run.tests_failing_before
-        run.status = ("no_findings" if total == 0 else "healed" if total_fixed >= total else
+        run.status = ("environment_blocked" if total == 0 and run.environment else "no_findings" if total == 0 else "healed" if total_fixed >= total else
                       "partially_healed" if total_fixed else "not_healed")
         run.files_changed = len(changed)
 
@@ -377,15 +476,18 @@ def run_fix(
             save_fix(out, repo, changed, commit)
             (out / "files.json").unlink(missing_ok=True)          # internal bookkeeping for the web app, not an output
             zip_path = out / "corrected-repo.zip"
-            write_fixed_zip(repo, changed, zip_path, name, commit)
+            write_fixed_zip(repo, changed, zip_path, name, commit, from_disk=is_local)
             run.outputs["patch"] = str(out / "codeghost-fixes.patch")
             run.outputs["zip"] = str(zip_path)
-            if write_tree:
-                tree = out / "corrected-repo"
+            tree = out / "corrected-repo" if write_tree else None
+            if tree is not None:
                 if tree.exists():
                     shutil.rmtree(tree)
-                _write_tree(zip_path, tree, name)
+                extract_fixed_zip(zip_path, tree, name)
                 run.outputs["folder"] = str(tree)
+            log("Checking the corrected copy against the original, file by file")
+            run.delivery = check_delivery(repo, changed, zip_path, name, folder=tree, rev=commit, from_disk=is_local,
+                                          left_out=_left_out(Path(resolved), repo, own_output) if is_local else None).to_dict()
             if in_place:
                 _apply_in_place(Path(resolved), changed)
                 run.applied_in_place = True
@@ -428,6 +530,8 @@ def _apply_in_place(src: Path, changed: Dict[str, str]) -> None:
 def _summary_line(run: FixRun) -> str:
     if run.status == "no_findings":
         return "No errors or warnings found."
+    if run.status == "environment_blocked":
+        return "No errors or warnings found, but the project's tests could not run on this machine (see below)."
     parts = [f"{run.status}: fixed {run.findings_fixed}/{run.findings_before} detected errors in {run.files_changed} file(s)"]
     if run.tests_failing_before:
         parts.append(f"and {run.tests_fixed}/{run.tests_failing_before} failing tests")
@@ -451,6 +555,20 @@ def human_summary(run: FixRun) -> str:
                        ("report", "Report"), ("summary", "Summary JSON")):
         if key in run.outputs:
             lines.append(f"  {label}: {run.outputs[key]}")
+    if run.delivery:
+        d = run.delivery
+        lines.append(f"  Corrected copy checked file by file: {d['files']} files, {d['links']} links, {d['empty_folders']} empty folders; "
+                     + (f"only the {len(d['changed'])} fixed file(s) differ from the original" if d["complete"] else
+                        f"{len(d['problems'])} PROBLEM(S), for example: {d['problems'][0]}"))
+        if d["left_out"]:
+            lines.append(f"  Not copied ({len(d['left_out'])}, see summary.json): "
+                         + "; ".join(f"{r['path']} ({r['reason']})" for r in d["left_out"][:3]))
+    if run.tests_gate:
+        g = run.tests_gate
+        lines.append(f"  Project's tests ({g['suite'] or 'none run'}): {g['status']}" + (f". {g['note']}" if g["note"] else ""))
+    if run.environment:
+        lines.append("  This machine is not fully set up for the project (these are not software failures):")
+        lines += [f"    - {p['message']}" + (f" Blocks {len(p['tests'])} test file(s) or test(s)." if p["tests"] else "") for p in run.environment[:10]]
     if run.applied_in_place:
         lines.append("  Fixes were also written into your folder (review with `git diff`).")
     if run.manual_review:
