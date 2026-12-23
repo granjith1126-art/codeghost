@@ -1,100 +1,107 @@
 {
- "updated": "2026-12-22T17:30Z",
- "branch": "rc/completion (based on feat/c-interproc)",
- "policy": [
-  "feature branches and PRs only",
-  "no merge to main, no tag, no release, no force-push",
-  "no assistant names in commits or files",
-  "no submissions to third-party projects",
-  "each held-out set scored once; never tuned on"
- ],
- "baseline": {
-  "main": "683ee38 (= de4a3a8 before the 2026-12-22 history rewrite)",
-  "open_prs": {
-   "5": "feat/python-taint",
-   "6": "feat/c-taint",
-   "7": "bench/independent-v2",
-   "8": "bench/repair-v2",
-   "9": "feat/c-interproc",
-   "10": "docs/readme-refresh",
-   "11": "rc/completion (this branch)"
+  "updated": "2026-12-23T00:45Z",
+  "branch": "rc/completion (based on feat/c-interproc)",
+  "policy": [
+    "feature branches and PRs only",
+    "no merge to main, no tag, no release, no force-push",
+    "no assistant names in commits or files",
+    "no submissions to third-party projects",
+    "each held-out set scored once; never tuned on"
+  ],
+  "baseline": {
+    "main": "683ee38 (= de4a3a8 before the 2026-12-22 history rewrite)",
+    "open_prs": {
+      "5": "feat/python-taint",
+      "6": "feat/c-taint",
+      "7": "bench/independent-v2",
+      "8": "bench/repair-v2",
+      "9": "feat/c-interproc",
+      "10": "docs/readme-refresh",
+      "11": "rc/completion (this branch)"
+    }
+  },
+  "tasks": {
+    "baseline_inventory": {
+      "status": "done",
+      "evidence": "reports/validation/architecture/baseline-inventory.md"
+    },
+    "c_interprocedural_lifetime_contracts_integer": {
+      "status": "implemented, dev-validated, held-out scored once",
+      "commit": "66f839d",
+      "pr": 9,
+      "tests": "tests/test_c_engineering.py (23)",
+      "evidence": "Juliet C dev v2 set 589/600 TP 0 FP; new-CWE set 218/497 TP 1 FP",
+      "blockers": ""
+    },
+    "reserve_v3_holdout": {
+      "status": "done: scored once at 6df05f2; never rescore",
+      "detail": "49 DiverseVul commits / 38 repos, advisories sha256 fa038234\u2026",
+      "blockers": "",
+      "evidence": "reports/validation/independent/cve-repo-c-reserve-v3.{json,md}",
+      "result": "function recall 2.3% (1/43), file 16.3%, repository 69.8% at specificity 32.6%, MCC 0.025"
+    },
+    "real_world_suite": {
+      "status": "done: all 19 repositories rescanned at 77fc12b",
+      "harness": "evaluation/real_world.py, evaluation/real_world_report.py",
+      "evidence": "reports/validation/real_world/",
+      "found_defects": "about 55 false-positive and crash classes fixed, each with a regression test in tests/test_real_world_regressions.py (commits e2d364d .. a1dc751)"
+    },
+    "real_world_labelling": {
+      "status": "done",
+      "detail": "144 sampled error/warning findings: 14 TP, 65 FP, 54 by design, 11 unclear; observed FP rate 49% of decided",
+      "evidence": "reports/validation/real_world/README.md, labels.json"
+    },
+    "repair_benchmark_heldout": {
+      "status": "Defects4J done (249: 0 plausible, 215 bug remains, 1 breaks tests, 33 abstained); BugsInPy partial (68/166 at 00:45Z, still running)",
+      "detail": "Defects4J running (106/249 at 16:30Z); BugsInPy 58/166, held until reserve finishes so it gets CPU",
+      "pr": 8,
+      "evidence": "bench/repair-v2 commit 2b1b053, reports/validation/repair_benchmark/",
+      "blockers": "BugsInPy pandas bugs take 15-25 min each"
+    },
+    "dev_cve_before_after": {
+      "status": "done: f12f9d6 vs 6df05f2, all levels identical, 6.5% fewer raw findings, 13% less scan time",
+      "evidence": "reports/validation/detection/cve-repo-c-dev-*.json",
+      "blockers": ""
+    },
+    "self_security_suite": {
+      "status": "done",
+      "evidence": "reports/validation/security/self-security.md, tests/test_self_security.py"
+    },
+    "performance": {
+      "status": "done",
+      "evidence": "reports/validation/performance/README.md",
+      "found_defects": "NULL-belief check scaled with functions x program size (FreeRDP >37 min -> 245 s), fixed in 6df05f2 with identical output"
+    },
+    "docs_release_candidate": {
+      "status": "release candidate = rc/completion (PR 11), not tagged; not ready for an effectiveness claim (final report section 9)",
+      "commit": "9404b50, d87b9b1",
+      "blockers": "tag/release needs Ranjith's approval"
+    },
+    "ai_model_arm": {
+      "status": "blocked",
+      "blockers": "huggingface.co not reachable from this environment; models/ empty. No model results will be reported."
+    },
+    "risk_register": {
+      "status": "done",
+      "evidence": "reports/validation/reliability/risk-register.md"
+    },
+    "metrics_mcc": {
+      "status": "done",
+      "evidence": "evaluation/metrics.py; adds MCC to stored results from counts only"
+    },
+    "dev_regression_checks": {
+      "status": "done (Juliet Java: 13 CWEs compared; rest not run)",
+      "detail": "OWASP Python dev identical; FN suite 12/2 unchanged; Juliet C dev same recall, FP 12->8; Juliet Java dev identical on 13 CWEs (rest not run); SecBench.js and Python real-CVE dev not completed (no resume across container restarts)",
+      "evidence": "reports/validation/detection/dev-regression-checks.md"
+    },
+    "reproducibility": {
+      "status": "done",
+      "evidence": "reports/validation/reproducibility/README.md"
+    }
+  },
+  "freezes": {
+    "77fc12b": "analyzer freeze 08:20Z; real-world rescan and dev regression checks",
+    "6eb76cb": "harness only: per-side snapshot cache (codeghost_core identical to 77fc12b)",
+    "6df05f2": "re-freeze with an output-identical C speed fix; reserve v3 and dev rc2 run here (reserve had not been scored before)"
   }
- },
- "tasks": {
-  "baseline_inventory": {
-   "status": "done",
-   "evidence": "reports/validation/architecture/baseline-inventory.md"
-  },
-  "c_interprocedural_lifetime_contracts_integer": {
-   "status": "implemented, dev-validated",
-   "commit": "66f839d",
-   "pr": 9,
-   "tests": "tests/test_c_engineering.py (23)",
-   "evidence": "Juliet C dev v2 set 589/600 TP 0 FP; new-CWE set 218/497 TP 1 FP",
-   "blockers": "needs dev CVE before/after and a scored reserve-v3 run"
-  },
-  "reserve_v3_holdout": {
-   "status": "scoring once at 6df05f2 (running)",
-   "detail": "49 DiverseVul commits / 38 repos, advisories sha256 fa038234\u2026",
-   "blockers": ""
-  },
-  "real_world_suite": {
-   "status": "done: all 19 repositories rescanned at 77fc12b",
-   "harness": "evaluation/real_world.py, evaluation/real_world_report.py",
-   "evidence": "reports/validation/real_world/",
-   "found_defects": "about 55 false-positive and crash classes fixed, each with a regression test in tests/test_real_world_regressions.py (commits e2d364d .. a1dc751)"
-  },
-  "real_world_labelling": {
-   "status": "done",
-   "detail": "144 sampled error/warning findings: 14 TP, 65 FP, 54 by design, 11 unclear; observed FP rate 49% of decided",
-   "evidence": "reports/validation/real_world/README.md, labels.json"
-  },
-  "repair_benchmark_heldout": {
-   "status": "running",
-   "detail": "Defects4J running (106/249 at 16:30Z); BugsInPy 58/166, held until reserve finishes so it gets CPU",
-   "pr": 8
-  },
-  "dev_cve_before_after": {
-   "status": "base f12f9d6 done; rc at 6df05f2 waits for reserve"
-  },
-  "self_security_suite": {
-   "status": "done",
-   "evidence": "reports/validation/security/self-security.md, tests/test_self_security.py"
-  },
-  "performance": {
-   "status": "done",
-   "evidence": "reports/validation/performance/README.md",
-   "found_defects": "NULL-belief check scaled with functions x program size (FreeRDP >37 min -> 245 s), fixed in 6df05f2 with identical output"
-  },
-  "docs_release_candidate": {
-   "status": "docs done (docs/, CONTRIBUTING.md, CHANGELOG); release candidate pending freeze",
-   "commit": "9404b50, d87b9b1"
-  },
-  "ai_model_arm": {
-   "status": "blocked",
-   "blockers": "huggingface.co not reachable from this environment; models/ empty. No model results will be reported."
-  },
-  "risk_register": {
-   "status": "done",
-   "evidence": "reports/validation/reliability/risk-register.md"
-  },
-  "metrics_mcc": {
-   "status": "done",
-   "evidence": "evaluation/metrics.py; adds MCC to stored results from counts only"
-  },
-  "dev_regression_checks": {
-   "status": "mostly done",
-   "detail": "OWASP Python dev identical; FN suite 12/2 unchanged; Juliet C dev same recall, FP 12->8; Juliet Java dev identical on 13 CWEs (rest not run); SecBench.js and Python real-CVE dev not completed (no resume across container restarts)",
-   "evidence": "reports/validation/detection/dev-regression-checks.md"
-  },
-  "reproducibility": {
-   "status": "done",
-   "evidence": "reports/validation/reproducibility/README.md"
-  }
- },
- "freezes": {
-  "77fc12b": "analyzer freeze 08:20Z; real-world rescan and dev regression checks",
-  "6eb76cb": "harness only: per-side snapshot cache (codeghost_core identical to 77fc12b)",
-  "6df05f2": "re-freeze with an output-identical C speed fix; reserve v3 and dev rc2 run here (reserve had not been scored before)"
- }
 }

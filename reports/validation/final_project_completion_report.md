@@ -92,13 +92,19 @@ programme.
 Deterministic rule repairs only. No model was available (huggingface.co is blocked), so there is no AI-repair result, and
 none is claimed. Held-out runs are frozen at e49098e / c069818 (= 5c6a3b8 / 6c49caa after the rewrite):
 
-| Benchmark | Done | Correct | Incorrect (bug remains) | Incorrect (breaks tests) | Abstained | Not reproducible |
+| Benchmark | Done | Correct | Incorrect (bug remains) | Incorrect (breaks tests) | Abstained | Bug not reproduced here |
 |---|---|---|---|---|---|---|
-| Defects4J (249 held-out) | **running** (116 at 19:00Z) | 0 | 92 | 0 | 24 | 0 |
-| BugsInPy (166 held-out) | **running** (58) | 0 | 30 | 8 | 5 | 15 |
+| Defects4J (249 held-out) | **249, complete** | 0 | 215 | 1 | 33 | 0 |
+| BugsInPy (166 held-out) | **68, partial, still running** | 0 | 38 | 8 | 5 | 17 |
 
-So far CodeGhost's rule repairs fix none of these real bugs. That is expected: they target security and quality findings,
-not functional bugs. They also broke tests in 8 BugsInPy cases, which `--verify-tests` would undo.
+"Correct" means the bug's failing tests pass with no regression (plausible); there were none, and no patch matches the
+human fix. On Defects4J no patch touches a line the human fix touches. The one Java regression is Mockito-30
+(`JUnitFailureHackerTest::shouldReplaceException`). BugsInPy pandas bugs take 15 to 25 minutes each in this container, so
+that run will not finish soon; its rows are in `bench/repair-v2` and are reported as partial, not extrapolated.
+
+CodeGhost's rule repairs fix none of these real bugs. That is expected: they target security and quality findings, not
+functional bugs. They broke tests in 1 Defects4J and 8 BugsInPy cases, which `--verify-tests` would undo.
+Details: `reports/validation/repair_benchmark/README.md` on `bench/repair-v2` (PR 8, commit 2b1b053).
 
 ## 6. Performance
 
@@ -125,4 +131,23 @@ but still has network access, and the docs say so.
 
 ## 9. Release readiness
 
-**Pending** the reserve, repair and dev comparison results.
+**Not ready for a release that claims security effectiveness.** rc/completion (PR 11) is a reproducible release
+candidate in the build sense: CI is green, the full suite passes apart from two tests that need huggingface.co, and every
+number here can be re-run from `reproducibility/README.md`. No tag, release or package was made, and none should be without
+Ranjith's approval.
+
+What blocks a claim of effectiveness, from the evidence above:
+
+1. Held-out C/C++ CVE detection at function level is 2.3% (reserve v3), and on the C dev set every hit also fires on the
+   fixed version (MCC 0.0).
+2. About half of the sampled real-world error and warning findings are false positives.
+3. Rule repairs fixed none of the held-out Defects4J or BugsInPy bugs.
+4. The AI-repair arm has never been measured, because no model could be downloaded here.
+
+What can be said honestly: CodeGhost is a working multi-language scanner with conservative, verified rule fixes for the
+security and quality patterns it targets, it does not crash on 19 large real repositories, and its weaknesses are measured
+and written down.
+
+Suggested order before a release: fix the real-world false-positive classes in section 4 (each has labelled examples), add
+library-boundary sources for C, measure the model arm on the dev splits once a model is available, then build a new
+held-out set for the next once-only score, because reserve v3 is now used up.
