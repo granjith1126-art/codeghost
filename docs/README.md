@@ -9,6 +9,7 @@
 | [docker.md](docker.md) | The command-line and website images |
 | [github.md](github.md) | GitHub Action, pull-request review, SARIF upload, pre-commit hook |
 | [benchmarks.md](benchmarks.md) | How accuracy is measured, which data is held out, dataset provenance |
+| [architecture-audit.md](architecture-audit.md) | How the system is built today, known gaps and the proposed roadmap (awaiting approval) |
 | [languages.md](languages.md) | What each language gets, with the evidence behind it |
 | [troubleshooting.md](troubleshooting.md) | Common problems and what to do |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | Development setup, tests, the rules for benchmark data |
