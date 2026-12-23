@@ -84,3 +84,30 @@ JAVA_HOME=<tools>/jdk11 python -m evaluation.repair_defects4j --d4j <ds>/raw/rju
 ```
 
 Both runs resume from `<out>/<dataset>-<split>.partial.jsonl` if interrupted. A resumed run must use the same commit.
+
+## Held-out results
+
+### Defects4J (249 held-out bugs, scored once, complete)
+
+CodeGhost e49098e (5c6a3b8 after the history rewrite), deterministic rules only, `defects4j-heldout.json`. All 249 bugs
+reproduced in this environment.
+
+| Outcome | Bugs |
+|---|---|
+| plausible (bug fixed, no regression) | **0** |
+| identical to the human fix | **0** |
+| incorrect, bug remains (no regression) | 215 |
+| incorrect, breaks tests | 1 |
+| abstained (no patch) | 33 (13.3%) |
+| env_failed / patch_not_applicable | 0 |
+
+- None of the 216 patches touches a line that the human fix touches; 10 touch a file that it touches. Every patch changes
+  at least one file that the human fix does not (security/quality rule fixes elsewhere in the project).
+- The one regression is Mockito-30: the patch edits `JUnitFailureHacker.java` and
+  `JUnitFailureHackerTest::shouldReplaceException` then fails. `--verify-tests` would undo this patch.
+- Reading: CodeGhost's rules do not fix functional Java bugs, which is expected, and they rarely break working code
+  (1 of 216 patches). They also rarely abstain on a real project: most projects have some finding a rule rewrites.
+
+### BugsInPy (166 held-out bugs, scored once, still running)
+
+Partial results are in `bugsinpy-heldout.partial.jsonl`; the final table is added when the run ends.
