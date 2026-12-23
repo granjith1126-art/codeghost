@@ -30,6 +30,10 @@ zero, unreachable code.
 A verified patch passed the checks above. It does not mean the patch is semantically correct: the checks cannot tell
 whether the program still does what its author intended. Always read the diff. CodeGhost never claims a patch is correct.
 
+The website's repair preview says `VERIFIED_FIX` only when the project's tests ran and passed. Without them the same patch is
+`SUGGESTION_ONLY` and `partially_verified`: the finding is gone, but nothing confirmed that the program still works. A
+rewrite that can change behaviour (`eval` to `literal_eval`, `pickle` to `json`) needs a person's approval in both cases.
+
 ## Measured repair accuracy
 
 Repair is measured on real bugs with their developers' tests (Defects4J for Java, BugsInPy for Python), on a held-out

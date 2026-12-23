@@ -51,7 +51,7 @@ is never modified.
 | `--allow-major-upgrades` | Let dependency fixes cross a major version (may break the application) |
 | `--run-tests` | Also repair failing Python/Java tests. **Runs the repository's code** |
 | `--verify-tests` | Run the project's tests before and after; undo fixes that break a passing test. **Runs the repository's code** |
-| `--sandbox {none,docker}` | With `--verify-tests`: run the tests in a locked-down container |
+| `--sandbox {none,docker}` | With `--verify-tests` or `--run-tests` (Python): run the tests in a locked-down container |
 | `--install-deps` | With `--verify-tests`: install the project's dependencies first |
 | `--ask`, `--ask-all` | Interactive: apply a proposed fix only after a yes (needs a terminal) |
 | `--no-folder` | Write the zip and patch, not `corrected-repo/` |
@@ -60,8 +60,17 @@ is never modified.
 ## Outputs of `fix`
 
 `summary.json` (also printed with `--json`): `status`, `findings_before`, `findings_fixed`, `files_changed`, `manual_review`,
-`unfixed`, `outputs`. Files: `corrected-repo/`, `corrected-repo.zip`, `codeghost-fixes.patch` (`git apply` it to your
+`unfixed`, `environment`, `delivery`, `outputs`. Files: `corrected-repo/`, `corrected-repo.zip`, `codeghost-fixes.patch` (`git apply` it to your
 checkout), `report.md`, `report.sarif`.
+
+`corrected-repo/` and the zip hold the whole repository: every file, link, executable bit, checked-out submodule and (for a
+folder) empty folder. Only the fixed files differ. After writing it, CodeGhost reads the copy back and compares it with the
+original; `delivery` holds the result (`complete`, `problems`) and lists what was left out and why: `.git`, installed
+packages such as `node_modules`, and files git ignores (they may hold secrets). When nothing was fixed, no copy is written.
+
+`environment` lists what this machine lacks to run the project's tests (a package, a program, a version). Those tests are
+not counted in `tests_failing_before`: they show no fault in the software. When there is nothing else to report, `status`
+is `environment_blocked`.
 
 ## Exit codes
 

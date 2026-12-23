@@ -16,6 +16,22 @@ Branch `rc/completion` (draft PR 11), stacked on the C/C++ work in PR 9. No tag 
 - **Documentation** in `docs/` and `CONTRIBUTING.md`; MCC in the benchmark harnesses (`evaluation/metrics.py`).
 - Supported-language matrix with evidence, baseline inventory, risk register, completion tracker.
 
+### Fixed: the eight defects of the architecture audit (2026-12-23)
+- **Corrected repository is complete**: links, executable bits, empty folders, submodule contents, `build`/`dist`/`target` sources
+  and `export-ignore` files are kept, and the copy is compared with the original file by file (`delivery` in `summary.json`).
+  Found on the way: in a linked git worktree, the internal snapshot was committed to the user's own branch; it no longer is.
+- **Missing dependencies are not failing tests**: missing packages, programs and versions are reported in `environment`
+  (status `environment_blocked` when nothing else is wrong). One module that cannot load no longer hides the other tests, and
+  a fix that stops tests from loading now counts as breaking them.
+- **Tests never see the user's home folder**: `--run-tests`, `--verify-tests` and `tests --rerun` use a temporary one.
+- **`VERIFIED_FIX` needs passing tests**; otherwise the patch is a suggestion. "No tests collected" is no longer a pass.
+  `tempfile.mktemp` is no longer rewritten to a call that returns a tuple.
+- **Weak checks no longer dismiss a real injection** (`startswith`, `or` conditions, a check on another value); strong ones
+  such as `isalnum` are recognised.
+- **Without git** the command line explains what to install instead of crashing.
+- **The Docker runner for failing tests works** and is available with `--run-tests --sandbox docker`; it never falls back to this machine.
+- **The 3B model's licence** (Qwen Research, non-commercial) is stated correctly.
+
 ### Fixed (each found on a real repository, each with a regression test in `tests/test_real_world_regressions.py`)
 - **Crashes**: an exception in the C analysis (SQLite) or a 100,000-deep JSON file ended the whole scan; each file and
   each whole-project analysis is now isolated and reports `ANALYSIS_LIMITATION`. A dev CVE snapshot crashed on `delete`.
