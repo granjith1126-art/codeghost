@@ -108,6 +108,30 @@ reproduced in this environment.
 - Reading: CodeGhost's rules do not fix functional Java bugs, which is expected, and they rarely break working code
   (1 of 216 patches). They also rarely abstain on a real project: most projects have some finding a rule rewrites.
 
-### BugsInPy (166 held-out bugs, scored once, still running)
+### BugsInPy (166 held-out bugs): PARTIAL, 77 evaluated, 89 not evaluated
 
-Partial results are in `bugsinpy-heldout.partial.jsonl`; the final table is added when the run ends.
+**This is not a complete benchmark result.** The run was stopped on request on 2026-12-23 at 11:12Z, after 77 of the 166
+held-out bugs. The other 89 bugs (34 pandas, 16 youtube-dl, 14 scrapy, 11 thefuck, 8 tornado, 2 each sanic, spacy and
+tqdm) were **not evaluated**; they are listed in `bugsinpy-heldout.partial-summary.json`. Because the run goes through the
+held-out list in a fixed order, the evaluated subset is not a random sample: it is weighted towards keras, matplotlib,
+pandas, black, ansible and luigi, and contains no bug from the eight projects above.
+
+CodeGhost c069818 (6c49caa after the history rewrite), deterministic rules only:
+
+| Outcome (77 evaluated bugs) | Bugs |
+|---|---|
+| plausible (bug fixed, no regression) | **0** |
+| identical to the human fix | **0** |
+| incorrect, bug remains (no regression) | 47 |
+| incorrect, breaks tests | 8 |
+| abstained (no patch) | 5 |
+| patch made, but the bug did not reproduce here (fix/no-fix can't be judged) | 17 |
+| not evaluated | 89 |
+
+So no successful repair was shown on the 60 evaluated bugs whose outcome can be judged. This does not show that every
+repair capability fails: it covers only this subset, only the deterministic rules (no model arm), and only functional bugs,
+which the rules were not written for.
+
+Resuming: run the BugsInPy command above from the same commit (worktree at c069818). It skips every bug already in
+`bugsinpy-heldout.partial.jsonl` and appends the rest; the bug that was in progress when the run stopped was not
+recorded and will be run again from the start.
