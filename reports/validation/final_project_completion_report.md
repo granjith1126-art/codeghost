@@ -1,7 +1,22 @@
 # CodeGhost completion programme: final report
 
-Status: **draft, updated as the remaining once-only runs finish**. Every number below links to the file it comes from.
-Nothing was merged to `main`, tagged, released or published. All work is on feature branches with open pull requests.
+Status: **final for this programme** (2026-12-23). Every number below links to the file it comes from. Nothing was merged to
+`main`, tagged, released or published. All work is on feature branches with open pull requests.
+
+## Summary: three conclusions
+
+1. **CodeGhost has substantial analysis and repair infrastructure.** It has a multi-language scanner with Python, Java, JavaScript and
+   C/C++ taint and data-flow analysis, interprocedural C analysis, dependency, CI, container and IaC rules, and deterministic
+   repairs that are re-scanned (and compiled, for Java) before they are kept. It has opt-in test verification and benchmark
+   harnesses for synthetic, real-CVE, real-world and repair evaluation. It ran on 19 large real repositories without crashing.
+2. **Its effectiveness on independent real-world vulnerability and repair benchmarks is not yet adequately demonstrated.**
+   On the once-only C/C++ CVE reserve, function-level recall is 2.3% (1 of 43). On the C dev set, every detection also fires
+   on the fixed version (MCC 0.0). About half of the hand-checked real-world findings are false positives. On the complete
+   Defects4J held-out set (249 bugs), the deterministic repair rules produced no plausible repair.
+3. **The BugsInPy result is partial and cannot support a complete claim about Python repair effectiveness.** Only 77 of the
+   166 held-out bugs were evaluated, and 89 were not. On the evaluated cases, the tested deterministic repair rules
+   produced no successful repair. That does not show that every possible CodeGhost repair fails. The AI-repair arm was never
+   measured, and the rules target security and quality findings, not functional bugs.
 
 ## 1. Commits, branches and pull requests
 
@@ -116,8 +131,8 @@ run in a fixed order, so the evaluated subset is not a random sample and contain
 | patch made, bug did not reproduce here (cannot be judged) | 17 |
 | not evaluated | 89 |
 
-What this shows: no successful repair was demonstrated on Defects4J or on the evaluated BugsInPy subset. It does not show
-that every repair capability fails. Only the deterministic rules were measured (no model was available), the rules target
+What this shows: the tested deterministic repair rules demonstrated no successful repair on Defects4J or on the evaluated
+BugsInPy cases. It does not show that every possible CodeGhost repair fails. Only the deterministic rules were measured (no model was available), the rules target
 security and quality findings rather than functional bugs, and 89 BugsInPy bugs are unmeasured. The rule repairs broke
 tests in 1 Defects4J and 8 BugsInPy cases, which `--verify-tests` would undo.
 
@@ -143,7 +158,8 @@ but still has network access, and the docs say so.
 
 - Recall is low on real vulnerabilities, above all in library code and C/C++.
 - The false-positive rate on real code is about half of the error and warning findings sampled.
-- No successful functional-bug repair was demonstrated (Defects4J complete, BugsInPy 77 of 166 evaluated).
+- The deterministic repair rules demonstrated no successful functional-bug repair (Defects4J complete; BugsInPy partial, 77 of
+  166 evaluated).
 - There are no AI results.
 - Rust and PHP have no data flow.
 
@@ -159,8 +175,8 @@ What blocks a claim of effectiveness, from the evidence above:
 1. Held-out C/C++ CVE detection at function level is 2.3% (reserve v3), and on the C dev set every hit also fires on the
    fixed version (MCC 0.0).
 2. About half of the sampled real-world error and warning findings are false positives.
-3. Rule repairs fixed none of the 249 Defects4J held-out bugs, nor any of the 77 BugsInPy held-out bugs evaluated (89
-   were not evaluated).
+3. The deterministic repair rules repaired none of the 249 Defects4J held-out bugs, nor any of the 77 BugsInPy held-out bugs
+   evaluated (89 not evaluated, so BugsInPy is partial).
 4. The AI-repair arm has never been measured, because no model could be downloaded here.
 
 What can be said honestly: CodeGhost is a working multi-language scanner with conservative, verified rule fixes for the
