@@ -19,6 +19,7 @@ from codeghost_core.analysis.provenance import REQUEST_INPUT_RE
 from codeghost_core.engine.ast_ir import parse_module_ir
 from codeghost_core.engine.ir import DataFlowFinding, ModuleIR
 from codeghost_core.engine.semantics import _CWE_SANITIZERS
+from codeghost_core.investigation.guards import proven_guards
 from codeghost_core.intelligence.detector import detect_auth_boundaries, detect_entry_points, resolve_language
 
 _CWE_HINTS: Dict[str, Tuple[str, str]] = {
@@ -237,6 +238,7 @@ class SecurityInvestigator:
         fn_name = ""
         cfg_reachable: Optional[bool] = None
         active_guards: List[str] = []
+        cfg_guards: List[Any] = []
         mod: Optional[ModuleIR] = None
         if lang in ("python", "javascript", "typescript", "tsx", "java", "go"):
             mod = parse_module_ir(rel_path, text, lang)
@@ -246,8 +248,13 @@ class SecurityInvestigator:
                     cfg_reachable = line not in fn.unreachable_lines
                     blk = fn.block_for_line(line)
                     if blk is not None:
-                        active_guards = [g.raw_condition for g in blk.guards_in if not g.negated]
+                        cfg_guards = list(blk.guards_in)
+                        active_guards = [g.raw_condition for g in cfg_guards if not g.negated]
                     break
+
+        # A check in front of the call counts only if it really constrains what reaches it (see guards.py)
+        proof = proven_guards(rule_id, cwe, lang, text, line, cfg_guards)
+        active_guards += [p for p in proof if p not in active_guards]
 
         # M1 Entry & Auth Boundary context
         eps = [f"{ep.method} {ep.route_or_target}" for ep in detect_entry_points(rel_path, lang, text) if ep.kind == "http_route"]
@@ -296,13 +303,13 @@ class SecurityInvestigator:
             root_cause = f"Statement at {rel_path}:{line} lies in a CFG-unreachable block after control-flow termination."
             exploit = "Not reachable at runtime along any intraprocedural execution path."
             missing = "Dead code cleanup recommended, not an active runtime exploit."
-        elif active_guards:
+        elif proof:
             fp_score = 0.82
             conf = 0.80
             status = "LIKELY_FALSE_POSITIVE"
-            root_cause = f"Control-flow predicate guard ({', '.join(active_guards)}) dominates {rel_path}:{line}."
-            exploit = "Input domain appears constrained prior to reaching the sink."
-            missing = "Confirm predicate constraints cover every argument passed to the sink."
+            root_cause = f"Control-flow predicate guard ({', '.join(proof)}) dominates {rel_path}:{line} and constrains every value it uses."
+            exploit = "Input is limited to safe values before reaching the sink."
+            missing = "None found; confirm the allowed values are what you intend."
         elif rule_id.startswith("HEURISTIC_") and not flow_steps and not eps:
             status = "ABSTAINED_INSUFFICIENT_EVIDENCE"
             fp_score = 0.55
@@ -337,6 +344,8 @@ class SecurityInvestigator:
             root_cause = f"{rule_id} ({cwe}) at {rel_path}:{line} (`{line_text.strip()[:80]}`){path_desc}."
             exploit = f"Potentially exploitable{route_desc}{auth_desc}."
             missing = f"Missing {cwe}-appropriate validation/sanitization prior to sink."
+            if active_guards:
+                missing += f" A check exists ({', '.join(active_guards)}), but it does not make the value safe for this call."
 
         # Optional advisory local GGUF insight (never alters deterministic verdict/lines)
         llm_note = ""
