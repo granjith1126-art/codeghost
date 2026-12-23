@@ -105,6 +105,6 @@
  "plausible_or_correct": 0,
  "identical_to_reference": 0,
  "codeghost_commit": "c069818 (6c49caa after the history rewrite)",
- "rows": "bugsinpy-heldout.partial.jsonl (one JSON object per evaluated bug, in run order)",
+ "rows": "bugsinpy-heldout-partial-rows.jsonl, a copy of the resume file bugsinpy-heldout.partial.jsonl (one JSON object per evaluated bug, in run order)",
  "resume": "re-run the same command from the same commit; it skips bugs already in the partial file"
 }

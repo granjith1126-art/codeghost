@@ -112,7 +112,7 @@ reproduced in this environment.
 
 **This is not a complete benchmark result.** The run was stopped on request on 2026-12-23 at 11:12Z, after 77 of the 166
 held-out bugs. The other 89 bugs (34 pandas, 16 youtube-dl, 14 scrapy, 11 thefuck, 8 tornado, 2 each sanic, spacy and
-tqdm) were **not evaluated**; they are listed in `bugsinpy-heldout.partial-summary.json`. Because the run goes through the
+tqdm) were **not evaluated**; they are listed in `bugsinpy-heldout.partial-summary.json`; the 77 rows are in `bugsinpy-heldout-partial-rows.jsonl`. Because the run goes through the
 held-out list in a fixed order, the evaluated subset is not a random sample: it is weighted towards keras, matplotlib,
 pandas, black, ansible and luigi, and contains no bug from the eight projects above.
 
