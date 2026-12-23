@@ -143,7 +143,7 @@ but still has network access, and the docs say so.
 
 - Recall is low on real vulnerabilities, above all in library code and C/C++.
 - The false-positive rate on real code is about half of the error and warning findings sampled.
-- Rule repairs do not fix functional bugs.
+- No successful functional-bug repair was demonstrated (Defects4J complete, BugsInPy 77 of 166 evaluated).
 - There are no AI results.
 - Rust and PHP have no data flow.
 
