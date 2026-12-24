@@ -1,0 +1,3045 @@
+{
+ "meta": {
+  "run": "brain",
+  "bugs": "repeat",
+  "codeghost_commit": "3f2fc3b60ed4439e87726309c4c5552d54648afb",
+  "worktree_dirty": false,
+  "model": "none (built-in rules only, --no-model)",
+  "harness_version": 2,
+  "split": "dev",
+  "bug_list_sha256": {
+   "bugsinpy": "a52ed6df20bc6f328f25a5752919619d80c21736ceba212e8b7e73fcac927649",
+   "defects4j": "5d92d6c7608a7764fd87a23463b0cbea7a037ba94270b8720ca5763048d86d81"
+  },
+  "setup": {
+   "pins_sha256": "65e18b85855e78afeefef85841e47739aebd0ff8215d96f3253b4fbb69da74c8",
+   "tools_state": "f4432a85e82a93021cc5ae876f8690b09cf73a0f687a5118bbd631ff2d593637",
+   "tools": {
+    "gcc9": "4890a07c634b9830e6e7217672ac0f800af43fd7952cfc20e3adfce5a9ea71b2",
+    "java": "92487917d56e91f7bc69c0f9a03d7c78089c36ba52fd89359aa46a8ab8d504f3",
+    "py3.12": "1ad376d11a6e274e08e11b35cfd5f06c3e3cbf433f7195810cde0ab8d1c003d7",
+    "py3.6": "b2861f4105a7afb3f828324af0c803ec4ef28681e27fa608c9a7308392d963f1",
+    "py3.7": "8cb6baafb2e585c813f5b3ad2cc4dfc5690b4ae0a4db9793b81395e1cdf75b9f",
+    "py3.8": "7c3bcb2f066d029acb97233e70c2884b854b62a11b99e470bff2fbda8f570f68"
+   },
+   "datasets": {
+    "bugsinpy": "11c5f1eea954a42132cfd06bf257766a7963e0fd",
+    "defects4j": "8c16da8230843cdc918eaf4ddb449637f02b83c6"
+   },
+   "packages_not_newer_than": "2026-12-01T00:00:00Z",
+   "codeghost_packages": [
+    "annotated-types==0.8.0",
+    "gitdb==4.0.12",
+    "gitpython==3.2.1",
+    "markdown-it-py==4.3.0",
+    "mdurl==0.1.2",
+    "numpy==2.5.5",
+    "pydantic==2.14.4",
+    "pydantic-core==2.50.5",
+    "pygments==2.21.0",
+    "pypdf==7.2.0",
+    "pyyaml==6.0.4",
+    "rich==15.0.0",
+    "smmap==5.0.3",
+    "tree-sitter==0.27.0",
+    "tree-sitter-cpp==0.23.4",
+    "tree-sitter-go==0.25.0",
+    "tree-sitter-java==0.23.5",
+    "tree-sitter-javascript==0.25.0",
+    "tree-sitter-python==0.25.0",
+    "tree-sitter-rust==0.24.2",
+    "tree-sitter-typescript==0.23.2",
+    "typing-extensions==4.16.0",
+    "typing-inspection==0.4.5"
+   ],
+   "perl_packages": [
+    "libdbd-csv-perl=0.6000-1",
+    "libdbi-perl=1.643-4ubuntu0.6",
+    "libjson-parse-perl=0.62-1build4",
+    "libjson-perl=4.10000-1",
+    "libperl-critic-perl=1.152-1",
+    "libstring-interpolate-perl=0.33-1",
+    "liburi-perl=5.27-1"
+   ]
+  },
+  "tests_have_network": false,
+  "parallel_jobs": 4,
+  "machine": {
+   "cpus": 4,
+   "memory_gb": 16,
+   "kernel": "6.18.44-fc-v5705"
+  },
+  "started": "2026-12-24T12:43:53+00:00",
+  "finished": "2026-12-24T13:12:41+00:00"
+ },
+ "summary": {
+  "bugsinpy": {
+   "bugs": 20,
+   "outcomes": {
+    "abstained": 4,
+    "patch_on_unreproduced_bug": 2,
+    "incorrect_bug_remains": 14
+   },
+   "reproduced": 16,
+   "on_reproduced_bugs": {
+    "incorrect_bug_remains": 14,
+    "abstained": 2
+   },
+   "patches": 16,
+   "patches_touching_a_reference_file": 1,
+   "patches_with_unintended_files": 16,
+   "patches_identical_to_reference": 0,
+   "patches_that_break_tests": 0,
+   "abstention_rate": 0.2,
+   "per_project": {
+    "PySnooper": {
+     "abstained": 2
+    },
+    "ansible": {
+     "incorrect_bug_remains": 2
+    },
+    "black": {
+     "incorrect_bug_remains": 1
+    },
+    "cookiecutter": {
+     "abstained": 1
+    },
+    "fastapi": {
+     "incorrect_bug_remains": 1
+    },
+    "httpie": {
+     "abstained": 1
+    },
+    "keras": {
+     "incorrect_bug_remains": 1
+    },
+    "luigi": {
+     "incorrect_bug_remains": 1
+    },
+    "matplotlib": {
+     "incorrect_bug_remains": 1
+    },
+    "pandas": {
+     "incorrect_bug_remains": 1
+    },
+    "sanic": {
+     "incorrect_bug_remains": 1
+    },
+    "scrapy": {
+     "patch_on_unreproduced_bug": 1,
+     "incorrect_bug_remains": 1
+    },
+    "spacy": {
+     "patch_on_unreproduced_bug": 1
+    },
+    "thefuck": {
+     "incorrect_bug_remains": 1
+    },
+    "tornado": {
+     "incorrect_bug_remains": 1
+    },
+    "tqdm": {
+     "incorrect_bug_remains": 1
+    },
+    "youtube-dl": {
+     "incorrect_bug_remains": 1
+    }
+   }
+  },
+  "defects4j": {
+   "bugs": 20,
+   "outcomes": {
+    "incorrect_bug_remains": 15,
+    "abstained": 5
+   },
+   "reproduced": 20,
+   "on_reproduced_bugs": {
+    "incorrect_bug_remains": 15,
+    "abstained": 5
+   },
+   "patches": 15,
+   "patches_touching_a_reference_file": 0,
+   "patches_with_unintended_files": 15,
+   "patches_identical_to_reference": 0,
+   "patches_that_break_tests": 0,
+   "abstention_rate": 0.25,
+   "per_project": {
+    "Chart": {
+     "incorrect_bug_remains": 2
+    },
+    "Cli": {
+     "abstained": 1
+    },
+    "Closure": {
+     "incorrect_bug_remains": 1
+    },
+    "Codec": {
+     "abstained": 2
+    },
+    "Collections": {
+     "incorrect_bug_remains": 1
+    },
+    "Compress": {
+     "abstained": 1
+    },
+    "Csv": {
+     "incorrect_bug_remains": 1
+    },
+    "Gson": {
+     "abstained": 1
+    },
+    "JacksonCore": {
+     "incorrect_bug_remains": 1
+    },
+    "JacksonDatabind": {
+     "incorrect_bug_remains": 1
+    },
+    "JacksonXml": {
+     "incorrect_bug_remains": 1
+    },
+    "Jsoup": {
+     "incorrect_bug_remains": 1
+    },
+    "JxPath": {
+     "incorrect_bug_remains": 1
+    },
+    "Lang": {
+     "incorrect_bug_remains": 2
+    },
+    "Math": {
+     "incorrect_bug_remains": 1
+    },
+    "Mockito": {
+     "incorrect_bug_remains": 1
+    },
+    "Time": {
+     "incorrect_bug_remains": 1
+    }
+   }
+  }
+ },
+ "rows": [
+  {
+   "dataset": "bugsinpy",
+   "bug": "PySnooper/2",
+   "python": "3.8.1",
+   "buggy_commit": "e21a31162f4c54be693d8ca8260e42393b39abd3",
+   "env_added_packages": [],
+   "reference_files": [
+    "pysnooper/tracer.py"
+   ],
+   "packages": [
+    "attrs==20.3.0",
+    "iniconfig==1.1.1",
+    "packaging==20.7",
+    "pip==20.3",
+    "pluggy==0.13.1",
+    "py==1.9.0",
+    "pyparsing==2.4.7",
+    "pytest==6.1.2",
+    "python-toolbox==1.0.11",
+    "setuptools==65.6.3",
+    "toml==0.10.2",
+    "wheel==0.38.4"
+   ],
+   "reproduced": false,
+   "reproduction_log": "$ pytest -q -s tests/test_pysnooper.py::test_custom_repr_single\n[4] \n==================================== ERRORS ====================================\n___________________ ERROR collecting tests/test_pysnooper.py ___________________\ntests/test_pysnooper.py:11: in <module>\n    from pysnooper.utils import truncate\npysnooper/__init__.py:20: in <module>\n    from .tracer import Tracer as snoop\npysnooper/tracer.py:18: in <module>\n    if pycompat.PY2:\nE   AttributeError: module 'pysnooper.pycompat' has no attribute 'PY2'\n=============================== warnings summary ===============================\npysnooper/variables.py:3\npysnooper/variables.py:3\n  <root>/work/brain/PySnooper_2/repo/pysnooper/variables.py:3: DeprecationWarning: Using or importing the ABCs from 'collections' instead of from 'collections.abc' is deprecated since Python 3.3, and in 3.10 it will stop working\n    from collections import Mapping, Sequence\n\n-- Docs: https://docs.pytest.org/en/stable/warnings.html\n=========================== short test summary info ============================\nERROR tests/test_pysnooper.py - AttributeError: module 'pysnooper.pycompat' h...\n2 warnings, 1 error in 0.06s\nERROR: not found: <root>/work/brain/PySnooper_2/repo/tests/test_pysnooper.py::test_custom_repr_single\n(no name '<root>/work/brain/PySnooper_2/repo/tests/test_pysnooper.py::test_custom_repr_single' in any of [<Module test_pysnooper.py>])\n\n",
+   "reproduction_failure": "reference_fails",
+   "codeghost": {
+    "exit_code": 0,
+    "status": "not_healed",
+    "findings_before": 1,
+    "findings_fixed": 0,
+    "files_changed": 0
+   },
+   "outcome": "abstained",
+   "seconds": 7.3
+  },
+  {
+   "dataset": "bugsinpy",
+   "bug": "scrapy/33",
+   "python": "3.8.3",
+   "buggy_commit": "2d216771976cd7aedfb88ae97418c2d4dcc84917",
+   "env_added_packages": [],
+   "reference_files": [
+    "scrapy/core/engine.py",
+    "scrapy/core/scraper.py",
+    "scrapy/downloadermiddlewares/robotstxt.py",
+    "scrapy/extensions/feedexport.py",
+    "scrapy/log.py",
+    "scrapy/pipelines/files.py",
+    "scrapy/pipelines/media.py",
+    "scrapy/utils/signal.py"
+   ],
+   "packages": [
+    "appdirs==1.4.4",
+    "atomicwrites==1.4.0",
+    "attrs==19.3.0",
+    "automat==20.2.0",
+    "bcrypt==3.1.7",
+    "blinker==1.4",
+    "brotli==1.0.7",
+    "certifi==2020.4.5.1",
+    "cffi==1.14.0",
+    "chardet==3.0.4",
+    "click==7.1.2",
+    "colorama==0.4.3",
+    "constantly==15.1.0",
+    "cryptography==2.9.2",
+    "cssselect==1.1.0",
+    "defusedxml==0.6.0",
+    "flask==1.1.2",
+    "h11==0.9.0",
+    "h2==3.2.0",
+    "hpack==3.0.0",
+    "hyperframe==5.2.0",
+    "hyperlink==19.0.0",
+    "idna==2.9",
+    "incremental==17.5.0",
+    "itsdangerous==1.1.0",
+    "jinja2==2.11.2",
+    "kaitaistruct==0.8",
+    "ldap3==2.7",
+    "leveldb==0.201",
+    "lxml==4.5.1",
+    "markupsafe==1.1.1",
+    "mitmproxy==5.1.1",
+    "more-itertools==8.3.0",
+    "numpy==1.18.4",
+    "packaging==20.4",
+    "parsel==1.6.0",
+    "passlib==1.7.2",
+    "pbr==5.4.5",
+    "pillow==7.1.2",
+    "pip==20.3",
+    "pluggy==0.13.1",
+    "priority==1.3.0",
+    "protego==0.1.16",
+    "protobuf==3.11.3",
+    "publicsuffix2==2.20191221",
+    "py==1.8.1",
+    "pyasn1==0.4.8",
+    "pyasn1-modules==0.2.8",
+    "pycparser==2.20",
+    "pydispatcher==2.0.5",
+    "pydivert==2.1.0",
+    "pyhamcrest==2.0.2",
+    "pylibversion==0.1.0",
+    "pyopenssl==19.1.0",
+    "pyparsing==2.4.7",
+    "pyperclip==1.8.0",
+    "pyserial==3.4",
+    "pytest==5.4.2",
+    "python-json-logger==0.1.11",
+    "queuelib==1.5.0",
+    "requests==2.23.0",
+    "ruamel-yaml==0.16.10",
+    "ruamel-yaml-clib==0.2.0",
+    "service-identity==18.1.0",
+    "setuptools==65.6.3",
+    "six==1.15.0",
+    "soappy==0.12.22",
+    "sortedcontainers==2.1.0",
+    "structlog==20.1.0",
+    "testfixtures==6.14.1",
+    "tornado==6.0.4",
+    "twisted==20.3.0",
+    "urllib3==1.25.9",
+    "urwid==2.1.0",
+    "utils==1.0.1",
+    "w3lib==1.22.0",
+    "wcwidth==0.1.9",
+    "werkzeug==1.0.1",
+    "wheel==0.38.4",
+    "wsproto==0.15.0",
+    "wstools==0.4.8",
+    "zope-interface==5.1.0",
+    "zstandard==0.13.0"
+   ],
+   "reproduced": false,
+   "reproduction_log": "$ python -m unittest -q tests.test_pipeline_media.BaseMediaPipelineTestCase.test_default_item_completed\n[1] ======================================================================\nERROR: test_pipeline_media (unittest.loader._FailedTest)\n----------------------------------------------------------------------\nImportError: Failed to import test module: test_pipeline_media\nTraceback (most recent call last):\n  File \"<root>/tools/py3.8/lib/python3.8/unittest/loader.py\", line 154, in loadTestsFromName\n    module = __import__(module_name)\n  File \"<root>/work/brain/scrapy_33/repo/tests/test_pipeline_media.py\", line 11, in <module>\n    from scrapy.pipelines.media import MediaPipeline\n  File \"<root>/work/brain/scrapy_33/repo/scrapy/pipelines/media.py\", line 11, in <module>\n    from scrapy.utils.log import failure_to_exc_info\nImportError: cannot import name 'failure_to_exc_info' from 'scrapy.utils.log' (<root>/work/brain/scrapy_33/repo/scrapy/utils/log.py)\n\n\n----------------------------------------------------------------------\nRan 1 test in 0.000s\n\nFAILED (errors=1)\n",
+   "reproduction_failure": "reference_fails",
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 44,
+    "findings_fixed": 22,
+    "files_changed": 9
+   },
+   "patch": {
+    "sha256": "e745906e5c2373daf3f34fa85250bd10ca899e1e27d233f5e1ac077340268cdc",
+    "files": [
+     "scrapy/contracts/__init__.py",
+     "scrapy/core/spidermw.py",
+     "scrapy/pipelines/files.py",
+     "scrapy/utils/defer.py",
+     "scrapy/utils/misc.py",
+     "scrapy/xlib/pydispatch/dispatcher.py",
+     "scrapy/xlib/tx/_newclient.py",
+     "scrapy/xlib/tx/client.py",
+     "scrapy/xlib/tx/endpoints.py"
+    ],
+    "lines_changed": 44,
+    "files_shared_with_reference": [
+     "scrapy/pipelines/files.py"
+    ],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "scrapy/contracts/__init__.py",
+     "scrapy/core/spidermw.py",
+     "scrapy/utils/defer.py",
+     "scrapy/utils/misc.py",
+     "scrapy/xlib/pydispatch/dispatcher.py",
+     "scrapy/xlib/tx/_newclient.py",
+     "scrapy/xlib/tx/client.py",
+     "scrapy/xlib/tx/endpoints.py"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regression_tests": 0,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "patch_on_unreproduced_bug",
+   "seconds": 52.5
+  },
+  {
+   "dataset": "bugsinpy",
+   "bug": "ansible/14",
+   "python": "3.6.9",
+   "buggy_commit": "a1ab093ddbd32f1002cbf6d6f184c7d0041d890d",
+   "env_note": "setup.sh failed: und when resolving dependencies:\n  \u2570\u2500\u25b6 Because there are no versions of atomicwrites and pytest==3.10.1 depends\n      on atomicwrites>=1.0, we can conclude that pytest==3.10.1 cannot be\n      used.\n      And because you require pytest==3.10.1, we can conclude that your\n      requirements are unsatisfiable.\n\nhint: `atomicwrites` was filtered by `exclude-newer` to only include packages uploaded before 2020-12-01T00:00:00Z. The latest version satisfying the requirement is v1.4.1, published at 2022-07-08T18:31:40.459Z. Consider using `exclude-newer-package` to override the cutoff for this package.",
+   "env_added_packages": [],
+   "reference_files": [
+    "lib/ansible/galaxy/api.py"
+   ],
+   "packages": [
+    "argcomplete==1.11.1",
+    "attrs==20.3.0",
+    "cffi==1.14.0",
+    "cryptography==2.9.2",
+    "importlib-metadata==1.6.0",
+    "iniconfig==1.1.1",
+    "jinja2==3.0.0a1",
+    "markupsafe==2.0.0a1",
+    "mock==4.0.2",
+    "packaging==20.7",
+    "pip==20.3",
+    "pluggy==0.13.1",
+    "py==1.9.0",
+    "pycparser==2.20",
+    "pyparsing==2.4.7",
+    "pytest==6.1.2",
+    "pyyaml==5.3.1",
+    "setuptools==59.6.0",
+    "six==1.14.0",
+    "toml==0.10.2",
+    "wheel==0.37.1",
+    "zipp==3.1.0"
+   ],
+   "reproduced": true,
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 622,
+    "findings_fixed": 63,
+    "files_changed": 42
+   },
+   "patch": {
+    "sha256": "1f0eacdcafdd2795b295efd9b2f35646f0e60896a44b531074085bb6ceb7efa1",
+    "files": [
+     "contrib/inventory/cloudstack.ini",
+     "contrib/inventory/collins.ini",
+     "contrib/inventory/foreman.ini",
+     "contrib/inventory/mdt.ini",
+     "contrib/inventory/vmware.ini",
+     "contrib/inventory/vmware_inventory.ini",
+     "contrib/inventory/zabbix.ini",
+     "lib/ansible/module_utils/identity/keycloak/keycloak.py",
+     "lib/ansible/module_utils/network/aci/aci.py",
+     "lib/ansible/module_utils/network/cnos/cnos.py",
+     "lib/ansible/modules/cloud/alicloud/ali_instance.py",
+     "lib/ansible/modules/cloud/amazon/aws_codebuild.py",
+     "lib/ansible/modules/cloud/amazon/aws_codepipeline.py",
+     "lib/ansible/modules/cloud/azure/azure_rm_acs.py",
+     "lib/ansible/modules/cloud/azure/azure_rm_aks.py",
+     "lib/ansible/modules/cloud/cloudstack/cs_sshkeypair.py",
+     "lib/ansible/modules/cloud/digital_ocean/digital_ocean_certificate.py",
+     "lib/ansible/modules/cloud/google/gcp_container_cluster.py",
+     "lib/ansible/modules/cloud/vultr/_vultr_server_facts.py",
+     "lib/ansible/modules/cloud/vultr/vultr_server_info.py",
+     "lib/ansible/modules/clustering/etcd3.py",
+     "lib/ansible/modules/commands/expect.py",
+     "lib/ansible/modules/database/mongodb/mongodb_user.py",
+     "lib/ansible/modules/database/mysql/mysql_user.py",
+     "lib/ansible/modules/monitoring/datadog_monitor.py",
+     "lib/ansible/modules/net_tools/ldap/ldap_entry.py",
+     "lib/ansible/modules/net_tools/nsupdate.py",
+     "lib/ansible/modules/network/panos/_panos_set.py",
+     "lib/ansible/modules/notification/pushbullet.py",
+     "lib/ansible/modules/notification/snow_record.py",
+     "lib/ansible/modules/notification/snow_record_find.py",
+     "lib/ansible/modules/remote_management/cpm/cpm_plugconfig.py",
+     "lib/ansible/modules/remote_management/cpm/cpm_plugcontrol.py",
+     "lib/ansible/modules/remote_management/cpm/cpm_user.py",
+     "lib/ansible/modules/storage/purestorage/purefa_info.py",
+     "lib/ansible/modules/storage/purestorage/purefa_offload.py",
+     "lib/ansible/modules/web_infrastructure/htpasswd.py",
+     "lib/ansible/plugins/connection/kubectl.py",
+     "lib/ansible/plugins/inventory/toml.py",
+     "lib/ansible/plugins/lookup/cpm_metering.py",
+     "lib/ansible/plugins/lookup/hashi_vault.py",
+     "lib/ansible/plugins/lookup/laps_password.py"
+    ],
+    "lines_changed": 152,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "contrib/inventory/cloudstack.ini",
+     "contrib/inventory/collins.ini",
+     "contrib/inventory/foreman.ini",
+     "contrib/inventory/mdt.ini",
+     "contrib/inventory/vmware.ini",
+     "contrib/inventory/vmware_inventory.ini",
+     "contrib/inventory/zabbix.ini",
+     "lib/ansible/module_utils/identity/keycloak/keycloak.py",
+     "lib/ansible/module_utils/network/aci/aci.py",
+     "lib/ansible/module_utils/network/cnos/cnos.py",
+     "lib/ansible/modules/cloud/alicloud/ali_instance.py",
+     "lib/ansible/modules/cloud/amazon/aws_codebuild.py",
+     "lib/ansible/modules/cloud/amazon/aws_codepipeline.py",
+     "lib/ansible/modules/cloud/azure/azure_rm_acs.py",
+     "lib/ansible/modules/cloud/azure/azure_rm_aks.py",
+     "lib/ansible/modules/cloud/cloudstack/cs_sshkeypair.py",
+     "lib/ansible/modules/cloud/digital_ocean/digital_ocean_certificate.py",
+     "lib/ansible/modules/cloud/google/gcp_container_cluster.py",
+     "lib/ansible/modules/cloud/vultr/_vultr_server_facts.py",
+     "lib/ansible/modules/cloud/vultr/vultr_server_info.py",
+     "lib/ansible/modules/clustering/etcd3.py",
+     "lib/ansible/modules/commands/expect.py",
+     "lib/ansible/modules/database/mongodb/mongodb_user.py",
+     "lib/ansible/modules/database/mysql/mysql_user.py",
+     "lib/ansible/modules/monitoring/datadog_monitor.py",
+     "lib/ansible/modules/net_tools/ldap/ldap_entry.py",
+     "lib/ansible/modules/net_tools/nsupdate.py",
+     "lib/ansible/modules/network/panos/_panos_set.py",
+     "lib/ansible/modules/notification/pushbullet.py",
+     "lib/ansible/modules/notification/snow_record.py",
+     "lib/ansible/modules/notification/snow_record_find.py",
+     "lib/ansible/modules/remote_management/cpm/cpm_plugconfig.py",
+     "lib/ansible/modules/remote_management/cpm/cpm_plugcontrol.py",
+     "lib/ansible/modules/remote_management/cpm/cpm_user.py",
+     "lib/ansible/modules/storage/purestorage/purefa_info.py",
+     "lib/ansible/modules/storage/purestorage/purefa_offload.py",
+     "lib/ansible/modules/web_infrastructure/htpasswd.py",
+     "lib/ansible/plugins/connection/kubectl.py",
+     "lib/ansible/plugins/inventory/toml.py",
+     "lib/ansible/plugins/lookup/cpm_metering.py",
+     "lib/ansible/plugins/lookup/hashi_vault.py",
+     "lib/ansible/plugins/lookup/laps_password.py"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regression_tests": 40,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 1263.1
+  },
+  {
+   "dataset": "bugsinpy",
+   "bug": "black/8",
+   "python": "3.8.3",
+   "buggy_commit": "e6ddb68c786256e1cb0c76b42d10c212ef34cb2a",
+   "env_added_packages": [],
+   "reference_files": [
+    "black.py"
+   ],
+   "packages": [
+    "accessify==0.3.1",
+    "aiohttp==3.6.2",
+    "aiohttp-cors==0.7.0",
+    "alabaster==0.7.12",
+    "appdirs==1.4.3",
+    "async-timeout==3.0.1",
+    "attrs==19.3.0",
+    "babel==2.8.0",
+    "bleach==3.1.4",
+    "certifi==2019.11.28",
+    "cffi==1.14.0",
+    "cfgv==3.1.0",
+    "chardet==3.0.4",
+    "click==7.0",
+    "commonmark==0.9.1",
+    "coverage==5.0.4",
+    "cryptography==2.8",
+    "dataclasses==0.6",
+    "distlib==0.3.0",
+    "docutils==0.15",
+    "entrypoints==0.3",
+    "filelock==3.0.12",
+    "flake8==3.7.9",
+    "flake8-bugbear==20.1.4",
+    "flake8-mypy==17.8.0",
+    "identify==1.4.13",
+    "idna==2.8",
+    "imagesize==1.2.0",
+    "iniconfig==1.1.1",
+    "jeepney==0.6.0",
+    "jinja2==2.11.1",
+    "keyring==21.2.0",
+    "markupsafe==1.1.1",
+    "mccabe==0.6.1",
+    "multidict==4.7.5",
+    "mypy==0.770",
+    "mypy-extensions==0.4.3",
+    "nodeenv==1.3.5",
+    "packaging==20.3",
+    "pathspec==0.7.0",
+    "pip==20.3",
+    "pkginfo==1.5.0.1",
+    "pluggy==0.13.1",
+    "pre-commit==2.2.0",
+    "py==1.9.0",
+    "pycodestyle==2.5.0",
+    "pycparser==2.20",
+    "pyflakes==2.1.1",
+    "pygments==2.6.1",
+    "pyparsing==2.4.6",
+    "pytest==6.1.2",
+    "pytz==2019.3",
+    "pyyaml==5.1",
+    "readme-renderer==25.0",
+    "recommonmark==0.6.0",
+    "regex==2020.2.20",
+    "requests==2.21.0",
+    "requests-toolbelt==0.9.1",
+    "secretstorage==3.3.0",
+    "setuptools==65.6.3",
+    "setuptools-scm==3.5.0",
+    "six==1.14.0",
+    "snowballstemmer==2.0.0",
+    "sphinx==2.4.4",
+    "sphinxcontrib-applehelp==1.0.2",
+    "sphinxcontrib-devhelp==1.0.2",
+    "sphinxcontrib-htmlhelp==1.0.3",
+    "sphinxcontrib-jsmath==1.0.1",
+    "sphinxcontrib-qthelp==1.0.3",
+    "sphinxcontrib-serializinghtml==1.1.4",
+    "toml==0.10.0",
+    "tqdm==4.44.1",
+    "twine==3.1.1",
+    "typed-ast==1.4.0",
+    "typing-extensions==3.7.4.1",
+    "urllib3==1.24.3",
+    "virtualenv==20.0.15",
+    "webencodings==0.5.1",
+    "wheel==0.38.4",
+    "yarl==1.4.2"
+   ],
+   "reproduced": true,
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 18,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "fa2adf9175929848bd8df3e98c5d29006e8cd98f153447efa490af6f16d1bb8e",
+    "files": [
+     "blib2to3/pgen2/pgen.py"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "blib2to3/pgen2/pgen.py"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regression_tests": 93,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 71.6
+  },
+  {
+   "dataset": "bugsinpy",
+   "bug": "luigi/33",
+   "python": "3.8.3",
+   "buggy_commit": "a7c0662eab78fd226fd7ef6b4461d7199336cbb1",
+   "env_added_packages": [],
+   "reference_files": [
+    "luigi/task.py"
+   ],
+   "packages": [
+    "aiofiles==0.5.0",
+    "aiohttp==3.6.2",
+    "aniso8601==7.0.0",
+    "appdirs==1.4.4",
+    "arrow==0.15.6",
+    "async-exit-stack==1.0.1",
+    "async-generator==1.10",
+    "async-timeout==3.0.1",
+    "atomicwrites==1.4.0",
+    "attrs==19.3.0",
+    "automat==20.2.0",
+    "aws-sam-translator==1.24.0",
+    "aws-xray-sdk==2.6.0",
+    "bandit==1.6.2",
+    "bcrypt==3.1.7",
+    "beautifulsoup4==4.9.1",
+    "binaryornot==0.4.4",
+    "black==19.10b0",
+    "blinker==1.4",
+    "boto==2.49.0",
+    "boto3==1.14.1",
+    "botocore==1.17.1",
+    "brotli==1.0.7",
+    "cached-property==1.5.1",
+    "certifi==2020.4.5.1",
+    "cffi==1.14.0",
+    "cfn-lint==0.33.0",
+    "chardet==3.0.4",
+    "click==7.1.2",
+    "colorama==0.4.3",
+    "constantly==15.1.0",
+    "cookiecutter==1.7.2",
+    "coverage==5.1",
+    "cryptography==2.9.2",
+    "cssselect==1.1.0",
+    "decorator==4.4.2",
+    "defusedxml==0.6.0",
+    "distlib==0.3.0",
+    "dnspython==1.16.0",
+    "docker==4.2.1",
+    "docopt==0.6.2",
+    "docutils==0.15.2",
+    "ecdsa==0.15",
+    "elasticsearch==7.7.1",
+    "filelock==3.0.12",
+    "flake8==3.8.3",
+    "flask==1.1.2",
+    "future==0.18.2",
+    "gitdb==4.0.5",
+    "gitpython==3.1.3",
+    "graphql-core==2.3.2",
+    "graphql-relay==2.0.1",
+    "gunicorn==20.0.4",
+    "h11==0.8.1",
+    "h2==3.2.0",
+    "hdfs==2.5.8",
+    "hpack==3.0.0",
+    "hstspreload==2020.6.9",
+    "httpcore==0.3.0",
+    "httpretty==1.0.2",
+    "httptools==0.1.1",
+    "httpx==0.11.1",
+    "hyperframe==5.2.0",
+    "hyperlink==19.0.0",
+    "idna==2.8",
+    "idna-ssl==1.1.0",
+    "importlib-metadata==1.6.1",
+    "incremental==17.5.0",
+    "jinja2==2.11.2",
+    "jinja2-time==0.2.0",
+    "jmespath==0.10.0",
+    "jsondiff==1.1.2",
+    "jsonpatch==1.25",
+    "jsonpickle==1.4.1",
+    "jsonpointer==2.0",
+    "jsonschema==3.2.0",
+    "junit-xml==1.9",
+    "kaitaistruct==0.8",
+    "ldap3==2.7",
+    "linecache2==1.0.0",
+    "lockfile==0.12.2",
+    "lxml==4.5.1",
+    "markupsafe==1.1.1",
+    "mccabe==0.6.1",
+    "mock==4.0.2",
+    "more-itertools==8.3.0",
+    "moto==1.3.14",
+    "multidict==4.7.6",
+    "networkx==2.4",
+    "nose==1.3.7",
+    "numpy==1.18.4",
+    "packaging==20.4",
+    "pager==3.3",
+    "parsel==1.6.0",
+    "passlib==1.7.2",
+    "pathspec==0.8.0",
+    "pbr==5.4.5",
+    "pillow==7.1.2",
+    "pip==20.3",
+    "pipenv==2020.6.2",
+    "pluggy==0.13.1",
+    "poyo==0.5.0",
+    "priority==1.3.0",
+    "promise==2.3",
+    "protego==0.1.16",
+    "protobuf==3.11.3",
+    "psutil==5.7.0",
+    "publicsuffix2==2.20191221",
+    "py==1.8.1",
+    "py-cpuinfo==5.0.0",
+    "pyasn1==0.4.8",
+    "pyasn1-modules==0.2.8",
+    "pycodestyle==2.6.0",
+    "pycparser==2.20",
+    "pydantic==1.5.1",
+    "pydispatcher==2.0.5",
+    "pydivert==2.1.0",
+    "pyflakes==2.2.0",
+    "pyhamcrest==2.0.2",
+    "pylibversion==0.1.0",
+    "pyopenssl==19.1.0",
+    "pyparsing==2.4.7",
+    "pyperclip==1.8.0",
+    "pypiwin32==223",
+    "pyrsistent==0.16.0",
+    "pyserial==3.4",
+    "pytest==5.4.3",
+    "pytest-benchmark==3.2.3",
+    "pytest-cov==2.9.0",
+    "pytest-sanic==1.6.1",
+    "pytest-sugar==0.9.3",
+    "python-daemon==2.1.2",
+    "python-dateutil==2.8.1",
+    "python-jose==3.1.0",
+    "python-json-logger==0.1.11",
+    "python-slugify==4.0.0",
+    "pytz==2020.1",
+    "pyyaml==5.3.1",
+    "queuelib==1.5.0",
+    "regex==2020.5.14",
+    "requests==2.23.0",
+    "requests-mock==1.8.0",
+    "responses==0.10.15",
+    "rfc3986==1.4.0",
+    "rsa==4.6",
+    "ruamel-yaml==0.16.10",
+    "ruamel-yaml-clib==0.2.0",
+    "rx==1.6.1",
+    "s3transfer==0.3.3",
+    "sanic==20.3.0",
+    "selenium==3.0.2",
+    "service-identity==18.1.0",
+    "setuptools==65.6.3",
+    "six==1.15.0",
+    "smmap==3.0.4",
+    "snakebite==2.11.0",
+    "sniffio==1.1.0",
+    "soappy==0.12.22",
+    "sortedcontainers==2.1.0",
+    "soupsieve==2.0.1",
+    "sqlalchemy==1.3.17",
+    "sshpubkeys==3.1.0",
+    "stevedore==2.0.0",
+    "structlog==20.1.0",
+    "termcolor==1.1.0",
+    "testfixtures==6.14.1",
+    "text-unidecode==1.3",
+    "toml==0.10.1",
+    "tornado==5.0",
+    "towncrier==19.2.0",
+    "tox==3.15.2",
+    "traceback2==1.4.0",
+    "typed-ast==1.4.1",
+    "typing-extensions==3.7.4.2",
+    "unittest2==1.1.0",
+    "urllib3==1.25.9",
+    "urwid==2.1.0",
+    "uvicorn==0.11.5",
+    "virtualenv==20.0.23",
+    "virtualenv-clone==0.5.4",
+    "w3lib==1.22.0",
+    "wcwidth==0.1.9",
+    "websocket-client==0.57.0",
+    "websockets==8.1",
+    "werkzeug==1.0.1",
+    "wheel==0.38.4",
+    "wrapt==1.12.1",
+    "wsproto==0.15.0",
+    "wstools==0.4.8",
+    "xmltodict==0.12.0",
+    "yarl==1.4.2",
+    "zipp==3.1.0",
+    "zope-interface==5.1.0",
+    "zstandard==0.13.0"
+   ],
+   "reproduced": true,
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 26,
+    "findings_fixed": 3,
+    "files_changed": 3
+   },
+   "patch": {
+    "sha256": "dac590a05150f43427c09b61c96b8047c17751fe97856d24124a8e450cabf959",
+    "files": [
+     "luigi/contrib/webhdfs.py",
+     "luigi/worker.py",
+     "setup.py"
+    ],
+    "lines_changed": 6,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "luigi/contrib/webhdfs.py",
+     "luigi/worker.py",
+     "setup.py"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regression_tests": 70,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 58.0
+  },
+  {
+   "dataset": "bugsinpy",
+   "bug": "thefuck/19",
+   "python": "3.7.0",
+   "buggy_commit": "959b96cf6ec8cedda05dc58efe0e0f3bd6ed2f4e",
+   "env_added_packages": [],
+   "reference_files": [
+    "thefuck/rules/git_push_force.py"
+   ],
+   "packages": [
+    "atomicwrites==1.4.0",
+    "attrs==19.3.0",
+    "bleach==3.1.5",
+    "certifi==2020.4.5.1",
+    "cffi==1.14.4",
+    "chardet==3.0.4",
+    "colorama==0.4.3",
+    "cryptography==3.2.1",
+    "decorator==4.4.2",
+    "docutils==0.16",
+    "flake8==3.8.2",
+    "idna==2.9",
+    "importlib-metadata==1.6.0",
+    "jeepney==0.6.0",
+    "keyring==21.2.1",
+    "mccabe==0.6.1",
+    "mock==4.0.2",
+    "more-itertools==8.3.0",
+    "packaging==20.4",
+    "pexpect==4.8.0",
+    "pip==20.3",
+    "pkginfo==1.5.0.1",
+    "pluggy==0.13.1",
+    "psutil==5.7.0",
+    "ptyprocess==0.6.0",
+    "py==1.8.1",
+    "py-cpuinfo==5.0.0",
+    "pycodestyle==2.6.0",
+    "pycparser==2.20",
+    "pyflakes==2.2.0",
+    "pygments==2.6.1",
+    "pypandoc==1.5",
+    "pyparsing==2.4.7",
+    "pyte==0.8.0",
+    "pytest==3.10.1",
+    "pytest-benchmark==3.2.3",
+    "pytest-docker-pexpect==0.9",
+    "pytest-mock==3.1.0",
+    "pywin32-ctypes==0.2.0",
+    "readme-renderer==26.0",
+    "requests==2.23.0",
+    "requests-toolbelt==0.9.1",
+    "secretstorage==3.3.0",
+    "setuptools==65.6.3",
+    "six==1.15.0",
+    "tqdm==4.46.0",
+    "twine==3.1.1",
+    "urllib3==1.25.9",
+    "wcwidth==0.1.9",
+    "webencodings==0.5.1",
+    "wheel==0.38.4",
+    "win-unicode-console==0.5",
+    "zipp==3.1.0"
+   ],
+   "reproduced": true,
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 7,
+    "findings_fixed": 2,
+    "files_changed": 2
+   },
+   "patch": {
+    "sha256": "34b06ecec2a77c7f079d6ea770f932c5296ad8ef5efead85ee65da5bd7d63129",
+    "files": [
+     "thefuck/rules/brew_install.py",
+     "thefuck/specific/brew.py"
+    ],
+    "lines_changed": 4,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "thefuck/rules/brew_install.py",
+     "thefuck/specific/brew.py"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regression_tests": 9,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 13.0
+  },
+  {
+   "dataset": "bugsinpy",
+   "bug": "httpie/2",
+   "python": "3.7.3",
+   "buggy_commit": "356e0436510fee70b4071fac58be81c0a0a7db59",
+   "env_added_packages": [],
+   "reference_files": [
+    "httpie/client.py",
+    "httpie/core.py"
+   ],
+   "packages": [
+    "atomicwrites==1.4.0",
+    "attrs==19.3.0",
+    "blinker==1.4",
+    "brotlipy==0.7.0",
+    "certifi==2020.4.5.1",
+    "cffi==1.14.0",
+    "chardet==3.0.4",
+    "click==7.1.2",
+    "colorama==0.4.3",
+    "decorator==4.4.2",
+    "flask==1.1.2",
+    "httpbin==0.7.0",
+    "idna==2.9",
+    "importlib-metadata==1.6.0",
+    "itsdangerous==1.1.0",
+    "jinja2==2.11.2",
+    "markupsafe==1.1.1",
+    "mock==4.0.2",
+    "more-itertools==8.3.0",
+    "packaging==20.4",
+    "pip==20.3",
+    "pluggy==0.13.1",
+    "py==1.8.1",
+    "pycparser==2.20",
+    "pygments==2.6.1",
+    "pyparsing==2.4.7",
+    "pytest==5.4.2",
+    "pytest-httpbin==1.0.0",
+    "raven==6.10.0",
+    "requests==2.23.0",
+    "setuptools==65.6.3",
+    "six==1.15.0",
+    "urllib3==1.25.9",
+    "wcwidth==0.1.9",
+    "werkzeug==1.0.1",
+    "wheel==0.38.4",
+    "zipp==3.1.0"
+   ],
+   "reproduced": true,
+   "codeghost": {
+    "exit_code": 0,
+    "status": "not_healed",
+    "findings_before": 3,
+    "findings_fixed": 0,
+    "files_changed": 0
+   },
+   "outcome": "abstained",
+   "seconds": 12.4
+  },
+  {
+   "dataset": "bugsinpy",
+   "bug": "spacy/8",
+   "python": "3.7.7",
+   "buggy_commit": "fa95c030a511337935d1a2e930cb954c7a4cd376",
+   "env_added_packages": [],
+   "reference_files": [
+    "spacy/errors.py"
+   ],
+   "packages": [
+    "attrs==20.3.0",
+    "blis==0.4.1",
+    "certifi==2020.11.8",
+    "chardet==3.0.4",
+    "cymem==2.0.4",
+    "cython==0.29.21",
+    "flake8==3.5.0",
+    "idna==2.10",
+    "importlib-metadata==3.1.0",
+    "iniconfig==1.1.1",
+    "jsonschema==3.0.2",
+    "mccabe==0.6.1",
+    "mock==2.0.0",
+    "murmurhash==1.0.4",
+    "numpy==1.19.4",
+    "packaging==20.7",
+    "pbr==5.5.1",
+    "pip==20.3",
+    "plac==0.9.6",
+    "pluggy==0.13.1",
+    "preshed==3.0.4",
+    "py==1.9.0",
+    "pycodestyle==2.3.1",
+    "pyflakes==1.6.0",
+    "pyparsing==2.4.7",
+    "pyrsistent==0.17.3",
+    "pytest==6.1.2",
+    "pytest-timeout==1.4.2",
+    "requests==2.25.0",
+    "setuptools==65.6.3",
+    "six==1.15.0",
+    "srsly==1.0.4",
+    "thinc==7.1.1",
+    "toml==0.10.2",
+    "tqdm==4.54.0",
+    "urllib3==1.26.2",
+    "wasabi==0.8.0",
+    "wheel==0.38.4",
+    "zipp==3.4.0"
+   ],
+   "reproduced": false,
+   "reproduction_log": "========================= FAILURES ===================================\n_____________________________ test_matcher_remove ______________________________\n\nen_vocab = <spacy.vocab.Vocab object at 0x7f9165933b90>\n\n    def test_matcher_remove(en_vocab):\n        matcher = Matcher(en_vocab)\n        pattern = [{\"ORTH\": \"test\"}, {\"OP\": \"?\"}]\n        assert len(matcher) == 0\n        matcher.add(\"Rule\", None, pattern)\n        assert \"Rule\" in matcher\n    \n        # removing once should work\n        matcher.remove(\"Rule\")\n    \n        # removing again should throw an error\n        with pytest.raises(ValueError):\n>           matcher.remove(\"Rule\")\n\nspacy/tests/matcher/test_matcher_logic.py:160: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\n>   ???\nE   KeyError: 15740618714089435985\n\nmatcher.pyx:137: KeyError\n=============================== warnings summary ===============================\n../venv/lib/python3.7/site-packages/plac_ext.py:6\n  <root>/work/brain/spacy_8/venv/lib/python3.7/site-packages/plac_ext.py:6: DeprecationWarning: the imp module is deprecated in favour of importlib; see the module's documentation for alternative uses\n    import imp\n\n-- Docs: https://docs.pytest.org/en/stable/warnings.html\n=========================== short test summary info ============================\nFAILED spacy/tests/matcher/test_matcher_logic.py::test_matcher_remove - KeyEr...\n========================= 1 failed, 1 warning in 0.08s =========================\n",
+   "reproduction_failure": "reference_fails",
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 172,
+    "findings_fixed": 12,
+    "files_changed": 5
+   },
+   "patch": {
+    "sha256": "fb449afd23b09ae4fd51082ebdb3465cff7c672fc0358bdc02caf7ab7546cb91",
+    "files": [
+     "bin/ud/conll17_ud_eval.py",
+     "include/numpy/ndarraytypes.h",
+     "spacy/cli/download.py",
+     "spacy/lang/el/norm_exceptions.py",
+     "spacy/lang/id/norm_exceptions.py"
+    ],
+    "lines_changed": 18,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "bin/ud/conll17_ud_eval.py",
+     "include/numpy/ndarraytypes.h",
+     "spacy/cli/download.py",
+     "spacy/lang/el/norm_exceptions.py",
+     "spacy/lang/id/norm_exceptions.py"
+    ],
+    "identical_to_reference": false,
+    "native_rebuild": "ok",
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regression_tests": 4,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "patch_on_unreproduced_bug",
+   "seconds": 680.5
+  },
+  {
+   "dataset": "bugsinpy",
+   "bug": "sanic/3",
+   "python": "3.8.3",
+   "buggy_commit": "91f6abaa81248189fbcbdf685e8bdcbb7846609f",
+   "env_added_packages": [],
+   "reference_files": [
+    "sanic/app.py"
+   ],
+   "packages": [
+    "aiofiles==0.5.0",
+    "aiohttp==3.6.2",
+    "aniso8601==7.0.0",
+    "appdirs==1.4.4",
+    "arrow==0.15.6",
+    "async-exit-stack==1.0.1",
+    "async-generator==1.10",
+    "async-timeout==3.0.1",
+    "atomicwrites==1.4.0",
+    "attrs==19.3.0",
+    "automat==20.2.0",
+    "bandit==1.6.2",
+    "bcrypt==3.1.7",
+    "beautifulsoup4==4.9.1",
+    "binaryornot==0.4.4",
+    "black==19.10b0",
+    "blinker==1.4",
+    "brotli==1.0.7",
+    "certifi==2020.4.5.1",
+    "cffi==1.14.0",
+    "chardet==3.0.4",
+    "click==7.1.2",
+    "colorama==0.4.3",
+    "constantly==15.1.0",
+    "cookiecutter==1.7.2",
+    "coverage==5.1",
+    "cryptography==2.9.2",
+    "cssselect==1.1.0",
+    "defusedxml==0.6.0",
+    "distlib==0.3.0",
+    "dnspython==1.16.0",
+    "filelock==3.0.12",
+    "flake8==3.8.3",
+    "flask==1.1.2",
+    "gitdb==4.0.5",
+    "gitpython==3.1.3",
+    "graphql-core==2.3.2",
+    "graphql-relay==2.0.1",
+    "gunicorn==20.0.4",
+    "h11==0.8.1",
+    "h2==3.2.0",
+    "hpack==3.0.0",
+    "hstspreload==2020.6.9",
+    "httpcore==0.3.0",
+    "httptools==0.1.1",
+    "httpx==0.9.3",
+    "hyperframe==5.2.0",
+    "hyperlink==19.0.0",
+    "idna==2.9",
+    "idna-ssl==1.1.0",
+    "incremental==17.5.0",
+    "jinja2==2.11.2",
+    "jinja2-time==0.2.0",
+    "kaitaistruct==0.8",
+    "ldap3==2.7",
+    "lxml==4.5.1",
+    "markupsafe==1.1.1",
+    "mccabe==0.6.1",
+    "more-itertools==8.3.0",
+    "multidict==4.7.6",
+    "numpy==1.18.4",
+    "packaging==20.4",
+    "pager==3.3",
+    "parsel==1.6.0",
+    "passlib==1.7.2",
+    "pathspec==0.8.0",
+    "pbr==5.4.5",
+    "pip==20.3",
+    "pipenv==2020.6.2",
+    "pluggy==0.13.1",
+    "poyo==0.5.0",
+    "priority==1.3.0",
+    "promise==2.3",
+    "protego==0.1.16",
+    "protobuf==3.11.3",
+    "publicsuffix2==2.20191221",
+    "py==1.8.1",
+    "py-cpuinfo==5.0.0",
+    "pyasn1==0.4.8",
+    "pyasn1-modules==0.2.8",
+    "pycodestyle==2.6.0",
+    "pycparser==2.20",
+    "pydantic==1.5.1",
+    "pydispatcher==2.0.5",
+    "pydivert==2.1.0",
+    "pyflakes==2.2.0",
+    "pyhamcrest==2.0.2",
+    "pylibversion==0.1.0",
+    "pyopenssl==19.1.0",
+    "pyparsing==2.4.7",
+    "pyperclip==1.8.0",
+    "pyserial==3.4",
+    "pytest==5.2.1",
+    "pytest-benchmark==3.2.3",
+    "pytest-cov==2.9.0",
+    "pytest-sanic==1.6.1",
+    "pytest-sugar==0.9.3",
+    "python-dateutil==2.8.1",
+    "python-json-logger==0.1.11",
+    "python-slugify==4.0.0",
+    "pyyaml==5.3.1",
+    "queuelib==1.5.0",
+    "regex==2020.5.14",
+    "rfc3986==1.4.0",
+    "ruamel-yaml==0.16.10",
+    "ruamel-yaml-clib==0.2.0",
+    "rx==1.6.1",
+    "service-identity==18.1.0",
+    "setuptools==65.6.3",
+    "six==1.15.0",
+    "smmap==3.0.4",
+    "sniffio==1.1.0",
+    "soappy==0.12.22",
+    "sortedcontainers==2.1.0",
+    "soupsieve==2.0.1",
+    "stevedore==2.0.0",
+    "structlog==20.1.0",
+    "termcolor==1.1.0",
+    "testfixtures==6.14.1",
+    "text-unidecode==1.3",
+    "toml==0.10.1",
+    "tornado==6.0.4",
+    "towncrier==19.2.0",
+    "tox==3.15.2",
+    "typed-ast==1.4.1",
+    "ujson==4.0.1",
+    "urllib3==1.25.9",
+    "urwid==2.1.0",
+    "uvicorn==0.11.5",
+    "uvloop==0.14.0",
+    "virtualenv==20.0.21",
+    "virtualenv-clone==0.5.4",
+    "w3lib==1.22.0",
+    "wcwidth==0.1.9",
+    "websockets==8.1",
+    "werkzeug==1.0.1",
+    "wheel==0.38.4",
+    "wsproto==0.15.0",
+    "wstools==0.4.8",
+    "yarl==1.4.2",
+    "zope-interface==5.1.0",
+    "zstandard==0.13.0"
+   ],
+   "reproduced": true,
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 20,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "ace8edc3bcdcce430937c513b4697f736e1a42d9b07ce8d48eeec52ec691c5f8",
+    "files": [
+     "scripts/release.py"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "scripts/release.py"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regression_tests": 0,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 38.1
+  },
+  {
+   "dataset": "bugsinpy",
+   "bug": "tornado/9",
+   "python": "3.7.0",
+   "buggy_commit": "c9d2a3fa573987629ad576e991c2f3b65f4daab4",
+   "env_added_packages": [],
+   "reference_files": [
+    "tornado/httputil.py"
+   ],
+   "packages": [
+    "attrs==20.3.0",
+    "importlib-metadata==3.1.0",
+    "iniconfig==1.1.1",
+    "packaging==20.7",
+    "pip==20.3",
+    "pluggy==0.13.1",
+    "py==1.9.0",
+    "pyparsing==2.4.7",
+    "pytest==6.1.2",
+    "python-gettext==4.0",
+    "setuptools==65.6.3",
+    "toml==0.10.2",
+    "wheel==0.38.4",
+    "zipp==3.4.0"
+   ],
+   "reproduced": true,
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 55,
+    "findings_fixed": 9,
+    "files_changed": 5
+   },
+   "patch": {
+    "sha256": "eea19bcf2790663d10bddcf4df8ba15210c283348507d42e5f97542f3343b4ff",
+    "files": [
+     "demos/twitter/twitterdemo.py",
+     "maint/requirements.txt",
+     "tornado/gen.py",
+     "tornado/platform/twisted.py",
+     "tornado/stack_context.py"
+    ],
+    "lines_changed": 19,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "demos/twitter/twitterdemo.py",
+     "maint/requirements.txt",
+     "tornado/gen.py",
+     "tornado/platform/twisted.py",
+     "tornado/stack_context.py"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regression_tests": 38,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 58.2
+  },
+  {
+   "dataset": "bugsinpy",
+   "bug": "pandas/55",
+   "python": "3.8.3",
+   "buggy_commit": "6ab00bc",
+   "env_added_packages": [],
+   "reference_files": [
+    "pandas/core/generic.py",
+    "pandas/core/indexing.py"
+   ],
+   "packages": [
+    "atomicwrites==1.4.0",
+    "attrs==19.3.0",
+    "colorama==0.4.3",
+    "cycler==0.10.0",
+    "cython==0.29.19",
+    "hypothesis==5.15.1",
+    "kiwisolver==1.2.0",
+    "matplotlib==3.2.1",
+    "more-itertools==8.3.0",
+    "numpy==1.18.4",
+    "packaging==20.4",
+    "pip==20.3",
+    "pluggy==0.13.1",
+    "py==1.8.1",
+    "pyparsing==2.4.7",
+    "pytest==5.4.2",
+    "python-dateutil==2.8.1",
+    "pytz==2020.1",
+    "scipy==1.4.1",
+    "setuptools==65.6.3",
+    "six==1.15.0",
+    "sortedcontainers==2.1.0",
+    "wcwidth==0.1.9",
+    "wheel==0.38.4"
+   ],
+   "reproduced": true,
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 174,
+    "findings_fixed": 31,
+    "files_changed": 3
+   },
+   "patch": {
+    "sha256": "22dd2822b09975c43ce862f5d84aba4f838d1fa43718276428119b6cb4f57622",
+    "files": [
+     "pandas/_libs/src/parser/io.c",
+     "pandas/_libs/src/parser/tokenizer.c",
+     "pandas/_libs/src/skiplist.h"
+    ],
+    "lines_changed": 22,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "pandas/_libs/src/parser/io.c",
+     "pandas/_libs/src/parser/tokenizer.c",
+     "pandas/_libs/src/skiplist.h"
+    ],
+    "identical_to_reference": false,
+    "native_rebuild": "ok",
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regression_tests": 39,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 999.1
+  },
+  {
+   "dataset": "bugsinpy",
+   "bug": "matplotlib/14",
+   "python": "3.8.1",
+   "buggy_commit": "dbc35a9d625e162445f864b9f463c9961888e901",
+   "env_added_packages": [
+    "numpy",
+    "cycler",
+    "python-dateutil",
+    "kiwisolver",
+    "pillow"
+   ],
+   "reference_files": [
+    "lib/matplotlib/text.py"
+   ],
+   "packages": [
+    "attrs==20.3.0",
+    "cycler==0.10.0",
+    "iniconfig==1.1.1",
+    "kiwisolver==1.3.1",
+    "numpy==1.19.4",
+    "packaging==20.7",
+    "pillow==8.0.1",
+    "pip==20.3",
+    "pluggy==0.13.1",
+    "py==1.9.0",
+    "pyparsing==2.4.7",
+    "pytest==6.1.2",
+    "python-dateutil==2.8.1",
+    "setuptools==65.6.3",
+    "six==1.15.0",
+    "toml==0.10.2",
+    "wheel==0.38.4"
+   ],
+   "reproduced": true,
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 125,
+    "findings_fixed": 25,
+    "files_changed": 11
+   },
+   "patch": {
+    "sha256": "e8d048a6d1cd618999c93916d91ee0f1dd59b3702bc2cc17026a0315050835a3",
+    "files": [
+     "extern/agg24-svn/src/ctrl/agg_gamma_ctrl.cpp",
+     "extern/agg24-svn/src/ctrl/agg_slider_ctrl.cpp",
+     "extern/agg24-svn/src/platform/BeOS/agg_platform_support.cpp",
+     "extern/agg24-svn/src/platform/X11/agg_platform_support.cpp",
+     "extern/agg24-svn/src/platform/mac/agg_platform_support.cpp",
+     "extern/agg24-svn/src/platform/sdl/agg_platform_support.cpp",
+     "extern/agg24-svn/src/platform/win32/agg_platform_support.cpp",
+     "extern/libqhull/global.c",
+     "extern/libqhull/rboxlib.c",
+     "lib/matplotlib/backends/backend_pgf.py",
+     "src/ft2font_wrapper.cpp"
+    ],
+    "lines_changed": 55,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "extern/agg24-svn/src/ctrl/agg_gamma_ctrl.cpp",
+     "extern/agg24-svn/src/ctrl/agg_slider_ctrl.cpp",
+     "extern/agg24-svn/src/platform/BeOS/agg_platform_support.cpp",
+     "extern/agg24-svn/src/platform/X11/agg_platform_support.cpp",
+     "extern/agg24-svn/src/platform/mac/agg_platform_support.cpp",
+     "extern/agg24-svn/src/platform/sdl/agg_platform_support.cpp",
+     "extern/agg24-svn/src/platform/win32/agg_platform_support.cpp",
+     "extern/libqhull/global.c",
+     "extern/libqhull/rboxlib.c",
+     "lib/matplotlib/backends/backend_pgf.py",
+     "src/ft2font_wrapper.cpp"
+    ],
+    "identical_to_reference": false,
+    "native_rebuild": "ok",
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regression_tests": 51,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 370.7
+  },
+  {
+   "dataset": "bugsinpy",
+   "bug": "keras/37",
+   "python": "3.7.3",
+   "buggy_commit": "81f6b3aa5b2b6215a533180e848a3b4dff851d03",
+   "env_added_packages": [],
+   "reference_files": [
+    "keras/layers/recurrent.py",
+    "keras/layers/wrappers.py"
+   ],
+   "packages": [
+    "absl-py==0.9.0",
+    "apipkg==1.5",
+    "astor==0.8.1",
+    "atomicwrites==1.4.0",
+    "attrs==19.3.0",
+    "colorama==0.4.3",
+    "execnet==1.7.1",
+    "gast==0.3.3",
+    "grpcio==1.29.0",
+    "h5py==2.10.0",
+    "importlib-metadata==1.6.1",
+    "keras-applications==1.0.8",
+    "keras-preprocessing==1.1.2",
+    "markdown==3.2.2",
+    "mock==4.0.2",
+    "more-itertools==8.3.0",
+    "numpy==1.18.5",
+    "packaging==20.4",
+    "pandas==1.0.4",
+    "pillow==7.1.2",
+    "pip==20.3",
+    "pluggy==0.13.1",
+    "protobuf==3.12.2",
+    "py==1.8.1",
+    "pyparsing==2.4.7",
+    "pytest==5.4.3",
+    "pytest-forked==1.1.3",
+    "pytest-xdist==1.32.0",
+    "python-dateutil==2.8.1",
+    "pytz==2020.1",
+    "pyyaml==5.3.1",
+    "scipy==1.4.1",
+    "setuptools==65.6.3",
+    "six==1.15.0",
+    "tensorboard==1.13.1",
+    "tensorflow==1.13.2",
+    "tensorflow-estimator==1.13.0",
+    "termcolor==1.1.0",
+    "wcwidth==0.2.4",
+    "werkzeug==1.0.1",
+    "wheel==0.38.4",
+    "zipp==3.1.0"
+   ],
+   "reproduced": true,
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 24,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "68491ffbda9c765829e63e22e45856efd7eb2999d15e25c39a89cfdf6fde2855",
+    "files": [
+     "keras/backend/cntk_backend.py"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "keras/backend/cntk_backend.py"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regression_tests": 14,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 169.9
+  },
+  {
+   "dataset": "bugsinpy",
+   "bug": "youtube-dl/6",
+   "python": "3.7.0",
+   "buggy_commit": "4f29fa99069760dc47ef9ca5dbf607a567d2982f",
+   "env_added_packages": [],
+   "reference_files": [
+    "youtube_dl/utils.py"
+   ],
+   "packages": [
+    "attrs==20.3.0",
+    "importlib-metadata==3.1.0",
+    "iniconfig==1.1.1",
+    "packaging==20.7",
+    "pip==20.3",
+    "pluggy==0.13.1",
+    "py==1.9.0",
+    "pyparsing==2.4.7",
+    "pytest==6.1.2",
+    "setuptools==65.6.3",
+    "toml==0.10.2",
+    "wheel==0.38.4",
+    "zipp==3.4.0"
+   ],
+   "reproduced": true,
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 77,
+    "findings_fixed": 9,
+    "files_changed": 9
+   },
+   "patch": {
+    "sha256": "67bb67a7c71bc62d8c8f772f161a3e9d38268ac4389028230e2cfee7b7e5f0c8",
+    "files": [
+     "youtube_dl/extractor/audimedia.py",
+     "youtube_dl/extractor/bambuser.py",
+     "youtube_dl/extractor/dramafever.py",
+     "youtube_dl/extractor/moevideo.py",
+     "youtube_dl/extractor/neteasemusic.py",
+     "youtube_dl/extractor/shahid.py",
+     "youtube_dl/extractor/streamcz.py",
+     "youtube_dl/extractor/viki.py",
+     "youtube_dl/extractor/vlive.py"
+    ],
+    "lines_changed": 27,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "youtube_dl/extractor/audimedia.py",
+     "youtube_dl/extractor/bambuser.py",
+     "youtube_dl/extractor/dramafever.py",
+     "youtube_dl/extractor/moevideo.py",
+     "youtube_dl/extractor/neteasemusic.py",
+     "youtube_dl/extractor/shahid.py",
+     "youtube_dl/extractor/streamcz.py",
+     "youtube_dl/extractor/viki.py",
+     "youtube_dl/extractor/vlive.py"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regression_tests": 50,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 102.2
+  },
+  {
+   "dataset": "bugsinpy",
+   "bug": "tqdm/6",
+   "python": "3.6.9",
+   "buggy_commit": "a4b9c86db548b2d0dbb5af7a6bbdc26ab47e1eec",
+   "env_added_packages": [],
+   "reference_files": [
+    "tqdm/_tqdm.py"
+   ],
+   "packages": [
+    "attrs==19.3.0",
+    "coverage==5.1",
+    "flake8==3.8.3",
+    "importlib-metadata==1.6.1",
+    "mccabe==0.6.1",
+    "more-itertools==8.3.0",
+    "nose==1.3.7",
+    "packaging==20.4",
+    "pip==20.3",
+    "pluggy==0.13.1",
+    "py==1.8.1",
+    "pycodestyle==2.6.0",
+    "pyflakes==2.2.0",
+    "pyparsing==2.4.7",
+    "pytest==5.4.3",
+    "setuptools==59.6.0",
+    "six==1.15.0",
+    "tqdm==4.44.1",
+    "wcwidth==0.2.4",
+    "wheel==0.37.1",
+    "zipp==3.1.0"
+   ],
+   "reproduced": true,
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 11,
+    "findings_fixed": 5,
+    "files_changed": 2
+   },
+   "patch": {
+    "sha256": "bc0809015a1a8d99cd0ec0e86ba96975abcff5d67932f9824e119718e36db9e5",
+    "files": [
+     "tqdm/_main.py",
+     "tqdm/_utils.py"
+    ],
+    "lines_changed": 10,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "tqdm/_main.py",
+     "tqdm/_utils.py"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regression_tests": 3,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 24.4
+  },
+  {
+   "dataset": "bugsinpy",
+   "bug": "cookiecutter/2",
+   "python": "3.6.9",
+   "buggy_commit": "d7e7b28811e474e14d1bed747115e47dcdd15ba3",
+   "env_added_packages": [
+    "pytest-cov"
+   ],
+   "reference_files": [
+    "cookiecutter/hooks.py"
+   ],
+   "packages": [
+    "appdirs==1.4.4",
+    "arrow==0.15.6",
+    "attrs==20.3.0",
+    "binaryornot==0.4.4",
+    "certifi==2020.4.5.2",
+    "chardet==3.0.4",
+    "click==7.1.2",
+    "coverage==5.3",
+    "distlib==0.3.0",
+    "filelock==3.0.12",
+    "idna==2.9",
+    "importlib-metadata==1.6.1",
+    "importlib-resources==2.0.1",
+    "iniconfig==1.1.1",
+    "jinja2==2.11.2",
+    "jinja2-time==0.2.0",
+    "markupsafe==1.1.1",
+    "packaging==20.4",
+    "pip==20.3",
+    "pluggy==0.13.1",
+    "poyo==0.5.0",
+    "py==1.9.0",
+    "pyparsing==2.4.7",
+    "pytest==6.1.2",
+    "pytest-cov==2.10.1",
+    "python-dateutil==2.8.1",
+    "python-slugify==4.0.0",
+    "requests==2.23.0",
+    "setuptools==59.6.0",
+    "six==1.15.0",
+    "text-unidecode==1.3",
+    "toml==0.10.1",
+    "tox==3.15.2",
+    "urllib3==1.25.9",
+    "virtualenv==20.0.23",
+    "wheel==0.37.1",
+    "zipp==3.1.0"
+   ],
+   "reproduced": true,
+   "codeghost": {
+    "exit_code": 0,
+    "status": "not_healed",
+    "findings_before": 6,
+    "findings_fixed": 0,
+    "files_changed": 0
+   },
+   "outcome": "abstained",
+   "seconds": 12.0
+  },
+  {
+   "dataset": "bugsinpy",
+   "bug": "fastapi/12",
+   "python": "3.8.3",
+   "buggy_commit": "d61f5e4b555b123bf222503fc0e076cbae6a7ebc",
+   "env_added_packages": [],
+   "reference_files": [
+    "fastapi/security/http.py"
+   ],
+   "packages": [
+    "aiofiles==0.5.0",
+    "aiosqlite==0.13.0",
+    "aniso8601==7.0.0",
+    "appdirs==1.4.4",
+    "async-exit-stack==1.0.1",
+    "async-generator==1.10",
+    "atomicwrites==1.4.0",
+    "attrs==19.3.0",
+    "autoflake==1.3.1",
+    "bcrypt==3.1.7",
+    "black==19.10b0",
+    "certifi==2020.4.5.2",
+    "cffi==1.14.0",
+    "chardet==3.0.4",
+    "click==7.1.2",
+    "colorama==0.4.3",
+    "coverage==5.1",
+    "databases==0.3.2",
+    "dnspython==1.16.0",
+    "docutils==0.16",
+    "email-validator==1.1.1",
+    "flake8==3.8.2",
+    "flask==1.1.2",
+    "flit==2.3.0",
+    "flit-core==2.3.0",
+    "future==0.18.2",
+    "graphene==2.1.8",
+    "graphql-core==2.3.2",
+    "graphql-relay==2.0.1",
+    "h11==0.9.0",
+    "idna==2.9",
+    "importlib-metadata==1.6.1",
+    "isort==4.3.21",
+    "itsdangerous==1.1.0",
+    "jinja2==2.11.2",
+    "joblib==0.15.1",
+    "livereload==2.6.2",
+    "lunr==0.5.8",
+    "markdown==3.2.2",
+    "markdown-include==0.5.1",
+    "markupsafe==1.1.1",
+    "mccabe==0.6.1",
+    "mkdocs==1.1.2",
+    "mkdocs-material==5.2.3",
+    "mkdocs-material-extensions==1.0",
+    "more-itertools==8.3.0",
+    "mypy==0.780",
+    "mypy-extensions==0.4.3",
+    "nltk==3.5",
+    "orjson==3.0.2",
+    "packaging==20.4",
+    "passlib==1.7.2",
+    "pathspec==0.8.0",
+    "peewee==3.13.3",
+    "pip==20.3",
+    "pluggy==0.13.1",
+    "promise==2.3",
+    "py==1.8.1",
+    "pycodestyle==2.6.0",
+    "pycparser==2.20",
+    "pydantic==0.26",
+    "pyflakes==2.2.0",
+    "pygments==2.6.1",
+    "pyjwt==1.7.1",
+    "pymdown-extensions==7.1",
+    "pyparsing==2.4.7",
+    "pytest==5.4.3",
+    "pytest-cov==2.9.0",
+    "python-multipart==0.0.5",
+    "pytoml==0.1.21",
+    "pyyaml==5.3.1",
+    "regex==2020.6.8",
+    "requests==2.23.0",
+    "rx==1.6.1",
+    "setuptools==65.6.3",
+    "shellingham==1.3.2",
+    "six==1.15.0",
+    "sqlalchemy==1.3.17",
+    "starlette==0.12.0",
+    "toml==0.10.1",
+    "tornado==6.0.4",
+    "tqdm==4.46.1",
+    "typed-ast==1.4.1",
+    "typer==0.2.1",
+    "typer-cli==0.0.9",
+    "typing-extensions==3.7.4.2",
+    "ujson==3.0.0",
+    "urllib3==1.25.9",
+    "uvicorn==0.11.5",
+    "wcwidth==0.2.4",
+    "websockets==8.1",
+    "werkzeug==1.0.1",
+    "wheel==0.38.4",
+    "zipp==3.1.0"
+   ],
+   "reproduced": true,
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 24,
+    "findings_fixed": 8,
+    "files_changed": 4
+   },
+   "patch": {
+    "sha256": "831b15442c8f5e1d4906a447f449b6c8ef8bea30946f9f07d1e99caf877031db",
+    "files": [
+     "docs/src/async_sql_databases/tutorial001.py",
+     "docs/src/security/tutorial004.py",
+     "docs/src/security/tutorial005.py",
+     "docs/src/sql_databases/tutorial001.py"
+    ],
+    "lines_changed": 12,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "docs/src/async_sql_databases/tutorial001.py",
+     "docs/src/security/tutorial004.py",
+     "docs/src/security/tutorial005.py",
+     "docs/src/sql_databases/tutorial001.py"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regression_tests": 3,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 21.6
+  },
+  {
+   "dataset": "bugsinpy",
+   "bug": "PySnooper/1",
+   "python": "3.8.1",
+   "buggy_commit": "e21a31162f4c54be693d8ca8260e42393b39abd3",
+   "env_added_packages": [
+    "python_toolbox"
+   ],
+   "reference_files": [
+    "pysnooper/pycompat.py",
+    "pysnooper/tracer.py",
+    "tests/utils.py"
+   ],
+   "packages": [
+    "attrs==20.3.0",
+    "iniconfig==1.1.1",
+    "packaging==20.7",
+    "pip==20.3",
+    "pluggy==0.13.1",
+    "py==1.9.0",
+    "pyparsing==2.4.7",
+    "pytest==6.1.2",
+    "python-toolbox==1.0.11",
+    "setuptools==65.6.3",
+    "toml==0.10.2",
+    "wheel==0.38.4"
+   ],
+   "reproduced": false,
+   "reproduction_log": "$ pytest -q -s tests/test_chinese.py::test_chinese\n[0] .\n=============================== warnings summary ===============================\npysnooper/variables.py:3\npysnooper/variables.py:3\n  <root>/work/brain/PySnooper_1/repo/pysnooper/variables.py:3: DeprecationWarning: Using or importing the ABCs from 'collections' instead of from 'collections.abc' is deprecated since Python 3.3, and in 3.10 it will stop working\n    from collections import Mapping, Sequence\n\n-- Docs: https://docs.pytest.org/en/stable/warnings.html\n1 passed, 2 warnings in 0.05s\n",
+   "reproduction_failure": "buggy_passes",
+   "codeghost": {
+    "exit_code": 0,
+    "status": "not_healed",
+    "findings_before": 1,
+    "findings_fixed": 0,
+    "files_changed": 0
+   },
+   "outcome": "abstained",
+   "seconds": 5.9
+  },
+  {
+   "dataset": "bugsinpy",
+   "bug": "scrapy/24",
+   "python": "3.8.3",
+   "buggy_commit": "98c060d0b2cc76934e16abc03a033f21850fd565",
+   "env_added_packages": [],
+   "reference_files": [
+    "scrapy/core/downloader/handlers/http11.py"
+   ],
+   "packages": [
+    "appdirs==1.4.4",
+    "atomicwrites==1.4.0",
+    "attrs==19.3.0",
+    "automat==20.2.0",
+    "bcrypt==3.1.7",
+    "blinker==1.4",
+    "brotli==1.0.7",
+    "certifi==2020.4.5.1",
+    "cffi==1.14.0",
+    "chardet==3.0.4",
+    "click==7.1.2",
+    "colorama==0.4.3",
+    "constantly==15.1.0",
+    "cryptography==2.9.2",
+    "cssselect==1.1.0",
+    "defusedxml==0.6.0",
+    "flask==1.1.2",
+    "h11==0.9.0",
+    "h2==3.2.0",
+    "hpack==3.0.0",
+    "hyperframe==5.2.0",
+    "hyperlink==19.0.0",
+    "idna==2.9",
+    "incremental==17.5.0",
+    "itsdangerous==1.1.0",
+    "jinja2==2.11.2",
+    "kaitaistruct==0.8",
+    "ldap3==2.7",
+    "leveldb==0.201",
+    "lxml==4.5.1",
+    "markupsafe==1.1.1",
+    "mitmproxy==5.1.1",
+    "more-itertools==8.3.0",
+    "numpy==1.18.4",
+    "packaging==20.4",
+    "parsel==1.6.0",
+    "passlib==1.7.2",
+    "pbr==5.4.5",
+    "pillow==7.1.2",
+    "pip==20.3",
+    "pluggy==0.13.1",
+    "priority==1.3.0",
+    "protego==0.1.16",
+    "protobuf==3.11.3",
+    "publicsuffix2==2.20191221",
+    "py==1.8.1",
+    "pyasn1==0.4.8",
+    "pyasn1-modules==0.2.8",
+    "pycparser==2.20",
+    "pydispatcher==2.0.5",
+    "pydivert==2.1.0",
+    "pyhamcrest==2.0.2",
+    "pylibversion==0.1.0",
+    "pyopenssl==19.1.0",
+    "pyparsing==2.4.7",
+    "pyperclip==1.8.0",
+    "pyserial==3.4",
+    "pytest==5.4.2",
+    "python-json-logger==0.1.11",
+    "queuelib==1.5.0",
+    "requests==2.23.0",
+    "ruamel-yaml==0.16.10",
+    "ruamel-yaml-clib==0.2.0",
+    "service-identity==18.1.0",
+    "setuptools==65.6.3",
+    "six==1.15.0",
+    "soappy==0.12.22",
+    "sortedcontainers==2.1.0",
+    "structlog==20.1.0",
+    "testfixtures==6.14.1",
+    "tornado==6.0.4",
+    "twisted==20.3.0",
+    "urllib3==1.25.9",
+    "urwid==2.1.0",
+    "utils==1.0.1",
+    "w3lib==1.22.0",
+    "wcwidth==0.1.9",
+    "werkzeug==1.0.1",
+    "wheel==0.38.4",
+    "wsproto==0.15.0",
+    "wstools==0.4.8",
+    "zope-interface==5.1.0",
+    "zstandard==0.13.0"
+   ],
+   "reproduced": true,
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 41,
+    "findings_fixed": 17,
+    "files_changed": 8
+   },
+   "patch": {
+    "sha256": "f2ad55d9c325ebbfdb326147cd7fdb4a1ae3b81145540929d891fa11cfe64f1d",
+    "files": [
+     "scrapy/contracts/__init__.py",
+     "scrapy/core/spidermw.py",
+     "scrapy/pipelines/files.py",
+     "scrapy/utils/defer.py",
+     "scrapy/utils/misc.py",
+     "scrapy/xlib/tx/_newclient.py",
+     "scrapy/xlib/tx/client.py",
+     "scrapy/xlib/tx/endpoints.py"
+    ],
+    "lines_changed": 34,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "scrapy/contracts/__init__.py",
+     "scrapy/core/spidermw.py",
+     "scrapy/pipelines/files.py",
+     "scrapy/utils/defer.py",
+     "scrapy/utils/misc.py",
+     "scrapy/xlib/tx/_newclient.py",
+     "scrapy/xlib/tx/client.py",
+     "scrapy/xlib/tx/endpoints.py"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regression_tests": 51,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 75.4
+  },
+  {
+   "dataset": "bugsinpy",
+   "bug": "ansible/4",
+   "python": "3.6.9",
+   "buggy_commit": "d91658ec0c8434c82c3ef98bfe9eb4e1027a43a3",
+   "env_note": "setup.sh failed: und when resolving dependencies:\n  \u2570\u2500\u25b6 Because there are no versions of atomicwrites and pytest==3.10.1 depends\n      on atomicwrites>=1.0, we can conclude that pytest==3.10.1 cannot be\n      used.\n      And because you require pytest==3.10.1, we can conclude that your\n      requirements are unsatisfiable.\n\nhint: `atomicwrites` was filtered by `exclude-newer` to only include packages uploaded before 2020-12-01T00:00:00Z. The latest version satisfying the requirement is v1.4.1, published at 2022-07-08T18:31:40.459Z. Consider using `exclude-newer-package` to override the cutoff for this package.",
+   "env_added_packages": [],
+   "reference_files": [
+    "lib/ansible/playbook/collectionsearch.py"
+   ],
+   "packages": [
+    "argcomplete==1.11.1",
+    "attrs==20.3.0",
+    "cffi==1.14.0",
+    "cryptography==2.9.2",
+    "importlib-metadata==1.6.0",
+    "iniconfig==1.1.1",
+    "jinja2==3.0.0a1",
+    "markupsafe==2.0.0a1",
+    "packaging==20.7",
+    "pip==20.3",
+    "pluggy==0.13.1",
+    "py==1.9.0",
+    "pycparser==2.20",
+    "pyparsing==2.4.7",
+    "pytest==6.1.2",
+    "pyyaml==5.3.1",
+    "setuptools==59.6.0",
+    "six==1.14.0",
+    "toml==0.10.2",
+    "wheel==0.37.1",
+    "zipp==3.1.0"
+   ],
+   "reproduced": true,
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 85,
+    "findings_fixed": 3,
+    "files_changed": 2
+   },
+   "patch": {
+    "sha256": "de31577e854045e144bfe3b2399503865dfd28fc3533bda390f91c8c429376cc",
+    "files": [
+     "lib/ansible/modules/commands/expect.py",
+     "lib/ansible/plugins/inventory/toml.py"
+    ],
+    "lines_changed": 6,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "lib/ansible/modules/commands/expect.py",
+     "lib/ansible/plugins/inventory/toml.py"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regression_tests": 0,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 191.9
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Lang-29",
+   "regression_tests": 636,
+   "trigger_tests": [
+    "org.apache.commons.lang3.SystemUtilsTest::testJavaVersionAsInt"
+   ],
+   "failing_before": [
+    "org.apache.commons.lang3.SystemUtilsTest::testJavaVersionAsInt"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/lang3/SystemUtils.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 12,
+    "findings_fixed": 3,
+    "files_changed": 3
+   },
+   "patch": {
+    "sha256": "a9dacc08092b90518b264537d1cf23958fdf070715d987b095ad49d2f6a249ce",
+    "files": [
+     "src/main/java/org/apache/commons/lang3/BooleanUtils.java",
+     "src/main/java/org/apache/commons/lang3/RandomStringUtils.java",
+     "src/main/java/org/apache/commons/lang3/math/NumberUtils.java"
+    ],
+    "lines_changed": 6,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/org/apache/commons/lang3/BooleanUtils.java",
+     "src/main/java/org/apache/commons/lang3/RandomStringUtils.java",
+     "src/main/java/org/apache/commons/lang3/math/NumberUtils.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 115.0
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Chart-11",
+   "regression_tests": 543,
+   "trigger_tests": [
+    "org.jfree.chart.util.junit.ShapeUtilitiesTests::testEqualGeneralPaths"
+   ],
+   "failing_before": [
+    "org.jfree.chart.util.junit.ShapeUtilitiesTests::testEqualGeneralPaths"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "source/org/jfree/chart/util/ShapeUtilities.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 38,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "38106d420bab14e8e8a12f2348602820761ec741c31934d0324fe43b50d68c93",
+    "files": [
+     "source/org/jfree/chart/util/RefineryUtilities.java"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "source/org/jfree/chart/util/RefineryUtilities.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 161.9
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Codec-5",
+   "regression_tests": 83,
+   "trigger_tests": [
+    "org.apache.commons.codec.binary.Base64InputStreamTest::testCodec98NPE",
+    "org.apache.commons.codec.binary.Base64OutputStreamTest::testCodec98NPE"
+   ],
+   "failing_before": [
+    "org.apache.commons.codec.binary.Base64InputStreamTest::testCodec98NPE",
+    "org.apache.commons.codec.binary.Base64OutputStreamTest::testCodec98NPE"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/java/org/apache/commons/codec/binary/Base64.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "not_healed",
+    "findings_before": 3,
+    "findings_fixed": 0,
+    "files_changed": 0
+   },
+   "outcome": "abstained",
+   "seconds": 25.2
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Mockito-3",
+   "regression_tests": 960,
+   "trigger_tests": [
+    "org.mockito.internal.invocation.InvocationMatcherTest::should_capture_varargs_as_vararg",
+    "org.mockitousage.bugs.varargs.VarargsAndAnyObjectPicksUpExtraInvocationsTest::shouldVerifyCorrectlyNumberOfInvocationsWithVarargs",
+    "org.mockitousage.bugs.varargs.VarargsNotPlayingWithAnyObjectTest::shouldMatchAnyVararg",
+    "org.mockitousage.matchers.CapturingArgumentsTest::should_capture_all_vararg",
+    "org.mockitousage.matchers.CapturingArgumentsTest::captures_correctly_when_captor_used_multiple_times",
+    "org.mockitousage.matchers.CapturingArgumentsTest::should_capture_vararg",
+    "org.mockitousage.matchers.CapturingArgumentsTest::captures_correctly_when_captor_used_on_pure_vararg_method",
+    "org.mockitousage.matchers.CapturingArgumentsTest::should_capture_byte_vararg_by_creating_captor_with_primitive_wrapper",
+    "org.mockitousage.matchers.CapturingArgumentsTest::should_capture_byte_vararg_by_creating_captor_with_primitive"
+   ],
+   "failing_before": [
+    "org.mockito.internal.invocation.InvocationMatcherTest::should_capture_varargs_as_vararg",
+    "org.mockitousage.bugs.varargs.VarargsAndAnyObjectPicksUpExtraInvocationsTest::shouldVerifyCorrectlyNumberOfInvocationsWithVarargs",
+    "org.mockitousage.bugs.varargs.VarargsNotPlayingWithAnyObjectTest::shouldMatchAnyVararg",
+    "org.mockitousage.matchers.CapturingArgumentsTest::captures_correctly_when_captor_used_multiple_times",
+    "org.mockitousage.matchers.CapturingArgumentsTest::captures_correctly_when_captor_used_on_pure_vararg_method",
+    "org.mockitousage.matchers.CapturingArgumentsTest::should_capture_all_vararg",
+    "org.mockitousage.matchers.CapturingArgumentsTest::should_capture_byte_vararg_by_creating_captor_with_primitive",
+    "org.mockitousage.matchers.CapturingArgumentsTest::should_capture_byte_vararg_by_creating_captor_with_primitive_wrapper",
+    "org.mockitousage.matchers.CapturingArgumentsTest::should_capture_vararg"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/org/mockito/internal/invocation/InvocationMatcher.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 51,
+    "findings_fixed": 10,
+    "files_changed": 5
+   },
+   "patch": {
+    "sha256": "28349ae835c03e3f62e8b388b65a702b6daf43c776e8a83e8f81bc6c687b6f53",
+    "files": [
+     "buildSrc/src/main/groovy/org/mockito/release/notes/improvements/GitHubTicketFetcher.java",
+     "cglib-and-asm/src/org/mockito/cglib/core/ClassNameReader.java",
+     "cglib-and-asm/src/org/mockito/cglib/core/ReflectUtils.java",
+     "javadoc/js/sh-2.1.382/src/shCore.js",
+     "mockmaker/bytebuddy/main/java/org/mockito/internal/creation/bytebuddy/MockBytecodeGenerator.java"
+    ],
+    "lines_changed": 26,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "buildSrc/src/main/groovy/org/mockito/release/notes/improvements/GitHubTicketFetcher.java",
+     "cglib-and-asm/src/org/mockito/cglib/core/ClassNameReader.java",
+     "cglib-and-asm/src/org/mockito/cglib/core/ReflectUtils.java",
+     "javadoc/js/sh-2.1.382/src/shCore.js",
+     "mockmaker/bytebuddy/main/java/org/mockito/internal/creation/bytebuddy/MockBytecodeGenerator.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 622.6
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Closure-85",
+   "regression_tests": 77,
+   "trigger_tests": [
+    "com.google.javascript.jscomp.UnreachableCodeEliminationTest::testCascadedRemovalOfUnlessUnconditonalJumps",
+    "com.google.javascript.jscomp.UnreachableCodeEliminationTest::testIssue311"
+   ],
+   "failing_before": [
+    "com.google.javascript.jscomp.UnreachableCodeEliminationTest::testCascadedRemovalOfUnlessUnconditonalJumps",
+    "com.google.javascript.jscomp.UnreachableCodeEliminationTest::testIssue311"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/com/google/javascript/jscomp/UnreachableCodeElimination.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 461,
+    "findings_fixed": 6,
+    "files_changed": 5
+   },
+   "patch": {
+    "sha256": "8222e21fb3ad8d6bf1c7db4d97c0e1a1f15d1707e8f48737c940a930cf17bd30",
+    "files": [
+     "src/com/google/javascript/jscomp/NameAnalyzer.java",
+     "src/com/google/javascript/jscomp/PhaseOptimizer.java",
+     "src/com/google/javascript/rhino/Node.java",
+     "src/com/google/javascript/rhino/Parser.java",
+     "src/com/google/javascript/rhino/Token.java"
+    ],
+    "lines_changed": 12,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/com/google/javascript/jscomp/NameAnalyzer.java",
+     "src/com/google/javascript/jscomp/PhaseOptimizer.java",
+     "src/com/google/javascript/rhino/Node.java",
+     "src/com/google/javascript/rhino/Parser.java",
+     "src/com/google/javascript/rhino/Token.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 212.3
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Collections-19",
+   "regression_tests": 74,
+   "trigger_tests": [
+    "org.apache.commons.collections.list.SetUniqueListTest::testSetCollections444"
+   ],
+   "failing_before": [
+    "org.apache.commons.collections.list.SetUniqueListTest::testSetCollections444"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/collections/list/SetUniqueList.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 38,
+    "findings_fixed": 3,
+    "files_changed": 2
+   },
+   "patch": {
+    "sha256": "e11425eee212979154922c33c640f40324b62bb86efe9a78d3ffc8f9b3175be0",
+    "files": [
+     "src/main/java/org/apache/commons/collections/ExtendedProperties.java",
+     "src/main/java/org/apache/commons/collections/functors/PrototypeFactory.java"
+    ],
+    "lines_changed": 3,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/org/apache/commons/collections/ExtendedProperties.java",
+     "src/main/java/org/apache/commons/collections/functors/PrototypeFactory.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 84.9
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Cli-40",
+   "regression_tests": 35,
+   "trigger_tests": [
+    "org.apache.commons.cli.TypeHandlerTest::testCreateValueInteger_failure"
+   ],
+   "failing_before": [
+    "org.apache.commons.cli.TypeHandlerTest::testCreateValueInteger_failure"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/cli/TypeHandler.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "not_healed",
+    "findings_before": 4,
+    "findings_fixed": 0,
+    "files_changed": 0
+   },
+   "outcome": "abstained",
+   "seconds": 17.4
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Time-22",
+   "regression_tests": 1875,
+   "trigger_tests": [
+    "org.joda.time.TestDuration_Basics::testToPeriod_fixedZone",
+    "org.joda.time.TestPeriod_Constructors::testConstructor_long_fixedZone"
+   ],
+   "failing_before": [
+    "org.joda.time.TestDuration_Basics::testToPeriod_fixedZone",
+    "org.joda.time.TestPeriod_Constructors::testConstructor_long_fixedZone"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/joda/time/base/BasePeriod.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 20,
+    "findings_fixed": 9,
+    "files_changed": 5
+   },
+   "patch": {
+    "sha256": "98a3a63fdb9e0606ce10b00d80b50223f13ad21cefec9560da4115932b8bcaa2",
+    "files": [
+     "JodaTimeContrib/gwt/src/main/gwt-emul/org/joda/time/emul/org/joda/time/format/DateTimeFormatterBuilder.java",
+     "JodaTimeContrib/i18n/src/gen/org/joda/time/contrib/i18n/CLDRTerritoryGenerator.java",
+     "JodaTimeContrib/i18n/src/java/org/joda/time/contrib/i18n/CLDRTerritory.java",
+     "JodaTimeContrib/jsptags/src/java/org/joda/time/contrib/jsptag/JodaTagLibraryValidator.java",
+     "src/main/java/org/joda/time/format/DateTimeFormatterBuilder.java"
+    ],
+    "lines_changed": 10,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "JodaTimeContrib/gwt/src/main/gwt-emul/org/joda/time/emul/org/joda/time/format/DateTimeFormatterBuilder.java",
+     "JodaTimeContrib/i18n/src/gen/org/joda/time/contrib/i18n/CLDRTerritoryGenerator.java",
+     "JodaTimeContrib/i18n/src/java/org/joda/time/contrib/i18n/CLDRTerritory.java",
+     "JodaTimeContrib/jsptags/src/java/org/joda/time/contrib/jsptag/JodaTagLibraryValidator.java",
+     "src/main/java/org/joda/time/format/DateTimeFormatterBuilder.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 146.9
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Gson-1",
+   "regression_tests": 449,
+   "trigger_tests": [
+    "com.google.gson.functional.TypeVariableTest::testSingle"
+   ],
+   "failing_before": [
+    "com.google.gson.functional.TypeVariableTest::testSingle"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "gson/src/main/java/com/google/gson/TypeInfoFactory.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "not_healed",
+    "findings_before": 97,
+    "findings_fixed": 0,
+    "files_changed": 0
+   },
+   "outcome": "abstained",
+   "seconds": 37.4
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "JacksonDatabind-111",
+   "regression_tests": 2045,
+   "trigger_tests": [
+    "com.fasterxml.jackson.databind.deser.jdk.JDKAtomicTypesDeserTest::testNullWithinNested"
+   ],
+   "failing_before": [
+    "com.fasterxml.jackson.databind.deser.jdk.JDKAtomicTypesDeserTest::testNullWithinNested",
+    "com.fasterxml.jackson.databind.deser.jdk.JDKStringLikeTypesTest::testInetAddress",
+    "com.fasterxml.jackson.databind.ser.jdk.JDKTypeSerializationTest::testInetAddress"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/com/fasterxml/jackson/databind/deser/CreatorProperty.java",
+    "src/main/java/com/fasterxml/jackson/databind/deser/impl/FieldProperty.java",
+    "src/main/java/com/fasterxml/jackson/databind/deser/impl/MethodProperty.java",
+    "src/main/java/com/fasterxml/jackson/databind/deser/impl/ObjectIdReferenceProperty.java",
+    "src/main/java/com/fasterxml/jackson/databind/deser/impl/ObjectIdValueProperty.java",
+    "src/main/java/com/fasterxml/jackson/databind/deser/impl/SetterlessProperty.java",
+    "src/main/java/com/fasterxml/jackson/databind/deser/std/AtomicReferenceDeserializer.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 36,
+    "findings_fixed": 19,
+    "files_changed": 7
+   },
+   "patch": {
+    "sha256": "14d9a9669e4f0414574dfd74bbac2fb362dfa3e5d389803b5402a4ce9fb64e33",
+    "files": [
+     "src/main/java/com/fasterxml/jackson/databind/SequenceWriter.java",
+     "src/main/java/com/fasterxml/jackson/databind/deser/std/NumberDeserializers.java",
+     "src/main/java/com/fasterxml/jackson/databind/deser/std/StdDeserializer.java",
+     "src/main/java/com/fasterxml/jackson/databind/ext/OptionalHandlerFactory.java",
+     "src/main/java/com/fasterxml/jackson/databind/introspect/AnnotatedMethodCollector.java",
+     "src/main/java/com/fasterxml/jackson/databind/introspect/JacksonAnnotationIntrospector.java",
+     "src/main/java/com/fasterxml/jackson/databind/util/ClassUtil.java"
+    ],
+    "lines_changed": 38,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/com/fasterxml/jackson/databind/SequenceWriter.java",
+     "src/main/java/com/fasterxml/jackson/databind/deser/std/NumberDeserializers.java",
+     "src/main/java/com/fasterxml/jackson/databind/deser/std/StdDeserializer.java",
+     "src/main/java/com/fasterxml/jackson/databind/ext/OptionalHandlerFactory.java",
+     "src/main/java/com/fasterxml/jackson/databind/introspect/AnnotatedMethodCollector.java",
+     "src/main/java/com/fasterxml/jackson/databind/introspect/JacksonAnnotationIntrospector.java",
+     "src/main/java/com/fasterxml/jackson/databind/util/ClassUtil.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 343.0
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "JacksonCore-2",
+   "regression_tests": 184,
+   "trigger_tests": [
+    "com.fasterxml.jackson.core.json.TestParserErrorHandling::testMangledNumbersBytes",
+    "com.fasterxml.jackson.core.json.TestParserErrorHandling::testMangledNumbersChars"
+   ],
+   "failing_before": [
+    "com.fasterxml.jackson.core.json.TestParserErrorHandling::testMangledNumbersBytes",
+    "com.fasterxml.jackson.core.json.TestParserErrorHandling::testMangledNumbersChars"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/com/fasterxml/jackson/core/json/ReaderBasedJsonParser.java",
+    "src/main/java/com/fasterxml/jackson/core/json/UTF8StreamJsonParser.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 6,
+    "findings_fixed": 5,
+    "files_changed": 3
+   },
+   "patch": {
+    "sha256": "c2d358ee486c77e2ba0a4546d0d56e2c6f1fe3b7050639359403d82ea83180ca",
+    "files": [
+     "src/main/java/com/fasterxml/jackson/core/io/NumberInput.java",
+     "src/main/java/com/fasterxml/jackson/core/util/DefaultPrettyPrinter.java",
+     "src/main/java/com/fasterxml/jackson/core/util/VersionUtil.java"
+    ],
+    "lines_changed": 10,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/com/fasterxml/jackson/core/io/NumberInput.java",
+     "src/main/java/com/fasterxml/jackson/core/util/DefaultPrettyPrinter.java",
+     "src/main/java/com/fasterxml/jackson/core/util/VersionUtil.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 59.3
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "JacksonXml-4",
+   "regression_tests": 138,
+   "trigger_tests": [
+    "com.fasterxml.jackson.dataformat.xml.misc.RootNameTest::testDynamicRootName"
+   ],
+   "failing_before": [
+    "com.fasterxml.jackson.dataformat.xml.misc.RootNameTest::testDynamicRootName"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/com/fasterxml/jackson/dataformat/xml/ser/XmlSerializerProvider.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 5,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "dc3becedbc8bd5de949b1aecc1ae1630ba6efaab5790650dad5efd747b027fba",
+    "files": [
+     "src/main/java/com/fasterxml/jackson/dataformat/xml/util/DefaultXmlPrettyPrinter.java"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/com/fasterxml/jackson/dataformat/xml/util/DefaultXmlPrettyPrinter.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 43.7
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Compress-8",
+   "regression_tests": 63,
+   "trigger_tests": [
+    "org.apache.commons.compress.archivers.tar.TarUtilsTest::testParseOctalInvalid"
+   ],
+   "failing_before": [
+    "org.apache.commons.compress.archivers.tar.TarUtilsTest::testParseOctalInvalid"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/compress/archivers/tar/TarUtils.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "not_healed",
+    "findings_before": 5,
+    "findings_fixed": 0,
+    "files_changed": 0
+   },
+   "outcome": "abstained",
+   "seconds": 25.6
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Csv-8",
+   "regression_tests": 184,
+   "trigger_tests": [
+    "org.apache.commons.csv.CSVFormatTest::testDuplicateHeaderElements"
+   ],
+   "failing_before": [
+    "org.apache.commons.csv.CSVFormatTest::testDuplicateHeaderElements"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/csv/CSVFormat.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 2,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "5a3e72943c48bea0998a4f367fc410a9e1a019129dbcdfbcbaed3a063ea5a43a",
+    "files": [
+     "pom.xml"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "pom.xml"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 36.6
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Math-71",
+   "regression_tests": 116,
+   "trigger_tests": [
+    "org.apache.commons.math.ode.nonstiff.ClassicalRungeKuttaIntegratorTest::testMissedEndEvent",
+    "org.apache.commons.math.ode.nonstiff.DormandPrince853IntegratorTest::testMissedEndEvent"
+   ],
+   "failing_before": [
+    "org.apache.commons.math.ode.nonstiff.ClassicalRungeKuttaIntegratorTest::testMissedEndEvent",
+    "org.apache.commons.math.ode.nonstiff.DormandPrince853IntegratorTest::testMissedEndEvent"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/math/ode/nonstiff/EmbeddedRungeKuttaIntegrator.java",
+    "src/main/java/org/apache/commons/math/ode/nonstiff/RungeKuttaIntegrator.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 17,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "f5ada95256529034f8e8a3fa4aa8393cef1ab07e2539efed6c1c5d8d492360a5",
+    "files": [
+     "src/main/java/org/apache/commons/math/random/RandomDataImpl.java"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/org/apache/commons/math/random/RandomDataImpl.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 134.7
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "JxPath-16",
+   "regression_tests": 349,
+   "trigger_tests": [
+    "org.apache.commons.jxpath.ri.model.dom.DOMModelTest::testAxisFollowing",
+    "org.apache.commons.jxpath.ri.model.dom.DOMModelTest::testAxisPreceding",
+    "org.apache.commons.jxpath.ri.model.jdom.JDOMModelTest::testAxisFollowing",
+    "org.apache.commons.jxpath.ri.model.jdom.JDOMModelTest::testAxisPreceding"
+   ],
+   "failing_before": [
+    "org.apache.commons.jxpath.ri.model.dom.DOMModelTest::testAxisFollowing",
+    "org.apache.commons.jxpath.ri.model.dom.DOMModelTest::testAxisPreceding",
+    "org.apache.commons.jxpath.ri.model.jdom.JDOMModelTest::testAxisFollowing",
+    "org.apache.commons.jxpath.ri.model.jdom.JDOMModelTest::testAxisPreceding"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/java/org/apache/commons/jxpath/ri/model/dom/DOMNodePointer.java",
+    "src/java/org/apache/commons/jxpath/ri/model/jdom/JDOMNodePointer.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 13,
+    "findings_fixed": 4,
+    "files_changed": 2
+   },
+   "patch": {
+    "sha256": "5e88158338df4def1e501c0cd058e5d3eaf4454bfa413d46de88f48e2cfdd8bb",
+    "files": [
+     "pom.xml",
+     "src/test-webapp/JXPathServletContextsTestServlet.java"
+    ],
+    "lines_changed": 8,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "pom.xml",
+     "src/test-webapp/JXPathServletContextsTestServlet.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 62.4
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Jsoup-41",
+   "regression_tests": 397,
+   "trigger_tests": [
+    "org.jsoup.nodes.ElementTest::testHashAndEquals"
+   ],
+   "failing_before": [
+    "org.jsoup.nodes.ElementTest::testHashAndEquals"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/jsoup/nodes/Element.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 29,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "e39b2c65c54d9f456c8e4f520c0f867f6296ece1669030932e7abda7b6f3af9d",
+    "files": [
+     "src/main/java/org/jsoup/helper/DataUtil.java"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/org/jsoup/helper/DataUtil.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 53.0
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Lang-59",
+   "regression_tests": 186,
+   "trigger_tests": [
+    "org.apache.commons.lang.text.StrBuilderAppendInsertTest::testLang299"
+   ],
+   "failing_before": [
+    "org.apache.commons.lang.text.StrBuilderAppendInsertTest::testLang299"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/java/org/apache/commons/lang/text/StrBuilder.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 8,
+    "findings_fixed": 4,
+    "files_changed": 4
+   },
+   "patch": {
+    "sha256": "d0d140890bf829607fb425d4b735d89ad8013ab3f08d4ac05cfd7d2f99ef93ae",
+    "files": [
+     "src/java/org/apache/commons/lang/BooleanUtils.java",
+     "src/java/org/apache/commons/lang/NumberUtils.java",
+     "src/java/org/apache/commons/lang/RandomStringUtils.java",
+     "src/java/org/apache/commons/lang/math/NumberUtils.java"
+    ],
+    "lines_changed": 8,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/java/org/apache/commons/lang/BooleanUtils.java",
+     "src/java/org/apache/commons/lang/NumberUtils.java",
+     "src/java/org/apache/commons/lang/RandomStringUtils.java",
+     "src/java/org/apache/commons/lang/math/NumberUtils.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 75.6
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Chart-12",
+   "regression_tests": 201,
+   "trigger_tests": [
+    "org.jfree.chart.plot.junit.MultiplePiePlotTests::testConstructor"
+   ],
+   "failing_before": [
+    "org.jfree.chart.plot.junit.MultiplePiePlotTests::testConstructor"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "source/org/jfree/chart/plot/MultiplePiePlot.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 38,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "38106d420bab14e8e8a12f2348602820761ec741c31934d0324fe43b50d68c93",
+    "files": [
+     "source/org/jfree/chart/util/RefineryUtilities.java"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "source/org/jfree/chart/util/RefineryUtilities.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 139.9
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Codec-2",
+   "regression_tests": 50,
+   "trigger_tests": [
+    "org.apache.commons.codec.binary.Base64InputStreamTest::testBase64EmptyInputStream",
+    "org.apache.commons.codec.binary.Base64OutputStreamTest::testBase64EmptyOutputStream"
+   ],
+   "failing_before": [
+    "org.apache.commons.codec.binary.Base64InputStreamTest::testBase64EmptyInputStream",
+    "org.apache.commons.codec.binary.Base64OutputStreamTest::testBase64EmptyOutputStream"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/java/org/apache/commons/codec/binary/Base64.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "not_healed",
+    "findings_before": 3,
+    "findings_fixed": 0,
+    "files_changed": 0
+   },
+   "outcome": "abstained",
+   "seconds": 18.2
+  }
+ ]
+}
