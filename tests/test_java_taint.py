@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from codeghost_core.analysis import java_taint as jt
 from codeghost_core.analysis.universal_scanner import scan_repository_all_files
 
@@ -159,3 +161,35 @@ def test_method_called_on_a_new_object_in_another_file_is_followed(tmp_path: Pat
         "    Statement s = null;\n    new Db().query(s, request.getParameter(\"a\"));\n  }\n}\n")
     report = scan_repository_all_files(tmp_path)
     assert any(e.file_path.endswith("Db.java") and e.line == 4 and "SQL" in e.rule_id for e in report.errors)
+
+
+@pytest.mark.parametrize("loop", ["while (it.next() != null);", "for (int i = 0; i < 3; i++);", "do ; while (it.hasNext());", "for (String x : l) ;",
+                                  "if (it.hasNext()) ; else l.clear();"])
+def test_an_empty_statement_does_not_stop_the_scan_or_hide_the_sink_after_it(tmp_path: Path, loop: str):
+    (tmp_path / "A.java").write_text(
+        "import java.util.*;\nimport javax.servlet.http.*;\npublic class A extends HttpServlet {\n"
+        "  public void doGet(HttpServletRequest q, HttpServletResponse p) throws Exception {\n"
+        "    List<String> l = new ArrayList<>(); Iterator<String> it = l.iterator(); String s = q.getParameter(\"x\");\n"
+        f"    {loop}\n    Runtime.getRuntime().exec(s);\n  }}\n}}\n")
+    found = [(e.line, e.rule_id) for e in scan_repository_all_files(tmp_path).errors]
+    assert (7, "JAVA_COMMAND_EXEC") in found and "ANALYSIS_LIMITATION" not in {r for _, r in found}
+
+
+def test_a_java_file_the_index_cannot_read_is_reported_and_the_others_are_still_scanned(tmp_path: Path, monkeypatch):
+    from codeghost_core.analysis import java_taint
+    sink = ("import javax.servlet.http.*;\npublic class {} extends HttpServlet {{\n"
+            "  public void doGet(HttpServletRequest q, HttpServletResponse p) throws Exception {{\n"
+            "    Runtime.getRuntime().exec(q.getParameter(\"x\"));\n  }}\n}}\n")
+    (tmp_path / "Good.java").write_text(sink.format("Good"))
+    (tmp_path / "Odd.java").write_text(sink.format("Odd"))
+    real = java_taint.Analyzer.call if hasattr(java_taint.Analyzer, "call") else None
+    assert real is not None
+
+    def call(self, *a, **k):
+        if self.path == "Odd.java":
+            raise TypeError("a construct nobody thought of")
+        return real(self, *a, **k)
+
+    monkeypatch.setattr(java_taint.Analyzer, "call", call)
+    found = {(e.file_path, e.rule_id) for e in scan_repository_all_files(tmp_path).errors}
+    assert ("Good.java", "JAVA_COMMAND_EXEC") in found and ("Odd.java", "ANALYSIS_LIMITATION") in found

@@ -5,6 +5,8 @@
 1. **Deterministic rule fixes.** A built-in transformation for a known pattern (parameterised SQL for the detected
    driver, `yaml.safe_load`, `shlex.quote`/argument lists, a pinned GitHub Action, a safe config value, a dependency bump
    within the same major version, ...). Same input, same patch. Confidence 0.95.
+   `yaml.load` stays with a person when the repository itself writes Python-specific YAML (`yaml.dump`, own constructors), which
+   `safe_load` refuses.
 2. **Local-model fixes.** Only when no rule applies and a model file is present. The model (Qwen2.5-Coder GGUF, CPU,
    no network) is asked up to `--candidates` times. Model patches are reported separately from rule patches in
    `summary.json` and `report.md`.

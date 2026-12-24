@@ -24,6 +24,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from codeghost_core.analysis.universal_scanner import classify_file_type
 from codeghost_core.healing import findings_fix as _ff
+from codeghost_core.healing.yaml_use import is_yaml_load, needs_full_loader
 from codeghost_core.investigation import InvestigationReport, SecurityInvestigator
 from codeghost_core.verification import VerificationEngine, VerificationVerdict
 
@@ -560,6 +561,13 @@ class AutonomousRepairPipeline:
             except Exception:
                 pass
 
+        notes = _ff.guidance_for(rule_id)
+        if 1 <= line_no <= len(lines_no_nl) and is_yaml_load(rule_id, lines_no_nl[line_no - 1]):
+            python_yaml = needs_full_loader(root)
+            if python_yaml:                      # safe_load would refuse the YAML this repository writes itself
+                raw_candidates = []
+                notes = f"Left to a person: the repository uses Python-specific YAML ({python_yaml}), which yaml.safe_load refuses."
+
         if not raw_candidates:
             return RepairReport(
                 finding_id=fid,
@@ -572,7 +580,7 @@ class AutonomousRepairPipeline:
                 patch_diff="",
                 proposed_text=None,
                 investigation=inv,
-                notes=_ff.guidance_for(rule_id),
+                notes=notes,
             )
 
         # Stage 4-9: Independently verify every candidate inside isolated sandbox (original repo untouched)

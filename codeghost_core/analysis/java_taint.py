@@ -607,8 +607,8 @@ class RepoIndex:
             for path in list(self.texts):
                 try:
                     self.analyzer(path).collect(called)
-                except RecursionError:
-                    continue
+                except Exception:                        # noqa: BLE001 - one odd file must not end the scan; the scan of that
+                    continue                             # file fails the same way and then reports ANALYSIS_LIMITATION
         finally:
             self.collecting = False
         self.prepassed = True
@@ -798,6 +798,8 @@ class Analyzer:
         st.__dict__.update(other.__dict__)
 
     def exec(self, s, st: State, ret: List[int]) -> Optional[str]:
+        if s is None:                                    # an empty statement, such as the body of  while (it.next() != null);
+            return None
         kind = s[0]
         if kind == "simple":
             return self.simple(s[1], st, ret)
