@@ -108,13 +108,20 @@ same development bugs; CodeGhost itself was not changed.
 **No repair was demonstrated.** That is expected: the rules look for security, configuration and quality findings, not for the
 functional bugs in these datasets. Nearly every patch changes something unrelated to the bug (87% of Python bugs, 81% of Java).
 
-### Defects this found in CodeGhost (not fixed here)
+### Defects this found in CodeGhost
+
+The table above is from before any fix. 1 and 2 are fixed since; see "After the two fixes".
 
 1. **A Java loop with an empty body, such as `while (it.next() != null);`, can crash the whole scan** (`java_taint.py`, `TypeError` in
    `exec`). Collections-4, -10, -11 and Compress-47. A five-line servlet reproduces it with `codeghost scan`.
 2. **`yaml.load` is rewritten to `yaml.safe_load` without checking what the program writes.** Keras saves models with `yaml.dump`, which
    writes tuples in a form `safe_load` refuses, so two passing tests of keras/23 fail.
 3. Slow on large Python projects: an ansible bug takes about 18 minutes, nearly all of it CodeGhost's own analysis.
+
+### After the two fixes
+
+The 11 development bugs these fixes can affect (the four that crashed, and all seven Keras bugs) were run again with the fixed CodeGhost: **no crash and no
+broken test**; the bug remains in all 11 (`after-fixes.json`). The other 189 were not run again, so the table was not updated.
 
 ### Bugs that do not reproduce (counted, not dropped)
 
