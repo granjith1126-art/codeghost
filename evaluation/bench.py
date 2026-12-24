@@ -249,6 +249,12 @@ def _git(*args: str) -> str:
     return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True).stdout.strip()
 
 
+def _memory_gb() -> Optional[int]:
+    if not hasattr(os, "sysconf"):                         # Windows
+        return None
+    return round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30)
+
+
 def run_bugs(root: Path, which: str, out: Path, jobs: int, name: str = "", only: Optional[List[str]] = None, keep: bool = False) -> dict:
     if not (root / "setup.json").exists():
         raise SystemExit("[bench] run `python -m evaluation.bench setup` first")
@@ -267,7 +273,7 @@ def run_bugs(root: Path, which: str, out: Path, jobs: int, name: str = "", only:
             "worktree_dirty": bool(_git("status", "--porcelain", "--untracked-files=no")), "model": "none (built-in rules only, --no-model)",
             "harness_version": repair_bugsinpy.HARNESS_VERSION, "split": "dev", "bug_list_sha256": {ds: list_hash(bugs[ds]) for ds in DATASETS},
             "setup": installed, "tests_have_network": not offline, "parallel_jobs": jobs,
-            "machine": {"cpus": os.cpu_count(), "memory_gb": round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30),
+            "machine": {"cpus": os.cpu_count(), "memory_gb": _memory_gb(),
                         "kernel": platform.release()}}
     out.mkdir(parents=True, exist_ok=True)
     rows_file, meta_file = out / "rows.jsonl", out / "run.json"
