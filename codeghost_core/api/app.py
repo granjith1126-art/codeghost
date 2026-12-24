@@ -350,7 +350,8 @@ def scan_repair_preview(scan_id: str, body: FindingRequestBody, request: Request
     if not repo.is_dir():
         raise HTTPException(409, "repository snapshot is not available")
     from codeghost_core.healing.repair_pipeline import AutonomousRepairPipeline
-    return AutonomousRepairPipeline(use_local_model=False).repair_finding(repo, body.model_dump()).to_dict()
+    out = AutonomousRepairPipeline(use_local_model=False).repair_finding(repo, body.model_dump()).to_dict()
+    return {**out, "state": "proposed" if out.get("patch_diff") else None}          # a preview is never in the corrected copy
 
 
 @app.get("/api/history")
@@ -432,7 +433,7 @@ def download_patch(scan_id: str, ids: str | None = None):
         return PlainTextResponse(patch, media_type="text/x-diff", headers={"Content-Disposition": 'attachment; filename="codeghost-fixes.patch"', **extra})
     if not (d / "codeghost-fixes.patch").is_file():
         raise HTTPException(404, "no automatic fix was made: tick the proposed fixes you want and download the selection")
-    return PlainTextResponse((d / "codeghost-fixes.patch").read_text(encoding="utf-8"), media_type="text/x-diff",
+    return PlainTextResponse((d / "codeghost-fixes.patch").read_bytes(), media_type="text/x-diff",
                              headers={"Content-Disposition": 'attachment; filename="codeghost-fixes.patch"'})
 
 

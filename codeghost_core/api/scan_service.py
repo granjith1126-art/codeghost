@@ -15,8 +15,11 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from codeghost_core.analysis.universal_scanner import scan_repository_all_files
+from codeghost_core import brain
+from codeghost_core.api.export import build_patch, save_fix
+from codeghost_core.brain.task import PROPOSED, RUN_CODE
 from codeghost_core.healing.languages import SUPPORTED_FOR_HEALING, UNSUPPORTED_LANGUAGE_MESSAGE, detect_language
+from codeghost_core.pipeline import FixRun, Job
 from codeghost_core.risk.history_miner import identity_path, mine_change_events
 from codeghost_core.risk.scoring import score_repository
 
@@ -119,7 +122,7 @@ class ScanService:
         cutoff, removed = time.time() - RETENTION_HOURS * 3600, 0
         for scan in list(self.scans.values()):
             if scan.status in ("done", "failed") and (scan.finished_at or scan.created_at) < cutoff:
-                for d in (self.data_dir / "clones" / scan.id, self.data_dir / "fixed" / scan.id):
+                for d in (self.data_dir / "clones" / scan.id, self.data_dir / "fixed" / scan.id, self.data_dir / "tasks" / scan.id):
                     shutil.rmtree(d, ignore_errors=True)
                 (self.data_dir / "scans" / f"{scan.id}.json").unlink(missing_ok=True)
                 with self._lock:
@@ -204,71 +207,85 @@ class ScanService:
                 counts[clean] += 1
         return dict(counts)
 
+    def _job(self, scan: Scan, kind: str, options: Dict) -> Job:
+        folder = self.data_dir / "tasks" / scan.id / kind
+        return Job(target=scan.repo_url, name=scan.name.split("/")[-1], out=folder, work=folder, repo=self.clone_dir(scan), options=options)
+
     def _run(self, scan: Scan) -> None:
         with self._slots:
             try:
-                repo = self.clone_dir(scan)
-                self._set(scan, "cloning", 0.05, f"Cloning {scan.name}")
-                if scan.repo_url.startswith("https://"):
-                    if (repo / ".git").exists():
-                        self._git("fetch", "--quiet", "origin", cwd=repo)
-                        self._git("reset", "--quiet", "--hard", "FETCH_HEAD", cwd=repo)
-                    else:
-                        try:
-                            self._git("clone", "--quiet", "--", scan.repo_url, str(repo))
-                        except subprocess.CalledProcessError as exc:
-                            err = (exc.stderr or "").lower()
-                            if "not found" in err or "could not read username" in err or "authentication" in err:
-                                raise ScanError("Repository not found, or it is private. Only public GitHub repositories can be scanned.")
-                            raise ScanError(f"git clone failed: {(exc.stderr or '').strip()[-200:]}")
-                        except subprocess.TimeoutExpired:
-                            raise ScanError("Cloning timed out: the repository is too large for this server.")
-                    size_mb = _dir_mb(repo)
-                    if size_mb > MAX_REPO_MB:
-                        import shutil
-                        shutil.rmtree(repo, ignore_errors=True)
-                        raise ScanError(f"Repository is {size_mb:.0f} MB; this server's limit is {MAX_REPO_MB} MB.")
-                scan.head_sha = self._git("rev-parse", "HEAD", cwd=repo).strip()
-                scan.language = detect_language(repo)
-
-                self._set(scan, "mining", 0.30, "Reading all file types & mining commit history")
-                commit_counts = self._file_commit_counts(repo)
-                subjects = {}
-                try:
-                    subjects = dict(
-                        line.split("\x1f", 1)
-                        for line in self._git("log", "--no-merges", "--format=%H\x1f%s", cwd=repo).splitlines()
-                        if "\x1f" in line
-                    )
-                except subprocess.CalledProcessError:
-                    pass
-
-                events = []
-                results = []
-                if any(p.is_file() for p in repo.rglob("*.py")):
-                    try:
-                        events = mine_change_events(repo)
-                        self._set(scan, "scoring", 0.60, "Scoring functions with risk model v2")
-                        results = score_repository(repo, scan.name, events=events)
-                    except Exception as exc:
-                        logger.warning("Python risk_v2 scoring partial fallback for %s: %s", scan.name, exc)
-
-                self._set(scan, "scoring", 0.80, "Scanning all file types & identifying errors")
-                report = scan_repository_all_files(
-                    repo,
-                    skip_polyglot_languages={"python"} if results else set(),
-                    commit_counts_by_file=commit_counts,
-                )
-
-                self._events[scan.id] = events
-                self._subjects[scan.id] = subjects
-                self._finish(scan, repo, results, events, report)
+                # A page must still open when the repository's own settings file is broken, so that is a note, not a failure.
+                options = {"tolerate_bad_settings": True}
+                job = self._job(scan, "scan", options)
+                task = brain.new_task("website-scan", scan.repo_url, options)
+                steps = {"get": lambda j: self._get(scan, j), "risk": lambda j: self._measure_risk(scan, j),
+                         "show": lambda j: self._show(scan, j)}
+                brain.carry_out(task, job, job.out, tools=steps)
+                (job.work / "job.json").unlink(missing_ok=True)        # only a task that stopped needs it
             except Exception as exc:
                 logger.exception("scan %s failed", scan.id)
                 scan.finished_at = time.time()
                 self._set(scan, "failed", scan.progress, f"Scan failed: {exc}"[:300])
 
-    def _finish(self, scan: Scan, repo: Path, results, events, report=None) -> None:
+    # The website's own steps: it keeps its clones, has a size limit and ranks functions for the results page.
+    def _get(self, scan: Scan, job: Job) -> Dict:
+        repo = job.repo
+        self._set(scan, "cloning", 0.05, f"Cloning {scan.name}")
+        if scan.repo_url.startswith("https://"):
+            if (repo / ".git").exists():
+                self._git("fetch", "--quiet", "origin", cwd=repo)
+                self._git("reset", "--quiet", "--hard", "FETCH_HEAD", cwd=repo)
+            else:
+                try:
+                    self._git("clone", "--quiet", "--", scan.repo_url, str(repo))
+                except subprocess.CalledProcessError as exc:
+                    err = (exc.stderr or "").lower()
+                    if "not found" in err or "could not read username" in err or "authentication" in err:
+                        raise ScanError("Repository not found, or it is private. Only public GitHub repositories can be scanned.")
+                    raise ScanError(f"git clone failed: {(exc.stderr or '').strip()[-200:]}")
+                except subprocess.TimeoutExpired:
+                    raise ScanError("Cloning timed out: the repository is too large for this server.")
+            size_mb = _dir_mb(repo)
+            if size_mb > MAX_REPO_MB:
+                import shutil
+                shutil.rmtree(repo, ignore_errors=True)
+                raise ScanError(f"Repository is {size_mb:.0f} MB; this server's limit is {MAX_REPO_MB} MB.")
+        job.commit = scan.head_sha = self._git("rev-parse", "HEAD", cwd=repo).strip()
+        job.language = scan.language = detect_language(repo)
+        return {"commit": job.commit, "language": job.language}
+
+    def _measure_risk(self, scan: Scan, job: Job) -> Dict:
+        repo = job.repo
+        self._set(scan, "mining", 0.30, "Reading all file types & mining commit history")
+        job.commit_counts = self._file_commit_counts(repo)
+        subjects = {}
+        try:
+            subjects = dict(
+                line.split("\x1f", 1)
+                for line in self._git("log", "--no-merges", "--format=%H\x1f%s", cwd=repo).splitlines()
+                if "\x1f" in line
+            )
+        except subprocess.CalledProcessError:
+            pass
+        events, results = [], []
+        if any(p.is_file() for p in repo.rglob("*.py")):
+            try:
+                events = mine_change_events(repo)
+                self._set(scan, "scoring", 0.60, "Scoring functions with risk model v2")
+                results = score_repository(repo, scan.name, events=events)
+            except Exception as exc:
+                logger.warning("Python risk_v2 scoring partial fallback for %s: %s", scan.name, exc)
+        self._set(scan, "scoring", 0.80, "Scanning all file types & identifying errors")
+        job.skip_polyglot = ("python",) if results else ()
+        self._events[scan.id], self._subjects[scan.id] = events, subjects
+        job.risk = results                                  # only passed on to the results page
+        return {"functions": len(results), "commits": len(subjects)}
+
+    def _show(self, scan: Scan, job: Job) -> Dict:
+        self._finish(scan, job.repo, job.risk, self._events[scan.id], job.report, job)
+        return {}
+
+    def _finish(self, scan: Scan, repo: Path, results, events, report=None, job: Optional[Job] = None) -> None:
         fixes = [e for e in events if e.is_fix]
         functions = []
         for i, r in enumerate(results):
@@ -292,11 +309,12 @@ class ScanService:
         for f in functions:
             by_file[f["file_path"]].append(f)
 
-        file_err_counts: Dict[str, int] = Counter()
-        if report:
-            for e in report.errors:
-                if e.severity == "error":
-                    file_err_counts[e.file_path] += 1
+        # What the page lists is what the command line lists: without the findings that the repository's .codeghost.yml, a
+        # comment or a list of known findings hides.
+        errors = job.findings if job else [asdict(e) for e in report.errors] if report else []
+        hidden = dict(job.run.suppressed) if job else {}
+        file_err_counts: Dict[str, int] = Counter(e["file_path"] for e in errors if e["severity"] == "error")
+        file_warn_counts: Dict[str, int] = Counter(e["file_path"] for e in errors if e["severity"] == "warning")
 
         files = sorted(
             ({"file_path": path, "functions": len(fs), "max_score": max(x["score"] for x in fs),
@@ -311,8 +329,11 @@ class ScanService:
         scan.functions, scan.files = functions, files
         if report:
             scan.file_types = report.file_types
-            scan.file_errors = [asdict(e) for e in report.errors]
+            scan.file_errors = errors
             scan.all_files = [asdict(inv) for inv in report.inventory]
+            if hidden:
+                for row in scan.all_files:
+                    row["error_count"], row["warning_count"] = file_err_counts.get(row["file_path"], 0), file_warn_counts.get(row["file_path"], 0)
         else:
             scan.file_types = {}
             scan.file_errors = []
@@ -323,9 +344,11 @@ class ScanService:
             "files": len(files),
             "total_files_scanned": report.files_scanned if report else len(files),
             "file_types": report.file_types if report else {},
-            "errors_total": report.error_count if report else 0,
-            "warnings_total": report.warning_count if report else 0,
-            "errors_by_type": report.errors_by_type if report else {},
+            "errors_total": sum(file_err_counts.values()) if hidden else report.error_count if report else 0,
+            "warnings_total": sum(file_warn_counts.values()) if hidden else report.warning_count if report else 0,
+            "errors_by_type": (dict(Counter(e["file_type"] for e in errors if e["severity"] == "error").most_common()) if hidden
+                               else report.errors_by_type if report else {}),
+            "hidden": hidden, "settings_note": job.settings_note if job else "",
             "high_risk": sum(1 for f in functions if f["probability"] >= HIGH_RISK_PROBABILITY),
             "high_risk_threshold": HIGH_RISK_PROBABILITY,
             "bug_fix_commits": len({e.sha for e in fixes}),
@@ -353,12 +376,14 @@ class ScanService:
 
     # ------------------------------------------------------------------ queries
     # ------------------------------------------------------------------ per-fix review
-    def _save_fix_list(self, scan: Scan, offset: int, attempts, test_changed: Dict[str, str], open_findings=None) -> None:
+    def _save_fix_list(self, scan: Scan, offset: int, states, attempts, test_changed: Dict[str, str], open_findings=None) -> None:
         """Remember every verified fix on its own so the user can accept or reject them one by one."""
         d = self.data_dir / "fixed" / scan.id
         d.mkdir(parents=True, exist_ok=True)
+        state = {(r["file_path"], r["line"], r["rule_id"]): (r["state"], r["state_why"]) for r in states}
         fixes = [{"id": offset + a.number, "file_path": a.file_path, "line": a.line, "rule_id": a.rule_id, "source": a.source,
-                  "confidence": a.confidence, "explanation": a.explanation, "diff": a.diff}
+                  "confidence": a.confidence, "explanation": a.explanation, "diff": a.diff,
+                  **dict(zip(("state", "state_why"), state[(a.file_path, a.line, a.rule_id)]))}
                  for a in attempts if a.outcome == "accepted"]
         (d / "fixes.json").write_text(json.dumps({"fixes": fixes, "base": test_changed, "open": open_findings or []}), encoding="utf-8")
 
@@ -415,7 +440,8 @@ class ScanService:
                                                        and abs(x["line"] - f["line"]) <= 0)]
             entry = {"id": max([x["id"] for x in saved["fixes"]] + [0]) + 1, "file_path": file_path, "line": f["line"],
                      "rule_id": rule_id, "source": prop.source, "confidence": prop.confidence,
-                     "explanation": prop.explanation, "diff": prop.diff, "proposed": True}
+                     "explanation": prop.explanation, "diff": prop.diff, "proposed": True,
+                     "state": PROPOSED, "state_why": "waits for your decision"}
             fixes.append(entry)
             saved["fixes"] = fixes
             (d / "fixes.json").write_text(json.dumps(saved), encoding="utf-8")
@@ -564,95 +590,86 @@ class ScanService:
 
     def _heal(self, scan: Scan, max_attempts: int) -> None:
         """Repair failing tests (Python/Java) and fix statically detected errors (every file type)."""
-        from codeghost_core.healing.findings_fix import FindingsFixer
-        from codeghost_core.healing.local_model import load_shared_model
-        from codeghost_core.healing.loop import HealingLoop
+        started = scan.heal.get("started_at")
 
-        scan.heal = {"status": "running", "message": "Waiting for a free worker", "started_at": scan.heal.get("started_at")}
+        def say(message: str) -> None:
+            scan.heal = {"status": "running", "message": message, "started_at": started}
+
+        say("Waiting for a free worker")
         with self._heal_slots:
-            self._heal_locked(scan, max_attempts, load_shared_model, HealingLoop, FindingsFixer)
-
-    def _heal_locked(self, scan: Scan, max_attempts: int, load_shared_model, HealingLoop, FindingsFixer) -> None:
-        scan.heal = {"status": "running", "message": "Running tests", "started_at": scan.heal.get("started_at")}
-        try:
-            model, model_name, model_error = None, None, None
+            say("Running tests")
             try:
-                model = load_shared_model()
-                model_name = model.name
-            except (FileNotFoundError, RuntimeError, OSError) as exc:
-                model_error = str(exc)[:160]
-                logger.warning("local model unavailable: %s", exc)
-            repo = self.clone_dir(scan)
+                scan.heal = self._heal_steps(scan, max_attempts, say)
+            except Exception as exc:
+                logger.exception("heal failed")
+                scan.heal = {"status": "error", "message": str(exc)[:300], "finished_at": time.time()}
+            self._save(scan)
 
-            # 1) failing tests (only for languages that have a test runner adapter)
-            test_attempts, initial, remaining, test_diff, test_status, build_error = [], [], [], "", "already_passing", ""
-            environment: List[Dict] = []
-            test_changed: Dict[str, str] = {}
-            tests_enabled = test_execution_allowed()
-            if scan.language in SUPPORTED_FOR_HEALING and tests_enabled:
-                risk = {(f["file_path"], f["function"]): f["score"] / 10 for f in scan.functions}
-                t = HealingLoop(model, max_attempts=max_attempts, risk_scores=risk, language=scan.language).heal(repo)
-                test_attempts = [asdict(a) for a in t.attempts]
-                initial, remaining, test_diff, test_status = t.initial_failures, t.remaining_failures, t.diff, t.status
-                build_error, environment = t.build_error, t.environment
-                test_changed = dict(t.changed_files)
+    def _heal_steps(self, scan: Scan, max_attempts: int, say) -> Dict:
+        # Running tests executes the repository's code. The person who runs this server decides that, not the page.
+        allowed = [RUN_CODE] if test_execution_allowed() else []
+        options = {"max_attempts": max_attempts, "run_tests": bool(allowed and scan.language in SUPPORTED_FOR_HEALING)}
+        job = self._job(scan, "fix", options)
+        task = brain.stopped_task(job.out)
+        if task is not None and task.options == options and task.commit == scan.head_sha and (job.work / "job.json").is_file():
+            brain.reopen(task, allowed)                             # the server stopped during this run: go on from the last finished step
+            job = Job.load(job.work)
+        else:
+            task = brain.new_task("website-fix", scan.repo_url, options, allowed)
+            task.commit = scan.head_sha or ""
+            job.commit, job.language, job.findings = scan.head_sha or "HEAD", scan.language, scan.file_errors or []
+            n = len(job.todo)
+            job.run = FixRun(target=scan.repo_url, name=scan.name, commit=job.commit, language=scan.language, files_scanned=0, findings_before=n,
+                             errors_before=0, findings_fixed=0, findings_remaining=n, files_changed=0)
+        job.risk = {(f["file_path"], f["function"]): f["score"] / 10 for f in scan.functions}
+        job.progress = lambda checked, accepted: say(f"Fixing detected errors: {checked} attempted, {accepted} fixed so far")
+        job.model()                                                 # its name, or why it is missing, is shown even when there is nothing to fix
 
-            # 2) detected errors (secrets, weak crypto, risky config, ...): no failing test needed
-            scan.heal = {"status": "running", "message": "Fixing detected errors", "started_at": scan.heal.get("started_at")}
-            def progress(checked: int, accepted: int) -> None:
-                scan.heal = {**scan.heal, "message": f"Fixing detected errors: {checked} attempted, {accepted} fixed so far"}
+        def keep(j: Job) -> Dict:
+            d = self.data_dir / "fixed" / scan.id
+            j.run.files_changed = save_fix(d, j.repo, j.changed, j.commit) if j.changed else 0
+            self._save_fix_list(scan, len(j.tests.get("attempts", [])), j.run.fixes, j.attempts, j.test_changed, self._open_findings(scan, j.changed))
+            return {"files": j.run.files_changed}
 
-            # findings are fixed on top of the test fixes, so overlapping edits in one file combine instead of clashing
-            import shutil, tempfile
-            from codeghost_core.api.export import build_patch, save_fix
-            from codeghost_core.healing.findings_fix import IGNORE
-            with tempfile.TemporaryDirectory(prefix="codeghost_base_") as base_tmp:
-                base = Path(base_tmp) / repo.name
-                shutil.copytree(repo, base, symlinks=True, ignore=IGNORE)
-                for rel, new_text in test_changed.items():
-                    (base / rel).write_bytes(new_text.encode("utf-8"))
-                fx = FindingsFixer(model, on_progress=progress).fix(base, scan.file_errors or [])
-            final_changed = {**test_changed, **fx.changed_files}
-            files_changed = save_fix(self.data_dir / "fixed" / scan.id, repo, final_changed, scan.head_sha or "HEAD") if final_changed else 0
-            self._save_fix_list(scan, len(test_attempts), fx.attempts, test_changed, self._open_findings(scan, final_changed))
-            final_diff = build_patch(repo, final_changed, scan.head_sha or "HEAD") if final_changed else ""
-            n = len(test_attempts)
-            finding_attempts = [{
-                "number": n + a.number, "source": a.source, "target_test": f"{a.rule_id} @ {a.file_path}:{a.line}",
-                "file_path": a.file_path, "function": None, "diff": a.diff, "outcome": a.outcome, "failed_after": [],
-            } for a in fx.attempts]
+        brain.carry_out(task, job, job.out, tools={"keep": keep}, after_step=lambda name: say("Fixing detected errors") if name == "repair_tests" else None)
+        (job.work / "job.json").unlink(missing_ok=True)
+        return self._heal_result(scan, job, bool(allowed))
 
-            tests_fixed = len(initial) - len(remaining)
-            total, fixed = len(initial) + fx.total, tests_fixed + fx.fixed
-            if total == 0:
-                status = "environment_blocked" if environment else "already_passing"
-            else:
-                status = "healed" if fixed == total else ("partially_healed" if fixed else "not_healed")
-            summary = f"{status}: fixed {fx.fixed}/{fx.total} detected errors"
-            if initial:
-                summary += f" and {tests_fixed}/{len(initial)} failing tests"
-            if environment:
-                summary += " (tests could not run here, which is not a software failure: " + " ".join(p["message"] for p in environment[:3]) + ")"
-            if fx.compile_checked:
-                summary += " (Java patches verified with javac)"
-            if build_error:
-                first = next((ln for ln in build_error.splitlines() if "ERROR" in ln), build_error.splitlines()[-1])
-                summary += f" Build failed: {first.strip()[:200]}"
-            if scan.language in SUPPORTED_FOR_HEALING and not tests_enabled:
-                summary += " Failing tests were not run: running a repository's tests executes its code, which is disabled on this server."
-            if model_error:
-                summary += f" (rules only, local model unavailable: {model_error})"
-            scan.heal = {
-                "status": status, "model": model_name, "summary": summary,
-                "initial_failures": initial, "remaining_failures": remaining,
-                "attempts": test_attempts + finding_attempts, "diff": final_diff, "files_changed": files_changed,
-                "findings_total": fx.total, "findings_fixed": fx.fixed, "compile_checked": fx.compile_checked,
-                "build_error": build_error, "environment": environment, "finished_at": time.time(),
-            }
-        except Exception as exc:
-            logger.exception("heal failed")
-            scan.heal = {"status": "error", "message": str(exc)[:300], "finished_at": time.time()}
-        self._save(scan)
+    def _heal_result(self, scan: Scan, job: Job, tests_allowed: bool) -> Dict:
+        run, fx = job.run, {"total": 0, "fixed": 0, "compile_checked": False, **job.fix_totals}
+        test_attempts, initial, remaining = job.tests.get("attempts", []), job.tests.get("initial", []), job.tests.get("remaining", [])
+        build_error, environment, n = job.tests.get("build_error", ""), run.environment, len(test_attempts)
+        finding_attempts = [{
+            "number": n + a.number, "source": a.source, "target_test": f"{a.rule_id} @ {a.file_path}:{a.line}",
+            "file_path": a.file_path, "function": None, "diff": a.diff, "outcome": a.outcome, "failed_after": [],
+        } for a in job.attempts]
+        tests_fixed = len(initial) - len(remaining)
+        total, fixed = len(initial) + fx["total"], tests_fixed + fx["fixed"]
+        if total == 0:
+            status = "environment_blocked" if environment else "already_passing"
+        else:
+            status = "healed" if fixed == total else ("partially_healed" if fixed else "not_healed")
+        summary = f"{status}: fixed {fx['fixed']}/{fx['total']} detected errors"
+        if initial:
+            summary += f" and {tests_fixed}/{len(initial)} failing tests"
+        if environment:
+            summary += " (tests could not run here, which is not a software failure: " + " ".join(p["message"] for p in environment[:3]) + ")"
+        if fx["compile_checked"]:
+            summary += " (Java patches verified with javac)"
+        if build_error:
+            first = next((ln for ln in build_error.splitlines() if "ERROR" in ln), build_error.splitlines()[-1])
+            summary += f" Build failed: {first.strip()[:200]}"
+        if scan.language in SUPPORTED_FOR_HEALING and not tests_allowed:
+            summary += " Failing tests were not run: running a repository's tests executes its code, which is disabled on this server."
+        if run.model_error:
+            summary += f" (rules only, local model unavailable: {run.model_error})"
+        return {
+            "status": status, "model": run.model, "summary": summary,
+            "initial_failures": initial, "remaining_failures": remaining,
+            "attempts": test_attempts + finding_attempts, "diff": build_patch(job.repo, job.changed, job.commit) if job.changed else "",
+            "files_changed": run.files_changed, "findings_total": fx["total"], "findings_fixed": fx["fixed"], "compile_checked": fx["compile_checked"],
+            "build_error": build_error, "environment": environment, "result_states": run.result_states, "finished_at": time.time(),
+        }
 
 
 def load_benchmark() -> Dict:
