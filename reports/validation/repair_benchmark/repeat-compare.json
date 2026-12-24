@@ -1,0 +1,12 @@
+{
+ "runs": [
+  "repeat-a",
+  "repeat-b"
+ ],
+ "bugs_compared": 40,
+ "only_in_one_run": 0,
+ "identical": 40,
+ "same_outcome": 40,
+ "differences": [],
+ "conditions_that_differ": []
+}

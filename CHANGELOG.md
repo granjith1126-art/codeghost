@@ -16,6 +16,14 @@ Branch `rc/completion` (draft PR 11), stacked on the C/C++ work in PR 9. No tag 
 - **Documentation** in `docs/` and `CONTRIBUTING.md`; MCC in the benchmark harnesses (`evaluation/metrics.py`).
 - Supported-language matrix with evidence, baseline inventory, risk register, completion tracker.
 
+### Added: reproducible repair benchmark (2026-12-24)
+- **`python -m evaluation.bench setup / run / compare`** installs BugsInPy and Defects4J with every tool pinned, runs CodeGhost's
+  rule-based repair on 40 or 200 development bugs, records the conditions of the run, and compares two runs bug by bug.
+  Held-out bugs cannot be run with it. It replaces the two separate command lines.
+- Benchmark projects no longer see the tokens and keys of the person who runs them, and their tests have no network.
+- Faults of the first harness are fixed and listed in `reports/validation/repair_benchmark/README.md`; its held-out numbers stay on
+  record but are not comparable.
+
 ### Fixed: the eight defects of the architecture audit (2026-12-23)
 - **Corrected repository is complete**: links, executable bits, empty folders, submodule contents, `build`/`dist`/`target` sources
   and `export-ignore` files are kept, and the copy is compared with the original file by file (`delivery` in `summary.json`).

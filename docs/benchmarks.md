@@ -40,9 +40,31 @@ false-positive rate with its sample size.
 | `evaluation/cve_pairs.py` | OSV/GHSA PyPI advisories with fix commits; CVEfixes C/C++ | function pairs before/after the fix |
 | `evaluation/cve_repo.py` | CVEfixes C/C++ | whole repository before/after the fix; C source ≤ 30 MB, ≤ 3 CVEs per repository |
 | `evaluation/holdout_reserve.py` | reserve v3 (49 advisories, 38 repositories) | built after the last held-out run; untouched until scored once |
-| `evaluation/repair_defects4j.py`, `evaluation/repair_bugsinpy.py` | Defects4J, BugsInPy | deterministic repair; `--bugs` must be on the dev list |
+| `evaluation/bench.py` (uses `repair_defects4j.py`, `repair_bugsinpy.py`) | Defects4J, BugsInPy | deterministic repair on development bugs; see "Repair benchmark" below |
 | `evaluation/real_world.py` + `real_world_manifest.json` | 19 public repositories at pinned commits | `pin`, `run`, `sample` |
 | `scripts/run_fn_benchmark.py` | self-authored false-negative suite | regression check, not an accuracy claim |
+
+## Repair benchmark
+
+Linux on x86-64, root (or `CAP_SYS_ADMIN`) for tests without network, about 6 GB for the setup plus scratch space.
+
+```bash
+python -m evaluation.bench setup --root /data/bench                                 # tools and datasets, a few minutes
+python -m evaluation.bench run --root /data/bench --bugs repeat --out runs/a        # 40 development bugs
+python -m evaluation.bench run --root /data/bench --bugs baseline --out runs/base   # 200 development bugs, includes the 40
+python -m evaluation.bench compare runs/a runs/b                                    # exit code 1 when anything differs
+```
+
+- **What is fixed**: `evaluation/bench_env/` pins both datasets (commit), Java, Ant, gcc and every Python (package lists with
+  checksums), the downloaded archives (SHA-256) and the date after which newer Python packages are ignored. Perl modules for the
+  Defects4J command line come from `apt`; their versions are recorded, not pinned.
+- **What a run records** (`run.json`, `results.json`): CodeGhost commit, setup, dataset commits, bug list hash, model (none),
+  harness version, whether tests had network, and the machine. A stopped run resumes with the same command and refuses to
+  continue under other conditions.
+- **Which bugs**: `dev-bugs.json`, chosen by a fixed rule (`bench.pick`): development bugs only, one project after the other, in
+  SHA-256 order. Held-out bugs cannot be run with this command.
+- **Safety**: `run` executes other projects' code. It gets no tokens or keys from your environment and its tests get no
+  network, but it can read your user's files. Use a throwaway machine.
 
 ## Dataset provenance
 

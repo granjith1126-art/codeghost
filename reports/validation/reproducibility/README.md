@@ -29,7 +29,8 @@ the harness refuses to score a file with another hash and refuses to run twice.
 | C/C++ repository-level CVEs | `python -m evaluation.cve_repo run --cache CACHE --repo-cache REPOS --splits SPLITS --split dev` |
 | Reserve v3 (once only) | `CODEGHOST_C_MAPPING=3 python -m evaluation.cve_repo run ... --reserve reserve-v3.json` |
 | Real-world suite | `python -m evaluation.real_world run --manifest evaluation/real_world_manifest.json --work W --out reports/validation/real_world` then `sample --seed 1 --per-repo 10` and `python -m evaluation.real_world_report` |
-| Repair (Defects4J / BugsInPy) | `python -m evaluation.repair_defects4j ...` / `python -m evaluation.repair_bugsinpy ...` (see `docs/repair.md`) |
+| Repair (Defects4J / BugsInPy), development bugs | `python -m evaluation.bench setup / run / compare` (see `docs/benchmarks.md`) |
+| Repair, the once-only held-out runs | the commands in `../repair_benchmark/README.md`, at the commit named there |
 | MCC for stored results | `python -m evaluation.metrics <result.json>` |
 
 Each result JSON records the CodeGhost commit, the command and the wall time in its `meta` block, so a number can be traced

@@ -1,0 +1,4645 @@
+{
+ "meta": {
+  "run": "baseline-java",
+  "bugs": "baseline",
+  "codeghost_commit": "e46fb61c9136966331c2a805a57aaea96dc62f0a",
+  "worktree_dirty": false,
+  "model": "none (built-in rules only, --no-model)",
+  "harness_version": 2,
+  "split": "dev",
+  "bug_list_sha256": {
+   "bugsinpy": "1c3ff7df5c3f9df72b22412894b42bcac831e32fc9b5cd34d4c4434d73a6b2c3",
+   "defects4j": "f909b793892c4b14c443a83f647d02ba9b30b8b054ad07f7a2351507699282f9"
+  },
+  "setup": {
+   "pins_sha256": "65e18b85855e78afeefef85841e47739aebd0ff8215d96f3253b4fbb69da74c8",
+   "tools_state": "f4432a85e82a93021cc5ae876f8690b09cf73a0f687a5118bbd631ff2d593637",
+   "tools": {
+    "gcc9": "4890a07c634b9830e6e7217672ac0f800af43fd7952cfc20e3adfce5a9ea71b2",
+    "java": "92487917d56e91f7bc69c0f9a03d7c78089c36ba52fd89359aa46a8ab8d504f3",
+    "py3.12": "1ad376d11a6e274e08e11b35cfd5f06c3e3cbf433f7195810cde0ab8d1c003d7",
+    "py3.6": "b2861f4105a7afb3f828324af0c803ec4ef28681e27fa608c9a7308392d963f1",
+    "py3.7": "8cb6baafb2e585c813f5b3ad2cc4dfc5690b4ae0a4db9793b81395e1cdf75b9f",
+    "py3.8": "7c3bcb2f066d029acb97233e70c2884b854b62a11b99e470bff2fbda8f570f68"
+   },
+   "datasets": {
+    "bugsinpy": "11c5f1eea954a42132cfd06bf257766a7963e0fd",
+    "defects4j": "8c16da8230843cdc918eaf4ddb449637f02b83c6"
+   },
+   "packages_not_newer_than": "2026-12-01T00:00:00Z",
+   "codeghost_packages": [
+    "annotated-types==0.8.0",
+    "gitdb==4.0.12",
+    "gitpython==3.2.1",
+    "markdown-it-py==4.3.0",
+    "mdurl==0.1.2",
+    "numpy==2.5.5",
+    "pydantic==2.14.4",
+    "pydantic-core==2.50.5",
+    "pygments==2.21.0",
+    "pypdf==7.2.0",
+    "pyyaml==6.0.4",
+    "rich==15.0.0",
+    "smmap==5.0.3",
+    "tree-sitter==0.27.0",
+    "tree-sitter-cpp==0.23.4",
+    "tree-sitter-go==0.25.0",
+    "tree-sitter-java==0.23.5",
+    "tree-sitter-javascript==0.25.0",
+    "tree-sitter-python==0.25.0",
+    "tree-sitter-rust==0.24.2",
+    "tree-sitter-typescript==0.23.2",
+    "typing-extensions==4.16.0",
+    "typing-inspection==0.4.5"
+   ],
+   "perl_packages": [
+    "libdbd-csv-perl=0.6000-1",
+    "libdbi-perl=1.643-4ubuntu0.6",
+    "libjson-parse-perl=0.62-1build4",
+    "libjson-perl=4.10000-1",
+    "libperl-critic-perl=1.152-1",
+    "libstring-interpolate-perl=0.33-1",
+    "liburi-perl=5.27-1"
+   ]
+  },
+  "tests_have_network": false,
+  "parallel_jobs": 4,
+  "machine": {
+   "cpus": 4,
+   "memory_gb": 16,
+   "kernel": "6.18.44-fc-v5705"
+  },
+  "started": "2026-12-24T10:55:29+00:00",
+  "finished": "2026-12-24T11:46:57+00:00"
+ },
+ "summary": {
+  "defects4j": {
+   "bugs": 100,
+   "outcomes": {
+    "incorrect_bug_remains": 81,
+    "abstained": 15,
+    "codeghost_failed": 4
+   },
+   "reproduced": 100,
+   "on_reproduced_bugs": {
+    "incorrect_bug_remains": 81,
+    "abstained": 15,
+    "codeghost_failed": 4
+   },
+   "patches": 81,
+   "patches_touching_a_reference_file": 1,
+   "patches_with_unintended_files": 81,
+   "patches_identical_to_reference": 0,
+   "patches_that_break_tests": 0,
+   "abstention_rate": 0.15,
+   "per_project": {
+    "Chart": {
+     "incorrect_bug_remains": 6
+    },
+    "Cli": {
+     "abstained": 6
+    },
+    "Closure": {
+     "incorrect_bug_remains": 6
+    },
+    "Codec": {
+     "abstained": 3,
+     "incorrect_bug_remains": 3
+    },
+    "Collections": {
+     "incorrect_bug_remains": 3,
+     "codeghost_failed": 3
+    },
+    "Compress": {
+     "abstained": 2,
+     "incorrect_bug_remains": 3,
+     "codeghost_failed": 1
+    },
+    "Csv": {
+     "incorrect_bug_remains": 5,
+     "abstained": 1
+    },
+    "Gson": {
+     "abstained": 1,
+     "incorrect_bug_remains": 5
+    },
+    "JacksonCore": {
+     "incorrect_bug_remains": 6
+    },
+    "JacksonDatabind": {
+     "incorrect_bug_remains": 6
+    },
+    "JacksonXml": {
+     "incorrect_bug_remains": 5
+    },
+    "Jsoup": {
+     "incorrect_bug_remains": 3,
+     "abstained": 2
+    },
+    "JxPath": {
+     "incorrect_bug_remains": 6
+    },
+    "Lang": {
+     "incorrect_bug_remains": 6
+    },
+    "Math": {
+     "incorrect_bug_remains": 6
+    },
+    "Mockito": {
+     "incorrect_bug_remains": 6
+    },
+    "Time": {
+     "incorrect_bug_remains": 6
+    }
+   }
+  }
+ },
+ "rows": [
+  {
+   "dataset": "defects4j",
+   "bug": "Lang-29",
+   "regression_tests": 636,
+   "trigger_tests": [
+    "org.apache.commons.lang3.SystemUtilsTest::testJavaVersionAsInt"
+   ],
+   "failing_before": [
+    "org.apache.commons.lang3.SystemUtilsTest::testJavaVersionAsInt"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/lang3/SystemUtils.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 12,
+    "findings_fixed": 3,
+    "files_changed": 3
+   },
+   "patch": {
+    "sha256": "a9dacc08092b90518b264537d1cf23958fdf070715d987b095ad49d2f6a249ce",
+    "files": [
+     "src/main/java/org/apache/commons/lang3/BooleanUtils.java",
+     "src/main/java/org/apache/commons/lang3/RandomStringUtils.java",
+     "src/main/java/org/apache/commons/lang3/math/NumberUtils.java"
+    ],
+    "lines_changed": 6,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/org/apache/commons/lang3/BooleanUtils.java",
+     "src/main/java/org/apache/commons/lang3/RandomStringUtils.java",
+     "src/main/java/org/apache/commons/lang3/math/NumberUtils.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 107.1
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Chart-11",
+   "regression_tests": 543,
+   "trigger_tests": [
+    "org.jfree.chart.util.junit.ShapeUtilitiesTests::testEqualGeneralPaths"
+   ],
+   "failing_before": [
+    "org.jfree.chart.util.junit.ShapeUtilitiesTests::testEqualGeneralPaths"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "source/org/jfree/chart/util/ShapeUtilities.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 38,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "38106d420bab14e8e8a12f2348602820761ec741c31934d0324fe43b50d68c93",
+    "files": [
+     "source/org/jfree/chart/util/RefineryUtilities.java"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "source/org/jfree/chart/util/RefineryUtilities.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 151.0
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Codec-5",
+   "regression_tests": 83,
+   "trigger_tests": [
+    "org.apache.commons.codec.binary.Base64InputStreamTest::testCodec98NPE",
+    "org.apache.commons.codec.binary.Base64OutputStreamTest::testCodec98NPE"
+   ],
+   "failing_before": [
+    "org.apache.commons.codec.binary.Base64InputStreamTest::testCodec98NPE",
+    "org.apache.commons.codec.binary.Base64OutputStreamTest::testCodec98NPE"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/java/org/apache/commons/codec/binary/Base64.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "not_healed",
+    "findings_before": 3,
+    "findings_fixed": 0,
+    "files_changed": 0
+   },
+   "outcome": "abstained",
+   "seconds": 17.4
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Mockito-3",
+   "regression_tests": 960,
+   "trigger_tests": [
+    "org.mockito.internal.invocation.InvocationMatcherTest::should_capture_varargs_as_vararg",
+    "org.mockitousage.bugs.varargs.VarargsAndAnyObjectPicksUpExtraInvocationsTest::shouldVerifyCorrectlyNumberOfInvocationsWithVarargs",
+    "org.mockitousage.bugs.varargs.VarargsNotPlayingWithAnyObjectTest::shouldMatchAnyVararg",
+    "org.mockitousage.matchers.CapturingArgumentsTest::should_capture_all_vararg",
+    "org.mockitousage.matchers.CapturingArgumentsTest::captures_correctly_when_captor_used_multiple_times",
+    "org.mockitousage.matchers.CapturingArgumentsTest::should_capture_vararg",
+    "org.mockitousage.matchers.CapturingArgumentsTest::captures_correctly_when_captor_used_on_pure_vararg_method",
+    "org.mockitousage.matchers.CapturingArgumentsTest::should_capture_byte_vararg_by_creating_captor_with_primitive_wrapper",
+    "org.mockitousage.matchers.CapturingArgumentsTest::should_capture_byte_vararg_by_creating_captor_with_primitive"
+   ],
+   "failing_before": [
+    "org.mockito.internal.invocation.InvocationMatcherTest::should_capture_varargs_as_vararg",
+    "org.mockitousage.bugs.varargs.VarargsAndAnyObjectPicksUpExtraInvocationsTest::shouldVerifyCorrectlyNumberOfInvocationsWithVarargs",
+    "org.mockitousage.bugs.varargs.VarargsNotPlayingWithAnyObjectTest::shouldMatchAnyVararg",
+    "org.mockitousage.matchers.CapturingArgumentsTest::captures_correctly_when_captor_used_multiple_times",
+    "org.mockitousage.matchers.CapturingArgumentsTest::captures_correctly_when_captor_used_on_pure_vararg_method",
+    "org.mockitousage.matchers.CapturingArgumentsTest::should_capture_all_vararg",
+    "org.mockitousage.matchers.CapturingArgumentsTest::should_capture_byte_vararg_by_creating_captor_with_primitive",
+    "org.mockitousage.matchers.CapturingArgumentsTest::should_capture_byte_vararg_by_creating_captor_with_primitive_wrapper",
+    "org.mockitousage.matchers.CapturingArgumentsTest::should_capture_vararg"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/org/mockito/internal/invocation/InvocationMatcher.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 51,
+    "findings_fixed": 10,
+    "files_changed": 5
+   },
+   "patch": {
+    "sha256": "28349ae835c03e3f62e8b388b65a702b6daf43c776e8a83e8f81bc6c687b6f53",
+    "files": [
+     "buildSrc/src/main/groovy/org/mockito/release/notes/improvements/GitHubTicketFetcher.java",
+     "cglib-and-asm/src/org/mockito/cglib/core/ClassNameReader.java",
+     "cglib-and-asm/src/org/mockito/cglib/core/ReflectUtils.java",
+     "javadoc/js/sh-2.1.382/src/shCore.js",
+     "mockmaker/bytebuddy/main/java/org/mockito/internal/creation/bytebuddy/MockBytecodeGenerator.java"
+    ],
+    "lines_changed": 26,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "buildSrc/src/main/groovy/org/mockito/release/notes/improvements/GitHubTicketFetcher.java",
+     "cglib-and-asm/src/org/mockito/cglib/core/ClassNameReader.java",
+     "cglib-and-asm/src/org/mockito/cglib/core/ReflectUtils.java",
+     "javadoc/js/sh-2.1.382/src/shCore.js",
+     "mockmaker/bytebuddy/main/java/org/mockito/internal/creation/bytebuddy/MockBytecodeGenerator.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 683.8
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Closure-85",
+   "regression_tests": 77,
+   "trigger_tests": [
+    "com.google.javascript.jscomp.UnreachableCodeEliminationTest::testCascadedRemovalOfUnlessUnconditonalJumps",
+    "com.google.javascript.jscomp.UnreachableCodeEliminationTest::testIssue311"
+   ],
+   "failing_before": [
+    "com.google.javascript.jscomp.UnreachableCodeEliminationTest::testCascadedRemovalOfUnlessUnconditonalJumps",
+    "com.google.javascript.jscomp.UnreachableCodeEliminationTest::testIssue311"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/com/google/javascript/jscomp/UnreachableCodeElimination.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 461,
+    "findings_fixed": 6,
+    "files_changed": 5
+   },
+   "patch": {
+    "sha256": "8222e21fb3ad8d6bf1c7db4d97c0e1a1f15d1707e8f48737c940a930cf17bd30",
+    "files": [
+     "src/com/google/javascript/jscomp/NameAnalyzer.java",
+     "src/com/google/javascript/jscomp/PhaseOptimizer.java",
+     "src/com/google/javascript/rhino/Node.java",
+     "src/com/google/javascript/rhino/Parser.java",
+     "src/com/google/javascript/rhino/Token.java"
+    ],
+    "lines_changed": 12,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/com/google/javascript/jscomp/NameAnalyzer.java",
+     "src/com/google/javascript/jscomp/PhaseOptimizer.java",
+     "src/com/google/javascript/rhino/Node.java",
+     "src/com/google/javascript/rhino/Parser.java",
+     "src/com/google/javascript/rhino/Token.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 213.5
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Collections-19",
+   "regression_tests": 74,
+   "trigger_tests": [
+    "org.apache.commons.collections.list.SetUniqueListTest::testSetCollections444"
+   ],
+   "failing_before": [
+    "org.apache.commons.collections.list.SetUniqueListTest::testSetCollections444"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/collections/list/SetUniqueList.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 38,
+    "findings_fixed": 3,
+    "files_changed": 2
+   },
+   "patch": {
+    "sha256": "e11425eee212979154922c33c640f40324b62bb86efe9a78d3ffc8f9b3175be0",
+    "files": [
+     "src/main/java/org/apache/commons/collections/ExtendedProperties.java",
+     "src/main/java/org/apache/commons/collections/functors/PrototypeFactory.java"
+    ],
+    "lines_changed": 3,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/org/apache/commons/collections/ExtendedProperties.java",
+     "src/main/java/org/apache/commons/collections/functors/PrototypeFactory.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 78.6
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Cli-40",
+   "regression_tests": 35,
+   "trigger_tests": [
+    "org.apache.commons.cli.TypeHandlerTest::testCreateValueInteger_failure"
+   ],
+   "failing_before": [
+    "org.apache.commons.cli.TypeHandlerTest::testCreateValueInteger_failure"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/cli/TypeHandler.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "not_healed",
+    "findings_before": 4,
+    "findings_fixed": 0,
+    "files_changed": 0
+   },
+   "outcome": "abstained",
+   "seconds": 25.5
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Time-22",
+   "regression_tests": 1875,
+   "trigger_tests": [
+    "org.joda.time.TestDuration_Basics::testToPeriod_fixedZone",
+    "org.joda.time.TestPeriod_Constructors::testConstructor_long_fixedZone"
+   ],
+   "failing_before": [
+    "org.joda.time.TestDuration_Basics::testToPeriod_fixedZone",
+    "org.joda.time.TestPeriod_Constructors::testConstructor_long_fixedZone"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/joda/time/base/BasePeriod.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 20,
+    "findings_fixed": 9,
+    "files_changed": 5
+   },
+   "patch": {
+    "sha256": "98a3a63fdb9e0606ce10b00d80b50223f13ad21cefec9560da4115932b8bcaa2",
+    "files": [
+     "JodaTimeContrib/gwt/src/main/gwt-emul/org/joda/time/emul/org/joda/time/format/DateTimeFormatterBuilder.java",
+     "JodaTimeContrib/i18n/src/gen/org/joda/time/contrib/i18n/CLDRTerritoryGenerator.java",
+     "JodaTimeContrib/i18n/src/java/org/joda/time/contrib/i18n/CLDRTerritory.java",
+     "JodaTimeContrib/jsptags/src/java/org/joda/time/contrib/jsptag/JodaTagLibraryValidator.java",
+     "src/main/java/org/joda/time/format/DateTimeFormatterBuilder.java"
+    ],
+    "lines_changed": 10,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "JodaTimeContrib/gwt/src/main/gwt-emul/org/joda/time/emul/org/joda/time/format/DateTimeFormatterBuilder.java",
+     "JodaTimeContrib/i18n/src/gen/org/joda/time/contrib/i18n/CLDRTerritoryGenerator.java",
+     "JodaTimeContrib/i18n/src/java/org/joda/time/contrib/i18n/CLDRTerritory.java",
+     "JodaTimeContrib/jsptags/src/java/org/joda/time/contrib/jsptag/JodaTagLibraryValidator.java",
+     "src/main/java/org/joda/time/format/DateTimeFormatterBuilder.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 177.6
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Gson-1",
+   "regression_tests": 449,
+   "trigger_tests": [
+    "com.google.gson.functional.TypeVariableTest::testSingle"
+   ],
+   "failing_before": [
+    "com.google.gson.functional.TypeVariableTest::testSingle"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "gson/src/main/java/com/google/gson/TypeInfoFactory.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "not_healed",
+    "findings_before": 97,
+    "findings_fixed": 0,
+    "files_changed": 0
+   },
+   "outcome": "abstained",
+   "seconds": 39.1
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "JacksonDatabind-111",
+   "regression_tests": 2045,
+   "trigger_tests": [
+    "com.fasterxml.jackson.databind.deser.jdk.JDKAtomicTypesDeserTest::testNullWithinNested"
+   ],
+   "failing_before": [
+    "com.fasterxml.jackson.databind.deser.jdk.JDKAtomicTypesDeserTest::testNullWithinNested",
+    "com.fasterxml.jackson.databind.deser.jdk.JDKStringLikeTypesTest::testInetAddress",
+    "com.fasterxml.jackson.databind.ser.jdk.JDKTypeSerializationTest::testInetAddress"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/com/fasterxml/jackson/databind/deser/CreatorProperty.java",
+    "src/main/java/com/fasterxml/jackson/databind/deser/impl/FieldProperty.java",
+    "src/main/java/com/fasterxml/jackson/databind/deser/impl/MethodProperty.java",
+    "src/main/java/com/fasterxml/jackson/databind/deser/impl/ObjectIdReferenceProperty.java",
+    "src/main/java/com/fasterxml/jackson/databind/deser/impl/ObjectIdValueProperty.java",
+    "src/main/java/com/fasterxml/jackson/databind/deser/impl/SetterlessProperty.java",
+    "src/main/java/com/fasterxml/jackson/databind/deser/std/AtomicReferenceDeserializer.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 36,
+    "findings_fixed": 19,
+    "files_changed": 7
+   },
+   "patch": {
+    "sha256": "14d9a9669e4f0414574dfd74bbac2fb362dfa3e5d389803b5402a4ce9fb64e33",
+    "files": [
+     "src/main/java/com/fasterxml/jackson/databind/SequenceWriter.java",
+     "src/main/java/com/fasterxml/jackson/databind/deser/std/NumberDeserializers.java",
+     "src/main/java/com/fasterxml/jackson/databind/deser/std/StdDeserializer.java",
+     "src/main/java/com/fasterxml/jackson/databind/ext/OptionalHandlerFactory.java",
+     "src/main/java/com/fasterxml/jackson/databind/introspect/AnnotatedMethodCollector.java",
+     "src/main/java/com/fasterxml/jackson/databind/introspect/JacksonAnnotationIntrospector.java",
+     "src/main/java/com/fasterxml/jackson/databind/util/ClassUtil.java"
+    ],
+    "lines_changed": 38,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/com/fasterxml/jackson/databind/SequenceWriter.java",
+     "src/main/java/com/fasterxml/jackson/databind/deser/std/NumberDeserializers.java",
+     "src/main/java/com/fasterxml/jackson/databind/deser/std/StdDeserializer.java",
+     "src/main/java/com/fasterxml/jackson/databind/ext/OptionalHandlerFactory.java",
+     "src/main/java/com/fasterxml/jackson/databind/introspect/AnnotatedMethodCollector.java",
+     "src/main/java/com/fasterxml/jackson/databind/introspect/JacksonAnnotationIntrospector.java",
+     "src/main/java/com/fasterxml/jackson/databind/util/ClassUtil.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 391.6
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "JacksonCore-2",
+   "regression_tests": 184,
+   "trigger_tests": [
+    "com.fasterxml.jackson.core.json.TestParserErrorHandling::testMangledNumbersBytes",
+    "com.fasterxml.jackson.core.json.TestParserErrorHandling::testMangledNumbersChars"
+   ],
+   "failing_before": [
+    "com.fasterxml.jackson.core.json.TestParserErrorHandling::testMangledNumbersBytes",
+    "com.fasterxml.jackson.core.json.TestParserErrorHandling::testMangledNumbersChars"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/com/fasterxml/jackson/core/json/ReaderBasedJsonParser.java",
+    "src/main/java/com/fasterxml/jackson/core/json/UTF8StreamJsonParser.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 6,
+    "findings_fixed": 5,
+    "files_changed": 3
+   },
+   "patch": {
+    "sha256": "c2d358ee486c77e2ba0a4546d0d56e2c6f1fe3b7050639359403d82ea83180ca",
+    "files": [
+     "src/main/java/com/fasterxml/jackson/core/io/NumberInput.java",
+     "src/main/java/com/fasterxml/jackson/core/util/DefaultPrettyPrinter.java",
+     "src/main/java/com/fasterxml/jackson/core/util/VersionUtil.java"
+    ],
+    "lines_changed": 10,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/com/fasterxml/jackson/core/io/NumberInput.java",
+     "src/main/java/com/fasterxml/jackson/core/util/DefaultPrettyPrinter.java",
+     "src/main/java/com/fasterxml/jackson/core/util/VersionUtil.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 76.0
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "JacksonXml-4",
+   "regression_tests": 138,
+   "trigger_tests": [
+    "com.fasterxml.jackson.dataformat.xml.misc.RootNameTest::testDynamicRootName"
+   ],
+   "failing_before": [
+    "com.fasterxml.jackson.dataformat.xml.misc.RootNameTest::testDynamicRootName"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/com/fasterxml/jackson/dataformat/xml/ser/XmlSerializerProvider.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 5,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "dc3becedbc8bd5de949b1aecc1ae1630ba6efaab5790650dad5efd747b027fba",
+    "files": [
+     "src/main/java/com/fasterxml/jackson/dataformat/xml/util/DefaultXmlPrettyPrinter.java"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/com/fasterxml/jackson/dataformat/xml/util/DefaultXmlPrettyPrinter.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 50.5
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Compress-8",
+   "regression_tests": 63,
+   "trigger_tests": [
+    "org.apache.commons.compress.archivers.tar.TarUtilsTest::testParseOctalInvalid"
+   ],
+   "failing_before": [
+    "org.apache.commons.compress.archivers.tar.TarUtilsTest::testParseOctalInvalid"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/compress/archivers/tar/TarUtils.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "not_healed",
+    "findings_before": 5,
+    "findings_fixed": 0,
+    "files_changed": 0
+   },
+   "outcome": "abstained",
+   "seconds": 28.3
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Csv-8",
+   "regression_tests": 184,
+   "trigger_tests": [
+    "org.apache.commons.csv.CSVFormatTest::testDuplicateHeaderElements"
+   ],
+   "failing_before": [
+    "org.apache.commons.csv.CSVFormatTest::testDuplicateHeaderElements"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/csv/CSVFormat.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 2,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "5a3e72943c48bea0998a4f367fc410a9e1a019129dbcdfbcbaed3a063ea5a43a",
+    "files": [
+     "pom.xml"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "pom.xml"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 36.2
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Math-71",
+   "regression_tests": 116,
+   "trigger_tests": [
+    "org.apache.commons.math.ode.nonstiff.ClassicalRungeKuttaIntegratorTest::testMissedEndEvent",
+    "org.apache.commons.math.ode.nonstiff.DormandPrince853IntegratorTest::testMissedEndEvent"
+   ],
+   "failing_before": [
+    "org.apache.commons.math.ode.nonstiff.ClassicalRungeKuttaIntegratorTest::testMissedEndEvent",
+    "org.apache.commons.math.ode.nonstiff.DormandPrince853IntegratorTest::testMissedEndEvent"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/math/ode/nonstiff/EmbeddedRungeKuttaIntegrator.java",
+    "src/main/java/org/apache/commons/math/ode/nonstiff/RungeKuttaIntegrator.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 17,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "f5ada95256529034f8e8a3fa4aa8393cef1ab07e2539efed6c1c5d8d492360a5",
+    "files": [
+     "src/main/java/org/apache/commons/math/random/RandomDataImpl.java"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/org/apache/commons/math/random/RandomDataImpl.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 137.5
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "JxPath-16",
+   "regression_tests": 349,
+   "trigger_tests": [
+    "org.apache.commons.jxpath.ri.model.dom.DOMModelTest::testAxisFollowing",
+    "org.apache.commons.jxpath.ri.model.dom.DOMModelTest::testAxisPreceding",
+    "org.apache.commons.jxpath.ri.model.jdom.JDOMModelTest::testAxisFollowing",
+    "org.apache.commons.jxpath.ri.model.jdom.JDOMModelTest::testAxisPreceding"
+   ],
+   "failing_before": [
+    "org.apache.commons.jxpath.ri.model.dom.DOMModelTest::testAxisFollowing",
+    "org.apache.commons.jxpath.ri.model.dom.DOMModelTest::testAxisPreceding",
+    "org.apache.commons.jxpath.ri.model.jdom.JDOMModelTest::testAxisFollowing",
+    "org.apache.commons.jxpath.ri.model.jdom.JDOMModelTest::testAxisPreceding"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/java/org/apache/commons/jxpath/ri/model/dom/DOMNodePointer.java",
+    "src/java/org/apache/commons/jxpath/ri/model/jdom/JDOMNodePointer.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 13,
+    "findings_fixed": 4,
+    "files_changed": 2
+   },
+   "patch": {
+    "sha256": "5e88158338df4def1e501c0cd058e5d3eaf4454bfa413d46de88f48e2cfdd8bb",
+    "files": [
+     "pom.xml",
+     "src/test-webapp/JXPathServletContextsTestServlet.java"
+    ],
+    "lines_changed": 8,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "pom.xml",
+     "src/test-webapp/JXPathServletContextsTestServlet.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 66.3
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Jsoup-41",
+   "regression_tests": 397,
+   "trigger_tests": [
+    "org.jsoup.nodes.ElementTest::testHashAndEquals"
+   ],
+   "failing_before": [
+    "org.jsoup.nodes.ElementTest::testHashAndEquals"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/jsoup/nodes/Element.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 29,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "e39b2c65c54d9f456c8e4f520c0f867f6296ece1669030932e7abda7b6f3af9d",
+    "files": [
+     "src/main/java/org/jsoup/helper/DataUtil.java"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/org/jsoup/helper/DataUtil.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 54.0
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Lang-59",
+   "regression_tests": 186,
+   "trigger_tests": [
+    "org.apache.commons.lang.text.StrBuilderAppendInsertTest::testLang299"
+   ],
+   "failing_before": [
+    "org.apache.commons.lang.text.StrBuilderAppendInsertTest::testLang299"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/java/org/apache/commons/lang/text/StrBuilder.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 8,
+    "findings_fixed": 4,
+    "files_changed": 4
+   },
+   "patch": {
+    "sha256": "d0d140890bf829607fb425d4b735d89ad8013ab3f08d4ac05cfd7d2f99ef93ae",
+    "files": [
+     "src/java/org/apache/commons/lang/BooleanUtils.java",
+     "src/java/org/apache/commons/lang/NumberUtils.java",
+     "src/java/org/apache/commons/lang/RandomStringUtils.java",
+     "src/java/org/apache/commons/lang/math/NumberUtils.java"
+    ],
+    "lines_changed": 8,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/java/org/apache/commons/lang/BooleanUtils.java",
+     "src/java/org/apache/commons/lang/NumberUtils.java",
+     "src/java/org/apache/commons/lang/RandomStringUtils.java",
+     "src/java/org/apache/commons/lang/math/NumberUtils.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 82.9
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Chart-12",
+   "regression_tests": 201,
+   "trigger_tests": [
+    "org.jfree.chart.plot.junit.MultiplePiePlotTests::testConstructor"
+   ],
+   "failing_before": [
+    "org.jfree.chart.plot.junit.MultiplePiePlotTests::testConstructor"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "source/org/jfree/chart/plot/MultiplePiePlot.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 38,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "38106d420bab14e8e8a12f2348602820761ec741c31934d0324fe43b50d68c93",
+    "files": [
+     "source/org/jfree/chart/util/RefineryUtilities.java"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "source/org/jfree/chart/util/RefineryUtilities.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 162.6
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Codec-2",
+   "regression_tests": 50,
+   "trigger_tests": [
+    "org.apache.commons.codec.binary.Base64InputStreamTest::testBase64EmptyInputStream",
+    "org.apache.commons.codec.binary.Base64OutputStreamTest::testBase64EmptyOutputStream"
+   ],
+   "failing_before": [
+    "org.apache.commons.codec.binary.Base64InputStreamTest::testBase64EmptyInputStream",
+    "org.apache.commons.codec.binary.Base64OutputStreamTest::testBase64EmptyOutputStream"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/java/org/apache/commons/codec/binary/Base64.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "not_healed",
+    "findings_before": 3,
+    "findings_fixed": 0,
+    "files_changed": 0
+   },
+   "outcome": "abstained",
+   "seconds": 20.4
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Mockito-35",
+   "regression_tests": 632,
+   "trigger_tests": [
+    "org.mockitousage.bugs.NPEWithCertainMatchersTest::shouldNotThrowNPEWhenIntPassed",
+    "org.mockitousage.bugs.NPEWithCertainMatchersTest::shouldNotThrowNPEWhenIntegerPassed",
+    "org.mockitousage.bugs.NPEWithCertainMatchersTest::shouldNotThrowNPEWhenIntegerPassedToEq",
+    "org.mockitousage.bugs.NPEWithCertainMatchersTest::shouldNotThrowNPEWhenIntegerPassedToSame"
+   ],
+   "failing_before": [
+    "org.mockitousage.bugs.NPEWithCertainMatchersTest::shouldNotThrowNPEWhenIntPassed",
+    "org.mockitousage.bugs.NPEWithCertainMatchersTest::shouldNotThrowNPEWhenIntegerPassed",
+    "org.mockitousage.bugs.NPEWithCertainMatchersTest::shouldNotThrowNPEWhenIntegerPassedToEq",
+    "org.mockitousage.bugs.NPEWithCertainMatchersTest::shouldNotThrowNPEWhenIntegerPassedToSame"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/org/mockito/Matchers.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 17,
+    "findings_fixed": 4,
+    "files_changed": 2
+   },
+   "patch": {
+    "sha256": "348f92a2ebf37166a2289442c35b16a2f0088184d80ad0dc917f122bee5d0339",
+    "files": [
+     "cglib-and-asm/src/org/mockito/cglib/core/ClassNameReader.java",
+     "cglib-and-asm/src/org/mockito/cglib/core/ReflectUtils.java"
+    ],
+    "lines_changed": 8,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "cglib-and-asm/src/org/mockito/cglib/core/ClassNameReader.java",
+     "cglib-and-asm/src/org/mockito/cglib/core/ReflectUtils.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 168.7
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Closure-130",
+   "regression_tests": 577,
+   "trigger_tests": [
+    "com.google.javascript.jscomp.CollapsePropertiesTest::testIssue931"
+   ],
+   "failing_before": [
+    "com.google.javascript.jscomp.CollapsePropertiesTest::testIssue931"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/com/google/javascript/jscomp/CollapseProperties.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 69,
+    "findings_fixed": 15,
+    "files_changed": 11
+   },
+   "patch": {
+    "sha256": "0223733d10c6c897249fda717480c5c7fa42f16b15b7d702d5939ad6a6ff3cb5",
+    "files": [
+     "lib/rhino/src/org/mozilla/javascript/MemberBox.java",
+     "lib/rhino/src/org/mozilla/javascript/NativeDate.java",
+     "lib/rhino/src/org/mozilla/javascript/Token.java",
+     "lib/rhino/src/org/mozilla/javascript/jdk13/VMBridge_jdk13.java",
+     "lib/rhino/src/org/mozilla/javascript/optimizer/Optimizer.java",
+     "lib/rhino/toolsrc/org/mozilla/javascript/tools/debugger/Dim.java",
+     "lib/rhino/toolsrc/org/mozilla/javascript/tools/debugger/test.js",
+     "lib/rhino/toolsrc/org/mozilla/javascript/tools/shell/Global.java",
+     "lib/rhino/toolsrc/org/mozilla/javascript/tools/shell/Main.java",
+     "src/com/google/javascript/jscomp/CommandLineRunner.java",
+     "src/com/google/javascript/jscomp/NameAnalyzer.java"
+    ],
+    "lines_changed": 36,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "lib/rhino/src/org/mozilla/javascript/MemberBox.java",
+     "lib/rhino/src/org/mozilla/javascript/NativeDate.java",
+     "lib/rhino/src/org/mozilla/javascript/Token.java",
+     "lib/rhino/src/org/mozilla/javascript/jdk13/VMBridge_jdk13.java",
+     "lib/rhino/src/org/mozilla/javascript/optimizer/Optimizer.java",
+     "lib/rhino/toolsrc/org/mozilla/javascript/tools/debugger/Dim.java",
+     "lib/rhino/toolsrc/org/mozilla/javascript/tools/debugger/test.js",
+     "lib/rhino/toolsrc/org/mozilla/javascript/tools/shell/Global.java",
+     "lib/rhino/toolsrc/org/mozilla/javascript/tools/shell/Main.java",
+     "src/com/google/javascript/jscomp/CommandLineRunner.java",
+     "src/com/google/javascript/jscomp/NameAnalyzer.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 419.7
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Collections-27",
+   "regression_tests": 101,
+   "trigger_tests": [
+    "org.apache.commons.collections4.map.MultiValueMapTest::testUnsafeDeSerialization"
+   ],
+   "failing_before": [
+    "org.apache.commons.collections4.map.MultiValueMapTest::testUnsafeDeSerialization"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/collections4/map/MultiValueMap.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 40,
+    "findings_fixed": 2,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "a02f26d89dae456bfdf42a47ea36255e296b759496ebf03104e68dd6aa735757",
+    "files": [
+     "src/main/java/org/apache/commons/collections4/functors/PrototypeFactory.java"
+    ],
+    "lines_changed": 1,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/org/apache/commons/collections4/functors/PrototypeFactory.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 79.1
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Cli-39",
+   "regression_tests": 18,
+   "trigger_tests": [
+    "org.apache.commons.cli.PatternOptionBuilderTest::testExistingFilePattern",
+    "org.apache.commons.cli.PatternOptionBuilderTest::testExistingFilePatternFileNotExist"
+   ],
+   "failing_before": [
+    "org.apache.commons.cli.PatternOptionBuilderTest::testExistingFilePattern",
+    "org.apache.commons.cli.PatternOptionBuilderTest::testExistingFilePatternFileNotExist"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/cli/TypeHandler.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "not_healed",
+    "findings_before": 4,
+    "findings_fixed": 0,
+    "files_changed": 0
+   },
+   "outcome": "abstained",
+   "seconds": 21.7
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Time-5",
+   "regression_tests": 1950,
+   "trigger_tests": [
+    "org.joda.time.TestPeriod_Basics::testNormalizedStandard_periodType_months1",
+    "org.joda.time.TestPeriod_Basics::testNormalizedStandard_periodType_months2",
+    "org.joda.time.TestPeriod_Basics::testNormalizedStandard_periodType_monthsWeeks"
+   ],
+   "failing_before": [
+    "org.joda.time.TestPeriod_Basics::testNormalizedStandard_periodType_months1",
+    "org.joda.time.TestPeriod_Basics::testNormalizedStandard_periodType_months2",
+    "org.joda.time.TestPeriod_Basics::testNormalizedStandard_periodType_monthsWeeks"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/joda/time/Period.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 9,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "6b8634847fe2e02290c8a4efdd3fa0f32c3fcf54b13e3c11678e9348b4d63539",
+    "files": [
+     "src/main/java/org/joda/time/format/DateTimeFormatterBuilder.java"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/org/joda/time/format/DateTimeFormatterBuilder.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 116.7
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Gson-9",
+   "regression_tests": 789,
+   "trigger_tests": [
+    "com.google.gson.stream.JsonWriterTest::testBoxedBooleans"
+   ],
+   "failing_before": [
+    "com.google.gson.stream.JsonWriterTest::testBoxedBooleans"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "gson/src/main/java/com/google/gson/internal/bind/JsonTreeWriter.java",
+    "gson/src/main/java/com/google/gson/internal/bind/TypeAdapters.java",
+    "gson/src/main/java/com/google/gson/stream/JsonWriter.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 123,
+    "findings_fixed": 4,
+    "files_changed": 3
+   },
+   "patch": {
+    "sha256": "0163e37a3669cd7402025acc7928d533718da76d30e2d71112c2fdef711332c5",
+    "files": [
+     "extras/pom.xml",
+     "gson/src/main/java/com/google/gson/DefaultDateTypeAdapter.java",
+     "proto/pom.xml"
+    ],
+    "lines_changed": 8,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "extras/pom.xml",
+     "gson/src/main/java/com/google/gson/DefaultDateTypeAdapter.java",
+     "proto/pom.xml"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 61.9
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "JacksonDatabind-32",
+   "regression_tests": 1471,
+   "trigger_tests": [
+    "com.fasterxml.jackson.databind.deser.TestUntypedDeserialization::testNestedUntyped989"
+   ],
+   "failing_before": [
+    "com.fasterxml.jackson.databind.deser.TestJdkTypes::testInetAddress",
+    "com.fasterxml.jackson.databind.deser.TestUntypedDeserialization::testNestedUntyped989",
+    "com.fasterxml.jackson.databind.ser.TestJdkTypes::testInetAddress"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/com/fasterxml/jackson/databind/deser/std/UntypedObjectDeserializer.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 50,
+    "findings_fixed": 28,
+    "files_changed": 8
+   },
+   "patch": {
+    "sha256": "016f698ea3c6d6e1d06a9212001f5757ec446368a241a3d6dd0f32c492eab8f7",
+    "files": [
+     "src/main/java/com/fasterxml/jackson/databind/ObjectMapper.java",
+     "src/main/java/com/fasterxml/jackson/databind/ObjectReader.java",
+     "src/main/java/com/fasterxml/jackson/databind/ObjectWriter.java",
+     "src/main/java/com/fasterxml/jackson/databind/SequenceWriter.java",
+     "src/main/java/com/fasterxml/jackson/databind/deser/std/StdDeserializer.java",
+     "src/main/java/com/fasterxml/jackson/databind/ext/OptionalHandlerFactory.java",
+     "src/main/java/com/fasterxml/jackson/databind/introspect/AnnotatedClass.java",
+     "src/main/java/com/fasterxml/jackson/databind/util/ClassUtil.java"
+    ],
+    "lines_changed": 56,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/com/fasterxml/jackson/databind/ObjectMapper.java",
+     "src/main/java/com/fasterxml/jackson/databind/ObjectReader.java",
+     "src/main/java/com/fasterxml/jackson/databind/ObjectWriter.java",
+     "src/main/java/com/fasterxml/jackson/databind/SequenceWriter.java",
+     "src/main/java/com/fasterxml/jackson/databind/deser/std/StdDeserializer.java",
+     "src/main/java/com/fasterxml/jackson/databind/ext/OptionalHandlerFactory.java",
+     "src/main/java/com/fasterxml/jackson/databind/introspect/AnnotatedClass.java",
+     "src/main/java/com/fasterxml/jackson/databind/util/ClassUtil.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 379.6
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "JacksonCore-10",
+   "regression_tests": 292,
+   "trigger_tests": [
+    "com.fasterxml.jackson.core.sym.TestByteBasedSymbols::testIssue207",
+    "com.fasterxml.jackson.core.sym.TestSymbolTables::testCollisionsWithBytesNew187b",
+    "com.fasterxml.jackson.core.sym.TestSymbolTables::testSyntheticWithBytesNew",
+    "com.fasterxml.jackson.core.sym.TestSymbolTables::testShortNameCollisionsDirectNew"
+   ],
+   "failing_before": [
+    "com.fasterxml.jackson.core.sym.TestByteBasedSymbols::testIssue207",
+    "com.fasterxml.jackson.core.sym.TestSymbolTables::testCollisionsWithBytesNew187b",
+    "com.fasterxml.jackson.core.sym.TestSymbolTables::testShortNameCollisionsDirectNew",
+    "com.fasterxml.jackson.core.sym.TestSymbolTables::testSyntheticWithBytesNew"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/com/fasterxml/jackson/core/sym/ByteQuadsCanonicalizer.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 6,
+    "findings_fixed": 4,
+    "files_changed": 2
+   },
+   "patch": {
+    "sha256": "5bb595b0d76790feaf975ed1a605b4651a5c3b91662090131b9fc624a2c383cf",
+    "files": [
+     "src/main/java/com/fasterxml/jackson/core/io/NumberInput.java",
+     "src/main/java/com/fasterxml/jackson/core/util/VersionUtil.java"
+    ],
+    "lines_changed": 8,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/com/fasterxml/jackson/core/io/NumberInput.java",
+     "src/main/java/com/fasterxml/jackson/core/util/VersionUtil.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 69.2
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "JacksonXml-3",
+   "regression_tests": 136,
+   "trigger_tests": [
+    "com.fasterxml.jackson.dataformat.xml.stream.XmlParserNextXxxTest::testXmlAttributesWithNextTextValue"
+   ],
+   "failing_before": [
+    "com.fasterxml.jackson.dataformat.xml.stream.XmlParserNextXxxTest::testXmlAttributesWithNextTextValue"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/com/fasterxml/jackson/dataformat/xml/deser/FromXmlParser.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 6,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "dc3becedbc8bd5de949b1aecc1ae1630ba6efaab5790650dad5efd747b027fba",
+    "files": [
+     "src/main/java/com/fasterxml/jackson/dataformat/xml/util/DefaultXmlPrettyPrinter.java"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/com/fasterxml/jackson/dataformat/xml/util/DefaultXmlPrettyPrinter.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 46.8
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Compress-36",
+   "regression_tests": 120,
+   "trigger_tests": [
+    "org.apache.commons.compress.archivers.sevenz.SevenZFileTest::readEntriesOfSize0"
+   ],
+   "failing_before": [
+    "org.apache.commons.compress.archivers.sevenz.SevenZFileTest::readEntriesOfSize0"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/compress/archivers/sevenz/SevenZFile.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 9,
+    "findings_fixed": 6,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "d978631abc6e4d9f03750f4b1bdd1e9428e92c120cee61e86f9eeaeba6c30578",
+    "files": [
+     "src/main/java/org/apache/commons/compress/archivers/sevenz/SevenZOutputFile.java"
+    ],
+    "lines_changed": 12,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/org/apache/commons/compress/archivers/sevenz/SevenZOutputFile.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 94.2
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Csv-1",
+   "regression_tests": 49,
+   "trigger_tests": [
+    "org.apache.commons.csv.CSVParserTest::testGetLineNumberWithCR"
+   ],
+   "failing_before": [
+    "org.apache.commons.csv.CSVParserTest::testGetLineNumberWithCR"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/csv/ExtendedBufferedReader.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "not_healed",
+    "findings_before": 1,
+    "findings_fixed": 0,
+    "files_changed": 0
+   },
+   "outcome": "abstained",
+   "seconds": 20.6
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Math-46",
+   "regression_tests": 199,
+   "trigger_tests": [
+    "org.apache.commons.math.complex.ComplexTest::testAtanI",
+    "org.apache.commons.math.complex.ComplexTest::testDivideZero"
+   ],
+   "failing_before": [
+    "org.apache.commons.math.complex.ComplexTest::testAtanI",
+    "org.apache.commons.math.complex.ComplexTest::testDivideZero"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/math/complex/Complex.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 24,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "a9c12cbb43d0ea13e350df641c08b62ff65f29d13daaa0f23035eb38360a3f58",
+    "files": [
+     "src/main/java/org/apache/commons/math/random/RandomDataImpl.java"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/org/apache/commons/math/random/RandomDataImpl.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 142.3
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "JxPath-4",
+   "regression_tests": 315,
+   "trigger_tests": [
+    "org.apache.commons.jxpath.ri.model.XMLSpaceTest::testPreserveDOM",
+    "org.apache.commons.jxpath.ri.model.XMLSpaceTest::testNestedJDOM",
+    "org.apache.commons.jxpath.ri.model.XMLSpaceTest::testNestedWithCommentsJDOM",
+    "org.apache.commons.jxpath.ri.model.XMLSpaceTest::testPreserveJDOM",
+    "org.apache.commons.jxpath.ri.model.XMLSpaceTest::testNestedDOM",
+    "org.apache.commons.jxpath.ri.model.XMLSpaceTest::testNestedWithCommentsDOM"
+   ],
+   "failing_before": [
+    "org.apache.commons.jxpath.ri.model.XMLSpaceTest::testNestedDOM",
+    "org.apache.commons.jxpath.ri.model.XMLSpaceTest::testNestedJDOM",
+    "org.apache.commons.jxpath.ri.model.XMLSpaceTest::testNestedWithCommentsDOM",
+    "org.apache.commons.jxpath.ri.model.XMLSpaceTest::testNestedWithCommentsJDOM",
+    "org.apache.commons.jxpath.ri.model.XMLSpaceTest::testPreserveDOM",
+    "org.apache.commons.jxpath.ri.model.XMLSpaceTest::testPreserveJDOM"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/java/org/apache/commons/jxpath/ri/model/dom/DOMNodePointer.java",
+    "src/java/org/apache/commons/jxpath/ri/model/jdom/JDOMNodePointer.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 10,
+    "findings_fixed": 2,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "0779da1efbac1ba837be9df9c1567fa931db47af49f77bd4f22924a4ae602574",
+    "files": [
+     "src/test-webapp/JXPathServletContextsTestServlet.java"
+    ],
+    "lines_changed": 4,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/test-webapp/JXPathServletContextsTestServlet.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 56.0
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Jsoup-84",
+   "regression_tests": 6,
+   "trigger_tests": [
+    "org.jsoup.helper.W3CDomTest::treatsUndeclaredNamespaceAsLocalName"
+   ],
+   "failing_before": [
+    "org.jsoup.helper.W3CDomTest::treatsUndeclaredNamespaceAsLocalName"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/jsoup/helper/W3CDom.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 30,
+    "findings_fixed": 2,
+    "files_changed": 2
+   },
+   "patch": {
+    "sha256": "f92facf6f519e9a1d7ed8a614eaf0167250303406cad7483daa998d634ad50c1",
+    "files": [
+     "pom.xml",
+     "src/main/java/org/jsoup/helper/DataUtil.java"
+    ],
+    "lines_changed": 4,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "pom.xml",
+     "src/main/java/org/jsoup/helper/DataUtil.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 51.1
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Lang-13",
+   "regression_tests": 208,
+   "trigger_tests": [
+    "org.apache.commons.lang3.SerializationUtilsTest::testPrimitiveTypeClassSerialization"
+   ],
+   "failing_before": [
+    "org.apache.commons.lang3.SerializationUtilsTest::testPrimitiveTypeClassSerialization"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/lang3/SerializationUtils.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 18,
+    "findings_fixed": 4,
+    "files_changed": 4
+   },
+   "patch": {
+    "sha256": "bb6737905ff8817ee918fe93706315608251dc6906538ed87bb4d98cf617989f",
+    "files": [
+     "pom.xml",
+     "src/main/java/org/apache/commons/lang3/BooleanUtils.java",
+     "src/main/java/org/apache/commons/lang3/RandomStringUtils.java",
+     "src/main/java/org/apache/commons/lang3/math/NumberUtils.java"
+    ],
+    "lines_changed": 8,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "pom.xml",
+     "src/main/java/org/apache/commons/lang3/BooleanUtils.java",
+     "src/main/java/org/apache/commons/lang3/RandomStringUtils.java",
+     "src/main/java/org/apache/commons/lang3/math/NumberUtils.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 156.5
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Chart-7",
+   "regression_tests": 16,
+   "trigger_tests": [
+    "org.jfree.data.time.junit.TimePeriodValuesTests::testGetMaxMiddleIndex"
+   ],
+   "failing_before": [
+    "org.jfree.data.time.junit.TimePeriodValuesTests::testGetMaxMiddleIndex"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "source/org/jfree/data/time/TimePeriodValues.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 38,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "38106d420bab14e8e8a12f2348602820761ec741c31934d0324fe43b50d68c93",
+    "files": [
+     "source/org/jfree/chart/util/RefineryUtilities.java"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "source/org/jfree/chart/util/RefineryUtilities.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 170.4
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Codec-16",
+   "regression_tests": 31,
+   "trigger_tests": [
+    "org.apache.commons.codec.binary.Base32Test::testCodec200"
+   ],
+   "failing_before": [
+    "org.apache.commons.codec.binary.Base32Test::testCodec200"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/codec/binary/Base32.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 5,
+    "findings_fixed": 2,
+    "files_changed": 2
+   },
+   "patch": {
+    "sha256": "c38824c347d37cd753a8f7e3ec0adca2885181e3544e23f76d7bba41658bd47b",
+    "files": [
+     "src/main/java/org/apache/commons/codec/digest/B64.java",
+     "src/main/java/org/apache/commons/codec/digest/UnixCrypt.java"
+    ],
+    "lines_changed": 4,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/org/apache/commons/codec/digest/B64.java",
+     "src/main/java/org/apache/commons/codec/digest/UnixCrypt.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 46.7
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Mockito-2",
+   "regression_tests": 30,
+   "trigger_tests": [
+    "org.mockito.internal.util.TimerTest::should_throw_friendly_reminder_exception_when_duration_is_negative",
+    "org.mockito.verification.NegativeDurationTest::should_throw_exception_when_duration_is_negative_for_timeout_method",
+    "org.mockito.verification.NegativeDurationTest::should_throw_exception_when_duration_is_negative_for_after_method"
+   ],
+   "failing_before": [
+    "org.mockito.internal.util.TimerTest::should_throw_friendly_reminder_exception_when_duration_is_negative",
+    "org.mockito.verification.NegativeDurationTest::should_throw_exception_when_duration_is_negative_for_after_method",
+    "org.mockito.verification.NegativeDurationTest::should_throw_exception_when_duration_is_negative_for_timeout_method"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/org/mockito/internal/util/Timer.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 50,
+    "findings_fixed": 9,
+    "files_changed": 4
+   },
+   "patch": {
+    "sha256": "c061e0af31590fdf23c1010b34f95173fef280e27bc3944afc69e8f95560835f",
+    "files": [
+     "buildSrc/src/main/groovy/org/mockito/release/notes/improvements/GitHubTicketFetcher.java",
+     "cglib-and-asm/src/org/mockito/cglib/core/ClassNameReader.java",
+     "cglib-and-asm/src/org/mockito/cglib/core/ReflectUtils.java",
+     "javadoc/js/sh-2.1.382/src/shCore.js"
+    ],
+    "lines_changed": 24,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "buildSrc/src/main/groovy/org/mockito/release/notes/improvements/GitHubTicketFetcher.java",
+     "cglib-and-asm/src/org/mockito/cglib/core/ClassNameReader.java",
+     "cglib-and-asm/src/org/mockito/cglib/core/ReflectUtils.java",
+     "javadoc/js/sh-2.1.382/src/shCore.js"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 616.2
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Closure-107",
+   "regression_tests": 115,
+   "trigger_tests": [
+    "com.google.javascript.jscomp.CommandLineRunnerTest::testGetMsgWiringNoWarnings"
+   ],
+   "failing_before": [
+    "com.google.javascript.jscomp.CommandLineRunnerTest::testGetMsgWiringNoWarnings"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/com/google/javascript/jscomp/CommandLineRunner.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 90,
+    "findings_fixed": 15,
+    "files_changed": 11
+   },
+   "patch": {
+    "sha256": "0685dbe3f395559f614d53073d7e6de4c76937e07ddbbccbd84e38d834e6d3cc",
+    "files": [
+     "lib/rhino/src/org/mozilla/javascript/MemberBox.java",
+     "lib/rhino/src/org/mozilla/javascript/NativeDate.java",
+     "lib/rhino/src/org/mozilla/javascript/Token.java",
+     "lib/rhino/src/org/mozilla/javascript/jdk13/VMBridge_jdk13.java",
+     "lib/rhino/src/org/mozilla/javascript/optimizer/Optimizer.java",
+     "lib/rhino/toolsrc/org/mozilla/javascript/tools/debugger/Dim.java",
+     "lib/rhino/toolsrc/org/mozilla/javascript/tools/debugger/test.js",
+     "lib/rhino/toolsrc/org/mozilla/javascript/tools/shell/Global.java",
+     "lib/rhino/toolsrc/org/mozilla/javascript/tools/shell/Main.java",
+     "src/com/google/javascript/jscomp/DiagnosticGroups.java",
+     "src/com/google/javascript/jscomp/NameAnalyzer.java"
+    ],
+    "lines_changed": 36,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "lib/rhino/src/org/mozilla/javascript/MemberBox.java",
+     "lib/rhino/src/org/mozilla/javascript/NativeDate.java",
+     "lib/rhino/src/org/mozilla/javascript/Token.java",
+     "lib/rhino/src/org/mozilla/javascript/jdk13/VMBridge_jdk13.java",
+     "lib/rhino/src/org/mozilla/javascript/optimizer/Optimizer.java",
+     "lib/rhino/toolsrc/org/mozilla/javascript/tools/debugger/Dim.java",
+     "lib/rhino/toolsrc/org/mozilla/javascript/tools/debugger/test.js",
+     "lib/rhino/toolsrc/org/mozilla/javascript/tools/shell/Global.java",
+     "lib/rhino/toolsrc/org/mozilla/javascript/tools/shell/Main.java",
+     "src/com/google/javascript/jscomp/DiagnosticGroups.java",
+     "src/com/google/javascript/jscomp/NameAnalyzer.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 465.3
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Collections-11",
+   "regression_tests": 164,
+   "trigger_tests": [
+    "org.apache.commons.collections.keyvalue.TestMultiKey::testEqualsAfterSerialization"
+   ],
+   "failing_before": [
+    "org.apache.commons.collections.keyvalue.TestMultiKey::testEqualsAfterSerialization"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/java/org/apache/commons/collections/keyvalue/MultiKey.java"
+   ],
+   "codeghost": {
+    "exit_code": 1,
+    "log_tail": "all(m, arg_taint)\n          ^^^^^^^^^^^^^^^^^^^^^\n  File \"cg-run/codeghost_core/analysis/java_taint.py\", line 782, in call\n    self.walk(m._ast, st, ret)\n  File \"cg-run/codeghost_core/analysis/java_taint.py\", line 791, in walk\n    end = self.exec(s, st, ret)\n          ^^^^^^^^^^^^^^^^^^^^^\n  File \"cg-run/codeghost_core/analysis/java_taint.py\", line 838, in exec\n    self.exec(body, body_state, ret)\n  File \"cg-run/codeghost_core/analysis/java_taint.py\", line 801, in exec\n    kind = s[0]\n           ~^^^\nTypeError: 'NoneType' object is not subscriptable\n",
+    "status": null,
+    "findings_before": null,
+    "findings_fixed": null,
+    "files_changed": null
+   },
+   "outcome": "codeghost_failed",
+   "seconds": 32.8
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Cli-17",
+   "regression_tests": 98,
+   "trigger_tests": [
+    "org.apache.commons.cli.PosixParserTest::testStopBursting"
+   ],
+   "failing_before": [
+    "org.apache.commons.cli.PosixParserTest::testStopBursting"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/java/org/apache/commons/cli/PosixParser.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "not_healed",
+    "findings_before": 1,
+    "findings_fixed": 0,
+    "files_changed": 0
+   },
+   "outcome": "abstained",
+   "seconds": 24.2
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Time-12",
+   "regression_tests": 1674,
+   "trigger_tests": [
+    "org.joda.time.TestLocalDateTime_Constructors::testFactory_fromDateFields_beforeYearZero1",
+    "org.joda.time.TestLocalDateTime_Constructors::testFactory_fromDateFields_beforeYearZero3",
+    "org.joda.time.TestLocalDateTime_Constructors::testFactory_fromCalendarFields_beforeYearZero1",
+    "org.joda.time.TestLocalDateTime_Constructors::testFactory_fromCalendarFields_beforeYearZero3",
+    "org.joda.time.TestLocalDate_Constructors::testFactory_fromDateFields_beforeYearZero1",
+    "org.joda.time.TestLocalDate_Constructors::testFactory_fromDateFields_beforeYearZero3",
+    "org.joda.time.TestLocalDate_Constructors::testFactory_fromCalendarFields_beforeYearZero1",
+    "org.joda.time.TestLocalDate_Constructors::testFactory_fromCalendarFields_beforeYearZero3"
+   ],
+   "failing_before": [
+    "org.joda.time.TestDateTime_Basics::testToDateTime_DateTimeZone",
+    "org.joda.time.TestDateTime_Basics::testWithZoneRetainFields_DateTimeZone",
+    "org.joda.time.TestLocalDateTime_Constructors::testFactory_fromCalendarFields_beforeYearZero1",
+    "org.joda.time.TestLocalDateTime_Constructors::testFactory_fromCalendarFields_beforeYearZero3",
+    "org.joda.time.TestLocalDateTime_Constructors::testFactory_fromDateFields_beforeYearZero1",
+    "org.joda.time.TestLocalDateTime_Constructors::testFactory_fromDateFields_beforeYearZero3",
+    "org.joda.time.TestLocalDate_Constructors::testFactory_fromCalendarFields_beforeYearZero1",
+    "org.joda.time.TestLocalDate_Constructors::testFactory_fromCalendarFields_beforeYearZero3",
+    "org.joda.time.TestLocalDate_Constructors::testFactory_fromDateFields_beforeYearZero1",
+    "org.joda.time.TestLocalDate_Constructors::testFactory_fromDateFields_beforeYearZero3"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/joda/time/LocalDate.java",
+    "src/main/java/org/joda/time/LocalDateTime.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 10,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "4076f349deb831b642ab982b35e030ae954623fad45cc149dd29659ed6b5534d",
+    "files": [
+     "src/main/java/org/joda/time/format/DateTimeFormatterBuilder.java"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/org/joda/time/format/DateTimeFormatterBuilder.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 125.3
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Gson-14",
+   "regression_tests": 723,
+   "trigger_tests": [
+    "com.google.gson.internal.bind.RecursiveTypesResolveTest::testDoubleSupertype",
+    "com.google.gson.internal.bind.RecursiveTypesResolveTest::testIssue440WeakReference",
+    "com.google.gson.internal.bind.RecursiveTypesResolveTest::testSubSupertype",
+    "com.google.gson.internal.bind.RecursiveTypesResolveTest::testDoubleSubtype",
+    "com.google.gson.internal.bind.RecursiveTypesResolveTest::testIssue603PrintStream",
+    "com.google.gson.internal.bind.RecursiveTypesResolveTest::testSuperSubtype",
+    "com.google.gson.internal.bind.RecursiveTypesResolveTest::testRecursiveResolveSimple"
+   ],
+   "failing_before": [
+    "com.google.gson.internal.bind.RecursiveTypesResolveTest::testDoubleSubtype",
+    "com.google.gson.internal.bind.RecursiveTypesResolveTest::testDoubleSupertype",
+    "com.google.gson.internal.bind.RecursiveTypesResolveTest::testIssue440WeakReference",
+    "com.google.gson.internal.bind.RecursiveTypesResolveTest::testIssue603PrintStream",
+    "com.google.gson.internal.bind.RecursiveTypesResolveTest::testRecursiveResolveSimple",
+    "com.google.gson.internal.bind.RecursiveTypesResolveTest::testSubSupertype",
+    "com.google.gson.internal.bind.RecursiveTypesResolveTest::testSuperSubtype"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "gson/src/main/java/com/google/gson/internal/$Gson$Types.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 123,
+    "findings_fixed": 4,
+    "files_changed": 3
+   },
+   "patch": {
+    "sha256": "8d60f91b30e8bf0045b2bcdfd085accf67243b88ba0c9fd44a319221356a8a7b",
+    "files": [
+     "extras/pom.xml",
+     "gson/src/main/java/com/google/gson/DefaultDateTypeAdapter.java",
+     "proto/pom.xml"
+    ],
+    "lines_changed": 8,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "extras/pom.xml",
+     "gson/src/main/java/com/google/gson/DefaultDateTypeAdapter.java",
+     "proto/pom.xml"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 67.6
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "JacksonDatabind-44",
+   "regression_tests": 1531,
+   "trigger_tests": [
+    "com.fasterxml.jackson.databind.jsontype.TestSubtypes::testIssue1125WithDefault"
+   ],
+   "failing_before": [
+    "com.fasterxml.jackson.databind.deser.TestJdkTypes::testInetAddress",
+    "com.fasterxml.jackson.databind.jsontype.TestSubtypes::testIssue1125WithDefault",
+    "com.fasterxml.jackson.databind.ser.TestJdkTypes::testInetAddress"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/com/fasterxml/jackson/databind/type/SimpleType.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 50,
+    "findings_fixed": 28,
+    "files_changed": 8
+   },
+   "patch": {
+    "sha256": "9a1638f8d7f9188daeac6065582fbf2dc3db3aa3e943481e9233910ea54f6049",
+    "files": [
+     "src/main/java/com/fasterxml/jackson/databind/ObjectMapper.java",
+     "src/main/java/com/fasterxml/jackson/databind/ObjectReader.java",
+     "src/main/java/com/fasterxml/jackson/databind/ObjectWriter.java",
+     "src/main/java/com/fasterxml/jackson/databind/SequenceWriter.java",
+     "src/main/java/com/fasterxml/jackson/databind/deser/std/StdDeserializer.java",
+     "src/main/java/com/fasterxml/jackson/databind/ext/OptionalHandlerFactory.java",
+     "src/main/java/com/fasterxml/jackson/databind/introspect/AnnotatedClass.java",
+     "src/main/java/com/fasterxml/jackson/databind/util/ClassUtil.java"
+    ],
+    "lines_changed": 56,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/com/fasterxml/jackson/databind/ObjectMapper.java",
+     "src/main/java/com/fasterxml/jackson/databind/ObjectReader.java",
+     "src/main/java/com/fasterxml/jackson/databind/ObjectWriter.java",
+     "src/main/java/com/fasterxml/jackson/databind/SequenceWriter.java",
+     "src/main/java/com/fasterxml/jackson/databind/deser/std/StdDeserializer.java",
+     "src/main/java/com/fasterxml/jackson/databind/ext/OptionalHandlerFactory.java",
+     "src/main/java/com/fasterxml/jackson/databind/introspect/AnnotatedClass.java",
+     "src/main/java/com/fasterxml/jackson/databind/util/ClassUtil.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 419.5
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "JacksonCore-16",
+   "regression_tests": 2,
+   "trigger_tests": [
+    "com.fasterxml.jackson.core.json.ParserSequenceTest::testInitialized"
+   ],
+   "failing_before": [
+    "com.fasterxml.jackson.core.json.ParserSequenceTest::testInitialized"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/com/fasterxml/jackson/core/util/JsonParserSequence.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 6,
+    "findings_fixed": 4,
+    "files_changed": 2
+   },
+   "patch": {
+    "sha256": "c32f9b9b1f1078f5bcb414c22928f1555774244570d926fb897e1895f072567b",
+    "files": [
+     "src/main/java/com/fasterxml/jackson/core/io/NumberInput.java",
+     "src/main/java/com/fasterxml/jackson/core/util/VersionUtil.java"
+    ],
+    "lines_changed": 8,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/com/fasterxml/jackson/core/io/NumberInput.java",
+     "src/main/java/com/fasterxml/jackson/core/util/VersionUtil.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 59.2
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "JacksonXml-6",
+   "regression_tests": 179,
+   "trigger_tests": [
+    "com.fasterxml.jackson.dataformat.xml.ser.TestBinaryStreamToXMLSerialization::testWith0Bytes",
+    "com.fasterxml.jackson.dataformat.xml.ser.TestBinaryStreamToXMLSerialization::testWith2Bytes",
+    "com.fasterxml.jackson.dataformat.xml.ser.TestBinaryStreamToXMLSerialization::testWith3Bytes",
+    "com.fasterxml.jackson.dataformat.xml.ser.TestBinaryStreamToXMLSerialization::testWith4Bytes",
+    "com.fasterxml.jackson.dataformat.xml.ser.TestBinaryStreamToXMLSerialization::testWith1Byte"
+   ],
+   "failing_before": [
+    "com.fasterxml.jackson.dataformat.xml.ser.TestBinaryStreamToXMLSerialization::testWith0Bytes",
+    "com.fasterxml.jackson.dataformat.xml.ser.TestBinaryStreamToXMLSerialization::testWith1Byte",
+    "com.fasterxml.jackson.dataformat.xml.ser.TestBinaryStreamToXMLSerialization::testWith2Bytes",
+    "com.fasterxml.jackson.dataformat.xml.ser.TestBinaryStreamToXMLSerialization::testWith3Bytes",
+    "com.fasterxml.jackson.dataformat.xml.ser.TestBinaryStreamToXMLSerialization::testWith4Bytes"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/com/fasterxml/jackson/dataformat/xml/ser/ToXmlGenerator.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 1002,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "d949dae6e54b5e67ba05db8a5ae4f6836f02244388f201c0a305c239f9787538",
+    "files": [
+     "src/main/java/com/fasterxml/jackson/dataformat/xml/util/DefaultXmlPrettyPrinter.java"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/com/fasterxml/jackson/dataformat/xml/util/DefaultXmlPrettyPrinter.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 134.4
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Compress-47",
+   "regression_tests": 466,
+   "trigger_tests": [
+    "org.apache.commons.compress.archivers.zip.ZipArchiveInputStreamTest::properlyMarksEntriesAsUnreadableIfUncompressedSizeIsUnknown"
+   ],
+   "failing_before": [
+    "org.apache.commons.compress.archivers.zip.ZipArchiveInputStreamTest::properlyMarksEntriesAsUnreadableIfUncompressedSizeIsUnknown"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/compress/archivers/zip/ZipArchiveInputStream.java"
+   ],
+   "codeghost": {
+    "exit_code": 1,
+    "log_tail": " in cands)\n               ^^^^^^^^^^^^^^^^^^^^^^^\n  File \"cg-run/codeghost_core/analysis/java_taint.py\", line 782, in call\n    self.walk(m._ast, st, ret)\n  File \"cg-run/codeghost_core/analysis/java_taint.py\", line 791, in walk\n    end = self.exec(s, st, ret)\n          ^^^^^^^^^^^^^^^^^^^^^\n  File \"cg-run/codeghost_core/analysis/java_taint.py\", line 838, in exec\n    self.exec(body, body_state, ret)\n  File \"cg-run/codeghost_core/analysis/java_taint.py\", line 801, in exec\n    kind = s[0]\n           ~^^^\nTypeError: 'NoneType' object is not subscriptable\n",
+    "status": null,
+    "findings_before": null,
+    "findings_fixed": null,
+    "files_changed": null
+   },
+   "outcome": "codeghost_failed",
+   "seconds": 44.4
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Csv-5",
+   "regression_tests": 138,
+   "trigger_tests": [
+    "org.apache.commons.csv.CSVFormatTest::testNullRecordSeparatorCsv106"
+   ],
+   "failing_before": [
+    "org.apache.commons.csv.CSVFormatTest::testNullRecordSeparatorCsv106"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/csv/CSVPrinter.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 3,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "5a3e72943c48bea0998a4f367fc410a9e1a019129dbcdfbcbaed3a063ea5a43a",
+    "files": [
+     "pom.xml"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "pom.xml"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 36.0
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Math-31",
+   "regression_tests": 317,
+   "trigger_tests": [
+    "org.apache.commons.math3.distribution.BinomialDistributionTest::testMath718",
+    "org.apache.commons.math3.distribution.FDistributionTest::testMath785"
+   ],
+   "failing_before": [
+    "org.apache.commons.math3.distribution.BinomialDistributionTest::testMath718",
+    "org.apache.commons.math3.distribution.FDistributionTest::testMath785"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/math3/util/ContinuedFraction.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 27,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "f2b4e584723ba612962ad92a4da09b731a519588f87e79f04f4152c52860adb9",
+    "files": [
+     "src/main/java/org/apache/commons/math3/random/RandomDataImpl.java"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/org/apache/commons/math3/random/RandomDataImpl.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 160.0
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "JxPath-15",
+   "regression_tests": 341,
+   "trigger_tests": [
+    "org.apache.commons.jxpath.ri.model.dom.DOMModelTest::testUnion",
+    "org.apache.commons.jxpath.ri.model.jdom.JDOMModelTest::testUnion"
+   ],
+   "failing_before": [
+    "org.apache.commons.jxpath.ri.model.dom.DOMModelTest::testUnion",
+    "org.apache.commons.jxpath.ri.model.jdom.JDOMModelTest::testUnion"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/java/org/apache/commons/jxpath/ri/axes/UnionContext.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 13,
+    "findings_fixed": 4,
+    "files_changed": 2
+   },
+   "patch": {
+    "sha256": "c75b7ebd9b18e13e9932a33faf233460a0c2165d4ef63c78b2a06f9fc151f7bd",
+    "files": [
+     "pom.xml",
+     "src/test-webapp/JXPathServletContextsTestServlet.java"
+    ],
+    "lines_changed": 8,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "pom.xml",
+     "src/test-webapp/JXPathServletContextsTestServlet.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 59.5
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Jsoup-90",
+   "regression_tests": 58,
+   "trigger_tests": [
+    "org.jsoup.helper.HttpConnectionTest::handlesHeaderEncodingOnRequest"
+   ],
+   "failing_before": [
+    "org.jsoup.helper.HttpConnectionTest::handlesHeaderEncodingOnRequest"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/jsoup/helper/HttpConnection.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 30,
+    "findings_fixed": 2,
+    "files_changed": 2
+   },
+   "patch": {
+    "sha256": "6224a4863bfbadde793e8c6ad78805ac1c2544289f80afdea491b85cadc374d5",
+    "files": [
+     "pom.xml",
+     "src/main/java/org/jsoup/helper/DataUtil.java"
+    ],
+    "lines_changed": 4,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "pom.xml",
+     "src/main/java/org/jsoup/helper/DataUtil.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 47.4
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Lang-28",
+   "regression_tests": 20,
+   "trigger_tests": [
+    "org.apache.commons.lang3.text.translate.NumericEntityUnescaperTest::testSupplementaryUnescaping"
+   ],
+   "failing_before": [
+    "org.apache.commons.lang3.text.translate.NumericEntityUnescaperTest::testSupplementaryUnescaping"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/lang3/text/translate/NumericEntityUnescaper.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 12,
+    "findings_fixed": 3,
+    "files_changed": 3
+   },
+   "patch": {
+    "sha256": "a9dacc08092b90518b264537d1cf23958fdf070715d987b095ad49d2f6a249ce",
+    "files": [
+     "src/main/java/org/apache/commons/lang3/BooleanUtils.java",
+     "src/main/java/org/apache/commons/lang3/RandomStringUtils.java",
+     "src/main/java/org/apache/commons/lang3/math/NumberUtils.java"
+    ],
+    "lines_changed": 6,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/org/apache/commons/lang3/BooleanUtils.java",
+     "src/main/java/org/apache/commons/lang3/RandomStringUtils.java",
+     "src/main/java/org/apache/commons/lang3/math/NumberUtils.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 76.7
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Chart-15",
+   "regression_tests": 199,
+   "trigger_tests": [
+    "org.jfree.chart.plot.junit.PiePlot3DTests::testDrawWithNullDataset"
+   ],
+   "failing_before": [
+    "org.jfree.chart.plot.junit.PiePlot3DTests::testDrawWithNullDataset"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "source/org/jfree/chart/plot/PiePlot.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 38,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "38106d420bab14e8e8a12f2348602820761ec741c31934d0324fe43b50d68c93",
+    "files": [
+     "source/org/jfree/chart/util/RefineryUtilities.java"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "source/org/jfree/chart/util/RefineryUtilities.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 155.6
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Codec-7",
+   "regression_tests": 85,
+   "trigger_tests": [
+    "org.apache.commons.codec.binary.Base64Test::testByteToStringVariations",
+    "org.apache.commons.codec.binary.Base64Test::testRfc4648Section10Encode"
+   ],
+   "failing_before": [
+    "org.apache.commons.codec.binary.Base64Test::testByteToStringVariations",
+    "org.apache.commons.codec.binary.Base64Test::testRfc4648Section10Encode"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/java/org/apache/commons/codec/binary/Base64.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "not_healed",
+    "findings_before": 3,
+    "findings_fixed": 0,
+    "files_changed": 0
+   },
+   "outcome": "abstained",
+   "seconds": 23.6
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Mockito-7",
+   "regression_tests": 46,
+   "trigger_tests": [
+    "org.mockitousage.bugs.deepstubs.DeepStubFailingWhenGenricNestedAsRawTypeTest::discoverDeepMockingOfGenerics"
+   ],
+   "failing_before": [
+    "org.mockitousage.bugs.deepstubs.DeepStubFailingWhenGenricNestedAsRawTypeTest::discoverDeepMockingOfGenerics"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/org/mockito/internal/util/reflection/GenericMetadataSupport.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 44,
+    "findings_fixed": 7,
+    "files_changed": 3
+   },
+   "patch": {
+    "sha256": "aada0152d10f1a1d5acb6d7c0bbb7d18c1c12e0840d84c83930425cfd8bc6ad5",
+    "files": [
+     "cglib-and-asm/src/org/mockito/cglib/core/ClassNameReader.java",
+     "cglib-and-asm/src/org/mockito/cglib/core/ReflectUtils.java",
+     "javadoc/js/sh-2.1.382/src/shCore.js"
+    ],
+    "lines_changed": 14,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "cglib-and-asm/src/org/mockito/cglib/core/ClassNameReader.java",
+     "cglib-and-asm/src/org/mockito/cglib/core/ReflectUtils.java",
+     "javadoc/js/sh-2.1.382/src/shCore.js"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 543.7
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Closure-144",
+   "regression_tests": 5574,
+   "trigger_tests": [
+    "com.google.javascript.jscomp.CodePrinterTest::testTypeAnnotationsAssign",
+    "com.google.javascript.jscomp.CodePrinterTest::testTypeAnnotationsMember",
+    "com.google.javascript.jscomp.CodePrinterTest::testOptionalTypesAnnotation",
+    "com.google.javascript.jscomp.CodePrinterTest::testTempConstructor",
+    "com.google.javascript.jscomp.CodePrinterTest::testTypeAnnotationsDispatcher1",
+    "com.google.javascript.jscomp.CodePrinterTest::testTypeAnnotationsDispatcher2",
+    "com.google.javascript.jscomp.CodePrinterTest::testTypeAnnotationsImplements",
+    "com.google.javascript.jscomp.CodePrinterTest::testTypeAnnotationsNamespace",
+    "com.google.javascript.jscomp.CodePrinterTest::testTypeAnnotations",
+    "com.google.javascript.jscomp.CodePrinterTest::testVariableArgumentsTypesAnnotation",
+    "com.google.javascript.jscomp.CodePrinterTest::testEmitUnknownParamTypesAsAllType",
+    "com.google.javascript.jscomp.CodePrinterTest::testTypeAnnotationsMemberSubclass",
+    "com.google.javascript.jscomp.DevirtualizePrototypeMethodsTest::testRewritePrototypeMethods2",
+    "com.google.javascript.jscomp.DisambiguatePropertiesTest::testStaticProperty",
+    "com.google.javascript.jscomp.ExternExportsPassTest::testExportDontEmitPrototypePathPrefix",
+    "com.google.javascript.jscomp.ExternExportsPassTest::testExportMultiple",
+    "com.google.javascript.jscomp.ExternExportsPassTest::testExportSymbolWithConstructor",
+    "com.google.javascript.jscomp.ExternExportsPassTest::testExportSymbolDefinedInVar",
+    "com.google.javascript.jscomp.ExternExportsPassTest::testExportSymbol",
+    "com.google.javascript.jscomp.ExternExportsPassTest::testExportMultiple2",
+    "com.google.javascript.jscomp.ExternExportsPassTest::testExportMultiple3",
+    "com.google.javascript.jscomp.ExternExportsPassTest::testExportProperty",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testNestedFunctionInference1",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testScoping10",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testDuplicateOldTypeDef",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testBadConstructorCall",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testDontAddMethodsIfNoConstructor",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testInterfaceInheritanceCheck11",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testErrorMismatchingPropertyOnInterface5",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testDuplicateTypeDef",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testBug911118",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testFunctionInference12",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testFunctionInference13",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testFunctionInference15",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testFunctionInference16",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testPrototypePropertyReference",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testGoodExtends7",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testTypeRedefinition",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testFunctionInference1",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testFunctionInference2",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testFunctionInference3",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testFunctionInference4",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testFunctionInference7",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testFunctionInference8",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testFunctionInference9",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testInterfaceInheritanceCheck7",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testDuplicateStaticMethodDecl1",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testDuplicateStaticMethodDecl5",
+    "com.google.javascript.jscomp.TypeCheckTest::testNestedFunctionInference1",
+    "com.google.javascript.jscomp.TypeCheckTest::testScoping10",
+    "com.google.javascript.jscomp.TypeCheckTest::testDuplicateOldTypeDef",
+    "com.google.javascript.jscomp.TypeCheckTest::testInferredReturn1",
+    "com.google.javascript.jscomp.TypeCheckTest::testInferredReturn2",
+    "com.google.javascript.jscomp.TypeCheckTest::testInferredReturn3",
+    "com.google.javascript.jscomp.TypeCheckTest::testInferredReturn4",
+    "com.google.javascript.jscomp.TypeCheckTest::testInferredReturn6",
+    "com.google.javascript.jscomp.TypeCheckTest::testBadConstructorCall",
+    "com.google.javascript.jscomp.TypeCheckTest::testDontAddMethodsIfNoConstructor",
+    "com.google.javascript.jscomp.TypeCheckTest::testInterfaceInheritanceCheck11",
+    "com.google.javascript.jscomp.TypeCheckTest::testErrorMismatchingPropertyOnInterface5",
+    "com.google.javascript.jscomp.TypeCheckTest::testDuplicateTypeDef",
+    "com.google.javascript.jscomp.TypeCheckTest::testBug911118",
+    "com.google.javascript.jscomp.TypeCheckTest::testFunctionInference12",
+    "com.google.javascript.jscomp.TypeCheckTest::testFunctionInference13",
+    "com.google.javascript.jscomp.TypeCheckTest::testFunctionInference15",
+    "com.google.javascript.jscomp.TypeCheckTest::testFunctionInference16",
+    "com.google.javascript.jscomp.TypeCheckTest::testPrototypePropertyReference",
+    "com.google.javascript.jscomp.TypeCheckTest::testGoodExtends7",
+    "com.google.javascript.jscomp.TypeCheckTest::testTypeRedefinition",
+    "com.google.javascript.jscomp.TypeCheckTest::testFunctionInference1",
+    "com.google.javascript.jscomp.TypeCheckTest::testFunctionInference2",
+    "com.google.javascript.jscomp.TypeCheckTest::testFunctionInference3",
+    "com.google.javascript.jscomp.TypeCheckTest::testFunctionInference4",
+    "com.google.javascript.jscomp.TypeCheckTest::testFunctionInference7",
+    "com.google.javascript.jscomp.TypeCheckTest::testFunctionInference8",
+    "com.google.javascript.jscomp.TypeCheckTest::testFunctionInference9",
+    "com.google.javascript.jscomp.TypeCheckTest::testInterfaceInheritanceCheck7",
+    "com.google.javascript.jscomp.TypeCheckTest::testDuplicateStaticMethodDecl1",
+    "com.google.javascript.jscomp.TypeCheckTest::testDuplicateStaticMethodDecl5",
+    "com.google.javascript.jscomp.TypedScopeCreatorTest::testConstructorNode",
+    "com.google.javascript.jscomp.TypedScopeCreatorTest::testPropertiesOnInterface",
+    "com.google.javascript.jscomp.TypedScopeCreatorTest::testMethodBeforeFunction",
+    "com.google.javascript.jscomp.TypedScopeCreatorTest::testConstructorProperty",
+    "com.google.javascript.jscomp.TypedScopeCreatorTest::testReturnTypeInference1"
+   ],
+   "failing_before": [
+    "com.google.javascript.jscomp.CodePrinterTest::testEmitUnknownParamTypesAsAllType",
+    "com.google.javascript.jscomp.CodePrinterTest::testOptionalTypesAnnotation",
+    "com.google.javascript.jscomp.CodePrinterTest::testTempConstructor",
+    "com.google.javascript.jscomp.CodePrinterTest::testTypeAnnotations",
+    "com.google.javascript.jscomp.CodePrinterTest::testTypeAnnotationsAssign",
+    "com.google.javascript.jscomp.CodePrinterTest::testTypeAnnotationsDispatcher1",
+    "com.google.javascript.jscomp.CodePrinterTest::testTypeAnnotationsDispatcher2",
+    "com.google.javascript.jscomp.CodePrinterTest::testTypeAnnotationsImplements",
+    "com.google.javascript.jscomp.CodePrinterTest::testTypeAnnotationsMember",
+    "com.google.javascript.jscomp.CodePrinterTest::testTypeAnnotationsMemberSubclass",
+    "com.google.javascript.jscomp.CodePrinterTest::testTypeAnnotationsNamespace",
+    "com.google.javascript.jscomp.CodePrinterTest::testVariableArgumentsTypesAnnotation",
+    "com.google.javascript.jscomp.DevirtualizePrototypeMethodsTest::testRewritePrototypeMethods2",
+    "com.google.javascript.jscomp.DisambiguatePropertiesTest::testStaticProperty",
+    "com.google.javascript.jscomp.ExternExportsPassTest::testExportDontEmitPrototypePathPrefix",
+    "com.google.javascript.jscomp.ExternExportsPassTest::testExportMultiple",
+    "com.google.javascript.jscomp.ExternExportsPassTest::testExportMultiple2",
+    "com.google.javascript.jscomp.ExternExportsPassTest::testExportMultiple3",
+    "com.google.javascript.jscomp.ExternExportsPassTest::testExportProperty",
+    "com.google.javascript.jscomp.ExternExportsPassTest::testExportSymbol",
+    "com.google.javascript.jscomp.ExternExportsPassTest::testExportSymbolDefinedInVar",
+    "com.google.javascript.jscomp.ExternExportsPassTest::testExportSymbolWithConstructor",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testBadConstructorCall",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testBug911118",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testDontAddMethodsIfNoConstructor",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testDuplicateOldTypeDef",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testDuplicateStaticMethodDecl1",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testDuplicateStaticMethodDecl5",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testDuplicateTypeDef",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testErrorMismatchingPropertyOnInterface5",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testFunctionInference1",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testFunctionInference12",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testFunctionInference13",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testFunctionInference15",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testFunctionInference16",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testFunctionInference2",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testFunctionInference3",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testFunctionInference4",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testFunctionInference7",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testFunctionInference8",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testFunctionInference9",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testGoodExtends7",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testInterfaceInheritanceCheck11",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testInterfaceInheritanceCheck7",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testNestedFunctionInference1",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testPrototypePropertyReference",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testScoping10",
+    "com.google.javascript.jscomp.LooseTypeCheckTest::testTypeRedefinition",
+    "com.google.javascript.jscomp.TypeCheckTest::testBadConstructorCall",
+    "com.google.javascript.jscomp.TypeCheckTest::testBug911118",
+    "com.google.javascript.jscomp.TypeCheckTest::testDontAddMethodsIfNoConstructor",
+    "com.google.javascript.jscomp.TypeCheckTest::testDuplicateOldTypeDef",
+    "com.google.javascript.jscomp.TypeCheckTest::testDuplicateStaticMethodDecl1",
+    "com.google.javascript.jscomp.TypeCheckTest::testDuplicateStaticMethodDecl5",
+    "com.google.javascript.jscomp.TypeCheckTest::testDuplicateTypeDef",
+    "com.google.javascript.jscomp.TypeCheckTest::testErrorMismatchingPropertyOnInterface5",
+    "com.google.javascript.jscomp.TypeCheckTest::testFunctionInference1",
+    "com.google.javascript.jscomp.TypeCheckTest::testFunctionInference12",
+    "com.google.javascript.jscomp.TypeCheckTest::testFunctionInference13",
+    "com.google.javascript.jscomp.TypeCheckTest::testFunctionInference15",
+    "com.google.javascript.jscomp.TypeCheckTest::testFunctionInference16",
+    "com.google.javascript.jscomp.TypeCheckTest::testFunctionInference2",
+    "com.google.javascript.jscomp.TypeCheckTest::testFunctionInference3",
+    "com.google.javascript.jscomp.TypeCheckTest::testFunctionInference4",
+    "com.google.javascript.jscomp.TypeCheckTest::testFunctionInference7",
+    "com.google.javascript.jscomp.TypeCheckTest::testFunctionInference8",
+    "com.google.javascript.jscomp.TypeCheckTest::testFunctionInference9",
+    "com.google.javascript.jscomp.TypeCheckTest::testGoodExtends7",
+    "com.google.javascript.jscomp.TypeCheckTest::testInferredReturn1",
+    "com.google.javascript.jscomp.TypeCheckTest::testInferredReturn2",
+    "com.google.javascript.jscomp.TypeCheckTest::testInferredReturn3",
+    "com.google.javascript.jscomp.TypeCheckTest::testInferredReturn4",
+    "com.google.javascript.jscomp.TypeCheckTest::testInferredReturn6",
+    "com.google.javascript.jscomp.TypeCheckTest::testInterfaceInheritanceCheck11",
+    "com.google.javascript.jscomp.TypeCheckTest::testInterfaceInheritanceCheck7",
+    "com.google.javascript.jscomp.TypeCheckTest::testNestedFunctionInference1",
+    "com.google.javascript.jscomp.TypeCheckTest::testPrototypePropertyReference",
+    "com.google.javascript.jscomp.TypeCheckTest::testScoping10",
+    "com.google.javascript.jscomp.TypeCheckTest::testTypeRedefinition",
+    "com.google.javascript.jscomp.TypedScopeCreatorTest::testConstructorNode",
+    "com.google.javascript.jscomp.TypedScopeCreatorTest::testConstructorProperty",
+    "com.google.javascript.jscomp.TypedScopeCreatorTest::testMethodBeforeFunction",
+    "com.google.javascript.jscomp.TypedScopeCreatorTest::testPropertiesOnInterface",
+    "com.google.javascript.jscomp.TypedScopeCreatorTest::testReturnTypeInference1"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/com/google/javascript/jscomp/FunctionTypeBuilder.java",
+    "src/com/google/javascript/jscomp/TypedScopeCreator.java",
+    "src/com/google/javascript/rhino/jstype/FunctionBuilder.java",
+    "src/com/google/javascript/rhino/jstype/FunctionType.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 451,
+    "findings_fixed": 6,
+    "files_changed": 5
+   },
+   "patch": {
+    "sha256": "e7a415645da3375de16c4e73304cd0fb581d794d7f983d27e204dd9ab67825ff",
+    "files": [
+     "src/com/google/javascript/jscomp/NameAnalyzer.java",
+     "src/com/google/javascript/jscomp/PhaseOptimizer.java",
+     "src/com/google/javascript/rhino/Node.java",
+     "src/com/google/javascript/rhino/Parser.java",
+     "src/com/google/javascript/rhino/Token.java"
+    ],
+    "lines_changed": 12,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/com/google/javascript/jscomp/NameAnalyzer.java",
+     "src/com/google/javascript/jscomp/PhaseOptimizer.java",
+     "src/com/google/javascript/rhino/Node.java",
+     "src/com/google/javascript/rhino/Parser.java",
+     "src/com/google/javascript/rhino/Token.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 217.0
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Collections-21",
+   "regression_tests": 75,
+   "trigger_tests": [
+    "org.apache.commons.collections4.list.SetUniqueListTest::testSubListIsUnmodifiable"
+   ],
+   "failing_before": [
+    "org.apache.commons.collections4.list.SetUniqueListTest::testSubListIsUnmodifiable"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/collections4/list/SetUniqueList.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 43,
+    "findings_fixed": 2,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "059eec45c31cf3f820a7342dd000a5be48b23e89c308785b33a8202abc031677",
+    "files": [
+     "src/main/java/org/apache/commons/collections4/functors/PrototypeFactory.java"
+    ],
+    "lines_changed": 1,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/org/apache/commons/collections4/functors/PrototypeFactory.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 73.0
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Cli-31",
+   "regression_tests": 353,
+   "trigger_tests": [
+    "org.apache.commons.cli.HelpFormatterTest::testDefaultArgName"
+   ],
+   "failing_before": [
+    "org.apache.commons.cli.HelpFormatterTest::testDefaultArgName"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/cli/HelpFormatter.java",
+    "src/main/java/org/apache/commons/cli/Option.java",
+    "src/main/java/org/apache/commons/cli/OptionBuilder.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "not_healed",
+    "findings_before": 3,
+    "findings_fixed": 0,
+    "files_changed": 0
+   },
+   "outcome": "abstained",
+   "seconds": 18.3
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Time-17",
+   "regression_tests": 3865,
+   "trigger_tests": [
+    "org.joda.time.TestDateTimeZoneCutover::testBug3476684_adjustOffset"
+   ],
+   "failing_before": [
+    "org.joda.time.TestDateTimeZoneCutover::testBug3476684_adjustOffset",
+    "org.joda.time.TestDateTime_Basics::testToDateTime_DateTimeZone",
+    "org.joda.time.TestDateTime_Basics::testWithZoneRetainFields_DateTimeZone"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/joda/time/DateTimeZone.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 9,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "1b710e86f80658e255636048137501582e180c9871b46883506b57d35ce0080e",
+    "files": [
+     "src/main/java/org/joda/time/format/DateTimeFormatterBuilder.java"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/org/joda/time/format/DateTimeFormatterBuilder.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 118.8
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Gson-11",
+   "regression_tests": 781,
+   "trigger_tests": [
+    "com.google.gson.functional.PrimitiveTest::testNumberAsStringDeserialization"
+   ],
+   "failing_before": [
+    "com.google.gson.functional.PrimitiveTest::testNumberAsStringDeserialization"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "gson/src/main/java/com/google/gson/internal/bind/TypeAdapters.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 123,
+    "findings_fixed": 4,
+    "files_changed": 3
+   },
+   "patch": {
+    "sha256": "f2cb0d8aa8fb6390d7637c71d6698cf28a8607cde29f27bafb669e4da5b032e2",
+    "files": [
+     "extras/pom.xml",
+     "gson/src/main/java/com/google/gson/DefaultDateTypeAdapter.java",
+     "proto/pom.xml"
+    ],
+    "lines_changed": 8,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "extras/pom.xml",
+     "gson/src/main/java/com/google/gson/DefaultDateTypeAdapter.java",
+     "proto/pom.xml"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 58.6
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "JacksonDatabind-42",
+   "regression_tests": 1081,
+   "trigger_tests": [
+    "com.fasterxml.jackson.databind.deser.TestJdkTypes::testLocale"
+   ],
+   "failing_before": [
+    "com.fasterxml.jackson.databind.deser.TestJdkTypes::testInetAddress",
+    "com.fasterxml.jackson.databind.deser.TestJdkTypes::testLocale",
+    "com.fasterxml.jackson.databind.ser.TestJdkTypes::testInetAddress"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/com/fasterxml/jackson/databind/deser/std/FromStringDeserializer.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 50,
+    "findings_fixed": 28,
+    "files_changed": 8
+   },
+   "patch": {
+    "sha256": "d4311f6ac45cc77f4d35e9c00828ed0a87264032cabfb7910084096de463384e",
+    "files": [
+     "src/main/java/com/fasterxml/jackson/databind/ObjectMapper.java",
+     "src/main/java/com/fasterxml/jackson/databind/ObjectReader.java",
+     "src/main/java/com/fasterxml/jackson/databind/ObjectWriter.java",
+     "src/main/java/com/fasterxml/jackson/databind/SequenceWriter.java",
+     "src/main/java/com/fasterxml/jackson/databind/deser/std/StdDeserializer.java",
+     "src/main/java/com/fasterxml/jackson/databind/ext/OptionalHandlerFactory.java",
+     "src/main/java/com/fasterxml/jackson/databind/introspect/AnnotatedClass.java",
+     "src/main/java/com/fasterxml/jackson/databind/util/ClassUtil.java"
+    ],
+    "lines_changed": 56,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/com/fasterxml/jackson/databind/ObjectMapper.java",
+     "src/main/java/com/fasterxml/jackson/databind/ObjectReader.java",
+     "src/main/java/com/fasterxml/jackson/databind/ObjectWriter.java",
+     "src/main/java/com/fasterxml/jackson/databind/SequenceWriter.java",
+     "src/main/java/com/fasterxml/jackson/databind/deser/std/StdDeserializer.java",
+     "src/main/java/com/fasterxml/jackson/databind/ext/OptionalHandlerFactory.java",
+     "src/main/java/com/fasterxml/jackson/databind/introspect/AnnotatedClass.java",
+     "src/main/java/com/fasterxml/jackson/databind/util/ClassUtil.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 307.7
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "JacksonCore-24",
+   "regression_tests": 557,
+   "trigger_tests": [
+    "com.fasterxml.jackson.core.json.async.AsyncNumberCoercionTest::testToLongFailing",
+    "com.fasterxml.jackson.core.json.async.AsyncNumberCoercionTest::testToIntFailing",
+    "com.fasterxml.jackson.core.read.NumberCoercionTest::testToLongFailing",
+    "com.fasterxml.jackson.core.read.NumberCoercionTest::testToIntFailing",
+    "com.fasterxml.jackson.core.read.NumberOverflowTest::testMaliciousLongOverflow",
+    "com.fasterxml.jackson.core.read.NumberOverflowTest::testSimpleLongOverflow",
+    "com.fasterxml.jackson.core.read.NumberOverflowTest::testMaliciousIntOverflow",
+    "com.fasterxml.jackson.core.read.NumberParsingTest::testSimpleLong"
+   ],
+   "failing_before": [
+    "com.fasterxml.jackson.core.json.async.AsyncNumberCoercionTest::testToIntFailing",
+    "com.fasterxml.jackson.core.json.async.AsyncNumberCoercionTest::testToLongFailing",
+    "com.fasterxml.jackson.core.read.NumberCoercionTest::testToIntFailing",
+    "com.fasterxml.jackson.core.read.NumberCoercionTest::testToLongFailing",
+    "com.fasterxml.jackson.core.read.NumberOverflowTest::testMaliciousIntOverflow",
+    "com.fasterxml.jackson.core.read.NumberOverflowTest::testMaliciousLongOverflow",
+    "com.fasterxml.jackson.core.read.NumberOverflowTest::testSimpleLongOverflow",
+    "com.fasterxml.jackson.core.read.NumberParsingTest::testSimpleLong"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/com/fasterxml/jackson/core/base/ParserBase.java",
+    "src/main/java/com/fasterxml/jackson/core/base/ParserMinimalBase.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 8,
+    "findings_fixed": 4,
+    "files_changed": 2
+   },
+   "patch": {
+    "sha256": "602034d08af128cb215d7b8a0b511154545657588e54988ef4ec0e29ea8fb675",
+    "files": [
+     "src/main/java/com/fasterxml/jackson/core/io/NumberInput.java",
+     "src/main/java/com/fasterxml/jackson/core/util/VersionUtil.java"
+    ],
+    "lines_changed": 8,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/com/fasterxml/jackson/core/io/NumberInput.java",
+     "src/main/java/com/fasterxml/jackson/core/util/VersionUtil.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 90.9
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "JacksonXml-2",
+   "regression_tests": 108,
+   "trigger_tests": [
+    "com.fasterxml.jackson.dataformat.xml.misc.XmlTextTest::testMixedContent"
+   ],
+   "failing_before": [
+    "com.fasterxml.jackson.dataformat.xml.misc.XmlTextTest::testMixedContent"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/com/fasterxml/jackson/dataformat/xml/deser/XmlTokenStream.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 6,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "dc3becedbc8bd5de949b1aecc1ae1630ba6efaab5790650dad5efd747b027fba",
+    "files": [
+     "src/main/java/com/fasterxml/jackson/dataformat/xml/util/DefaultXmlPrettyPrinter.java"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/com/fasterxml/jackson/dataformat/xml/util/DefaultXmlPrettyPrinter.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 42.9
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Compress-46",
+   "regression_tests": 194,
+   "trigger_tests": [
+    "org.apache.commons.compress.archivers.zip.X5455_ExtendedTimestampTest::testGettersSetters"
+   ],
+   "failing_before": [
+    "org.apache.commons.compress.archivers.zip.X5455_ExtendedTimestampTest::testGettersSetters"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/compress/archivers/zip/X5455_ExtendedTimestamp.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 9,
+    "findings_fixed": 6,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "016622f5363d67a0d706ee3bb21a3266ec6a17de8c830bb3cf3aa598285c9185",
+    "files": [
+     "src/main/java/org/apache/commons/compress/archivers/sevenz/SevenZOutputFile.java"
+    ],
+    "lines_changed": 12,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/org/apache/commons/compress/archivers/sevenz/SevenZOutputFile.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 89.0
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Csv-7",
+   "regression_tests": 156,
+   "trigger_tests": [
+    "org.apache.commons.csv.CSVParserTest::testDuplicateHeaderEntries"
+   ],
+   "failing_before": [
+    "org.apache.commons.csv.CSVParserTest::testDuplicateHeaderEntries"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/csv/CSVParser.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 2,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "5a3e72943c48bea0998a4f367fc410a9e1a019129dbcdfbcbaed3a063ea5a43a",
+    "files": [
+     "pom.xml"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "pom.xml"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 34.5
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Math-101",
+   "regression_tests": 70,
+   "trigger_tests": [
+    "org.apache.commons.math.complex.ComplexFormatTest::testForgottenImaginaryCharacter",
+    "org.apache.commons.math.complex.FrenchComplexFormatTest::testForgottenImaginaryCharacter"
+   ],
+   "failing_before": [
+    "org.apache.commons.math.complex.ComplexFormatTest::testForgottenImaginaryCharacter",
+    "org.apache.commons.math.complex.FrenchComplexFormatTest::testForgottenImaginaryCharacter"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/java/org/apache/commons/math/complex/ComplexFormat.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 3,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "72723986b9e9db4acd8602df069ea0c0ec0f2ecf4eb6104fc669376d709fc079",
+    "files": [
+     "src/java/org/apache/commons/math/random/RandomDataImpl.java"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/java/org/apache/commons/math/random/RandomDataImpl.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 76.2
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "JxPath-7",
+   "regression_tests": 137,
+   "trigger_tests": [
+    "org.apache.commons.jxpath.ri.compiler.CoreOperationTest::testNodeSetOperations"
+   ],
+   "failing_before": [
+    "org.apache.commons.jxpath.ri.compiler.CoreOperationTest::testNodeSetOperations"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/java/org/apache/commons/jxpath/ri/compiler/CoreOperationGreaterThan.java",
+    "src/java/org/apache/commons/jxpath/ri/compiler/CoreOperationGreaterThanOrEqual.java",
+    "src/java/org/apache/commons/jxpath/ri/compiler/CoreOperationLessThan.java",
+    "src/java/org/apache/commons/jxpath/ri/compiler/CoreOperationLessThanOrEqual.java",
+    "src/java/org/apache/commons/jxpath/ri/compiler/CoreOperationRelationalExpression.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 10,
+    "findings_fixed": 2,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "0779da1efbac1ba837be9df9c1567fa931db47af49f77bd4f22924a4ae602574",
+    "files": [
+     "src/test-webapp/JXPathServletContextsTestServlet.java"
+    ],
+    "lines_changed": 4,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/test-webapp/JXPathServletContextsTestServlet.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 46.1
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Jsoup-18",
+   "regression_tests": 243,
+   "trigger_tests": [
+    "org.jsoup.parser.CharacterReaderTest::handleCarriageReturnAsLineFeed",
+    "org.jsoup.parser.CharacterReaderTest::consumeToEnd",
+    "org.jsoup.parser.ParserTest::handlesNewlinesAndWhitespaceInTag"
+   ],
+   "failing_before": [
+    "org.jsoup.parser.CharacterReaderTest::consumeToEnd",
+    "org.jsoup.parser.CharacterReaderTest::handleCarriageReturnAsLineFeed",
+    "org.jsoup.parser.ParserTest::handlesNewlinesAndWhitespaceInTag"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/jsoup/parser/CharacterReader.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "not_healed",
+    "findings_before": 10,
+    "findings_fixed": 0,
+    "files_changed": 0
+   },
+   "outcome": "abstained",
+   "seconds": 27.8
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Lang-41",
+   "regression_tests": 241,
+   "trigger_tests": [
+    "org.apache.commons.lang.ClassUtilsTest::test_getShortClassName_Class",
+    "org.apache.commons.lang.ClassUtilsTest::test_getPackageName_Class"
+   ],
+   "failing_before": [
+    "org.apache.commons.lang.ClassUtilsTest::test_getPackageName_Class",
+    "org.apache.commons.lang.ClassUtilsTest::test_getShortClassName_Class",
+    "org.apache.commons.lang.builder.ToStringBuilderTest::testAppendSuper",
+    "org.apache.commons.lang.builder.ToStringBuilderTest::testBlank",
+    "org.apache.commons.lang.builder.ToStringBuilderTest::testChar",
+    "org.apache.commons.lang.builder.ToStringBuilderTest::testConstructorEx1",
+    "org.apache.commons.lang.builder.ToStringBuilderTest::testConstructorEx2",
+    "org.apache.commons.lang.builder.ToStringBuilderTest::testConstructorEx3",
+    "org.apache.commons.lang.builder.ToStringBuilderTest::testLong",
+    "org.apache.commons.lang.builder.ToStringBuilderTest::testLongArray",
+    "org.apache.commons.lang.builder.ToStringBuilderTest::testLongArrayArray",
+    "org.apache.commons.lang.builder.ToStringBuilderTest::testObject",
+    "org.apache.commons.lang.builder.ToStringBuilderTest::testObjectArray"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/java/org/apache/commons/lang/ClassUtils.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 13,
+    "findings_fixed": 3,
+    "files_changed": 3
+   },
+   "patch": {
+    "sha256": "c340a544ebceaafbb10766e8ee6b368e68b9883eabe3d73e322a8e10058004be",
+    "files": [
+     "src/java/org/apache/commons/lang/BooleanUtils.java",
+     "src/java/org/apache/commons/lang/RandomStringUtils.java",
+     "src/java/org/apache/commons/lang/math/NumberUtils.java"
+    ],
+    "lines_changed": 6,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/java/org/apache/commons/lang/BooleanUtils.java",
+     "src/java/org/apache/commons/lang/RandomStringUtils.java",
+     "src/java/org/apache/commons/lang/math/NumberUtils.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 70.2
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Chart-4",
+   "regression_tests": 431,
+   "trigger_tests": [
+    "org.jfree.chart.axis.junit.LogAxisTests::testXYAutoRange1",
+    "org.jfree.chart.axis.junit.LogAxisTests::testXYAutoRange2",
+    "org.jfree.chart.axis.junit.NumberAxisTests::testXYAutoRange1",
+    "org.jfree.chart.axis.junit.NumberAxisTests::testXYAutoRange2",
+    "org.jfree.chart.axis.junit.ValueAxisTests::testAxisMargins",
+    "org.jfree.chart.junit.JFreeChartTests::testSerialization4",
+    "org.jfree.chart.junit.ScatterPlotTests::testDrawWithNullInfo",
+    "org.jfree.chart.junit.ScatterPlotTests::testSetSeriesToolTipGenerator",
+    "org.jfree.chart.junit.ScatterPlotTests::testReplaceDataset",
+    "org.jfree.chart.junit.TimeSeriesChartTests::testDrawWithNullInfo",
+    "org.jfree.chart.junit.TimeSeriesChartTests::testSetSeriesToolTipGenerator",
+    "org.jfree.chart.junit.TimeSeriesChartTests::testReplaceDataset",
+    "org.jfree.chart.junit.XYAreaChartTests::testDrawWithNullInfo",
+    "org.jfree.chart.junit.XYAreaChartTests::testSetSeriesToolTipGenerator",
+    "org.jfree.chart.junit.XYAreaChartTests::testReplaceDataset",
+    "org.jfree.chart.junit.XYStepAreaChartTests::testDrawWithNullInfo",
+    "org.jfree.chart.junit.XYStepAreaChartTests::testSetSeriesToolTipGenerator",
+    "org.jfree.chart.junit.XYStepAreaChartTests::testReplaceDataset",
+    "org.jfree.chart.junit.XYStepChartTests::testDrawWithNullInfo",
+    "org.jfree.chart.junit.XYStepChartTests::testSetSeriesToolTipGenerator",
+    "org.jfree.chart.junit.XYStepChartTests::testReplaceDataset",
+    "org.jfree.chart.plot.junit.XYPlotTests::testDrawRangeGridlines"
+   ],
+   "failing_before": [
+    "org.jfree.chart.axis.junit.LogAxisTests::testXYAutoRange1",
+    "org.jfree.chart.axis.junit.LogAxisTests::testXYAutoRange2",
+    "org.jfree.chart.axis.junit.NumberAxisTests::testXYAutoRange1",
+    "org.jfree.chart.axis.junit.NumberAxisTests::testXYAutoRange2",
+    "org.jfree.chart.axis.junit.ValueAxisTests::testAxisMargins",
+    "org.jfree.chart.junit.JFreeChartTests::testSerialization4",
+    "org.jfree.chart.junit.ScatterPlotTests::testDrawWithNullInfo",
+    "org.jfree.chart.junit.ScatterPlotTests::testReplaceDataset",
+    "org.jfree.chart.junit.ScatterPlotTests::testSetSeriesToolTipGenerator",
+    "org.jfree.chart.junit.TimeSeriesChartTests::testDrawWithNullInfo",
+    "org.jfree.chart.junit.TimeSeriesChartTests::testReplaceDataset",
+    "org.jfree.chart.junit.TimeSeriesChartTests::testSetSeriesToolTipGenerator",
+    "org.jfree.chart.junit.XYAreaChartTests::testDrawWithNullInfo",
+    "org.jfree.chart.junit.XYAreaChartTests::testReplaceDataset",
+    "org.jfree.chart.junit.XYAreaChartTests::testSetSeriesToolTipGenerator",
+    "org.jfree.chart.junit.XYStepAreaChartTests::testDrawWithNullInfo",
+    "org.jfree.chart.junit.XYStepAreaChartTests::testReplaceDataset",
+    "org.jfree.chart.junit.XYStepAreaChartTests::testSetSeriesToolTipGenerator",
+    "org.jfree.chart.junit.XYStepChartTests::testDrawWithNullInfo",
+    "org.jfree.chart.junit.XYStepChartTests::testReplaceDataset",
+    "org.jfree.chart.junit.XYStepChartTests::testSetSeriesToolTipGenerator",
+    "org.jfree.chart.plot.junit.XYPlotTests::testDrawRangeGridlines"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "source/org/jfree/chart/plot/XYPlot.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 38,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "38106d420bab14e8e8a12f2348602820761ec741c31934d0324fe43b50d68c93",
+    "files": [
+     "source/org/jfree/chart/util/RefineryUtilities.java"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "source/org/jfree/chart/util/RefineryUtilities.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 151.1
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Codec-14",
+   "regression_tests": 47,
+   "trigger_tests": [
+    "org.apache.commons.codec.language.bm.PhoneticEngineRegressionTest::testCompatibilityWithOriginalVersion"
+   ],
+   "failing_before": [
+    "org.apache.commons.codec.language.bm.PhoneticEngineRegressionTest::testCompatibilityWithOriginalVersion"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/codec/language/bm/Lang.java",
+    "src/main/java/org/apache/commons/codec/language/bm/PhoneticEngine.java",
+    "src/main/java/org/apache/commons/codec/language/bm/Rule.java",
+    "src/main/resources/org/apache/commons/codec/language/bm/ash_lang.txt",
+    "src/main/resources/org/apache/commons/codec/language/bm/gen_lang.txt",
+    "src/main/resources/org/apache/commons/codec/language/bm/sep_lang.txt"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 4,
+    "findings_fixed": 2,
+    "files_changed": 2
+   },
+   "patch": {
+    "sha256": "c38824c347d37cd753a8f7e3ec0adca2885181e3544e23f76d7bba41658bd47b",
+    "files": [
+     "src/main/java/org/apache/commons/codec/digest/B64.java",
+     "src/main/java/org/apache/commons/codec/digest/UnixCrypt.java"
+    ],
+    "lines_changed": 4,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/org/apache/commons/codec/digest/B64.java",
+     "src/main/java/org/apache/commons/codec/digest/UnixCrypt.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 43.1
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Mockito-29",
+   "regression_tests": 58,
+   "trigger_tests": [
+    "org.mockitousage.bugs.NPEWithCertainMatchersTest::shouldNotThrowNPEWhenNullPassedToSame"
+   ],
+   "failing_before": [
+    "org.mockitousage.bugs.NPEWithCertainMatchersTest::shouldNotThrowNPEWhenNullPassedToSame"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/org/mockito/internal/matchers/Same.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 23,
+    "findings_fixed": 4,
+    "files_changed": 2
+   },
+   "patch": {
+    "sha256": "348f92a2ebf37166a2289442c35b16a2f0088184d80ad0dc917f122bee5d0339",
+    "files": [
+     "cglib-and-asm/src/org/mockito/cglib/core/ClassNameReader.java",
+     "cglib-and-asm/src/org/mockito/cglib/core/ReflectUtils.java"
+    ],
+    "lines_changed": 8,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "cglib-and-asm/src/org/mockito/cglib/core/ClassNameReader.java",
+     "cglib-and-asm/src/org/mockito/cglib/core/ReflectUtils.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 136.0
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Closure-104",
+   "regression_tests": 4375,
+   "trigger_tests": [
+    "com.google.javascript.rhino.jstype.UnionTypeTest::testGreatestSubtypeUnionTypes5"
+   ],
+   "failing_before": [
+    "com.google.javascript.rhino.jstype.UnionTypeTest::testGreatestSubtypeUnionTypes5"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/com/google/javascript/rhino/jstype/UnionType.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 405,
+    "findings_fixed": 6,
+    "files_changed": 5
+   },
+   "patch": {
+    "sha256": "9119051f1610d0c92e853774e39ac32a4cc57a13667800f366989d25207b616f",
+    "files": [
+     "src/com/google/javascript/jscomp/NameAnalyzer.java",
+     "src/com/google/javascript/jscomp/PhaseOptimizer.java",
+     "src/com/google/javascript/rhino/Node.java",
+     "src/com/google/javascript/rhino/Parser.java",
+     "src/com/google/javascript/rhino/Token.java"
+    ],
+    "lines_changed": 12,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/com/google/javascript/jscomp/NameAnalyzer.java",
+     "src/com/google/javascript/jscomp/PhaseOptimizer.java",
+     "src/com/google/javascript/rhino/Node.java",
+     "src/com/google/javascript/rhino/Parser.java",
+     "src/com/google/javascript/rhino/Token.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 182.7
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Collections-4",
+   "regression_tests": 23,
+   "trigger_tests": [
+    "org.apache.commons.collections.map.TestMultiValueMap::testPutWithList",
+    "org.apache.commons.collections.map.TestMultiValueMap::testPutAll_KeyCollection",
+    "org.apache.commons.collections.map.TestMultiValueMap::testPutWithSet"
+   ],
+   "failing_before": [
+    "org.apache.commons.collections.map.TestMultiValueMap::testPutAll_KeyCollection",
+    "org.apache.commons.collections.map.TestMultiValueMap::testPutWithList",
+    "org.apache.commons.collections.map.TestMultiValueMap::testPutWithSet"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/java/org/apache/commons/collections/map/MultiValueMap.java"
+   ],
+   "codeghost": {
+    "exit_code": 1,
+    "log_tail": "all(m, arg_taint)\n          ^^^^^^^^^^^^^^^^^^^^^\n  File \"cg-run/codeghost_core/analysis/java_taint.py\", line 782, in call\n    self.walk(m._ast, st, ret)\n  File \"cg-run/codeghost_core/analysis/java_taint.py\", line 791, in walk\n    end = self.exec(s, st, ret)\n          ^^^^^^^^^^^^^^^^^^^^^\n  File \"cg-run/codeghost_core/analysis/java_taint.py\", line 838, in exec\n    self.exec(body, body_state, ret)\n  File \"cg-run/codeghost_core/analysis/java_taint.py\", line 801, in exec\n    kind = s[0]\n           ~^^^\nTypeError: 'NoneType' object is not subscriptable\n",
+    "status": null,
+    "findings_before": null,
+    "findings_fixed": null,
+    "files_changed": null
+   },
+   "outcome": "codeghost_failed",
+   "seconds": 28.4
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Cli-25",
+   "regression_tests": 38,
+   "trigger_tests": [
+    "org.apache.commons.cli.bug.BugCLI162Test::testLongLineChunkingIndentIgnored"
+   ],
+   "failing_before": [
+    "org.apache.commons.cli.bug.BugCLI162Test::testLongLineChunkingIndentIgnored"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/java/org/apache/commons/cli/HelpFormatter.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "not_healed",
+    "findings_before": 1,
+    "findings_fixed": 0,
+    "files_changed": 0
+   },
+   "outcome": "abstained",
+   "seconds": 16.3
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Time-3",
+   "regression_tests": 1307,
+   "trigger_tests": [
+    "org.joda.time.TestMutableDateTime_Adds::testAddYears_int_dstOverlapWinter_addZero",
+    "org.joda.time.TestMutableDateTime_Adds::testAddDays_int_dstOverlapWinter_addZero",
+    "org.joda.time.TestMutableDateTime_Adds::testAddWeeks_int_dstOverlapWinter_addZero",
+    "org.joda.time.TestMutableDateTime_Adds::testAdd_DurationFieldType_int_dstOverlapWinter_addZero",
+    "org.joda.time.TestMutableDateTime_Adds::testAddMonths_int_dstOverlapWinter_addZero"
+   ],
+   "failing_before": [
+    "org.joda.time.TestMutableDateTime_Adds::testAddDays_int_dstOverlapWinter_addZero",
+    "org.joda.time.TestMutableDateTime_Adds::testAddMonths_int_dstOverlapWinter_addZero",
+    "org.joda.time.TestMutableDateTime_Adds::testAddWeeks_int_dstOverlapWinter_addZero",
+    "org.joda.time.TestMutableDateTime_Adds::testAddYears_int_dstOverlapWinter_addZero",
+    "org.joda.time.TestMutableDateTime_Adds::testAdd_DurationFieldType_int_dstOverlapWinter_addZero"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/joda/time/MutableDateTime.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 9,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "6b8634847fe2e02290c8a4efdd3fa0f32c3fcf54b13e3c11678e9348b4d63539",
+    "files": [
+     "src/main/java/org/joda/time/format/DateTimeFormatterBuilder.java"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/org/joda/time/format/DateTimeFormatterBuilder.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 100.9
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Gson-8",
+   "regression_tests": 442,
+   "trigger_tests": [
+    "com.google.gson.internal.UnsafeAllocatorInstantiationTest::testInterfaceInstantiation",
+    "com.google.gson.internal.UnsafeAllocatorInstantiationTest::testAbstractClassInstantiation"
+   ],
+   "failing_before": [
+    "com.google.gson.internal.UnsafeAllocatorInstantiationTest::testAbstractClassInstantiation",
+    "com.google.gson.internal.UnsafeAllocatorInstantiationTest::testInterfaceInstantiation"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "gson/src/main/java/com/google/gson/internal/UnsafeAllocator.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 123,
+    "findings_fixed": 4,
+    "files_changed": 3
+   },
+   "patch": {
+    "sha256": "0163e37a3669cd7402025acc7928d533718da76d30e2d71112c2fdef711332c5",
+    "files": [
+     "extras/pom.xml",
+     "gson/src/main/java/com/google/gson/DefaultDateTypeAdapter.java",
+     "proto/pom.xml"
+    ],
+    "lines_changed": 8,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "extras/pom.xml",
+     "gson/src/main/java/com/google/gson/DefaultDateTypeAdapter.java",
+     "proto/pom.xml"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 52.1
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "JacksonDatabind-19",
+   "regression_tests": 1415,
+   "trigger_tests": [
+    "com.fasterxml.jackson.databind.convert.TestMapConversions::testMapToProperties",
+    "com.fasterxml.jackson.databind.deser.TestMapDeserialization::testReadProperties",
+    "com.fasterxml.jackson.databind.type.TestTypeFactory::testProperties"
+   ],
+   "failing_before": [
+    "com.fasterxml.jackson.databind.convert.TestMapConversions::testMapToProperties",
+    "com.fasterxml.jackson.databind.deser.TestJdkTypes::testInetAddress",
+    "com.fasterxml.jackson.databind.deser.TestMapDeserialization::testReadProperties",
+    "com.fasterxml.jackson.databind.ser.TestJdkTypes::testInetAddress",
+    "com.fasterxml.jackson.databind.type.TestTypeFactory::testProperties"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/com/fasterxml/jackson/databind/type/TypeFactory.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 49,
+    "findings_fixed": 28,
+    "files_changed": 8
+   },
+   "patch": {
+    "sha256": "dce9769d9c0e29a1ea169c13fbf406327ac10b86b10d113b47aaa311fa604f46",
+    "files": [
+     "src/main/java/com/fasterxml/jackson/databind/ObjectMapper.java",
+     "src/main/java/com/fasterxml/jackson/databind/ObjectReader.java",
+     "src/main/java/com/fasterxml/jackson/databind/ObjectWriter.java",
+     "src/main/java/com/fasterxml/jackson/databind/SequenceWriter.java",
+     "src/main/java/com/fasterxml/jackson/databind/deser/std/StdDeserializer.java",
+     "src/main/java/com/fasterxml/jackson/databind/ext/OptionalHandlerFactory.java",
+     "src/main/java/com/fasterxml/jackson/databind/introspect/AnnotatedClass.java",
+     "src/main/java/com/fasterxml/jackson/databind/util/ClassUtil.java"
+    ],
+    "lines_changed": 56,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/com/fasterxml/jackson/databind/ObjectMapper.java",
+     "src/main/java/com/fasterxml/jackson/databind/ObjectReader.java",
+     "src/main/java/com/fasterxml/jackson/databind/ObjectWriter.java",
+     "src/main/java/com/fasterxml/jackson/databind/SequenceWriter.java",
+     "src/main/java/com/fasterxml/jackson/databind/deser/std/StdDeserializer.java",
+     "src/main/java/com/fasterxml/jackson/databind/ext/OptionalHandlerFactory.java",
+     "src/main/java/com/fasterxml/jackson/databind/introspect/AnnotatedClass.java",
+     "src/main/java/com/fasterxml/jackson/databind/util/ClassUtil.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 337.9
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "JacksonCore-19",
+   "regression_tests": 318,
+   "trigger_tests_run_alone": [
+    "com.fasterxml.jackson.core.json.TestNumericValues::testLongerFloatingPoint"
+   ],
+   "trigger_tests": [
+    "com.fasterxml.jackson.core.json.TestNumericValues::testLongerFloatingPoint"
+   ],
+   "failing_before": [
+    "com.fasterxml.jackson.core.json.TestNumericValues::testLongerFloatingPoint"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/com/fasterxml/jackson/core/json/ReaderBasedJsonParser.java",
+    "src/main/java/com/fasterxml/jackson/core/json/UTF8StreamJsonParser.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 6,
+    "findings_fixed": 4,
+    "files_changed": 2
+   },
+   "patch": {
+    "sha256": "c32f9b9b1f1078f5bcb414c22928f1555774244570d926fb897e1895f072567b",
+    "files": [
+     "src/main/java/com/fasterxml/jackson/core/io/NumberInput.java",
+     "src/main/java/com/fasterxml/jackson/core/util/VersionUtil.java"
+    ],
+    "lines_changed": 8,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/com/fasterxml/jackson/core/io/NumberInput.java",
+     "src/main/java/com/fasterxml/jackson/core/util/VersionUtil.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 82.2
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "JacksonXml-5",
+   "regression_tests": 163,
+   "trigger_tests": [
+    "com.fasterxml.jackson.dataformat.xml.MapperCopyTest::testCopyWith"
+   ],
+   "failing_before": [
+    "com.fasterxml.jackson.dataformat.xml.MapperCopyTest::testCopyWith"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/com/fasterxml/jackson/dataformat/xml/ser/XmlSerializerProvider.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 1002,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "d949dae6e54b5e67ba05db8a5ae4f6836f02244388f201c0a305c239f9787538",
+    "files": [
+     "src/main/java/com/fasterxml/jackson/dataformat/xml/util/DefaultXmlPrettyPrinter.java"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/com/fasterxml/jackson/dataformat/xml/util/DefaultXmlPrettyPrinter.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 108.7
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Compress-7",
+   "regression_tests": 61,
+   "trigger_tests": [
+    "org.apache.commons.compress.archivers.tar.TarUtilsTest::testRoundTripNames"
+   ],
+   "failing_before": [
+    "org.apache.commons.compress.archivers.tar.TarUtilsTest::testRoundTripNames"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/compress/archivers/tar/TarUtils.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "not_healed",
+    "findings_before": 4,
+    "findings_fixed": 0,
+    "files_changed": 0
+   },
+   "outcome": "abstained",
+   "seconds": 26.1
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Csv-15",
+   "regression_tests": 278,
+   "trigger_tests": [
+    "org.apache.commons.csv.CSVPrinterTest::testDontQuoteEuroFirstChar"
+   ],
+   "failing_before": [
+    "org.apache.commons.csv.CSVPrinterTest::testDontQuoteEuroFirstChar"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/csv/CSVFormat.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 2,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "e58b46e8872ed42ba1cb15d74a180e9b3a51bc396676360a251b502a3551fa64",
+    "files": [
+     "pom.xml"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "pom.xml"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 46.0
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Math-52",
+   "regression_tests": 28,
+   "trigger_tests": [
+    "org.apache.commons.math.geometry.euclidean.threed.RotationTest::testIssue639"
+   ],
+   "failing_before": [
+    "org.apache.commons.math.geometry.euclidean.threed.RotationTest::testIssue639"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/math/geometry/euclidean/threed/Rotation.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 22,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "a9c12cbb43d0ea13e350df641c08b62ff65f29d13daaa0f23035eb38360a3f58",
+    "files": [
+     "src/main/java/org/apache/commons/math/random/RandomDataImpl.java"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/org/apache/commons/math/random/RandomDataImpl.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 133.0
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "JxPath-9",
+   "regression_tests": 329,
+   "trigger_tests": [
+    "org.apache.commons.jxpath.ri.compiler.CoreOperationTest::testNan"
+   ],
+   "failing_before": [
+    "org.apache.commons.jxpath.ri.compiler.CoreOperationTest::testNan"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/java/org/apache/commons/jxpath/ri/compiler/CoreOperationCompare.java",
+    "src/java/org/apache/commons/jxpath/ri/compiler/CoreOperationEqual.java",
+    "src/java/org/apache/commons/jxpath/ri/compiler/CoreOperationNotEqual.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 10,
+    "findings_fixed": 2,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "0779da1efbac1ba837be9df9c1567fa931db47af49f77bd4f22924a4ae602574",
+    "files": [
+     "src/test-webapp/JXPathServletContextsTestServlet.java"
+    ],
+    "lines_changed": 4,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/test-webapp/JXPathServletContextsTestServlet.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 49.0
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Jsoup-10",
+   "regression_tests": 189,
+   "trigger_tests": [
+    "org.jsoup.nodes.NodeTest::absHandlesRelativeQuery"
+   ],
+   "failing_before": [
+    "org.jsoup.nodes.NodeTest::absHandlesRelativeQuery"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/jsoup/nodes/Node.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "not_healed",
+    "findings_before": 9,
+    "findings_fixed": 0,
+    "files_changed": 0
+   },
+   "outcome": "abstained",
+   "seconds": 23.2
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Lang-27",
+   "regression_tests": 110,
+   "trigger_tests": [
+    "org.apache.commons.lang3.math.NumberUtilsTest::testCreateNumber"
+   ],
+   "failing_before": [
+    "org.apache.commons.lang3.math.NumberUtilsTest::testCreateNumber"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/lang3/math/NumberUtils.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 12,
+    "findings_fixed": 3,
+    "files_changed": 3
+   },
+   "patch": {
+    "sha256": "4fefc5ca65b0909c155648e9dfea45730be2062a390e880b14e208f7e0b96f2d",
+    "files": [
+     "src/main/java/org/apache/commons/lang3/BooleanUtils.java",
+     "src/main/java/org/apache/commons/lang3/RandomStringUtils.java",
+     "src/main/java/org/apache/commons/lang3/math/NumberUtils.java"
+    ],
+    "lines_changed": 6,
+    "files_shared_with_reference": [
+     "src/main/java/org/apache/commons/lang3/math/NumberUtils.java"
+    ],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/org/apache/commons/lang3/BooleanUtils.java",
+     "src/main/java/org/apache/commons/lang3/RandomStringUtils.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 73.1
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Chart-3",
+   "regression_tests": 86,
+   "trigger_tests": [
+    "org.jfree.data.time.junit.TimeSeriesTests::testCreateCopy3"
+   ],
+   "failing_before": [
+    "org.jfree.data.time.junit.TimeSeriesTests::testCreateCopy3"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "source/org/jfree/data/time/TimeSeries.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 39,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "38106d420bab14e8e8a12f2348602820761ec741c31934d0324fe43b50d68c93",
+    "files": [
+     "source/org/jfree/chart/util/RefineryUtilities.java"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "source/org/jfree/chart/util/RefineryUtilities.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 156.8
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Codec-18",
+   "regression_tests": 383,
+   "trigger_tests": [
+    "org.apache.commons.codec.binary.StringUtilsTest::testEqualsCS1",
+    "org.apache.commons.codec.binary.StringUtilsTest::testEqualsCS2"
+   ],
+   "failing_before": [
+    "org.apache.commons.codec.binary.StringUtilsTest::testEqualsCS1",
+    "org.apache.commons.codec.binary.StringUtilsTest::testEqualsCS2"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/codec/binary/StringUtils.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 3,
+    "findings_fixed": 2,
+    "files_changed": 2
+   },
+   "patch": {
+    "sha256": "c38824c347d37cd753a8f7e3ec0adca2885181e3544e23f76d7bba41658bd47b",
+    "files": [
+     "src/main/java/org/apache/commons/codec/digest/B64.java",
+     "src/main/java/org/apache/commons/codec/digest/UnixCrypt.java"
+    ],
+    "lines_changed": 4,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/org/apache/commons/codec/digest/B64.java",
+     "src/main/java/org/apache/commons/codec/digest/UnixCrypt.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 49.6
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Mockito-12",
+   "regression_tests": 20,
+   "trigger_tests": [
+    "org.mockito.internal.util.reflection.GenericMasterTest::shouldDealWithNestedGenerics",
+    "org.mockitousage.annotation.CaptorAnnotationBasicTest::shouldUseAnnotatedCaptor",
+    "org.mockitousage.annotation.CaptorAnnotationBasicTest::shouldUseCaptorInOrdinaryWay",
+    "org.mockitousage.annotation.CaptorAnnotationBasicTest::shouldCaptureGenericList",
+    "org.mockitousage.annotation.CaptorAnnotationBasicTest::shouldUseGenericlessAnnotatedCaptor",
+    "org.mockitousage.annotation.CaptorAnnotationTest::shouldScreamWhenWrongTypeForCaptor",
+    "org.mockitousage.annotation.CaptorAnnotationTest::testNormalUsage",
+    "org.mockitousage.annotation.CaptorAnnotationTest::shouldScreamWhenMoreThanOneMockitoAnnotaton",
+    "org.mockitousage.annotation.CaptorAnnotationTest::shouldScreamWhenInitializingCaptorsForNullClass",
+    "org.mockitousage.annotation.CaptorAnnotationTest::shouldLookForAnnotatedCaptorsInSuperClasses"
+   ],
+   "failing_before": [
+    "org.mockito.internal.util.reflection.GenericMasterTest::shouldDealWithNestedGenerics",
+    "org.mockitousage.annotation.CaptorAnnotationBasicTest::shouldCaptureGenericList",
+    "org.mockitousage.annotation.CaptorAnnotationBasicTest::shouldUseAnnotatedCaptor",
+    "org.mockitousage.annotation.CaptorAnnotationBasicTest::shouldUseCaptorInOrdinaryWay",
+    "org.mockitousage.annotation.CaptorAnnotationBasicTest::shouldUseGenericlessAnnotatedCaptor",
+    "org.mockitousage.annotation.CaptorAnnotationTest::shouldLookForAnnotatedCaptorsInSuperClasses",
+    "org.mockitousage.annotation.CaptorAnnotationTest::shouldScreamWhenInitializingCaptorsForNullClass",
+    "org.mockitousage.annotation.CaptorAnnotationTest::shouldScreamWhenMoreThanOneMockitoAnnotaton",
+    "org.mockitousage.annotation.CaptorAnnotationTest::shouldScreamWhenWrongTypeForCaptor",
+    "org.mockitousage.annotation.CaptorAnnotationTest::testNormalUsage"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/org/mockito/internal/util/reflection/GenericMaster.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 22,
+    "findings_fixed": 4,
+    "files_changed": 2
+   },
+   "patch": {
+    "sha256": "348f92a2ebf37166a2289442c35b16a2f0088184d80ad0dc917f122bee5d0339",
+    "files": [
+     "cglib-and-asm/src/org/mockito/cglib/core/ClassNameReader.java",
+     "cglib-and-asm/src/org/mockito/cglib/core/ReflectUtils.java"
+    ],
+    "lines_changed": 8,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "cglib-and-asm/src/org/mockito/cglib/core/ClassNameReader.java",
+     "cglib-and-asm/src/org/mockito/cglib/core/ReflectUtils.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 124.8
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Closure-159",
+   "regression_tests": 283,
+   "trigger_tests": [
+    "com.google.javascript.jscomp.InlineFunctionsTest::testIssue423"
+   ],
+   "failing_before": [
+    "com.google.javascript.jscomp.InlineFunctionsTest::testIssue423"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/com/google/javascript/jscomp/InlineFunctions.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 462,
+    "findings_fixed": 7,
+    "files_changed": 6
+   },
+   "patch": {
+    "sha256": "019421f2d7e25439a1e5c3c52e2090ef0bdde44e3a1845c8812fb489813990d3",
+    "files": [
+     "src/com/google/javascript/jscomp/CommandLineRunner.java",
+     "src/com/google/javascript/jscomp/NameAnalyzer.java",
+     "src/com/google/javascript/jscomp/PhaseOptimizer.java",
+     "src/com/google/javascript/rhino/Node.java",
+     "src/com/google/javascript/rhino/Parser.java",
+     "src/com/google/javascript/rhino/Token.java"
+    ],
+    "lines_changed": 14,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/com/google/javascript/jscomp/CommandLineRunner.java",
+     "src/com/google/javascript/jscomp/NameAnalyzer.java",
+     "src/com/google/javascript/jscomp/PhaseOptimizer.java",
+     "src/com/google/javascript/rhino/Node.java",
+     "src/com/google/javascript/rhino/Parser.java",
+     "src/com/google/javascript/rhino/Token.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 228.5
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Collections-10",
+   "regression_tests": 33,
+   "trigger_tests": [
+    "org.apache.commons.collections.map.TestMultiValueMap::testEmptyMapCompatibility",
+    "org.apache.commons.collections.map.TestMultiValueMap::testFullMapCompatibility"
+   ],
+   "failing_before": [
+    "org.apache.commons.collections.map.TestMultiValueMap::testEmptyMapCompatibility",
+    "org.apache.commons.collections.map.TestMultiValueMap::testFullMapCompatibility"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/java/org/apache/commons/collections/map/MultiValueMap.java"
+   ],
+   "codeghost": {
+    "exit_code": 1,
+    "log_tail": "all(m, arg_taint)\n          ^^^^^^^^^^^^^^^^^^^^^\n  File \"cg-run/codeghost_core/analysis/java_taint.py\", line 782, in call\n    self.walk(m._ast, st, ret)\n  File \"cg-run/codeghost_core/analysis/java_taint.py\", line 791, in walk\n    end = self.exec(s, st, ret)\n          ^^^^^^^^^^^^^^^^^^^^^\n  File \"cg-run/codeghost_core/analysis/java_taint.py\", line 838, in exec\n    self.exec(body, body_state, ret)\n  File \"cg-run/codeghost_core/analysis/java_taint.py\", line 801, in exec\n    kind = s[0]\n           ~^^^\nTypeError: 'NoneType' object is not subscriptable\n",
+    "status": null,
+    "findings_before": null,
+    "findings_fixed": null,
+    "files_changed": null
+   },
+   "outcome": "codeghost_failed",
+   "seconds": 27.9
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Cli-1",
+   "junit_on_ant_class_path": true,
+   "regression_tests": 77,
+   "trigger_tests": [
+    "org.apache.commons.cli.bug.BugCLI13Test::testCLI13"
+   ],
+   "failing_before": [
+    "org.apache.commons.cli.bug.BugCLI13Test::testCLI13"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/java/org/apache/commons/cli/CommandLine.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "not_healed",
+    "findings_before": 4,
+    "findings_fixed": 0,
+    "files_changed": 0
+   },
+   "outcome": "abstained",
+   "seconds": 25.7
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Time-4",
+   "regression_tests": 770,
+   "trigger_tests": [
+    "org.joda.time.TestPartial_Basics::testWith3"
+   ],
+   "failing_before": [
+    "org.joda.time.TestPartial_Basics::testWith3"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/joda/time/Partial.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 9,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "6b8634847fe2e02290c8a4efdd3fa0f32c3fcf54b13e3c11678e9348b4d63539",
+    "files": [
+     "src/main/java/org/joda/time/format/DateTimeFormatterBuilder.java"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/org/joda/time/format/DateTimeFormatterBuilder.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 99.0
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Gson-2",
+   "regression_tests": 728,
+   "trigger_tests": [
+    "com.google.gson.functional.DefaultTypeAdaptersTest::testJsonElementTypeMismatch"
+   ],
+   "failing_before": [
+    "com.google.gson.functional.DefaultTypeAdaptersTest::testJsonElementTypeMismatch"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "gson/src/main/java/com/google/gson/internal/bind/TypeAdapters.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 121,
+    "findings_fixed": 2,
+    "files_changed": 2
+   },
+   "patch": {
+    "sha256": "d55f62f8c6e6a3a11af8332ec106138f7a598d2ff1694cec4d02fcbb97204d51",
+    "files": [
+     "extras/pom.xml",
+     "proto/pom.xml"
+    ],
+    "lines_changed": 4,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "extras/pom.xml",
+     "proto/pom.xml"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 45.9
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "JacksonDatabind-102",
+   "regression_tests": 2030,
+   "trigger_tests": [
+    "com.fasterxml.jackson.databind.ser.jdk.SqlDateSerializationTest::testSqlDateConfigOverride"
+   ],
+   "failing_before": [
+    "com.fasterxml.jackson.databind.deser.jdk.JDKStringLikeTypesTest::testInetAddress",
+    "com.fasterxml.jackson.databind.ser.jdk.JDKTypeSerializationTest::testInetAddress",
+    "com.fasterxml.jackson.databind.ser.jdk.SqlDateSerializationTest::testSqlDateConfigOverride"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/com/fasterxml/jackson/databind/ser/std/DateTimeSerializerBase.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 36,
+    "findings_fixed": 19,
+    "files_changed": 7
+   },
+   "patch": {
+    "sha256": "f4a4e86ef7b02747c183fcfe741286b8c432258805d6e32f2e6e988c8aefa340",
+    "files": [
+     "src/main/java/com/fasterxml/jackson/databind/SequenceWriter.java",
+     "src/main/java/com/fasterxml/jackson/databind/deser/std/NumberDeserializers.java",
+     "src/main/java/com/fasterxml/jackson/databind/deser/std/StdDeserializer.java",
+     "src/main/java/com/fasterxml/jackson/databind/ext/OptionalHandlerFactory.java",
+     "src/main/java/com/fasterxml/jackson/databind/introspect/AnnotatedMethodCollector.java",
+     "src/main/java/com/fasterxml/jackson/databind/introspect/JacksonAnnotationIntrospector.java",
+     "src/main/java/com/fasterxml/jackson/databind/util/ClassUtil.java"
+    ],
+    "lines_changed": 38,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/com/fasterxml/jackson/databind/SequenceWriter.java",
+     "src/main/java/com/fasterxml/jackson/databind/deser/std/NumberDeserializers.java",
+     "src/main/java/com/fasterxml/jackson/databind/deser/std/StdDeserializer.java",
+     "src/main/java/com/fasterxml/jackson/databind/ext/OptionalHandlerFactory.java",
+     "src/main/java/com/fasterxml/jackson/databind/introspect/AnnotatedMethodCollector.java",
+     "src/main/java/com/fasterxml/jackson/databind/introspect/JacksonAnnotationIntrospector.java",
+     "src/main/java/com/fasterxml/jackson/databind/util/ClassUtil.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 245.4
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "JacksonCore-18",
+   "regression_tests": 322,
+   "trigger_tests": [
+    "com.fasterxml.jackson.core.json.TestJsonGeneratorFeatures::testTooBigBigDecimal"
+   ],
+   "failing_before": [
+    "com.fasterxml.jackson.core.json.TestJsonGeneratorFeatures::testTooBigBigDecimal"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/com/fasterxml/jackson/core/base/GeneratorBase.java",
+    "src/main/java/com/fasterxml/jackson/core/json/UTF8JsonGenerator.java",
+    "src/main/java/com/fasterxml/jackson/core/json/WriterBasedJsonGenerator.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 6,
+    "findings_fixed": 4,
+    "files_changed": 2
+   },
+   "patch": {
+    "sha256": "c32f9b9b1f1078f5bcb414c22928f1555774244570d926fb897e1895f072567b",
+    "files": [
+     "src/main/java/com/fasterxml/jackson/core/io/NumberInput.java",
+     "src/main/java/com/fasterxml/jackson/core/util/VersionUtil.java"
+    ],
+    "lines_changed": 8,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/com/fasterxml/jackson/core/io/NumberInput.java",
+     "src/main/java/com/fasterxml/jackson/core/util/VersionUtil.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 61.9
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Compress-30",
+   "regression_tests": 93,
+   "trigger_tests": [
+    "org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStreamTest::readOfLength0ShouldReturn0"
+   ],
+   "failing_before": [
+    "org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStreamTest::readOfLength0ShouldReturn0"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/compress/compressors/bzip2/BZip2CompressorInputStream.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 9,
+    "findings_fixed": 6,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "1e240e70a8b2f965dd1a22eaf36f389d7d8a21887d947b10d416362951e701fe",
+    "files": [
+     "src/main/java/org/apache/commons/compress/archivers/sevenz/SevenZOutputFile.java"
+    ],
+    "lines_changed": 12,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/main/java/org/apache/commons/compress/archivers/sevenz/SevenZOutputFile.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 84.7
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Csv-12",
+   "regression_tests": 193,
+   "trigger_tests": [
+    "org.apache.commons.csv.CSVParserTest::testExcelHeaderCountLessThanData"
+   ],
+   "failing_before": [
+    "org.apache.commons.csv.CSVParserTest::testExcelHeaderCountLessThanData"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/main/java/org/apache/commons/csv/CSVFormat.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 3,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "5e4815479dc269e2dc00bcd7e9b24cea8b0fd804d73bd173c665c361dc64cbcd",
+    "files": [
+     "pom.xml"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "pom.xml"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 32.2
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "Math-94",
+   "regression_tests": 547,
+   "trigger_tests": [
+    "org.apache.commons.math.util.MathUtilsTest::testGcd"
+   ],
+   "failing_before": [
+    "org.apache.commons.math.util.MathUtilsTest::testGcd"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/java/org/apache/commons/math/util/MathUtils.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 7,
+    "findings_fixed": 1,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "72723986b9e9db4acd8602df069ea0c0ec0f2ecf4eb6104fc669376d709fc079",
+    "files": [
+     "src/java/org/apache/commons/math/random/RandomDataImpl.java"
+    ],
+    "lines_changed": 2,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/java/org/apache/commons/math/random/RandomDataImpl.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 82.1
+  },
+  {
+   "dataset": "defects4j",
+   "bug": "JxPath-5",
+   "regression_tests": 324,
+   "trigger_tests": [
+    "org.apache.commons.jxpath.ri.compiler.VariableTest::testUnionOfVariableAndNode"
+   ],
+   "failing_before": [
+    "org.apache.commons.jxpath.ri.compiler.VariableTest::testUnionOfVariableAndNode"
+   ],
+   "reproduced": true,
+   "reference_files": [
+    "src/java/org/apache/commons/jxpath/ri/model/NodePointer.java"
+   ],
+   "codeghost": {
+    "exit_code": 0,
+    "status": "partially_healed",
+    "findings_before": 10,
+    "findings_fixed": 2,
+    "files_changed": 1
+   },
+   "patch": {
+    "sha256": "0779da1efbac1ba837be9df9c1567fa931db47af49f77bd4f22924a4ae602574",
+    "files": [
+     "src/test-webapp/JXPathServletContextsTestServlet.java"
+    ],
+    "lines_changed": 4,
+    "files_shared_with_reference": [],
+    "lines_shared_with_reference": 0,
+    "unintended_files": [
+     "src/test-webapp/JXPathServletContextsTestServlet.java"
+    ],
+    "identical_to_reference": false,
+    "compiles": true
+   },
+   "target_tests_pass": false,
+   "regressions": [],
+   "unstable_tests": [],
+   "outcome": "incorrect_bug_remains",
+   "seconds": 49.0
+  }
+ ]
+}
