@@ -14,7 +14,7 @@ network and in an environment without your tokens and keys.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Optional, Set
+from typing import Optional, Sequence, Set
 
 from evaluation.repair_bugsinpy import Setup, _run, codeghost_patch, confirmed, describe_patch, patch_files_lines
 
@@ -32,10 +32,14 @@ def failing(work: Path) -> Optional[Set[str]]:
     return {ln[4:].strip() for ln in f.read_text(errors="replace").splitlines() if ln.startswith("--- ")}
 
 
-def relevant_outcomes(env: dict, work: Path, offline: bool) -> Optional[Set[str]]:
-    """Failing relevant tests (None if the test run itself broke)."""
+def relevant_outcomes(env: dict, work: Path, offline: bool, alone: Sequence[str] = ()) -> Optional[Set[str]]:
+    """Failing relevant tests (None if the test run itself broke). ``alone``: tests that also run by themselves."""
     rc, _ = d4j(env, "test", "-r", cwd=work, timeout=3600, offline=offline)
-    return failing(work) if rc == 0 else None
+    found = failing(work) if rc == 0 else None
+    for test in alone if found is not None else ():
+        if d4j(env, "test", "-t", test, cwd=work, offline=offline)[0] == 0:
+            found |= failing(work) or set()
+    return found
 
 
 def score_bug(setup_: Setup, bug: str, scratch: Path) -> dict:
@@ -54,8 +58,17 @@ def score_bug(setup_: Setup, bug: str, scratch: Path) -> dict:
     trig = (scratch / "trigger").read_text().split() if (scratch / "trigger").exists() else []
     trig = [t for t in trig if "::" in t]
     before = relevant_outcomes(env, work, offline)
+    if before is None:                                       # a few old builds expect JUnit on Ant's own class path
+        env["BENCH_ANT_JUNIT"] = "1"
+        before = relevant_outcomes(env, work, offline)
+        res["junit_on_ant_class_path"] = before is not None
     if before is None:
         return {**res, "outcome": "env_failed", "reason": "tests do not run on the buggy version"}
+    res["regression_tests"] = len((work / "all_tests").read_text(errors="replace").splitlines()) if (work / "all_tests").exists() else 0
+    alone = [t for t in trig if t not in before]             # some bugs only show when the test runs without the others
+    if alone:
+        res["trigger_tests_run_alone"] = alone
+        before = relevant_outcomes(env, work, offline, alone) or before
     res["trigger_tests"] = trig
     res["failing_before"] = sorted(before)
     res["reproduced"] = bool(trig) and all(t in before for t in trig)
@@ -74,11 +87,11 @@ def score_bug(setup_: Setup, bug: str, scratch: Path) -> dict:
     res["patch"]["compiles"] = rc == 0
     if rc != 0:
         return {**res, "outcome": "incorrect_breaks_tests", "reason": "patched version does not compile"}
-    after = relevant_outcomes(env, work, offline)
+    after = relevant_outcomes(env, work, offline, alone)
     if after is None:
         return {**res, "outcome": "incorrect_breaks_tests", "reason": "tests no longer run"}
     res["target_tests_pass"] = bool(trig) and not any(t in after for t in trig)
-    res["regressions"], res["unstable_tests"] = confirmed(after - before, lambda: (relevant_outcomes(env, work, offline) or after) - before)
+    res["regressions"], res["unstable_tests"] = confirmed(after - before, lambda: (relevant_outcomes(env, work, offline, alone) or after) - before)
     if res["regressions"]:
         res["outcome"] = "incorrect_breaks_tests"
     elif not res["reproduced"]:

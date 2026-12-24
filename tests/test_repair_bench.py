@@ -145,10 +145,34 @@ def test_compare_reports_what_changed_and_ignores_time(tmp_path: Path):
     assert bench.main(["compare", str(a), str(other)]) == 1
 
 
+def _setup_file(root: Path) -> None:
+    (root / "tools" / "lib").mkdir(parents=True)
+    (root / "setup.json").write_text(json.dumps({"pins_sha256": bench.sha256((bench.HERE / "pins.json").read_bytes()),
+                                                 "tools_state": bench.tools_state(root)}))
+
+
+def test_a_run_stops_when_a_build_changes_the_shared_tools(tmp_path: Path, monkeypatch):
+    root, out = tmp_path / "root", tmp_path / "out"
+    _setup_file(root)
+    monkeypatch.setattr(bench, "chosen", lambda which: {"bugsinpy": [], "defects4j": ["A-1", "Time-22", "B-1"]})
+
+    def score(setup_, bug, work):
+        if bug == "Time-22":                               # its build copies JUnit into Ant's own folder
+            (root / "tools" / "lib" / "junit.jar").write_text("x")
+        return {"bug": bug, "outcome": "abstained", "reproduced": True}
+
+    monkeypatch.setattr(bench, "SCORERS", {"defects4j": score})
+    with pytest.raises(SystemExit, match="Time-22"):
+        bench.run_bugs(root, "repeat", out, 1)
+    assert [json.loads(ln)["bug"] for ln in (out / "rows.jsonl").read_text().splitlines()] == ["A-1"]
+    with pytest.raises(SystemExit, match="changed since setup"):
+        bench.run_bugs(root, "repeat", out, 1)
+
+
 def test_a_run_records_its_conditions_resumes_and_refuses_another_experiment(tmp_path: Path, monkeypatch):
     root, out = tmp_path / "root", tmp_path / "out"
     root.mkdir()
-    (root / "setup.json").write_text(json.dumps({"pins_sha256": bench.sha256((bench.HERE / "pins.json").read_bytes())}))
+    _setup_file(root)
     monkeypatch.setattr(bench, "chosen", lambda which: {"bugsinpy": ["a/1", "a/2"], "defects4j": ["B-1"]})
     seen = []
 

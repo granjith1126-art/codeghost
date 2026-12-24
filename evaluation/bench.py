@@ -124,8 +124,12 @@ def _clone(name: str, dest: Path, env: dict) -> None:
 
 def _install_defects4j(root: Path, env: dict) -> None:
     """What Defects4J's own init.sh does, from pinned files. Left out: EvoSuite and Randoop (they generate tests) and Major (mutation
-    testing), none of which is used. Defects4J starts Ant through Major, so a stand-in calls the pinned Ant. It must not add JUnit to Ant's
-    own class path: tests that use Hamcrest matchers then fail with a LinkageError on every version, which hides regressions."""
+    testing), none of which is used. Defects4J starts Ant through Major, so a stand-in calls the pinned Ant.
+
+    JUnit is on Ant's own class path only while compiling, which the tests of old Commons Math and CLI need. While tests run it must
+    not be there: those that use Hamcrest matchers then fail with a LinkageError on every version, which hides regressions. The two
+    properties say it is there all the same, or old builds skip their tests or copy it in for every bug that runs after them.
+    BENCH_ANT_JUNIT puts it there for a bug whose tests cannot start otherwise."""
     home, files = root / "defects4j", PINS["defects4j_files"]
     got = {n: root / "downloads" / n for n in files}
     if not (home / "project_repos" / "README").exists():
@@ -141,7 +145,13 @@ def _install_defects4j(root: Path, env: dict) -> None:
     shutil.copy(got["build-analyzer-0.0.1.jar"], home / "framework" / "lib" / "analyzer.jar")
     ant = home / "major" / "bin" / "ant"
     ant.parent.mkdir(parents=True, exist_ok=True)
-    ant.write_text(f'#!/bin/sh\nexport ANT_OPTS="-Djava.awt.headless=true $ANT_OPTS"\nexec "{root}/tools/java/bin/ant" "$@"\n')
+    ant.write_text(f'''#!/bin/sh
+export ANT_OPTS="-Djava.awt.headless=true $ANT_OPTS"
+case " $* ${{BENCH_ANT_JUNIT:+compile}} " in
+  *" compile "*|*" compile.tests "*) set -- -lib "{home}/framework/projects/lib/junit-4.12-hamcrest-1.3.jar" "$@" ;;
+esac
+exec "{root}/tools/java/bin/ant" -Djunit.ant=true -DJunit.present=true "$@"
+''')
     ant.chmod(0o755)
     for part in ("generation", "runtime"):                 # Defects4J only checks that these files exist
         stand_in = home / "framework" / "lib" / "test_generation" / part
@@ -204,6 +214,16 @@ def setup(root: Path) -> dict:
     return record(root, env)
 
 
+def tools_state(root: Path) -> str:
+    """Names and sizes of everything the bugs share. A project's build must not change it: the bugs after it would run differently."""
+    names = []
+    for top in (root / "tools", root / "defects4j" / "major"):
+        for folder, dirs, files in os.walk(top):
+            dirs[:] = [d for d in dirs if d != "__pycache__"]
+            names += [f"{os.path.relpath(p, root)} {os.lstat(p).st_size}" for p in (os.path.join(folder, f) for f in files)]
+    return sha256("\n".join(sorted(names)).encode())
+
+
 def record(root: Path, env: dict) -> dict:
     """Describe the installed benchmark, after checking that it is what the pins say. Written to <root>/setup.json."""
     bugs = all_bugs(root)
@@ -215,6 +235,7 @@ def record(root: Path, env: dict) -> dict:
             raise SystemExit(f"[bench] {BUG_LIST.name} does not follow the selection rule for {ds}")
     cg = run(["uv", "pip", "freeze", "-p", str(root / "tools" / "codeghost" / "bin" / "python")], root, env)[1]
     out = {"pins_sha256": sha256((HERE / "pins.json").read_bytes()),
+           "tools_state": tools_state(root),
            "tools": {lk.stem: sha256(lk.read_bytes()) for lk in sorted(HERE.glob("*.lock"))},
            "datasets": {ds: run(["git", "rev-parse", "HEAD"], root / d, env)[1].strip() for ds, d in (("bugsinpy", "BugsInPy"), ("defects4j", "defects4j"))},
            "packages_not_newer_than": PINS["packages_not_newer_than"], "codeghost_packages": [ln for ln in cg.splitlines() if "==" in ln],
@@ -234,6 +255,8 @@ def run_bugs(root: Path, which: str, out: Path, jobs: int, name: str = "", only:
     installed = json.loads((root / "setup.json").read_text())
     if installed["pins_sha256"] != sha256((HERE / "pins.json").read_bytes()):
         raise SystemExit("[bench] the pins changed since setup: run setup again")
+    if installed.get("tools_state") != tools_state(root):
+        raise SystemExit("[bench] the shared tools changed since setup: use a new --root")
     bugs = chosen(which)
     wanted = [(ds, b) for ds in DATASETS for b in bugs[ds] if not only or b in only]
     offline = can_run_offline(root)
@@ -258,9 +281,11 @@ def run_bugs(root: Path, which: str, out: Path, jobs: int, name: str = "", only:
         meta["started"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
     meta_file.write_text(json.dumps(meta, indent=1) + "\n")
     rows = {(r["dataset"], r["bug"]): r for r in map(json.loads, rows_file.read_text().splitlines())} if rows_file.exists() else {}
-    lock = threading.Lock()
+    lock, spoiled = threading.Lock(), []
 
     def one(ds: str, bug: str) -> None:
+        if spoiled:
+            return
         work = root / "work" / out.name / bug.replace("/", "_")
         shutil.rmtree(work, ignore_errors=True)
         work.mkdir(parents=True)
@@ -272,6 +297,9 @@ def run_bugs(root: Path, which: str, out: Path, jobs: int, name: str = "", only:
         row = {"dataset": ds, **row, "seconds": round(time.time() - t0, 1)}
         if not keep:
             shutil.rmtree(work, ignore_errors=True)
+        if tools_state(root) != installed["tools_state"]:
+            spoiled.append(bug)
+            return
         with lock:
             rows[ds, bug] = row
             with rows_file.open("a") as fh:
@@ -281,6 +309,8 @@ def run_bugs(root: Path, which: str, out: Path, jobs: int, name: str = "", only:
     with ThreadPoolExecutor(jobs) as pool:
         for f in [pool.submit(one, *k) for k in wanted if k not in rows]:
             f.result()
+    if spoiled:
+        raise SystemExit(f"[bench] stopped: a build changed the shared tools while these ran: {', '.join(spoiled)}. Use a new --root")
     return finish(out, meta, [rows[k] for k in wanted])
 
 
@@ -309,6 +339,8 @@ def compare(a: Path, b: Path) -> dict:
         if changed:
             diffs.append({"dataset": key[0], "bug": key[1], "changed": changed})
     ma, mb = (json.loads((p / "run.json").read_text()) for p in (a, b))
+    for m in (ma, mb):                                     # contains file sizes that depend on where the root is
+        m["setup"] = {k: v for k, v in m.get("setup", {}).items() if k != "tools_state"}
     return {"runs": [ma["run"], mb["run"]], "bugs_compared": len(both), "only_in_one_run": len(set(ra) ^ set(rb)), "identical": len(both) - len(diffs),
             "same_outcome": sum(ra[k]["outcome"] == rb[k]["outcome"] for k in both), "differences": diffs,
             "conditions_that_differ": [k for k in ("codeghost_commit", "setup", "model", "harness_version", "tests_have_network") if ma.get(k) != mb.get(k)]}
