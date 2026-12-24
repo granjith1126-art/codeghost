@@ -53,13 +53,18 @@ def score_candidate_patch(cand_source: str, is_ai: bool, diff: str, verdict: Ver
     return round(max(0.05, min(1.0, score)), 3)
 
 
+# Rewrites that keep what the program does for valid input. Everything else (another parser, another function, a stricter
+# setting) can change results, so a person must agree to it even when the tests pass: tests may not cover that line.
+_KEEPS_BEHAVIOUR = {"deterministic:ast_mutable_default_none", "deterministic:ast_sql_parameterize", "deterministic:py_sql_format"}
+
+
 @dataclass(frozen=True)
 class RepairReport:
     finding_id: str
     rule_id: str
     file_path: str
     line: int
-    status: str                # VERIFIED_FIX | SUGGESTION_ONLY | REJECTED | UNFIXABLE | ABSTAINED
+    status: str                # VERIFIED_FIX (the project's tests ran and pass) | SUGGESTION_ONLY | REJECTED | UNFIXABLE | ABSTAINED
     requires_human_approval: bool
     original_untouched: bool
     patch_diff: str
@@ -68,6 +73,7 @@ class RepairReport:
     winning_candidate: Optional[CandidatePatch] = None
     rejected_candidates: Tuple[CandidatePatch, ...] = ()
     notes: str = ""
+    verification_state: str = "unverified"     # verified | partially_verified (finding gone, tests did not run) | unverified
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -125,11 +131,6 @@ def _extra_security_rule_candidates(rel_path: str, file_type: str, text: str, li
             new_l = orig[:m.start()] + f"{lib}.verify({tok}, process.env.JWT_SECRET)" + orig[m.end():]
             nl = list(lines); nl[idx] = new_l
             candidates.append(("deterministic:jwt_verify_js", "\n".join(nl) + ("\n" if text.endswith("\n") else "")))
-
-    elif rule_id == "TOCTOU_RACE_CONDITION" and "tempfile.mktemp(" in orig:
-        new_l = orig.replace("tempfile.mktemp(", "tempfile.mkstemp(")
-        nl = list(lines); nl[idx] = new_l
-        candidates.append(("deterministic:tempfile_mkstemp", "\n".join(nl) + ("\n" if text.endswith("\n") else "")))
 
     elif rule_id == "XXE_UNPROTECTED_PARSER":
         if file_type == "java" and "DocumentBuilderFactory.newInstance()" in orig and "disallow-doctype-decl" not in text:
@@ -196,7 +197,19 @@ def _ast_python_repair_candidates(text: str, line_no: int, rule_id: str, repo_ro
         return []
     out: List[Tuple[str, str]] = []
 
-    if rule_id == "MUTABLE_DEFAULT_ARG":
+    if rule_id == "TOCTOU_RACE_CONDITION":
+        # mktemp returns a path; mkstemp returns (handle, path), so swapping the name alone breaks every caller.
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and node.lineno == line_no and ast.unparse(node.func) == "tempfile.mktemp" and len(node.args) <= 3 \
+                    and not any(isinstance(a, ast.Starred) for a in node.args) and all(k.arg for k in node.keywords):
+                args = [f"{n}={ast.unparse(a)}" for n, a in zip(("suffix", "prefix", "dir"), node.args)] + \
+                    [f"{k.arg}={ast.unparse(k.value)}" for k in node.keywords] + ["delete=False"]
+                s_off = _line_col_to_offset(text, node.lineno, node.col_offset)
+                e_off = _line_col_to_offset(text, node.end_lineno, node.end_col_offset)
+                out.append(("deterministic:named_temporary_file", text[:s_off] + f"tempfile.NamedTemporaryFile({', '.join(args)}).name" + text[e_off:]))
+                break
+
+    elif rule_id == "MUTABLE_DEFAULT_ARG":
         for node in ast.walk(tree):
             if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
@@ -624,6 +637,27 @@ class AutonomousRepairPipeline:
                 winning_candidate=winner,
                 rejected_candidates=tuple(rejected),
                 notes="AI-generated candidate passed verification but stays suggestion-only pending human review.",
+                verification_state="verified" if winner.verification.tests_ok else "partially_verified",
+            )
+        tested = winner.verification.tests_ok is True
+        if not tested:
+            why = next((r for r in winner.verification.reasons if "test" in r), "The project's tests were not run.")
+            return RepairReport(
+                finding_id=fid,
+                rule_id=rule_id,
+                file_path=rel_path,
+                line=line_no,
+                status="SUGGESTION_ONLY",
+                requires_human_approval=True,
+                original_untouched=True,
+                patch_diff=winner.diff,
+                proposed_text=winner.after_text,
+                investigation=inv,
+                winning_candidate=winner,
+                rejected_candidates=tuple(rejected),
+                notes=(f"Candidate {winner.source} removes the finding and adds no new one, but no test confirmed that the program still works. {why}"
+                       + ("" if winner.source in _KEEPS_BEHAVIOUR else " It can change what the code does: check the callers before using it.")),
+                verification_state="partially_verified",
             )
 
         return RepairReport(
@@ -632,12 +666,14 @@ class AutonomousRepairPipeline:
             file_path=rel_path,
             line=line_no,
             status="VERIFIED_FIX",
-            requires_human_approval=False,
+            requires_human_approval=winner.is_ai_generated or winner.source not in _KEEPS_BEHAVIOUR,
             original_untouched=True,
             patch_diff=winner.diff,
             proposed_text=winner.after_text,
             investigation=inv,
             winning_candidate=winner,
             rejected_candidates=tuple(rejected),
-            notes=f"Candidate {winner.source} passed independent boundary, syntax, security re-scan, and non-regression checks.",
+            notes=f"Candidate {winner.source} passed independent boundary, syntax, security re-scan, and non-regression checks, and the project's tests pass."
+                  + ("" if winner.source in _KEEPS_BEHAVIOUR else " It can change what the code does in cases the tests do not cover, so review it."),
+            verification_state="verified",
         )

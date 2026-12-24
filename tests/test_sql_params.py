@@ -88,7 +88,7 @@ def test_pipeline_uses_the_repository_driver_when_the_file_imports_none():
     (root / "conn.py").write_text("import psycopg2\n")
     rep = AutonomousRepairPipeline(use_local_model=False).repair_finding(
         root, {"rule_id": "PY_SQL_FORMAT", "file_path": "db.py", "line": 2, "severity": "error", "message": ""})
-    assert rep.status == "VERIFIED_FIX", rep.notes
+    assert rep.status == "SUGGESTION_ONLY", rep.notes          # no test ran
     assert "WHERE id = %s\", (n,)" in rep.proposed_text or "WHERE id = %s', (str(n),)" in rep.proposed_text
 
 
@@ -98,7 +98,7 @@ def test_pipeline_and_cli_rule_use_qmark_in_a_sqlite_repository():
     (root / "conn.py").write_text("import sqlite3\n")
     rep = AutonomousRepairPipeline(use_local_model=False).repair_finding(
         root, {"rule_id": "PY_SQL_FORMAT", "file_path": "db.py", "line": 2, "severity": "error", "message": ""})
-    assert rep.status == "VERIFIED_FIX", rep.notes
+    assert rep.status == "SUGGESTION_ONLY", rep.notes          # no test ran
     assert "%s" not in rep.proposed_text and "WHERE id = ?" in rep.proposed_text
     ns = {}
     exec(rep.proposed_text, ns)

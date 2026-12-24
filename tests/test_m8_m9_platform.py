@@ -123,7 +123,7 @@ def test_m9_api_security_intelligence_investigate_and_repair_preview(tmp_path: P
         )
         assert rep.status_code == 200
         rep_body = rep.json()
-        assert rep_body["status"] == "VERIFIED_FIX"
+        assert rep_body["status"] == "SUGGESTION_ONLY" and rep_body["requires_human_approval"] is True
         assert rep_body["original_untouched"] is True
         assert "verify=True" in rep_body["patch_diff"]
     finally:

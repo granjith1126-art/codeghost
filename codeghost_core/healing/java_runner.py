@@ -8,26 +8,18 @@ from.
 
 from __future__ import annotations
 
-import os
 import shutil
 import subprocess
+import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import List, Optional, Tuple
 
-from codeghost_core.healing.runner import SAFE_ENV_KEYS, TestFailure, TestRun, run_with_tree_kill
+from codeghost_core.healing.environment import MISSING_TOOL, EnvProblem
+from codeghost_core.healing.isolation import TOOL_ENV_KEYS, confined_env, maven_repository
+from codeghost_core.healing.runner import TestFailure, TestRun, run_with_tree_kill, split_environment
 
 SUREFIRE_DIR = Path("target") / "surefire-reports"
-
-
-def _scrubbed_env() -> dict:
-    env = {k: v for k, v in os.environ.items() if k in SAFE_ENV_KEYS}
-    # Maven needs its own install dir and repo cache located; keep those if present
-    # so the sandbox's offline/local repo (if any) is still found.
-    for key in ("MAVEN_HOME", "M2_HOME", "M2", "JAVA_HOME"):
-        if key in os.environ:
-            env[key] = os.environ[key]
-    return env
 
 
 def _parse_surefire_report(xml_path: Path) -> Tuple[List[str], List[TestFailure]]:
@@ -66,16 +58,19 @@ def run_java_tests(
     workdir = Path(workdir).resolve()
     mvn = shutil.which("mvn")
     if mvn is None:
-        return TestRun([], [], "Maven ('mvn') is not installed or not on PATH.", -1, timed_out=False)
+        return TestRun([], [], "Maven ('mvn') is not installed or not on PATH.", -1, environment=[EnvProblem(
+            MISSING_TOOL, "mvn", "Maven is not installed or not on PATH, so the project's tests were not run.")])
 
     reports_dir = workdir / SUREFIRE_DIR
     if reports_dir.exists():
         shutil.rmtree(reports_dir)
 
     # surefire.timeout kills a test JVM stuck in an endless loop before our own (longer) timeout fires
-    cmd = [mvn, "-q", "-B", "-DtrimStackTrace=false", f"-Dsurefire.timeout={max(30, timeout // 3)}", "test", *(test_args or [])]
+    cmd = [mvn, "-q", "-B", "-DtrimStackTrace=false", f"-Dsurefire.timeout={max(30, timeout // 3)}", *maven_repository(),
+           "test", *(test_args or [])]
     try:
-        proc = run_with_tree_kill(cmd, workdir, _scrubbed_env(), timeout)
+        with tempfile.TemporaryDirectory(prefix="codeghost-home-", ignore_cleanup_errors=True) as home:
+            proc = run_with_tree_kill(cmd, workdir, confined_env(workdir, TOOL_ENV_KEYS, base=Path(home), tools="maven"), timeout)
     except subprocess.TimeoutExpired as exc:
         return TestRun([], [], str(exc.stdout or "")[-4000:], -1, timed_out=True)
 
@@ -95,4 +90,5 @@ def run_java_tests(
         failed = [TestFailure("<build>", "BuildError", output.strip().splitlines()[-1] if output.strip() else "",
                               output, frames=[])]
 
-    return TestRun(passed, failed, output, proc.returncode)
+    failed, blocked, problems = split_environment("maven", workdir, failed, output)
+    return TestRun(passed, failed, output, proc.returncode, blocked=blocked, environment=problems)

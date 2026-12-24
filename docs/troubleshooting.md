@@ -13,5 +13,8 @@
 | A finding is wrong | Suppress it with `# codeghost:ignore RULE_ID`, add the rule to `ignore_rules`, or record it in the baseline. Please report it with the code snippet |
 | Java fixes are not compile-checked | No JDK/Maven on the machine; patches are still produced and checked for the finding |
 | `--verify-tests` says the baseline could not run | The project's tests fail or cannot start on the original code; install dependencies (`--install-deps`) or fix the test setup |
+| "This machine is not fully set up for the project" | A package, program or version the tests need is missing. It is not a bug in the project. Install what is named, or use `--install-deps` |
+| Tests pass normally but fail or cannot download packages under `--verify-tests` | They run with an empty, temporary home folder, so settings in your own (`~/.m2/settings.xml`, `pip.conf`, `.npmrc`) are not visible. Install the dependencies first |
+| "git is not installed" | Install git and open a new terminal; every command except `doctor`, `setup` and `update-db` needs it |
 | Scans are slow on large C projects | The whole-program C analysis has a 120 s budget (`CODEGHOST_C_TIME_BUDGET_S`); use `--cache-dir` so unchanged repositories reuse it |
 | Exit code 10 | `--strict` and findings remain; not a crash |

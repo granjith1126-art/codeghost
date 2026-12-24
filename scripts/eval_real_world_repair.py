@@ -198,7 +198,7 @@ def main() -> int:
                 counts["fixable_total"] += 1
                 if orig_untouched:
                     counts["original_untouched"] += 1
-                if rep.status == "VERIFIED_FIX" and rep.proposed_text is not None:
+                if rep.status in ("VERIFIED_FIX", "SUGGESTION_ONLY") and rep.proposed_text is not None:
                     counts["fixable_verified"] += 1
                     oracle_ok, oracle_err = _run_python_oracle(case, patched_files)
                     ut_ok, ut_msg = _run_unit_test(case, patched_files)

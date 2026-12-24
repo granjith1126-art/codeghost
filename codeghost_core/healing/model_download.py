@@ -4,7 +4,8 @@
     python -m codeghost_core.healing.model_download --size 3b     # 3B, ~2.1 GB, better fixes, needs ~4 GB RAM
     python -m codeghost_core.healing.model_download --size 7b     # 7B, ~4.7 GB, much better fixes, needs ~8 GB RAM
 
-Weights come from the official Qwen GGUF releases on Hugging Face (Apache-2.0).
+Weights come from the official Qwen GGUF releases on Hugging Face. 1.5B and 7B are Apache-2.0. **3B is not**: it has the Qwen
+Research License, which does not allow commercial use without the owner's permission.
 """
 
 from __future__ import annotations
@@ -22,6 +23,16 @@ MODELS = {
 }
 
 
+APACHE = "Apache-2.0"
+LICENSES = {"1.5b": APACHE, "3b": "Qwen Research License (non-commercial use only)", "7b": APACHE}
+
+
+def license_note(size: str) -> str:
+    """What the user should know before downloading, or '' for a model without such limits."""
+    return "" if LICENSES[size] == APACHE else (f"Note: the {size.upper()} model is under the {LICENSES[size]}, unlike 1.5B and 7B ({APACHE}). "
+                                                f"Terms: https://huggingface.co/{MODELS[size][0]}")
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--size", choices=sorted(MODELS), default="1.5b")
@@ -33,6 +44,8 @@ def main(argv=None) -> int:
         print("pip install huggingface_hub", file=sys.stderr)
         return 1
     repo_id, filename = MODELS[args.size]
+    if license_note(args.size):
+        print(license_note(args.size), file=sys.stderr)
     args.dir.mkdir(parents=True, exist_ok=True)
     path = hf_hub_download(repo_id=repo_id, filename=filename, local_dir=args.dir)
     print(f"Model ready: {path}")

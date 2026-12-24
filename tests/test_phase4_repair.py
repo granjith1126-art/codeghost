@@ -36,7 +36,8 @@ def test_phase4_ast_repairs_mutable_default_div_eval_yaml_subprocess(tmp_path: P
     for e in errs:
         if e.rule_id in expected and e.rule_id not in seen_rules:
             rep = pipe.repair_finding(repo, e)
-            assert rep.status == "VERIFIED_FIX", f"{e.rule_id} failed: {rep.notes}"
+            assert rep.status == "SUGGESTION_ONLY", f"{e.rule_id} failed: {rep.notes}"      # no test ran
+            assert rep.requires_human_approval and "no test confirmed" in rep.notes
             assert rep.winning_candidate is not None
             assert rep.winning_candidate.quality_score > 0.7
             assert rep.original_untouched is True
@@ -111,7 +112,7 @@ def test_phase4_percent_sql_cookie_and_js_eval_non_nosql(tmp_path: Path):
         js_repo,
         {"file_path": "cookie.js", "line": 1, "rule_id": "EXPRESS_INSECURE_COOKIE", "severity": "warning", "message": "cookie"},
     )
-    assert rep_ck.status == "VERIFIED_FIX", rep_ck.notes
+    assert rep_ck.status == "SUGGESTION_ONLY", rep_ck.notes
     assert "httpOnly: true" in (rep_ck.proposed_text or "") and "secure: true" in (rep_ck.proposed_text or "")
 
     # 3. eval(req.query.expr) -> JSON.parse(...) must not trigger NOSQL_INJECTION in non-NoSQL module
@@ -120,4 +121,4 @@ def test_phase4_percent_sql_cookie_and_js_eval_non_nosql(tmp_path: Path):
         js_repo,
         {"file_path": "calc.js", "line": 2, "rule_id": "JS_DANGEROUS_EVAL", "severity": "error", "message": "eval"},
     )
-    assert rep_ev.status == "VERIFIED_FIX", rep_ev.notes
+    assert rep_ev.status == "SUGGESTION_ONLY", rep_ev.notes

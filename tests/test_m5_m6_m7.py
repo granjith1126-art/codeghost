@@ -76,8 +76,10 @@ def test_m5_investigator_evidence_precedents_fp_and_abstention(tmp_path: Path):
 def test_m7_independent_verification_engine(tmp_path: Path):
     repo = tmp_path / "ver_repo"
     repo.mkdir()
-    src = "import requests\n\ndef fetch(url):\n    return requests.get(url, verify=False)\n\ndef test_ok():\n    assert 1 + 1 == 2\n"
+    src = "import requests\n\ndef fetch(url):\n    return requests.get(url, verify=False)\n"
     (repo / "client.py").write_text(src, encoding="utf-8")
+    # The test used to sit in client.py, where pytest does not look: "no tests collected" was counted as "tests passed".
+    (repo / "test_client.py").write_text("def test_ok():\n    assert 'verify=' in open('client.py').read()\n", encoding="utf-8")
 
     ve = VerificationEngine()
 
@@ -160,14 +162,15 @@ def test_m6_autonomous_repair_pipeline_safe_and_suggestion_only(tmp_path: Path, 
 
     pipe = AutonomousRepairPipeline(use_local_model=False)
     rep_jwt = pipe.repair_finding(repo, jwt_err)
-    assert rep_jwt.status == "VERIFIED_FIX"
+    # No test ran, and jwt.verify() with an assumed secret changes behaviour: a suggestion, never "verified"
+    assert rep_jwt.status == "SUGGESTION_ONLY" and rep_jwt.requires_human_approval and rep_jwt.verification_state == "partially_verified"
     assert rep_jwt.original_untouched is True
     assert "jwt.verify(" in (rep_jwt.proposed_text or "")
     # Original file remains untouched on disk!
     assert (repo / "auth.js").read_text(encoding="utf-8") == js_before
 
     rep_cookie = pipe.repair_finding(repo, cookie_err)
-    assert rep_cookie.status == "VERIFIED_FIX"
+    assert rep_cookie.status == "SUGGESTION_ONLY"
     assert "httpOnly: true" in (rep_cookie.proposed_text or "")
 
     # AI-generated candidate stays suggestion-only!

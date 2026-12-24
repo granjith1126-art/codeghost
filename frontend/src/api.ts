@@ -71,7 +71,7 @@ export type HealAttempt = {
 }
 
 export type Heal = {
-  status: 'not_started' | 'running' | 'healed' | 'partially_healed' | 'not_healed' | 'already_passing' | 'error'
+  status: 'not_started' | 'running' | 'healed' | 'partially_healed' | 'not_healed' | 'already_passing' | 'environment_blocked' | 'error'
   message?: string
   model?: string | null
   summary?: string
@@ -263,6 +263,7 @@ export type RepairPreviewReport = {
   line: number
   status: string
   requires_human_approval: boolean
+  verification_state: 'verified' | 'partially_verified' | 'unverified'
   original_untouched: boolean
   patch_diff: string
   notes: string

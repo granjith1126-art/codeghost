@@ -9,7 +9,8 @@ from pathlib import Path
 from typing import Optional
 from urllib.parse import urlparse
 
-import git
+os.environ.setdefault("GIT_PYTHON_REFRESH", "quiet")     # without a git program, GitPython would fail at import; report it where git is needed
+import git  # noqa: E402
 from git.exc import GitCommandError, InvalidGitRepositoryError, NoSuchPathError
 
 logger = logging.getLogger(__name__)

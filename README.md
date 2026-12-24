@@ -277,7 +277,7 @@ It needs only `requirements-core.txt` (pandas, scikit-learn) and keeps one comme
 ```bash
 pip install -r requirements-model.txt
 python scripts/download_model.py            # Qwen2.5-Coder-1.5B GGUF, ~1.1 GB, runs on CPU
-python scripts/download_model.py --size 3b  # ~2 GB, needs ~4 GB free RAM
+python scripts/download_model.py --size 3b  # ~2 GB, needs ~4 GB free RAM; non-commercial licence
 python scripts/download_model.py --size 7b  # better fixes, ~8 GB RAM
 # CodeGhost uses the largest of these found in models/ that fits in free RAM (7B, then 3B, then 1.5B).
 # to force one:  python codeghost.py fix <repo> --model-path models/qwen2.5-coder-3b-instruct-q4_k_m.gguf
@@ -646,4 +646,4 @@ cd frontend && npm run dev         # UI with hot reload (proxies /api to :8000)
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The default repair model (Qwen2.5-Coder) is Apache-2.0 and is downloaded separately.
+MIT, see [LICENSE](LICENSE). The default repair model (Qwen2.5-Coder 1.5B) and the 7B one are Apache-2.0 and are downloaded separately. **The optional 3B model is not**: its [Qwen Research License](https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct/blob/main/LICENSE) allows non-commercial use only.

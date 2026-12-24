@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import os
 import re
-import shlex
 import shutil
 import subprocess
 import sys
@@ -17,11 +16,11 @@ import tempfile
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import List, Optional
 
-SAFE_ENV_KEYS = {"PATH", "HOME", "LANG", "LC_ALL", "PYTHONPATH", "TMPDIR", "TEMP", "TMP",
-                 # Windows needs these for Python and subprocesses to start
-                 "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "USERPROFILE", "APPDATA", "LOCALAPPDATA"}
+from codeghost_core.healing.environment import MISSING_TOOL, EnvProblem, _python_modules, diagnose, merge
+from codeghost_core.healing.isolation import SAFE_ENV_KEYS, confined_env  # noqa: F401  (SAFE_ENV_KEYS is imported from here elsewhere)
+
 FRAME_RE = re.compile(r'File "(?P<file>[^"]+)", line (?P<line>\d+), in (?P<func>\S+)')
 
 
@@ -75,21 +74,17 @@ class TestRun:
     errors_output: str
     returncode: int
     timed_out: bool = False
+    # Tests that could not run because this machine lacks something. They are not in ``failed``: they show no bug.
+    blocked: List[TestFailure] = field(default_factory=list)
+    environment: List[EnvProblem] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
-        return not self.failed and not self.timed_out and self.returncode in (0, 5)
+        return not self.failed and not self.blocked and not self.environment and not self.timed_out and self.returncode in (0, 5)
 
     @property
     def failed_ids(self) -> List[str]:
         return [f.test_id for f in self.failed]
-
-
-def _scrubbed_env(workdir: Path) -> Dict[str, str]:
-    env = {k: v for k, v in os.environ.items() if k in SAFE_ENV_KEYS}
-    env["PYTHONDONTWRITEBYTECODE"] = "1"
-    env["PYTHONPATH"] = os.pathsep.join(p for p in [str(workdir), str(workdir / "src")] if Path(p).exists())
-    return env
 
 
 def _parse_frames(text: str, workdir: Path) -> List[Frame]:
@@ -132,32 +127,62 @@ def run_tests(
     test_args: Optional[List[str]] = None,
     timeout: int = 300,
     use_docker: bool = False,
-    docker_image: str = "python:3.12-slim",
+    docker_image: Optional[str] = None,
 ) -> TestRun:
-    """Run pytest in ``workdir`` and return passed tests and parsed failures."""
+    """Run pytest in ``workdir`` and return passed tests, failures of the software, and tests this machine could not run.
+
+    With ``use_docker`` the tests run in the same locked-down container as ``--sandbox docker`` (see test_gate.docker_command)."""
     workdir = Path(workdir).resolve()
     with tempfile.TemporaryDirectory() as tmp:
         report = Path(tmp) / "report.xml"
-        pytest_args = ["-q", "-p", "no:cacheprovider", "--tb=native", f"--junitxml={report}", *(test_args or [])]
-        if use_docker and shutil.which("docker"):
-            cmd = ["docker", "run", "--rm", "--network", "none", "--cap-drop", "ALL", "--memory", "1g",
-                   "--pids-limit", "256", "-v", f"{workdir}:/work", "-v", f"{tmp}:/report", "-w", "/work",
-                   docker_image, "sh", "-c",
-                   "pip install -q pytest >/dev/null 2>&1; python -m pytest "
-                   + " ".join(shlex.quote(a.replace(str(report), "/report/report.xml")) for a in pytest_args)]
-        else:
-            cmd = [sys.executable, "-m", "pytest", *pytest_args]  # same interpreter, also on Windows
+        # One module that cannot be imported must not hide the results of all the others.
+        pytest_args = ["-q", "-p", "no:cacheprovider", "--tb=native", "--continue-on-collection-errors", *(test_args or [])]
         try:
-            proc = run_with_tree_kill(cmd, workdir, _scrubbed_env(workdir), timeout)
+            if use_docker:
+                from codeghost_core.healing.test_gate import docker_command, run_in_docker
+                if not shutil.which("docker"):               # asked for isolation: never fall back to running on this machine
+                    return TestRun([], [], "Docker is not installed.", -1, environment=[EnvProblem(
+                        MISSING_TOOL, "docker", "Docker is not installed or not on PATH, so the tests were not run.")])
+                report = workdir / ".codeghost-junit.xml"
+                report.unlink(missing_ok=True)
+                cmd = docker_command("pytest", workdir, [sys.executable, "-m", "pytest", *pytest_args, "--junitxml=/work/.codeghost-junit.xml"],
+                                     [], image=docker_image)
+                proc = run_in_docker(cmd, str(workdir), timeout)
+            else:
+                cmd = [sys.executable, "-m", "pytest", *pytest_args, f"--junitxml={report}"]  # same interpreter, also on Windows
+                proc = run_with_tree_kill(cmd, workdir, confined_env(workdir, base=Path(tmp)), timeout)
         except subprocess.TimeoutExpired as exc:
             return TestRun([], [], str(exc.stdout or "")[-4000:], -1, timed_out=True)
         passed, failed = parse_junit(report, workdir)
+        if use_docker:
+            report.unlink(missing_ok=True)
+            for frame in (fr for f in failed for fr in f.frames):       # paths inside the container -> paths in the repository
+                frame.file = frame.file.removeprefix("/work/")
         output = (proc.stdout + proc.stderr)[-8000:]
         if not passed and not failed and proc.returncode not in (0, 5):
             # Collection error (e.g. SyntaxError while importing): surface it as a failure.
             failed = [TestFailure("<collection>", _guess_error_type(output), output.strip().splitlines()[-1] if output.strip() else "",
                                   output, _parse_frames(output, workdir))]
-        return TestRun(passed, failed, output, proc.returncode)
+        failed, blocked, problems = split_environment("pytest", workdir, failed, output)
+        return TestRun(passed, failed, output, proc.returncode, blocked=blocked, environment=problems)
+
+
+def split_environment(kind: str, workdir: Path, failed: List[TestFailure], output: str) -> tuple:
+    """(failures of the software, tests blocked by this machine, what is missing)."""
+    if not failed:
+        return failed, [], []
+    own = _python_modules(workdir) if kind == "pytest" else None
+    real, blocked, problems = [], [], []
+    for f in failed:
+        whole = f.test_id in ("<collection>", "<build>")                # nothing ran: only the tool's own output says why
+        problem = diagnose(kind, workdir, output if whole else f"{f.traceback}\n{f.message}", own)
+        if problem is None:
+            real.append(f)
+        else:
+            problem.tests.append(f.test_id)
+            blocked.append(f)
+            problems.append(problem)
+    return real, blocked, merge(problems)
 
 
 def _guess_error_type(output: str) -> str:

@@ -586,6 +586,7 @@ class ScanService:
 
             # 1) failing tests (only for languages that have a test runner adapter)
             test_attempts, initial, remaining, test_diff, test_status, build_error = [], [], [], "", "already_passing", ""
+            environment: List[Dict] = []
             test_changed: Dict[str, str] = {}
             tests_enabled = test_execution_allowed()
             if scan.language in SUPPORTED_FOR_HEALING and tests_enabled:
@@ -593,7 +594,7 @@ class ScanService:
                 t = HealingLoop(model, max_attempts=max_attempts, risk_scores=risk, language=scan.language).heal(repo)
                 test_attempts = [asdict(a) for a in t.attempts]
                 initial, remaining, test_diff, test_status = t.initial_failures, t.remaining_failures, t.diff, t.status
-                build_error = t.build_error
+                build_error, environment = t.build_error, t.environment
                 test_changed = dict(t.changed_files)
 
             # 2) detected errors (secrets, weak crypto, risky config, ...): no failing test needed
@@ -607,7 +608,7 @@ class ScanService:
             from codeghost_core.healing.findings_fix import IGNORE
             with tempfile.TemporaryDirectory(prefix="codeghost_base_") as base_tmp:
                 base = Path(base_tmp) / repo.name
-                shutil.copytree(repo, base, ignore=IGNORE)
+                shutil.copytree(repo, base, symlinks=True, ignore=IGNORE)
                 for rel, new_text in test_changed.items():
                     (base / rel).write_bytes(new_text.encode("utf-8"))
                 fx = FindingsFixer(model, on_progress=progress).fix(base, scan.file_errors or [])
@@ -624,12 +625,14 @@ class ScanService:
             tests_fixed = len(initial) - len(remaining)
             total, fixed = len(initial) + fx.total, tests_fixed + fx.fixed
             if total == 0:
-                status = "already_passing"
+                status = "environment_blocked" if environment else "already_passing"
             else:
                 status = "healed" if fixed == total else ("partially_healed" if fixed else "not_healed")
             summary = f"{status}: fixed {fx.fixed}/{fx.total} detected errors"
             if initial:
                 summary += f" and {tests_fixed}/{len(initial)} failing tests"
+            if environment:
+                summary += " (tests could not run here, which is not a software failure: " + " ".join(p["message"] for p in environment[:3]) + ")"
             if fx.compile_checked:
                 summary += " (Java patches verified with javac)"
             if build_error:
@@ -644,7 +647,7 @@ class ScanService:
                 "initial_failures": initial, "remaining_failures": remaining,
                 "attempts": test_attempts + finding_attempts, "diff": final_diff, "files_changed": files_changed,
                 "findings_total": fx.total, "findings_fixed": fx.fixed, "compile_checked": fx.compile_checked,
-                "build_error": build_error, "finished_at": time.time(),
+                "build_error": build_error, "environment": environment, "finished_at": time.time(),
             }
         except Exception as exc:
             logger.exception("heal failed")
