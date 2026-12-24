@@ -20,6 +20,7 @@ from typing import Dict, Iterable, List, Optional, Set
 
 from codeghost_core.analysis.codegraph import CodeGraph, build_graph
 from codeghost_core.analysis.universal_scanner import _is_test_path
+from codeghost_core.gitsafe import NO_DRIVERS, git_env
 
 TEST_NAME = re.compile(r"(^test_.+\.py$|.+_test\.py$|.+\.(test|spec)\.[jt]sx?$|.+_test\.go$|.+Tests?\.java$|^Test.+\.java$|.+_test\.rs$|.+Test\.php$)")
 
@@ -91,8 +92,8 @@ def import_distances(graph: CodeGraph, path: str) -> Dict[str, int]:
 def changed_line_ranges(repo: Path, base: str) -> Dict[str, List[range]]:
     """Per file, the line numbers (new side) that differ from ``base``. Empty dict when git cannot say."""
     try:
-        out = subprocess.run(["git", "diff", "-U0", "--diff-filter=ACMR", base], cwd=str(repo), capture_output=True, text=True,
-                             check=True, timeout=60).stdout
+        out = subprocess.run(["git", "diff", *NO_DRIVERS, "-U0", "--diff-filter=ACMR", base], cwd=str(repo), capture_output=True, text=True,
+                             check=True, timeout=60, env=git_env(repo)).stdout
     except Exception:
         return {}
     ranges: Dict[str, List[range]] = {}
@@ -176,7 +177,8 @@ class Selection:
 def changed_files(repo: Path, base: str) -> List[str]:
     """Files that differ between ``base`` and the working tree, as repository-relative posix paths."""
     def git(*a: str) -> str:
-        return subprocess.run(["git", *a], cwd=str(repo), capture_output=True, text=True, check=True, timeout=60).stdout
+        return subprocess.run(["git", *a], cwd=str(repo), capture_output=True, text=True, check=True, timeout=60,
+                              env=git_env(repo)).stdout
     names = set(git("diff", "--name-only", "--diff-filter=ACMR", base).split("\n"))
     names |= set(git("ls-files", "--others", "--exclude-standard").split("\n"))
     return sorted(n.strip() for n in names if n.strip())

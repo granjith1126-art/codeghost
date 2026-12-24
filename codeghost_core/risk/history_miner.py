@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Iterator, List, Optional, Tuple
 
+from codeghost_core.gitsafe import NO_DRIVERS, git_env
 from codeghost_core.history.bug_detector import BugDetector
 from codeghost_core.models.schemas import BugFixClassification
 
@@ -135,6 +136,7 @@ class GitBlobReader:
             ["git", "-C", str(repo), "cat-file", "--batch"],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
+            env=git_env(repo),
         )
 
     def read(self, rev: str, path: str) -> Optional[str]:
@@ -162,7 +164,7 @@ class GitBlobReader:
 
 def _git(repo: Path, *args: str) -> str:
     return subprocess.run(
-        ["git", "-C", str(repo), *args], check=True, capture_output=True, text=True, errors="replace"
+        ["git", "-C", str(repo), *args], check=True, capture_output=True, text=True, errors="replace", env=git_env(repo)
     ).stdout
 
 
@@ -170,11 +172,12 @@ def _iter_commit_patches(repo: Path) -> Iterator[Tuple[str, str, float, str, str
     """Yield (sha, parent, epoch, author, message, {path: old-side ranges}) oldest first."""
     fmt = f"{RECORD_SEP}%H{FIELD_SEP}%P{FIELD_SEP}%at{FIELD_SEP}%ae{FIELD_SEP}%B{FIELD_SEP}"
     proc = subprocess.Popen(
-        ["git", "-C", str(repo), "log", "--no-merges", "--reverse", "--no-renames",
+        ["git", "-C", str(repo), "log", *NO_DRIVERS, "--no-merges", "--reverse", "--no-renames",
          "--diff-filter=M", "-p", "--unified=0", f"--format={fmt}", "--", "*.py"],
         stdout=subprocess.PIPE,
         text=True,
         errors="replace",
+        env=git_env(repo),
     )
     assert proc.stdout
     buf: List[str] = []

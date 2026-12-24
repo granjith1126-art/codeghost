@@ -11,6 +11,8 @@ opens a browser unless you run `serve`. Progress goes to stderr; with `--json` o
 | `fix <target>` | Scans, fixes, verifies each fix, writes the corrected repository, a patch and reports | Only the copy in `--out` (and the folder itself with `--in-place`) | Only with `--run-tests` or `--verify-tests` |
 | `review <repo> --base <ref>` | Reports only what the change since `<ref>` introduced (pull-request mode) | No | No |
 | `investigate <repo> --out <dir>` | Predict, investigate, repair, review, verify; writes `cases.json`, `agent-report.md`, `agent-approved.patch` | No | No |
+| `do "<sentence>" [target]` | A request in a simple sentence: scan, fix, investigate or describe a repository. Fixed rules, no language model. An unclear sentence gets a question. `--plan` only shows the steps | Like the command it becomes | Only with `--allow run-code` |
+| `resume <out>` | Continues a scan, fix or investigation that was stopped, from its last finished step | Like the stopped command | Only with `--allow run-code` |
 | `tests <repo>` | Tests a change can affect, untested files, flaky-test patterns | No | Only with `--rerun N` |
 | `monitor <repo> --state <file>` | Scans, compares with the last run, writes `monitor.html/md/json` | No (writes the state file) | No |
 | `graph <repo>` | Import and call graph: `--impact FILE`, `--cycles`, `--rank` | No | No |
@@ -71,6 +73,9 @@ packages such as `node_modules`, and files git ignores (they may hold secrets). 
 `environment` lists what this machine lacks to run the project's tests (a package, a program, a version). Those tests are
 not counted in `tests_failing_before`: they show no fault in the software. When there is nothing else to report, `status`
 is `environment_blocked`.
+
+`task.json` is the record of the request: the plan, what was allowed, each step with its evidence, and every fix with its
+result state. It never holds a token or file contents. See [brain.md](brain.md).
 
 ## Exit codes
 

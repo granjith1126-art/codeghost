@@ -117,6 +117,25 @@ def build_parser() -> argparse.ArgumentParser:
     ag.add_argument("--json", action="store_true", help="print the case summary as JSON to stdout")
     ag.add_argument("--quiet", action="store_true")
 
+    allow = {"nargs": "+", "choices": ["run-code", "write-folder", "publish"], "default": [], "metavar": "WHAT",
+             "help": "allow this request to run the repository's own code (run-code), write into your folder (write-folder) or push to GitHub (publish)"}
+    do = sub.add_parser("do", help='a request in a simple sentence, for example: do "scan this repo". Fixed rules, no language model; asks when unclear')
+    do.add_argument("sentence", help='what you want, in quotes: "fix the problems in owner/repo"')
+    do.add_argument("target", nargs="?", help="GitHub link, owner/repo or folder, when the sentence does not name it")
+    do.add_argument("--allow", **allow)
+    do.add_argument("--plan", action="store_true", help="only show the steps, do nothing")
+    do.add_argument("--no-model", action="store_true", help="built-in rules only, do not load the local model")
+    do.add_argument("--out", help="output folder")
+    do.add_argument("--json", action="store_true", help="print one JSON object to stdout")
+    do.add_argument("--quiet", action="store_true")
+
+    rs = sub.add_parser("resume", help="continue a scan, fix or investigation that was stopped, from its last finished step")
+    rs.add_argument("out", help="its output folder")
+    rs.add_argument("--allow", **allow)
+    rs.add_argument("--token", help="GitHub token for private repositories (or set GITHUB_TOKEN)")
+    rs.add_argument("--json", action="store_true", help="print one JSON object to stdout")
+    rs.add_argument("--quiet", action="store_true")
+
     ts = sub.add_parser("tests", help="which tests a change can affect, tests that look flaky, files nobody tests (reads files; --rerun runs the repo's tests)")
     ts.add_argument("target", help="GitHub link, owner/repo or folder")
     ts.add_argument("--base", help="branch or commit to compare with (e.g. origin/main): select tests for the files changed since then")
@@ -186,12 +205,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def cmd_fix(args: argparse.Namespace, scan_only: bool = False) -> int:
-    from codeghost_core.pipeline import PipelineError, human_summary, run_fix
+    from codeghost_core.pipeline import PipelineError, permissions_for, start_request
 
-    if getattr(args, "allow_major_upgrades", False):
-        os.environ["CODEGHOST_ALLOW_MAJOR_UPGRADES"] = "1"
     if getattr(args, "model_path", None):
-        os.environ["CODEGHOST_MODEL_PATH"] = str(Path(args.model_path).resolve())
+        args.model_path = str(Path(args.model_path).resolve())
 
     def log(msg: str) -> None:
         if not args.quiet:
@@ -206,36 +223,45 @@ def cmd_fix(args: argparse.Namespace, scan_only: bool = False) -> int:
         from codeghost_core.ask_cli import make_asker
         asker = make_asker()
 
+    options = {k: getattr(args, k, None) or None for k in _FIX_OPTIONS}
+    options.update(use_model=not getattr(args, "no_model", False), write_tree=not getattr(args, "no_folder", False),
+                   candidates=getattr(args, "candidates", 3), sandbox=getattr(args, "sandbox", "none"), ask=(asker is not None) or None)
+    if options["pr"]:
+        options["pr_branch"] = args.pr_branch
     try:
-        run = run_fix(
-            args.target, args.out, in_place=getattr(args, "in_place", False), scan_only=scan_only,
-            use_model=not getattr(args, "no_model", False), run_tests=getattr(args, "run_tests", False),
-            token=args.token, full_history=args.full_history, ref=args.ref,
-            write_tree=not getattr(args, "no_folder", False), baseline=args.baseline,
-            update_baseline=args.update_baseline, min_severity=args.min_severity, sbom=args.sbom, history=args.history,
-            candidates=getattr(args, "candidates", 3), verify_tests=getattr(args, "verify_tests", False),
-            sandbox=getattr(args, "sandbox", "none"), install_deps=getattr(args, "install_deps", False), ask=asker, ask_all=getattr(args, "ask_all", False),
-            cache_dir=getattr(args, "cache_dir", None), log=log,
-        )
+        job = start_request("scan" if scan_only else "fix", args.target, args.out, options=options, permissions=permissions_for(options),
+                            token=args.token, ask=asker, keep_when_stopped=True, log=log)
     except PipelineError as exc:
         print(f"codeghost: {exc}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
+        _say_how_to_resume(args)
         return 1
+    except Exception:
+        _say_how_to_resume(args)
+        raise
+    return _finish_fix(args, job, scan_only)
 
-    pr_url = None
-    pr_failed = False
-    if getattr(args, "pr", False):
-        from codeghost_core.pr_publish import NothingToPublish, PublishError, publish_pull_request
-        try:
-            pr_url = publish_pull_request(run, token=args.token or os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN"),
-                                          branch=args.pr_branch, log=log)
-        except NothingToPublish as exc:
-            print(f"codeghost: no pull request opened: {exc}", file=sys.stderr)
-        except PublishError as exc:
-            print(f"codeghost: could not open a pull request: {exc}", file=sys.stderr)
-            print("The corrected repo and patch were still written.", file=sys.stderr)
-            pr_failed = True
+
+_FIX_OPTIONS = ("in_place", "run_tests", "full_history", "ref", "baseline", "update_baseline", "min_severity", "verify_tests", "history", "sbom",
+                "install_deps", "ask_all", "cache_dir", "allow_major_upgrades", "model_path", "pr")
+
+
+def _say_how_to_resume(args: argparse.Namespace) -> None:
+    from codeghost_core.pipeline import _repo_name
+    out = args.out or Path("codeghost-out") / _repo_name(args.target if "://" in args.target else str(Path(args.target).resolve()))
+    print(f"codeghost: stopped. Continue from the last finished step with:  {_cmd()} resume {out}", file=sys.stderr)
+
+
+def _finish_fix(args: argparse.Namespace, job, scan_only: bool) -> int:
+    """Print the result of a scan or fix and choose the exit code."""
+    from codeghost_core.pipeline import human_summary
+    run, pr_url, pr_failed = job.run, job.pull_request, bool(job.publish_error)
+    if pr_failed:
+        print(f"codeghost: could not open a pull request: {job.publish_error}", file=sys.stderr)
+        print("The corrected repo and patch were still written.", file=sys.stderr)
+    elif job.options.get("pr") and not pr_url:
+        print("codeghost: no pull request opened: There are no fixes to publish.", file=sys.stderr)
 
     if args.json:
         data = run.to_dict()
@@ -256,13 +282,69 @@ def cmd_fix(args: argparse.Namespace, scan_only: bool = False) -> int:
     return 0
 
 
+def cmd_do(args: argparse.Namespace) -> int:
+    """A request in a simple sentence. It becomes one of the existing commands, or a question."""
+    from codeghost_core.brain import BrainError, PermissionNeeded, check_permissions, new_task
+    from codeghost_core.brain.planner import understand
+    from codeghost_core.brain.tools import TOOLS
+    u = understand(args.sentence, args.target)
+    if u.question:
+        print(f"codeghost: {u.question}", file=sys.stderr)
+        return 2
+    task = new_task(u.action, u.target, u.options, args.allow, args.sentence)
+    if not args.quiet or args.plan:
+        print(f"Understood: {u.action} {u.target}", file=sys.stderr)
+        for note in u.notes:
+            print(f"  Note: {note}", file=sys.stderr)
+        for n, step in enumerate(task.plan, 1):
+            asks = f"   [needs --allow {step.needs}]" if step.needs else ""
+            print(f"  {n}. {TOOLS[step.name].does}{asks}", file=sys.stderr)
+    if args.plan:
+        return 0
+    try:
+        check_permissions(task)
+    except PermissionNeeded as exc:
+        print(f"codeghost: {exc}", file=sys.stderr)
+        return 2
+    command = [u.action, u.target] + (["--out", args.out] if args.out else []) + (["--json"] if args.json else []) + (["--quiet"] if args.quiet else [])
+    if u.action in ("fix", "investigate") and args.no_model:
+        command.append("--no-model")
+    flags = {"verify_tests": "--verify-tests", "pr": "--pr", "in_place": "--in-place"}
+    return main(command + [flags[o] for o in u.options])
+
+
+def cmd_resume(args: argparse.Namespace) -> int:
+    from codeghost_core.brain import stopped_task
+    from codeghost_core.pipeline import PipelineError, resume_request
+
+    def log(msg: str) -> None:
+        if not args.quiet:
+            print(msg, file=sys.stderr, flush=True)
+
+    task = stopped_task(Path(args.out))
+    asker = None
+    if task is not None and task.options.get("ask") and sys.stdin.isatty():
+        from codeghost_core.ask_cli import make_asker
+        asker = make_asker()
+    try:
+        job = resume_request(args.out, permissions=args.allow, token=args.token, ask=asker, log=log)
+    except PipelineError as exc:
+        print(f"codeghost: {exc}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print("codeghost: stopped again. Continue with the same command.", file=sys.stderr)
+        return 1
+    if task.action == "investigate":
+        args.out = str(job.out)
+        return _finish_investigate(args, job.result)
+    return _finish_fix(args, job, scan_only=task.action == "scan")
+
+
 def cmd_investigate(args: argparse.Namespace) -> int:
-    import json as _json
-    from codeghost_core.agents.orchestrator import STATUS_TEXT, run_agents
+    from codeghost_core.agents.orchestrator import run_agents
     from codeghost_core.pipeline import PipelineError
 
-    if getattr(args, "model_path", None):
-        os.environ["CODEGHOST_MODEL_PATH"] = str(Path(args.model_path).resolve())
+    model_path = str(Path(args.model_path).resolve()) if getattr(args, "model_path", None) else None
 
     def log(msg: str) -> None:
         if not args.quiet:
@@ -270,12 +352,20 @@ def cmd_investigate(args: argparse.Namespace) -> int:
 
     try:
         res = run_agents(args.target, args.out, max_cases=args.max_cases, use_model=not args.no_model, token=args.token or os.environ.get("GITHUB_TOKEN"),
-                         ref=args.ref, candidates=args.candidates, log=log)
+                         ref=args.ref, candidates=args.candidates, model_path=model_path, log=log, keep_when_stopped=True)
     except PipelineError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
+    except KeyboardInterrupt:
+        _say_how_to_resume(args)
+        return 1
+    return _finish_investigate(args, res)
+
+
+def _finish_investigate(args: argparse.Namespace, res: dict) -> int:
+    from codeghost_core.agents.orchestrator import STATUS_TEXT
     if args.json:
-        print(_json.dumps(res, indent=1))
+        print(json.dumps(res, indent=1))
         return 0
     print(f"{res['findings']} findings investigated in {res['seconds']} s")
     for k, text in STATUS_TEXT.items():
@@ -672,20 +762,20 @@ def main(argv: Optional[List[str]] = None) -> int:
         return cmd_fix(args, scan_only=True)
     if args.command == "investigate":
         return cmd_investigate(args)
-    if args.command == "graph":
-        return cmd_graph(args)
-    if args.command == "intel":
-        return cmd_intel(args)
-    if args.command == "tests":
-        return cmd_tests(args)
-    if args.command == "monitor":
-        return cmd_monitor(args)
+    if args.command == "do":
+        return cmd_do(args)
+    if args.command == "resume":
+        return cmd_resume(args)
+    one_step = {"graph": cmd_graph, "intel": cmd_intel, "tests": cmd_tests, "monitor": cmd_monitor, "review": cmd_review}
+    if args.command in one_step:
+        from codeghost_core.brain import run_command
+        from codeghost_core.brain.task import PUBLISH, RUN_CODE
+        needs = ([RUN_CODE] if getattr(args, "rerun", None) else []) + ([PUBLISH] if getattr(args, "post", False) else [])
+        return run_command(args.command, args.target, lambda: one_step[args.command](args), permissions=needs, needs=needs)     # the flag is the permission
     if args.command == "serve":
         return cmd_serve(args)
     if args.command == "setup":
         return cmd_setup(args)
-    if args.command == "review":
-        return cmd_review(args)
     if args.command == "update-db":
         return cmd_update_db(args)
     if args.command == "doctor":

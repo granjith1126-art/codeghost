@@ -20,6 +20,10 @@ and the API on `http://127.0.0.1:8000`. Scans and fixes run as background jobs t
 | `POST /api/scans/{id}/investigate`, `/repair-preview` | Investigation cases and a repair preview |
 | `GET /api/benchmark` | Bundled benchmark summary |
 
+The website and the command line give the same patch for the same commit and options. The website therefore follows the
+repository's `.codeghost.yml` and its list of known findings: `summary.hidden` counts what they hide. Settings that cannot be
+read are ignored, with a note in `summary.settings_note`. Fixes carry a result state ([brain.md](brain.md)).
+
 The interactive schema is at `/docs` while the server runs.
 
 ## Safety

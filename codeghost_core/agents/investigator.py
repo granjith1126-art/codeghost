@@ -11,6 +11,7 @@ from typing import Dict, List, Optional, Set, Tuple
 
 from codeghost_core.analysis.codegraph import CodeGraph, Func
 from codeghost_core.analysis.universal_scanner import _is_test_path
+from codeghost_core.gitsafe import NO_DRIVERS, git_env
 
 ENTRY = re.compile(
     r"@\w+\.(?:route|get|post|put|delete|patch|websocket|api_route)\s*\(|@(?:api_view|csrf_exempt|login_required)\b|"      # Python web frameworks
@@ -87,7 +88,8 @@ class Investigator:
 
     def _is_shallow(self) -> bool:
         try:
-            out = subprocess.run(["git", "rev-parse", "--is-shallow-repository"], cwd=self.root, capture_output=True, text=True, timeout=20).stdout.strip()
+            out = subprocess.run(["git", "rev-parse", "--is-shallow-repository"], cwd=self.root, capture_output=True, text=True, timeout=20,
+                                 env=git_env(self.root)).stdout.strip()
             return out != "false"
         except (OSError, subprocess.SubprocessError):
             return True
@@ -96,8 +98,8 @@ class Investigator:
         if self._shallow:
             return None
         try:
-            out = subprocess.run(["git", "log", "-1", "--format=%cr by %an", "-L", f"{line},{line}:{path}", "--no-patch"], cwd=self.root,
-                                 capture_output=True, text=True, timeout=30).stdout.strip()
+            out = subprocess.run(["git", "log", *NO_DRIVERS, "-1", "--format=%cr by %an", "-L", f"{line},{line}:{path}", "--no-patch"], cwd=self.root,
+                                 capture_output=True, text=True, timeout=30, env=git_env(self.root)).stdout.strip()
             return out or None
         except (OSError, subprocess.SubprocessError):
             return None

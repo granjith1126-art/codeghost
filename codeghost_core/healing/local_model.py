@@ -119,8 +119,11 @@ class LlamaCppModel:
         if not path.exists():
             raise FileNotFoundError(f"model weights not found at {path}; run scripts/download_model.py")
         self.name = path.stem
-        self._llm = Llama(model_path=str(path), n_ctx=n_ctx, n_threads=n_threads or os.cpu_count(),
-                          n_gpu_layers=n_gpu_layers, seed=seed, verbose=False)
+        try:
+            self._llm = Llama(model_path=str(path), n_ctx=n_ctx, n_threads=n_threads or os.cpu_count(),
+                              n_gpu_layers=n_gpu_layers, seed=seed, verbose=False)
+        except ValueError as exc:                                 # llama.cpp says this for a damaged or half-downloaded file
+            raise RuntimeError(f"the model file {path.name} could not be loaded; it may be damaged, download it again ({exc})") from exc
 
     def generate(self, prompt: str, max_tokens: int = 768, temperature: float = 0.2) -> str:  # pragma: no cover
         out = self._llm.create_chat_completion(
@@ -150,6 +153,7 @@ def load_default_model() -> CodeModel:
 
 _shared_lock = __import__("threading").Lock()
 _shared: Optional["_LockedModel"] = None
+_shared_for: Optional[str] = None            # the CODEGHOST_MODEL_PATH it was loaded for
 
 
 class _LockedModel:
@@ -167,8 +171,10 @@ class _LockedModel:
 
 def load_shared_model() -> CodeModel:
     """Load the default model once and reuse it (loading takes seconds and ~1 GB of RAM each time)."""
-    global _shared
+    global _shared, _shared_for
+    asked = os.environ.get("CODEGHOST_MODEL_PATH")
     with _shared_lock:
-        if _shared is None:
-            _shared = _LockedModel(load_default_model())
+        if _shared is None or asked != _shared_for:              # another --model-path in the same process means another model
+            _shared = None
+            _shared, _shared_for = _LockedModel(load_default_model()), asked
         return _shared

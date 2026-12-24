@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Set
 
 from codeghost_core.config import fingerprint
+from codeghost_core.gitsafe import NO_DRIVERS, git_env
 
 MARKER = "<!-- codeghost:{fp} -->"
 ICON = {"error": "🔴", "warning": "🟠", "info": "🔵"}
@@ -28,7 +29,8 @@ class ReviewError(RuntimeError):
 
 def _git(repo: Path, *args: str) -> str:
     try:
-        return subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, text=True, errors="replace", timeout=120).stdout
+        return subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, text=True, errors="replace", timeout=120,
+                              env=git_env(repo)).stdout
     except subprocess.CalledProcessError as exc:
         raise ReviewError((exc.stderr or "git failed").strip()[-300:])
     except FileNotFoundError:
@@ -41,7 +43,7 @@ def changed_lines(repo: Path, base: str) -> Dict[str, Set[int]]:
         anchor = _git(repo, "merge-base", base, "HEAD").strip() or base
     except ReviewError:
         anchor = base                                  # shallow clone without a common ancestor: compare with the tip of base
-    diff = _git(repo, "-c", "core.quotepath=off", "diff", "-U0", "--no-color", "--no-ext-diff", "--diff-filter=AMR", anchor)
+    diff = _git(repo, "-c", "core.quotepath=off", "diff", "-U0", "--no-color", *NO_DRIVERS, "--diff-filter=AMR", anchor)
     out: Dict[str, Set[int]] = {}
     path: Optional[str] = None
     for line in diff.splitlines():

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+from codeghost_core.gitsafe import NO_DRIVERS, git_env
 from codeghost_core.risk.history_miner import is_product_python_file
 from codeghost_core.risk.scoring import DEFAULT_MODEL_PATH, FunctionRisk, score_repository
 
@@ -24,8 +25,8 @@ class ChangedFunctionRisk:
 def changed_line_ranges(repo: Path, base: str, head: str = "HEAD") -> Dict[str, List[Tuple[int, int]]]:
     """New-side line ranges per Python file changed between ``base`` (merge base) and ``head``."""
     out = subprocess.run(
-        ["git", "-C", str(repo), "diff", "--unified=0", "--no-renames", f"{base}...{head}", "--", "*.py"],
-        check=True, capture_output=True, text=True, errors="replace",
+        ["git", "-C", str(repo), "diff", *NO_DRIVERS, "--unified=0", "--no-renames", f"{base}...{head}", "--", "*.py"],
+        check=True, capture_output=True, text=True, errors="replace", env=git_env(repo),
     ).stdout
     ranges: Dict[str, List[Tuple[int, int]]] = {}
     current: Optional[str] = None

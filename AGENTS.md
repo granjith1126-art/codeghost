@@ -23,7 +23,7 @@ model that runs on this machine.
    appears; Java fixes must also compile). The original repository is never modified unless you pass `--in-place` on a folder.
 
 3. **Read `codeghost-out/summary.json`** (same as the stdout JSON). Key fields: `status`, `findings_before`, `findings_fixed`,
-   `files_changed`, `manual_review` (needs a human decision), `unfixed`, `outputs`.
+   `files_changed`, `result_states` (how far each fix was checked, see `docs/brain.md`), `manual_review` (needs a human decision), `unfixed`, `outputs`.
 
 4. **Give the user the corrected repository.** Outputs in `codeghost-out/`:
    - `corrected-repo/` and `corrected-repo.zip`: the whole repository with the fixes applied
@@ -61,6 +61,7 @@ model that runs on this machine.
   - `python codeghost.py investigate <repo> --out agent-out [--no-model] [--max-cases N]` runs Predict, Investigate, Repair, Review, Verify and writes `cases.json`, `agent-report.md` and `agent-approved.patch` without touching the repository; report the cases with status `manual`, `needs_review` or `unfixed` to the user.
   - `python codeghost.py tests <repo> [--base REF | --files F...] [--untested] [--flaky]` lists the tests a change can affect, untested files and flaky-test patterns (reads files only). `--focus` / `--top N` shorten the list for coupled repositories (the full list is a superset; say which one you used). `--rerun N` EXECUTES the repository's tests N times, so ask the user first.
   - `python codeghost.py monitor <repo> --state codeghost-monitor.json [--fail-on-new error]` scans (changes nothing), compares with the last run and writes `monitor.html/md/json`; exit 10 when something new appeared. Keep the state file between runs.
+  - `python codeghost.py resume <out-folder>` continues a stopped `scan`, `fix` or `investigate`. `python codeghost.py do "<sentence>"` turns a simple sentence into one of these commands; its `--allow run-code|write-folder|publish` flags are the user's to give, so ask first.
   - `python codeghost.py update-db` refreshes the offline vulnerability database.
   - Installed with pip, the same commands are `codeghost ...`; `codeghost-hook` is the pre-commit hook.
 - New rule families (Dockerfile, OpenAPI, missing authorization) are heuristics and always land in `manual_review`; tell the user what was and was not seen.
@@ -79,6 +80,7 @@ model that runs on this machine.
 |---|---|
 | `codeghost.py` | the command line (`fix`, `scan`, `doctor`, `setup`, `serve`) |
 | `codeghost_core/pipeline.py` | headless scan + fix + export, importable: `from codeghost_core.pipeline import run_fix` |
+| `codeghost_core/brain/` | plans every request, checks permissions, records the steps (`docs/brain.md`) |
 | `codeghost_core/analysis/` | scanner for every file type, dependency and CI/Kubernetes/Terraform rules |
 | `codeghost_core/healing/` | rule fixes, local-model fallback, verification |
 | `codeghost_core/api/`, `frontend/` | the optional website (only for `serve`) |

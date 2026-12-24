@@ -28,6 +28,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Set, Tuple
 
+from codeghost_core.files import replace_file
+
 CONFIG_NAMES = (".codeghost.yml", ".codeghost.yaml")
 DEFAULT_BASELINE = ".codeghost-baseline.json"
 SEVERITY_ORDER = {"info": 0, "warning": 1, "error": 2}
@@ -122,7 +124,7 @@ def load_baseline(path: Path) -> Set[str]:
 def write_baseline(path: Path, fingerprints: Iterable[str]) -> int:
     fps = sorted(set(fingerprints))
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"version": 1, "fingerprints": fps}, indent=1) + "\n", encoding="utf-8")
+    replace_file(path, (json.dumps({"version": 1, "fingerprints": fps}, indent=1) + "\n").encode("utf-8"))
     return len(fps)
 
 

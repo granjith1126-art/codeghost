@@ -20,6 +20,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Iterator, List, Optional, Tuple
 
+from codeghost_core.gitsafe import NO_DRIVERS, git_env
+
 KEY_NAME = re.compile(
     r"(?:secret|passw(?:or)?d|passwd|pwd|passphrase|token|api[_\-.]?key|apikey|auth[_\-.]?key|access[_\-.]?key|private[_\-.]?key|"
     r"client[_\-.]?secret|credential|signing[_\-.]?key|encryption[_\-.]?key|bearer|salt)", re.I)
@@ -157,12 +159,13 @@ class HistoryHit:
 
 
 def _git(repo: Path, *args: str) -> subprocess.Popen:
-    return subprocess.Popen(["git", "-c", "core.quotepath=off", *args], cwd=repo, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    return subprocess.Popen(["git", "-c", "core.quotepath=off", *args], cwd=repo, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                            env=git_env(repo))
 
 
 def _added_lines(repo: Path, max_commits: int) -> Iterator[Tuple[str, str, str, int, str]]:
     """(commit, date, path, line number in that commit's file, line) for every line that was ever added."""
-    proc = _git(repo, "log", "--all", "--no-merges", f"--max-count={max_commits}", "-p", "-U0", "--no-color", "--no-ext-diff",
+    proc = _git(repo, "log", "--all", "--no-merges", f"--max-count={max_commits}", "-p", "-U0", "--no-color", *NO_DRIVERS,
                 "--diff-filter=AM", "--format=@@COMMIT %H %cI")
     commit = date = path = ""
     new_line = 0
@@ -188,7 +191,7 @@ def scan_history(repo: Path, max_commits: int = 5000, max_hits: int = 200) -> Li
     repo = Path(repo)
     if not (repo / ".git").exists():
         return []
-    head = subprocess.run(["git", "ls-files"], cwd=repo, capture_output=True, text=True, errors="replace").stdout.split("\n")
+    head = subprocess.run(["git", "ls-files"], cwd=repo, capture_output=True, text=True, errors="replace", env=git_env(repo)).stdout.split("\n")
     head_files = {p for p in head if p}
     current: Dict[str, str] = {}
 

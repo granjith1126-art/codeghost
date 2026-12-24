@@ -11,6 +11,7 @@ os.environ.setdefault("GIT_PYTHON_REFRESH", "quiet")     # without a git program
 import git  # noqa: E402
 from git.exc import GitCommandError
 
+from codeghost_core.gitsafe import git_env
 from codeghost_core.models.schemas import CommitFileDiff, CommitRecord
 
 logger = logging.getLogger(__name__)
@@ -25,6 +26,7 @@ class CommitMiner:
         self.repo_path = Path(repo_path).resolve()
         try:
             self.repo = git.Repo(self.repo_path)
+            self.repo.git.update_environment(**{k: v for k, v in git_env(self.repo_path).items() if k.startswith("GIT_CONFIG_")})
         except Exception as e:
             logger.error("Failed to load Git repository at %s: %s", self.repo_path, e)
             raise ValueError(f"Invalid Git repository at {self.repo_path}: {e}") from e
@@ -165,7 +167,7 @@ class CommitMiner:
             total_deletions = 0
 
             try:
-                raw_diffs = primary_parent.diff(commit, create_patch=True)
+                raw_diffs = primary_parent.diff(commit, create_patch=True, no_textconv=True)
             except Exception as e:
                 logger.warning("Failed to compute diff for commit %s: %s", commit.hexsha, e)
                 continue

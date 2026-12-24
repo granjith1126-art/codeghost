@@ -546,10 +546,180 @@ def print_pr_report(pr_res: PRResult) -> None:
     console.print()
 
 
+def _heal_mode(args, repo_url: Optional[str]) -> int:
+    """``--mode heal``: repair failing tests. EXECUTES the project's own code."""
+    from rich.syntax import Syntax
+
+    from codeghost_core.healing.languages import UNSUPPORTED_LANGUAGE_MESSAGE, detect_language
+    from codeghost_core.healing.local_model import load_default_model
+    from codeghost_core.healing.loop import HealingLoop
+
+    project = Path(repo_url or ".").resolve()
+    language = args.language or detect_language(project)
+    if language is None:
+        console.print("[red]Couldn't detect a supported language in this project.[/red]")
+        return 2
+    if language not in ("python", "java"):
+        console.print(f"[yellow]{UNSUPPORTED_LANGUAGE_MESSAGE.format(language=language)}[/yellow]")
+        return 2
+    try:
+        model = load_default_model()
+    except (FileNotFoundError, RuntimeError) as exc:
+        console.print(f"[yellow]Built-in model unavailable ({exc}). "
+                      f"{'Only rule-based fixes will run.' if language == 'python' else 'No fixes can be attempted for Java without it.'}[/yellow]")
+        model = None
+    risk_scores = {}
+    if language == "python" and (project / ".git").exists():
+        try:
+            from codeghost_core.risk.scoring import score_repository
+            risk_scores = {(r.file_path, r.function): r.score / 10 for r in score_repository(project)}
+        except Exception as exc:  # risk prior is optional
+            logging.getLogger(__name__).debug("risk prior unavailable: %s", exc)
+    result = HealingLoop(model, max_attempts=args.max_attempts, risk_scores=risk_scores, language=language).heal(
+        project, in_place=args.in_place
+    )
+    console.print(f"[bold]{result.summary()}[/bold]")
+    for a in result.attempts:
+        colour = "green" if a.outcome == "accepted" else "yellow"
+        console.print(f"  [{colour}]#{a.number} {a.source} → {a.function or a.file_path} "
+                      f"({a.target_test}): {a.outcome}[/{colour}]")
+    if result.diff:
+        console.print(Syntax(result.diff, "diff"))
+        if not args.in_place:
+            console.print("[cyan]Re-run with --in-place to apply these changes.[/cyan]")
+    return 0 if result.status in ("healed", "already_passing") else 2
+
+
+def _function_workflow(args, mode: str, repo_url: Optional[str], pairs_file: Path) -> int:
+    """``--mode explain | fix | pr | scan``: risk, explanation and a suggested fix for ONE function, from the bug history index."""
+    target_fn = args.function or "Flask.run"
+    console.print(f"[bold cyan]CodeGhost Autonomous Workflow ({mode.upper()}) for Function: '{target_fn}'...[/bold cyan]")
+
+    # 1. Resolve function code and file
+    fn_code = None
+    fn_file = "src/flask/app.py"
+    if pairs_file.exists():
+        with open(pairs_file, "r", encoding="utf-8") as f:
+            for line in f:
+                if line.strip():
+                    p = BugFixPair.model_validate_json(line)
+                    if target_fn.lower() in p.function_name.lower():
+                        fn_code = p.buggy_code
+                        fn_file = p.file_path
+                        target_fn = p.function_name
+                        break
+    if not fn_code:
+        fn_code = (
+            "def run(self, host=None, port=None, debug=None, **options):\n"
+            "    server_name = options.get('SERVER_NAME')\n"
+            "    if server_name:\n"
+            "        host, _, port = server_name.partition(':')\n"
+            "        port = int(port)\n"
+            "    return serve(host, port, **options)\n"
+        )
+
+    # 2. Retrieve historical context
+    v_store = QdrantVectorStore()
+    embedder = FastEmbedEmbedder()
+    retriever = FunctionRetriever(
+        vector_store=v_store,
+        embedder=embedder,
+        collection_name=args.collection,
+    )
+    matches = retriever.retrieve(
+        query=RetrievalQuery(
+            code=fn_code,
+            repository=repo_url,
+            function_name=target_fn,
+            file_path=fn_file,
+        ),
+        top_k=args.top_k,
+    )
+
+    # 3. Predict risk
+    model_save_path = Path(args.model_save_path).resolve()
+    if model_save_path.exists() and args.model != "llm":
+        baseline = BaselineRiskModel.load(model_save_path)
+        pred = baseline.predict_function(
+            code=fn_code,
+            function_name=target_fn,
+            file_path=fn_file,
+            retrieved_matches=matches,
+        )
+    else:
+        scorer = MockLLMScorer()
+        pred = scorer.predict(
+            code=fn_code,
+            function_name=target_fn,
+            file_path=fn_file,
+            retrieved_matches=matches,
+        )
+
+    print_risk_prediction_report(pred)
+
+    # 4. Generate Reasoning & Explanation (Milestone 5)
+    reasoning_engine = ReasoningEngine(provider=args.provider)
+    explanation = reasoning_engine.explain(
+        prediction=pred,
+        code=fn_code,
+        file_path=fn_file,
+        language="python",
+    )
+    print_explanation_report(explanation)
+
+    # 5. Automated Fix Generation & Sandbox Execution (Milestone 6)
+    verified_fixes = []
+    if mode in ("fix", "pr", "scan"):
+        fix_gen = FixGenerator(provider=args.provider)
+        candidates = fix_gen.generate_fixes(
+            function_name=target_fn,
+            code=fn_code,
+            file_path=fn_file,
+            explanation=explanation,
+        )
+
+        sandbox = TestSandbox()
+        verified_fixes = [sandbox.verify_fix(c) for c in candidates]
+        print_fixes_report(verified_fixes)
+
+    # 6. GitHub PR Creation (Milestone 7)
+    if mode in ("pr", "scan"):
+        if not verified_fixes:
+            console.print("[yellow]No viable fix candidates available to package for PR.[/yellow]")
+        else:
+            top_fix = verified_fixes[0]
+            creator = PRCreator()
+            pr_result = creator.create_pr(
+                verified_fix=top_fix,
+                explanation=explanation,
+                repo_url_or_path=repo_url or "https://github.com/pallets/flask",
+                base_branch=args.base_branch,
+                dry_run=args.dry_run,
+                github_token=args.github_token,
+            )
+            print_pr_report(pr_result)
+    return 0
+
+
+def _through_brain(action: str, args, repo_url: Optional[str], function) -> int:
+    """The old ``heal``, ``explain``, ``fix``, ``pr`` and ``scan`` modes are requests like any other: planned, permission-checked, then run."""
+    from codeghost_core.brain import run_command
+    from codeghost_core.brain.task import PUBLISH, RUN_CODE, WRITE_FOLDER
+
+    # Choosing the mode and its flags is the person's permission for what they do.
+    needs = [] if action == "legacy-explain" else [RUN_CODE]      # heal runs the project's tests; fix, pr and scan run the function they repair
+    if action == "legacy-heal" and args.in_place:
+        needs.append(WRITE_FOLDER)
+    if action in ("legacy-pr", "legacy-scan") and not args.dry_run:
+        needs.append(PUBLISH)
+    return run_command(action, repo_url or ".", function, permissions=needs, needs=needs)
+
+
 def main(argv: Optional[list] = None) -> int:
-    """CLI entrypoint supporting Ingestion, History Mining, Vector Indexing, and RAG Retrieval."""
+    """The legacy command line: ingestion, history mining, vector indexing and retrieval. ``codeghost.py`` is the current one."""
     parser = argparse.ArgumentParser(
-        description="CodeGhost - AST Ingestion, Bug Mining, and Function Retrieval",
+        description="CodeGhost, legacy command line (kept working; new work goes to `python codeghost.py`). "
+                    "AST ingestion, bug mining and function retrieval.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument(
@@ -833,46 +1003,7 @@ def main(argv: Optional[list] = None) -> int:
 
     # MODE: Self-healing repair with the built-in local model
     if mode == "heal":
-        from rich.syntax import Syntax
-
-        from codeghost_core.healing.languages import UNSUPPORTED_LANGUAGE_MESSAGE, detect_language
-        from codeghost_core.healing.local_model import load_default_model
-        from codeghost_core.healing.loop import HealingLoop
-
-        project = Path(repo_url or ".").resolve()
-        language = args.language or detect_language(project)
-        if language is None:
-            console.print("[red]Couldn't detect a supported language in this project.[/red]")
-            return 2
-        if language not in ("python", "java"):
-            console.print(f"[yellow]{UNSUPPORTED_LANGUAGE_MESSAGE.format(language=language)}[/yellow]")
-            return 2
-        try:
-            model = load_default_model()
-        except (FileNotFoundError, RuntimeError) as exc:
-            console.print(f"[yellow]Built-in model unavailable ({exc}). "
-                          f"{'Only rule-based fixes will run.' if language == 'python' else 'No fixes can be attempted for Java without it.'}[/yellow]")
-            model = None
-        risk_scores = {}
-        if language == "python" and (project / ".git").exists():
-            try:
-                from codeghost_core.risk.scoring import score_repository
-                risk_scores = {(r.file_path, r.function): r.score / 10 for r in score_repository(project)}
-            except Exception as exc:  # risk prior is optional
-                logging.getLogger(__name__).debug("risk prior unavailable: %s", exc)
-        result = HealingLoop(model, max_attempts=args.max_attempts, risk_scores=risk_scores, language=language).heal(
-            project, in_place=args.in_place
-        )
-        console.print(f"[bold]{result.summary()}[/bold]")
-        for a in result.attempts:
-            colour = "green" if a.outcome == "accepted" else "yellow"
-            console.print(f"  [{colour}]#{a.number} {a.source} → {a.function or a.file_path} "
-                          f"({a.target_test}): {a.outcome}[/{colour}]")
-        if result.diff:
-            console.print(Syntax(result.diff, "diff"))
-            if not args.in_place:
-                console.print("[cyan]Re-run with --in-place to apply these changes.[/cyan]")
-        return 0 if result.status in ("healed", "already_passing") else 2
+        return _through_brain("legacy-heal", args, repo_url, lambda: _heal_mode(args, repo_url))
 
     # MODE 1: Ingestion (Milestone 1)
     if mode in ("ingest", "all"):
@@ -1227,112 +1358,10 @@ def main(argv: Optional[list] = None) -> int:
 
     # MODE 7, 8, 9, 10: Explainability, Fix Generation, PR Dispatch, End-to-End Scan
     if mode in ("explain", "fix", "pr", "scan"):
-        target_fn = args.function or "Flask.run"
-        console.print(f"[bold cyan]CodeGhost Autonomous Workflow ({mode.upper()}) for Function: '{target_fn}'...[/bold cyan]")
+        def workflow() -> int:
+            return _function_workflow(args, mode, repo_url, pairs_file)
 
-        # 1. Resolve function code and file
-        fn_code = None
-        fn_file = "src/flask/app.py"
-        if pairs_file.exists():
-            with open(pairs_file, "r", encoding="utf-8") as f:
-                for line in f:
-                    if line.strip():
-                        p = BugFixPair.model_validate_json(line)
-                        if target_fn.lower() in p.function_name.lower():
-                            fn_code = p.buggy_code
-                            fn_file = p.file_path
-                            target_fn = p.function_name
-                            break
-        if not fn_code:
-            fn_code = (
-                "def run(self, host=None, port=None, debug=None, **options):\n"
-                "    server_name = options.get('SERVER_NAME')\n"
-                "    if server_name:\n"
-                "        host, _, port = server_name.partition(':')\n"
-                "        port = int(port)\n"
-                "    return serve(host, port, **options)\n"
-            )
-
-        # 2. Retrieve historical context
-        v_store = QdrantVectorStore()
-        embedder = FastEmbedEmbedder()
-        retriever = FunctionRetriever(
-            vector_store=v_store,
-            embedder=embedder,
-            collection_name=args.collection,
-        )
-        matches = retriever.retrieve(
-            query=RetrievalQuery(
-                code=fn_code,
-                repository=repo_url,
-                function_name=target_fn,
-                file_path=fn_file,
-            ),
-            top_k=args.top_k,
-        )
-
-        # 3. Predict risk
-        model_save_path = Path(args.model_save_path).resolve()
-        if model_save_path.exists() and args.model != "llm":
-            baseline = BaselineRiskModel.load(model_save_path)
-            pred = baseline.predict_function(
-                code=fn_code,
-                function_name=target_fn,
-                file_path=fn_file,
-                retrieved_matches=matches,
-            )
-        else:
-            scorer = MockLLMScorer()
-            pred = scorer.predict(
-                code=fn_code,
-                function_name=target_fn,
-                file_path=fn_file,
-                retrieved_matches=matches,
-            )
-
-        print_risk_prediction_report(pred)
-
-        # 4. Generate Reasoning & Explanation (Milestone 5)
-        reasoning_engine = ReasoningEngine(provider=args.provider)
-        explanation = reasoning_engine.explain(
-            prediction=pred,
-            code=fn_code,
-            file_path=fn_file,
-            language="python",
-        )
-        print_explanation_report(explanation)
-
-        # 5. Automated Fix Generation & Sandbox Execution (Milestone 6)
-        verified_fixes = []
-        if mode in ("fix", "pr", "scan"):
-            fix_gen = FixGenerator(provider=args.provider)
-            candidates = fix_gen.generate_fixes(
-                function_name=target_fn,
-                code=fn_code,
-                file_path=fn_file,
-                explanation=explanation,
-            )
-
-            sandbox = TestSandbox()
-            verified_fixes = [sandbox.verify_fix(c) for c in candidates]
-            print_fixes_report(verified_fixes)
-
-        # 6. GitHub PR Creation (Milestone 7)
-        if mode in ("pr", "scan"):
-            if not verified_fixes:
-                console.print("[yellow]No viable fix candidates available to package for PR.[/yellow]")
-            else:
-                top_fix = verified_fixes[0]
-                creator = PRCreator()
-                pr_result = creator.create_pr(
-                    verified_fix=top_fix,
-                    explanation=explanation,
-                    repo_url_or_path=repo_url or "https://github.com/pallets/flask",
-                    base_branch=args.base_branch,
-                    dry_run=args.dry_run,
-                    github_token=args.github_token,
-                )
-                print_pr_report(pr_result)
+        return _through_brain(f"legacy-{mode}", args, repo_url, workflow)
 
     return 0
 

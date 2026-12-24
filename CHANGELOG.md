@@ -16,6 +16,21 @@ Branch `rc/completion` (draft PR 11), stacked on the C/C++ work in PR 9. No tag 
 - **Documentation** in `docs/` and `CONTRIBUTING.md`; MCC in the benchmark harnesses (`evaluation/metrics.py`).
 - Supported-language matrix with evidence, baseline inventory, risk register, completion tracker.
 
+### Added: one central brain for every request (2026-12-24)
+- **`codeghost_core/brain/`** plans each request with fixed rules, checks permissions before the first step, runs the existing modules
+  and records plan, evidence and results in `task.json`. No language model is part of it. The command line, the website and the old
+  `main.py` modes `heal`, `explain`, `fix`, `pr` and `scan` go through it.
+- **Six result states** for every fix, in `summary.json`, `task.json` and the website's answers. `verified` needs tests that ran and passed.
+- **`codeghost resume`** continues a stopped request; **`codeghost do "<sentence>"`** accepts a simple sentence and asks when it is unclear.
+- `--in-place` no longer overwrites a file you edited while CodeGhost was working.
+- **Changed:** the website follows the repository's `.codeghost.yml` and known-findings list, and its patch keeps Windows line endings, so
+  it equals the command line's patch. `summary.json` of `investigate` names the real repository instead of a temporary folder.
+- `python -m evaluation.same_results` compares two versions of CodeGhost on fixed repositories
+  (`reports/validation/central-brain.md`).
+- **Security: a folder's own git settings and hooks no longer start programs** when CodeGhost reads it (`core.fsmonitor`, `filter.*`, hooks).
+- **A crash while writing with `--in-place` leaves whole files**, two runs cannot work on one request, and a refused `resume` loses nothing.
+- **A damaged model file no longer ends the request**: the built-in rules run and the result says why there was no model.
+
 ### Fixed: two defects the repair benchmark found (2026-12-24)
 - **A Java loop with an empty body no longer ends the scan** (`while (it.next() != null);`, four of 100 Defects4J bugs). A Java file
   that the data-flow index cannot read is now reported as not analysed instead.

@@ -1,0 +1,613 @@
+{
+ "model": "SmolLM2-1.7B-Instruct Q4_K_M (Apache-2.0), docker.io/ai/smollm2:1.7b-q4_K_M",
+ "sha256": "61b6f90dd515fd3bffbd0f6ba716e87555dde77d9b0573a562c2c5e62afc4909",
+ "llama_cpp_python": "0.3.38",
+ "before": "976bb00",
+ "note": "Every model call of each run: hash of the prompt and of the answer, options. The list was the same before and with the central brain.",
+ "runs": {
+  "fix-NodeGoat": [
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "59cb042135bb789e",
+    "max_tokens": 400,
+    "temperature": 0.1,
+    "answer": "f9ab1a286728eb1f"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "b9710ecaceddccd0",
+    "max_tokens": 400,
+    "temperature": 0.5,
+    "answer": "d0e969d20335c581"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "6918a1b108b5cca7",
+    "max_tokens": 400,
+    "temperature": 0.8,
+    "answer": "e5d436964a60b69b"
+   }
+  ],
+  "fix-dvpwa": [
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "31c5b562b5cb9e8a",
+    "max_tokens": 300,
+    "temperature": 0.1,
+    "answer": "48b21fe13a63f556"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "20d85161f169a746",
+    "max_tokens": 300,
+    "temperature": 0.5,
+    "answer": "48b21fe13a63f556"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "af78bbfcc2452dc2",
+    "max_tokens": 300,
+    "temperature": 0.8,
+    "answer": "48b21fe13a63f556"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "06b9407c1210f81e",
+    "max_tokens": 300,
+    "temperature": 0.1,
+    "answer": "26d94e4664dec9d2"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "bd96554e0b74d97c",
+    "max_tokens": 300,
+    "temperature": 0.5,
+    "answer": "5adc387e8ab845ce"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "bd96554e0b74d97c",
+    "max_tokens": 300,
+    "temperature": 0.8,
+    "answer": "efff0f5dd0dd15f0"
+   }
+  ],
+  "fix-fx": [
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "60797a6a48b0f855",
+    "max_tokens": 400,
+    "temperature": 0.1,
+    "answer": "9c23dfda20b5d3e7"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "60797a6a48b0f855",
+    "max_tokens": 400,
+    "temperature": 0.5,
+    "answer": "2fed824161e361f3"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "60797a6a48b0f855",
+    "max_tokens": 400,
+    "temperature": 0.8,
+    "answer": "a59372c85248c4c6"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "ed71db8d992d01d0",
+    "max_tokens": 400,
+    "temperature": 0.1,
+    "answer": "831cbb1b7c4c6872"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "ed71db8d992d01d0",
+    "max_tokens": 400,
+    "temperature": 0.5,
+    "answer": "0541d78a71e0bca6"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "a012262628dcaecc",
+    "max_tokens": 400,
+    "temperature": 0.8,
+    "answer": "986bc826c844d9b2"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "f8fff1dfe02abe37",
+    "max_tokens": 300,
+    "temperature": 0.1,
+    "answer": "e4f6a87a39d20586"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "f8fff1dfe02abe37",
+    "max_tokens": 300,
+    "temperature": 0.5,
+    "answer": "e4f6a87a39d20586"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "5ffd98a2aa8b181c",
+    "max_tokens": 300,
+    "temperature": 0.1,
+    "answer": "52111b7726b001c4"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "f3b0b48e3e7a133e",
+    "max_tokens": 300,
+    "temperature": 0.5,
+    "answer": "f9bca9fcc7bc6d3c"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "f41be630bb3ec8e0",
+    "max_tokens": 300,
+    "temperature": 0.8,
+    "answer": "26a4e136f26e5f85"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "affb718bb865470d",
+    "max_tokens": 300,
+    "temperature": 0.1,
+    "answer": "ac0ec7948ef7ef82"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "affb718bb865470d",
+    "max_tokens": 300,
+    "temperature": 0.5,
+    "answer": "0ac312ddeb3083e1"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "affb718bb865470d",
+    "max_tokens": 300,
+    "temperature": 0.8,
+    "answer": "ac0ec7948ef7ef82"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "34a409400afb80bf",
+    "max_tokens": 300,
+    "temperature": 0.1,
+    "answer": "fe2bb65390fadbbb"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "34a409400afb80bf",
+    "max_tokens": 300,
+    "temperature": 0.5,
+    "answer": "2d3ed6a9bd70e1a8"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "34a409400afb80bf",
+    "max_tokens": 300,
+    "temperature": 0.8,
+    "answer": "2d3ed6a9bd70e1a8"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "2e3a7850e39d561e",
+    "max_tokens": 300,
+    "temperature": 0.1,
+    "answer": "aac56c71f1097142"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "7ca9fa0e60dd72e2",
+    "max_tokens": 300,
+    "temperature": 0.5,
+    "answer": "a4d367b750daa6de"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "7ca9fa0e60dd72e2",
+    "max_tokens": 300,
+    "temperature": 0.8,
+    "answer": "a4d367b750daa6de"
+   }
+  ],
+  "fix1-fx": [
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "60797a6a48b0f855",
+    "max_tokens": 400,
+    "temperature": 0.1,
+    "answer": "9c23dfda20b5d3e7"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "ed71db8d992d01d0",
+    "max_tokens": 400,
+    "temperature": 0.1,
+    "answer": "831cbb1b7c4c6872"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "f8fff1dfe02abe37",
+    "max_tokens": 300,
+    "temperature": 0.1,
+    "answer": "e4f6a87a39d20586"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "5ffd98a2aa8b181c",
+    "max_tokens": 300,
+    "temperature": 0.1,
+    "answer": "52111b7726b001c4"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "f3b0b48e3e7a133e",
+    "max_tokens": 300,
+    "temperature": 0.5,
+    "answer": "6ae6d0d566f9ee14"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "affb718bb865470d",
+    "max_tokens": 300,
+    "temperature": 0.1,
+    "answer": "ac0ec7948ef7ef82"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "34a409400afb80bf",
+    "max_tokens": 300,
+    "temperature": 0.1,
+    "answer": "6679274c9a96f1e3"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "2e3a7850e39d561e",
+    "max_tokens": 300,
+    "temperature": 0.1,
+    "answer": "aac56c71f1097142"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "7ca9fa0e60dd72e2",
+    "max_tokens": 300,
+    "temperature": 0.5,
+    "answer": "a4d367b750daa6de"
+   }
+  ],
+  "inv-NodeGoat": [
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "59cb042135bb789e",
+    "max_tokens": 400,
+    "temperature": 0.1,
+    "answer": "f9ab1a286728eb1f"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "b9710ecaceddccd0",
+    "max_tokens": 400,
+    "temperature": 0.5,
+    "answer": "d0e969d20335c581"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "6918a1b108b5cca7",
+    "max_tokens": 400,
+    "temperature": 0.8,
+    "answer": "e5d436964a60b69b"
+   }
+  ],
+  "inv-fx": [
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "60797a6a48b0f855",
+    "max_tokens": 400,
+    "temperature": 0.1,
+    "answer": "9c23dfda20b5d3e7"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "60797a6a48b0f855",
+    "max_tokens": 400,
+    "temperature": 0.5,
+    "answer": "2fed824161e361f3"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "60797a6a48b0f855",
+    "max_tokens": 400,
+    "temperature": 0.8,
+    "answer": "a59372c85248c4c6"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "ed71db8d992d01d0",
+    "max_tokens": 400,
+    "temperature": 0.1,
+    "answer": "831cbb1b7c4c6872"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "ed71db8d992d01d0",
+    "max_tokens": 400,
+    "temperature": 0.5,
+    "answer": "0541d78a71e0bca6"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "a012262628dcaecc",
+    "max_tokens": 400,
+    "temperature": 0.8,
+    "answer": "986bc826c844d9b2"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "f8fff1dfe02abe37",
+    "max_tokens": 300,
+    "temperature": 0.1,
+    "answer": "e4f6a87a39d20586"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "f8fff1dfe02abe37",
+    "max_tokens": 300,
+    "temperature": 0.5,
+    "answer": "e4f6a87a39d20586"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "5ffd98a2aa8b181c",
+    "max_tokens": 300,
+    "temperature": 0.1,
+    "answer": "52111b7726b001c4"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "f3b0b48e3e7a133e",
+    "max_tokens": 300,
+    "temperature": 0.5,
+    "answer": "f9bca9fcc7bc6d3c"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "f41be630bb3ec8e0",
+    "max_tokens": 300,
+    "temperature": 0.8,
+    "answer": "26a4e136f26e5f85"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "affb718bb865470d",
+    "max_tokens": 300,
+    "temperature": 0.1,
+    "answer": "ac0ec7948ef7ef82"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "affb718bb865470d",
+    "max_tokens": 300,
+    "temperature": 0.5,
+    "answer": "0ac312ddeb3083e1"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "affb718bb865470d",
+    "max_tokens": 300,
+    "temperature": 0.8,
+    "answer": "ac0ec7948ef7ef82"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "34a409400afb80bf",
+    "max_tokens": 300,
+    "temperature": 0.1,
+    "answer": "fe2bb65390fadbbb"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "34a409400afb80bf",
+    "max_tokens": 300,
+    "temperature": 0.5,
+    "answer": "2d3ed6a9bd70e1a8"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "34a409400afb80bf",
+    "max_tokens": 300,
+    "temperature": 0.8,
+    "answer": "2d3ed6a9bd70e1a8"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "2e3a7850e39d561e",
+    "max_tokens": 300,
+    "temperature": 0.1,
+    "answer": "aac56c71f1097142"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "7ca9fa0e60dd72e2",
+    "max_tokens": 300,
+    "temperature": 0.5,
+    "answer": "a4d367b750daa6de"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "7ca9fa0e60dd72e2",
+    "max_tokens": 300,
+    "temperature": 0.8,
+    "answer": "a4d367b750daa6de"
+   }
+  ],
+  "web-NodeGoat": [
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "59cb042135bb789e",
+    "max_tokens": 400,
+    "temperature": 0.1,
+    "answer": "f9ab1a286728eb1f"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "b9710ecaceddccd0",
+    "max_tokens": 400,
+    "temperature": 0.5,
+    "answer": "d0e969d20335c581"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "6918a1b108b5cca7",
+    "max_tokens": 400,
+    "temperature": 0.8,
+    "answer": "e5d436964a60b69b"
+   }
+  ],
+  "web-fx": [
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "60797a6a48b0f855",
+    "max_tokens": 400,
+    "temperature": 0.1,
+    "answer": "9c23dfda20b5d3e7"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "60797a6a48b0f855",
+    "max_tokens": 400,
+    "temperature": 0.5,
+    "answer": "2fed824161e361f3"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "60797a6a48b0f855",
+    "max_tokens": 400,
+    "temperature": 0.8,
+    "answer": "a59372c85248c4c6"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "ed71db8d992d01d0",
+    "max_tokens": 400,
+    "temperature": 0.1,
+    "answer": "831cbb1b7c4c6872"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "ed71db8d992d01d0",
+    "max_tokens": 400,
+    "temperature": 0.5,
+    "answer": "0541d78a71e0bca6"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "a012262628dcaecc",
+    "max_tokens": 400,
+    "temperature": 0.8,
+    "answer": "986bc826c844d9b2"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "f8fff1dfe02abe37",
+    "max_tokens": 300,
+    "temperature": 0.1,
+    "answer": "e4f6a87a39d20586"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "f8fff1dfe02abe37",
+    "max_tokens": 300,
+    "temperature": 0.5,
+    "answer": "e4f6a87a39d20586"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "5ffd98a2aa8b181c",
+    "max_tokens": 300,
+    "temperature": 0.1,
+    "answer": "52111b7726b001c4"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "f3b0b48e3e7a133e",
+    "max_tokens": 300,
+    "temperature": 0.5,
+    "answer": "f9bca9fcc7bc6d3c"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "f41be630bb3ec8e0",
+    "max_tokens": 300,
+    "temperature": 0.8,
+    "answer": "26a4e136f26e5f85"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "affb718bb865470d",
+    "max_tokens": 300,
+    "temperature": 0.1,
+    "answer": "ac0ec7948ef7ef82"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "affb718bb865470d",
+    "max_tokens": 300,
+    "temperature": 0.5,
+    "answer": "0ac312ddeb3083e1"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "affb718bb865470d",
+    "max_tokens": 300,
+    "temperature": 0.8,
+    "answer": "ac0ec7948ef7ef82"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "34a409400afb80bf",
+    "max_tokens": 300,
+    "temperature": 0.1,
+    "answer": "fe2bb65390fadbbb"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "34a409400afb80bf",
+    "max_tokens": 300,
+    "temperature": 0.5,
+    "answer": "2d3ed6a9bd70e1a8"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "34a409400afb80bf",
+    "max_tokens": 300,
+    "temperature": 0.8,
+    "answer": "2d3ed6a9bd70e1a8"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "2e3a7850e39d561e",
+    "max_tokens": 300,
+    "temperature": 0.1,
+    "answer": "aac56c71f1097142"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "7ca9fa0e60dd72e2",
+    "max_tokens": 300,
+    "temperature": 0.5,
+    "answer": "a4d367b750daa6de"
+   },
+   {
+    "model": "smollm2-1.7b-instruct-q4_k_m",
+    "prompt": "7ca9fa0e60dd72e2",
+    "max_tokens": 300,
+    "temperature": 0.8,
+    "answer": "a4d367b750daa6de"
+   }
+  ]
+ }
+}

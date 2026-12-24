@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import re
 import shutil
 import tempfile
@@ -10,6 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Set
 
+from codeghost_core.files import replace_file
 from codeghost_core.healing.isolation import copy_without_escaping_links
 from codeghost_core.healing.java_runner import run_java_tests
 from codeghost_core.healing.local_model import CodeModel
@@ -132,7 +134,7 @@ class HealingLoop:
             result = self._heal_copy(repo, work)
             if in_place and result.changed_files:
                 for rel, text in result.changed_files.items():
-                    (repo / rel).write_text(text, encoding="utf-8")
+                    replace_file((repo / rel).resolve(), text.replace("\n", os.linesep).encode("utf-8"))      # as write_text did
             return result
 
     def _heal_copy(self, repo: Path, work: Path) -> HealingResult:
