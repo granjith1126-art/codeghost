@@ -30,6 +30,7 @@ Branch `rc/completion` (draft PR 11), stacked on the C/C++ work in PR 9. No tag 
   such as `isalnum` are recognised.
 - **Without git** the command line explains what to install instead of crashing.
 - **The Docker runner for failing tests works** and is available with `--run-tests --sandbox docker`; it never falls back to this machine.
+- **Windows: `--verify-tests` runs npm and Maven suites.** It could not start `npm.cmd` / `mvn.cmd` and reported the tests as skipped.
 - **The 3B model's licence** (Qwen Research, non-commercial) is stated correctly.
 
 ### Fixed (each found on a real repository, each with a regression test in `tests/test_real_world_regressions.py`)

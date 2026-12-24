@@ -42,6 +42,8 @@ Findings and patches are byte-identical between the two versions on these three 
 - `--run-tests --sandbox docker` ignored the sandbox and ran the code on the machine. Fixed: Python runs in the container; Java is
   refused with a message.
 - A patch that stopped a test file from loading was not noticed, because its tests vanished instead of failing. Fixed.
+- On Windows, `--verify-tests` could not start npm or Maven (`npm.cmd`, `mvn.cmd`) and skipped the tests. Older than this
+  branch; found by a new test when GitHub ran it on Windows. Fixed.
 
 ## Not solved here
 
@@ -50,4 +52,4 @@ Findings and patches are byte-identical between the two versions on these three 
 - Settings in the user's home (Maven mirrors, private package indexes) are no longer visible to test runs.
 - `CONFIRMED_RISK` is still the default when nothing disproves a finding (planned with false-positive reduction).
 - The scan engine has a similar weakness with `or` conditions. It was left alone because changing it alters benchmark results.
-- Windows and macOS were not run here.
+- Windows was run only by GitHub's checks on the pull request; macOS was not run.

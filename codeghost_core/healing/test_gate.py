@@ -166,6 +166,11 @@ def docker_image(kind: str) -> str:
     return os.environ.get(f"CODEGHOST_DOCKER_IMAGE_{kind.upper()}") or DOCKER_IMAGES[kind]
 
 
+def _full_path(command: List[str]) -> List[str]:
+    """Windows starts a bare name only if it is an .exe, but ``npm`` and ``mvn`` are .cmd files there."""
+    return [shutil.which(command[0]) or command[0], *command[1:]]
+
+
 def run_suite(workdir: Path, suite: Suite, timeout: int = 600, sandbox: str = "none", install_deps: bool = False,
               runner: Callable = run_with_tree_kill, env_base: Optional[Path] = None) -> SuiteResult:
     """``env_base`` is where the run's throwaway HOME goes (default: inside ``workdir``)."""
@@ -185,12 +190,12 @@ def run_suite(workdir: Path, suite: Suite, timeout: int = 600, sandbox: str = "n
             if suite.kind == "maven":
                 command = command + maven_repository()
             if install_deps and suite.install:
-                done = runner(suite.install, str(workdir), env, timeout)
+                done = runner(_full_path(suite.install), str(workdir), env, timeout)
                 if done.returncode != 0:
                     tail = ((done.stdout or "") + (done.stderr or "")).strip()[-300:]
                     res.environment.append(diagnose(suite.kind, workdir, tail) or EnvProblem(
                         "install_failed", "dependencies", f"Installing the project's dependencies failed: {tail}"))
-            proc = runner(command, str(workdir), env, timeout)
+            proc = runner(_full_path(command), str(workdir), env, timeout)
     except subprocess.TimeoutExpired:
         res.note = f"The test run did not finish within {timeout}s."
         res.ran = True

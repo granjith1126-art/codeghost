@@ -171,7 +171,21 @@ def test_no_way_of_running_tests_exposes_the_home_folder(tmp_path, home):
 def test_npm_tests_get_a_throwaway_home(tmp_path, home):
     repo = _write(tmp_path / "r", **{"package_DOT_json": json.dumps({"name": "x", "scripts": {"test": "node t.js"}}),
                                      "t_DOT_js": "const fs=require('fs'),os=require('os');if(fs.existsSync(os.homedir()+'/canary.txt'))process.exit(1)\n"})
-    assert gate_changes(repo, {"a.js": "1\n"})[1].status == "passed"
+    gate = gate_changes(repo, {"a.js": "1\n"})[1]
+    assert gate.status == "passed", gate.note
+
+
+def test_the_gate_starts_tools_by_full_path_because_windows_cannot_start_npm_cmd_by_name(tmp_path, monkeypatch):
+    repo = _write(tmp_path / "r", **{"package_DOT_json": json.dumps({"name": "x", "scripts": {"test": "node t.js"}})})
+    monkeypatch.setattr(shutil, "which", lambda name, *a, **k: f"C:\\nodejs\\{name}.cmd" if name == "npm" else None)
+    started = []
+
+    def runner(cmd, cwd, env, timeout):
+        started.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    assert gate_changes(repo, {"a.js": "1\n"}, install_deps=True, runner=runner)[1].status == "passed"
+    assert {c[0] for c in started} == {"C:\\nodejs\\npm.cmd"} and {c[1] for c in started} == {"ci", "test"}
 
 
 @pytest.mark.skipif(not shutil.which("go"), reason="Go is not installed")
