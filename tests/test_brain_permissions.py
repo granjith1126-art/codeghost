@@ -223,6 +223,7 @@ def web(tmp_path, monkeypatch):
     monkeypatch.setenv("CODEGHOST_ALLOW_TEST_EXECUTION", "0")
     from codeghost_core.api import app as app_module
     from codeghost_core.api.scan_service import ScanService
+    monkeypatch.setattr(app_module, "RATE_SCANS_PER_HOUR", 0)      # the tests share one client
     app_module.service = ScanService(data_dir=tmp_path / "web")
     yield testclient.TestClient(app_module.app)
     app_module.service = None

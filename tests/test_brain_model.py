@@ -2,7 +2,10 @@
 for and how they are checked. llama.cpp is replaced by a small stand-in here, so CodeGhost's own loading code runs. The comparison with a
 real model is in reports/validation/central-brain.md."""
 import json
+import os
+import subprocess
 import sys
+import time
 import types
 from pathlib import Path
 
@@ -52,11 +55,8 @@ def llama(tmp_path, monkeypatch):
     return Fake
 
 
-def _model_file(path, megabytes=0):
-    with open(path, "wb") as fh:
-        fh.write(b"GGUF")
-        if megabytes:
-            fh.truncate(megabytes * 2 ** 20)                       # sparse: it takes no room
+def _model_file(path):
+    path.write_bytes(b"GGUF")
     return path
 
 
@@ -71,8 +71,14 @@ def shop(tmp_path):
 # ------------------------------------------------------------------------------------------------------- which model
 @pytest.mark.parametrize("free_gb, want", [(12, "7b"), (5, "3b"), (3, "1.5b")])
 def test_the_largest_model_that_fits_is_used(shop, tmp_path, llama, monkeypatch, free_gb, want):
-    for name, size in zip(lm.MODEL_FILES, (4700, 2100, 1100)):
-        _model_file(llama.folder / name, size)
+    megabytes, real = dict(zip(lm.MODEL_FILES, (4700, 2100, 1100))), Path.stat
+    for name in megabytes:
+        _model_file(llama.folder / name)
+
+    def stat(path, **kw):                                         # the files only claim these sizes: real ones would fill the disk
+        s = real(path, **kw)
+        return os.stat_result((*s[:6], megabytes[path.name] * 2 ** 20, *s[7:10])) if path.name in megabytes else s
+    monkeypatch.setattr(Path, "stat", stat)
     monkeypatch.setattr(lm, "available_memory_bytes", lambda: free_gb * 2 ** 30)
     run = run_fix(str(shop), str(tmp_path / "o"))
     assert llama.loaded == [(run.model + ".gguf", 8192, 42)] and f"-{want}-" in run.model
@@ -141,6 +147,7 @@ def test_the_website_says_why_there_is_no_model(project, tmp_path, llama, monkey
     monkeypatch.setenv("CODEGHOST_ALLOW_LOCAL", "1")
     monkeypatch.setenv("CODEGHOST_ALLOW_TEST_EXECUTION", "0")
     _broken("damaged file", tmp_path, monkeypatch)
+    monkeypatch.setattr(app_module, "RATE_SCANS_PER_HOUR", 0)
     app_module.service = ScanService(data_dir=tmp_path / "web")
     try:
         client = fastapi_client(app_module.app)
@@ -210,3 +217,59 @@ def test_a_model_fix_that_breaks_a_test_is_undone(shop, tmp_path, llama, monkeyp
     fix = next(f for f in Task.load(out).fixes if f["rule_id"] == "UNGUARDED_DIVISION")
     assert fix["source"] == "model:m" and fix["state"] == "tested" and "undone" in fix["why"]
     assert "if count else" not in "".join(job.changed.values())
+
+
+@pytest.mark.skipif(not os.environ.get("CODEGHOST_TEST_MODEL"), reason="CODEGHOST_TEST_MODEL names no model file")
+def test_a_real_model_answers_the_same_with_and_without_the_brain(tmp_path, monkeypatch):
+    """No stand-in: the file in CODEGHOST_TEST_MODEL, loaded fresh each time, asked by the fixer directly and then through the command line
+    and the website. Continuous integration runs this with the Qwen2.5-Coder model that CodeGhost ships with."""
+    path, calls = Path(os.environ["CODEGHOST_TEST_MODEL"]), []
+    monkeypatch.setenv("CODEGHOST_MODEL_PATH", str(path))
+    monkeypatch.setenv("CODEGHOST_ALLOW_LOCAL", "1")
+    monkeypatch.setenv("CODEGHOST_ALLOW_TEST_EXECUTION", "0")
+    real = lm.LlamaCppModel.generate
+
+    def generate(self, prompt, max_tokens=768, temperature=0.2):
+        answer = real(self, prompt, max_tokens=max_tokens, temperature=temperature)
+        calls.append((self.name, prompt, max_tokens, temperature, answer))
+        return answer
+    monkeypatch.setattr(lm.LlamaCppModel, "generate", generate)
+    repo = tmp_path / "shop"
+    repo.mkdir()
+    (repo / "shop.py").write_bytes((SHOP + "\n\ndef add(item, bag=[]):\n    bag.append(item)\n    return bag\n\n\ndef run(text):\n    return eval(text)\n").encode())
+    for args in (["init", "-q"], ["add", "."], ["-c", "user.name=T", "-c", "user.email=t@l", "commit", "-qm", "x"]):
+        subprocess.run(["git", "-C", str(repo), *args], check=True)
+
+    def fresh():
+        monkeypatch.setattr(lm, "_shared", None)
+        calls.clear()
+    run_fix(str(repo), str(tmp_path / "scan"), scan_only=True)
+    todo = [f for f in json.loads((tmp_path / "scan" / "findings.json").read_text()) if f["severity"] in ("error", "warning")]
+    fresh()
+    direct = FindingsFixer(lm.load_shared_model(), candidates=3).fix(repo, todo)
+    want = list(calls)
+    assert len(want) >= 3 and {c[0] for c in want} == {path.stem}
+    print(f"\n{path.stem}: {len(want)} answers, {[(a.rule_id, a.source, a.outcome, a.candidates, a.verified) for a in direct.attempts]}")
+
+    fresh()
+    assert cli.main(["fix", str(repo), "--quiet", "--out", str(tmp_path / "o")]) == 0
+    summary = json.loads((tmp_path / "o" / "summary.json").read_text())
+    assert calls == want and summary["model"] == path.stem
+    assert [(f["rule_id"], f["source"], f["candidates"], f["verified"], f["confidence"]) for f in summary["fixes"]] == sorted(
+        [(a.rule_id, a.source, a.candidates, a.verified, a.confidence) for a in direct.attempts if a.outcome == "accepted"],
+        key=lambda r: [(f["rule_id"], f["source"]) for f in summary["fixes"]].index(r[:2]))
+    for rel, text in direct.changed_files.items():
+        assert (tmp_path / "o" / "corrected-repo" / rel).read_bytes() == text.encode()
+
+    pytest.importorskip("fastapi")
+    from codeghost_core.api.scan_service import ScanService
+    fresh()
+    service = ScanService(data_dir=tmp_path / "web")
+    scan = service.start(str(repo))
+    end = time.time() + 900
+    while scan.status not in ("done", "failed") and time.time() < end:
+        time.sleep(0.05)
+    service.start_heal(scan.id)
+    while scan.heal["status"] == "running" and time.time() < end:
+        time.sleep(0.05)
+    assert calls == want and scan.heal["model"] == path.stem and scan.heal["result_states"] == summary["result_states"]

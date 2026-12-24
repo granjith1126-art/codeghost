@@ -571,7 +571,7 @@ class ScanService:
 
     def _blame(self, repo: Path, path: str, start: int, end: int) -> Dict[int, Dict]:
         try:
-            out = self._git("blame", "--porcelain", "-L", f"{start},{end}", "HEAD", "--", path, cwd=repo, timeout=60)
+            out = self._git("blame", "--no-textconv", "--porcelain", "-L", f"{start},{end}", "HEAD", "--", path, cwd=repo, timeout=60)
         except subprocess.CalledProcessError:
             return {}
         result: Dict[int, Dict] = {}

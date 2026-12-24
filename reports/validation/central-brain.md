@@ -55,6 +55,7 @@ until somebody adds them. Found and fixed:
 - **A folder's own git settings could start a program during a plain scan** (`core.fsmonitor`, `filter.*.clean`, hooks). This is older than the
   central brain. It needs a folder that arrives with its `.git`, such as an unpacked archive; a repository cloned from a link does not
   bring settings or hooks. Every git command now switches them off.
+  The same comparison as at the top, repeated after these changes: 43 of 43 runs identical.
 - The old modes `explain` and `pr` did not go through the brain, so `--mode pr --live` published without its check.
 - A record found without its saved data could name a cache, model or baseline file on this machine. It is refused now.
 
@@ -76,8 +77,8 @@ again, which finds the open pull request or opens the missing one.
 ### 3. A real local model
 
 The same command was run on the version before the central brain (976bb00) and on this one, with a real model answering through llama.cpp
-on the CPU: SmolLM2 1.7B Instruct, Q4_K_M, Apache-2.0. **It is not the Qwen2.5-Coder model CodeGhost ships with**: that file cannot be downloaded
-on the machine used. SmolLM2 is a general model, so these runs say nothing about how good the fixes are.
+on the CPU: SmolLM2 1.7B Instruct, Q4_K_M, Apache-2.0. The Qwen2.5-Coder model CodeGhost ships with cannot be downloaded
+on that machine; see below. SmolLM2 is a general model, so these runs say nothing about how good the fixes are.
 
 | Run | Model calls, before / now | Prompts, options and answers | Patch |
 |---|---|---|---|
@@ -89,6 +90,10 @@ on the machine used. SmolLM2 is a general model, so these runs say nothing about
 | NodeGoat, `investigate` | 3 / 3 | identical | identical |
 | NodeGoat, website | 3 / 3 | identical | identical |
 | dvpwa without its static files, `fix` | 6 / 6 | identical | no fix in either |
+
+**The shipped model**, Qwen2.5-Coder 1.5B, runs on GitHub's machines. The job `action (1.5b)` in `cli-and-docker.yml` fixes a small project with it (2 of 2 findings, 0 of 2 with
+rules only), and then asks it the same questions directly and through the central brain, on the command line and the website
+(`test_a_real_model_answers_the_same_with_and_without_the_brain`).
 
 Model name, candidates asked for and verified, confidence and the lists of open findings are identical too; only the added state fields
 differ. Hashes of all 84 calls: `real_model/calls.json`. With a missing model file the note and the result are the same as before.

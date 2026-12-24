@@ -22,7 +22,7 @@ _PROGRAMS = (
     (r"remote\..*\.uploadpack", "git-upload-pack"), (r"remote\..*\.receivepack", "git-receive-pack"),
     (r"(?:commit|tag|push)\.gpgsign", "false"), (r"log\.showsignature", "false"), (r"protocol\.ext\.allow", "never"),
 )
-NO_DRIVERS = ("--no-ext-diff", "--no-textconv")          # for every ``git diff`` and ``git log -p``: no setting switches these off
+NO_DRIVERS = ("--no-ext-diff", "--no-textconv")          # for every ``git diff`` and ``git log -p`` (``git blame`` takes the second)
 
 
 def git_env(folder: Optional[Path] = None, env: Optional[Dict[str, str]] = None, settings: Tuple[Tuple[str, str], ...] = ()) -> Dict[str, str]:
