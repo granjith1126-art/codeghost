@@ -18,6 +18,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Iterator, List, Optional, Set, Tuple
 
+from codeghost_core.gitsafe import git_env
+
 SKIP_PARTS = {".git", "__pycache__"}
 
 
@@ -27,7 +29,7 @@ def _lines(text: str):
 
 def _git_bytes(repo: Path, *args: str):
     try:
-        proc = subprocess.run(["git", "-c", "core.autocrlf=false", "-C", str(repo), *args], capture_output=True, timeout=120)
+        proc = subprocess.run(["git", "-c", "core.autocrlf=false", "-C", str(repo), *args], capture_output=True, timeout=120, env=git_env(repo))
     except (OSError, subprocess.SubprocessError):
         return None
     return proc.stdout if proc.returncode == 0 else None
@@ -139,7 +141,7 @@ def _blobs(repo: Path, oids: List[str]) -> Iterator[bytes]:
     if not oids:
         return
     proc = subprocess.Popen(["git", "-C", str(repo), "cat-file", "--batch"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                            stderr=subprocess.DEVNULL)
+                            stderr=subprocess.DEVNULL, env=git_env(repo))
     try:
         for oid in oids:                                    # one at a time: writing them all first can fill both pipes
             proc.stdin.write(oid.encode("ascii") + b"\n")
@@ -203,7 +205,7 @@ def _empty_folders(repo: Path) -> List[str]:
         return sorted(found)
     try:
         proc = subprocess.run(["git", "-C", str(repo), "check-ignore", "-z", "--stdin"], input=b"\0".join(os.fsencode(f + "/") for f in found),
-                              capture_output=True, timeout=120)
+                              capture_output=True, timeout=120, env=git_env(repo))
         ignored = {os.fsdecode(x).rstrip("/") for x in proc.stdout.split(b"\0") if x}
     except (OSError, subprocess.SubprocessError):
         ignored = set()

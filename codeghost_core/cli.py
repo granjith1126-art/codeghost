@@ -344,8 +344,7 @@ def cmd_investigate(args: argparse.Namespace) -> int:
     from codeghost_core.agents.orchestrator import run_agents
     from codeghost_core.pipeline import PipelineError
 
-    if getattr(args, "model_path", None):
-        os.environ["CODEGHOST_MODEL_PATH"] = str(Path(args.model_path).resolve())
+    model_path = str(Path(args.model_path).resolve()) if getattr(args, "model_path", None) else None
 
     def log(msg: str) -> None:
         if not args.quiet:
@@ -353,7 +352,7 @@ def cmd_investigate(args: argparse.Namespace) -> int:
 
     try:
         res = run_agents(args.target, args.out, max_cases=args.max_cases, use_model=not args.no_model, token=args.token or os.environ.get("GITHUB_TOKEN"),
-                         ref=args.ref, candidates=args.candidates, log=log, keep_when_stopped=True)
+                         ref=args.ref, candidates=args.candidates, model_path=model_path, log=log, keep_when_stopped=True)
     except PipelineError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

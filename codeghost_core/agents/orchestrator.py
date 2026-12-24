@@ -43,8 +43,8 @@ def _assign(findings: List[dict], records: Dict[tuple, List[dict]]) -> Dict[int,
 
 
 def run_agents(target: str, out_dir: str, *, max_cases: int = 30, use_model: bool = True, token: Optional[str] = None, ref: Optional[str] = None,
-               candidates: int = 3, log: Callable[[str], None] = lambda m: None, **kw) -> Dict:
-    options = dict(max_cases=max_cases, use_model=use_model, ref=ref, candidates=candidates, write_tree=False)
+               candidates: int = 3, model_path: Optional[str] = None, log: Callable[[str], None] = lambda m: None, **kw) -> Dict:
+    options = dict(max_cases=max_cases, use_model=use_model, ref=ref, candidates=candidates, write_tree=False, model_path=model_path)
     return start_request("investigate", target, out_dir, options=options, token=token, reviewer=review, name="repo", log=log, **kw).result
 
 

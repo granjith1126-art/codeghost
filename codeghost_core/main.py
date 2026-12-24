@@ -702,15 +702,15 @@ def _function_workflow(args, mode: str, repo_url: Optional[str], pairs_file: Pat
 
 
 def _through_brain(action: str, args, repo_url: Optional[str], function) -> int:
-    """The old ``heal``, ``fix`` and ``scan`` modes are requests like any other: planned, permission-checked, then run."""
+    """The old ``heal``, ``explain``, ``fix``, ``pr`` and ``scan`` modes are requests like any other: planned, permission-checked, then run."""
     from codeghost_core.brain import run_command
     from codeghost_core.brain.task import PUBLISH, RUN_CODE, WRITE_FOLDER
 
     # Choosing the mode and its flags is the person's permission for what they do.
-    needs = [RUN_CODE]                                  # heal runs the project's tests; fix and scan run the function they repair
+    needs = [] if action == "legacy-explain" else [RUN_CODE]      # heal runs the project's tests; fix, pr and scan run the function they repair
     if action == "legacy-heal" and args.in_place:
         needs.append(WRITE_FOLDER)
-    if action == "legacy-scan" and not args.dry_run:
+    if action in ("legacy-pr", "legacy-scan") and not args.dry_run:
         needs.append(PUBLISH)
     return run_command(action, repo_url or ".", function, permissions=needs, needs=needs)
 
@@ -1361,7 +1361,7 @@ def main(argv: Optional[list] = None) -> int:
         def workflow() -> int:
             return _function_workflow(args, mode, repo_url, pairs_file)
 
-        return _through_brain(f"legacy-{mode}", args, repo_url, workflow) if mode in ("fix", "scan") else workflow()
+        return _through_brain(f"legacy-{mode}", args, repo_url, workflow)
 
     return 0
 

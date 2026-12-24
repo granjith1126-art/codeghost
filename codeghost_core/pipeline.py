@@ -26,6 +26,8 @@ from codeghost_core.analysis.universal_scanner import scan_repository_all_files
 from codeghost_core.api.export import check_delivery, extract_fixed_zip, save_fix, write_fixed_zip
 from codeghost_core.api.report import to_markdown, to_sarif
 from codeghost_core.errors import PipelineError
+from codeghost_core.files import replace_file
+from codeghost_core.gitsafe import git_env
 from codeghost_core.healing.languages import SUPPORTED_FOR_HEALING, detect_language
 
 logger = logging.getLogger(__name__)
@@ -108,13 +110,14 @@ def _repo_name(target: str) -> str:
 
 def _git(*args: str, cwd: Optional[Path] = None, token: Optional[str] = None, timeout: int = 900) -> str:
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}     # never hang waiting for a password
+    settings = ()
     if token:       # passed through the environment so it never shows up in a process list or a URL
         basic = base64.b64encode(f"x-access-token:{token}".encode()).decode()
-        env.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="http.https://github.com/.extraheader",
-                   GIT_CONFIG_VALUE_0=f"AUTHORIZATION: basic {basic}")
+        settings = (("http.https://github.com/.extraheader", f"AUTHORIZATION: basic {basic}"),)
     cmd = ["git", *args]
     if not shutil.which("git"):
         raise PipelineError(GIT_MISSING)
+    env = git_env(cwd, env, settings)
     try:
         return subprocess.run(cmd, cwd=cwd, check=True, capture_output=True, text=True, errors="replace",
                               timeout=timeout, env=env).stdout
@@ -168,16 +171,15 @@ def prepare_workdir(target: str, work: Path, token: Optional[str] = None, full_h
     if not (work / ".git").exists():
         _git("init", "--quiet", cwd=work)
     # Record the working tree exactly as it is now (uncommitted edits included), so the patch is relative to what the user has.
-    # The user's own commit hooks came along with .git and must not run for this internal snapshot.
-    no_hooks = ["-c", f"core.hooksPath={work / '.git' / 'codeghost-no-hooks'}"]
+    # The user's own commit hooks came along with .git; ``git_env`` keeps them from running for this internal snapshot.
     try:
         _git("add", "-A", cwd=work)
     except subprocess.CalledProcessError as exc:
         raise PipelineError(f"git could not read the folder: {(exc.stderr or '').strip()[-300:]}")
     status = _git("status", "--porcelain", cwd=work)
-    has_head = subprocess.run(["git", "rev-parse", "--verify", "HEAD"], cwd=work, capture_output=True).returncode == 0
+    has_head = subprocess.run(["git", "rev-parse", "--verify", "HEAD"], cwd=work, capture_output=True, env=git_env(work)).returncode == 0
     if status.strip() or not has_head:
-        _git(*GIT_IDENT, *no_hooks, "commit", "--quiet", "--allow-empty", "-m", "codeghost snapshot", cwd=work)
+        _git(*GIT_IDENT, "commit", "--quiet", "--allow-empty", "-m", "codeghost snapshot", cwd=work)
     return _git("rev-parse", "HEAD", cwd=work).strip()
 
 
@@ -276,6 +278,7 @@ class Job:
     attempts: List = field(default_factory=list)                # FindingAttempt
     test_repairs: List[Dict] = field(default_factory=list)      # accepted repairs of failing tests
     states: List[Dict] = field(default_factory=list)            # each fix with its result state
+    done: Dict[str, Dict] = field(default_factory=dict)         # finished step -> its evidence
     fix_totals: Dict = field(default_factory=dict)              # the fixer's own count, shown by the website
     tests: Dict = field(default_factory=dict)                   # result of repairing failing tests
     spent: float = 0.0                                          # seconds used before a stop
@@ -295,7 +298,7 @@ class Job:
     result: Optional[Dict] = None                               # what the investigation returns
 
     KEPT = ("target", "name", "options", "own_output", "commit", "language", "findings", "fingerprints", "test_changed", "changed",
-            "test_repairs", "states", "fix_totals", "tests", "pull_request", "publish_error")
+            "test_repairs", "states", "done", "fix_totals", "tests", "pull_request", "publish_error")
 
     def __post_init__(self) -> None:
         self.started = time.time()
@@ -332,6 +335,9 @@ class Job:
         try:
             from codeghost_core.healing.local_model import load_shared_model
             model = load_shared_model()
+            if self.run.model and self.run.model != model.name:
+                self.run.model_note = f"This request was started with the local model {self.run.model} and continued with {model.name}."
+                self.log(self.run.model_note)
             self.run.model = model.name
             return model
         except (FileNotFoundError, RuntimeError, OSError, ImportError) as exc:
@@ -637,6 +643,13 @@ def step_write_folder(job: Job) -> Dict:
     moved = [rel for rel in sorted(job.changed) if (src / rel).is_file() != (job.repo / rel).is_file()
              or ((src / rel).is_file() and (src / rel).read_bytes() not in ((job.repo / rel).read_bytes(), job.changed[rel].encode("utf-8")))]
     if moved:
+        written = [rel for rel in sorted(job.changed) if rel not in moved and (src / rel).read_bytes() == job.changed[rel].encode("utf-8")]
+        if written:                                             # only after a stop in the middle of this step
+            job.run.in_place_note = (f"Only part of the fixes is in your folder: {', '.join(written[:3])}{' and more' if len(written) > 3 else ''} "
+                                     f"had been written before the stop, and {', '.join(moved[:3])}{' and more' if len(moved) > 3 else ''} changed since. "
+                                     "The other files were left as they are. The patch has all fixes.")
+            job.log(job.run.in_place_note)
+            return {"files": 0, "changed_meanwhile": moved, "written_before_the_stop": written}
         job.run.in_place_note = (f"The fixes were NOT written into your folder: {', '.join(moved[:3])}{' and more' if len(moved) > 3 else ''} "
                                  "changed while CodeGhost was working. Use the patch instead.")
         job.log(job.run.in_place_note)
@@ -709,6 +722,9 @@ def start_request(action: str, target: str, out_dir: Optional[str] = None, *, op
     out = Path(out_dir) if out_dir else Path.cwd() / "codeghost-out" / _repo_name(resolved)
     earlier = brain.stopped_task(out)
     if earlier is not None:
+        left = brain.workspace_of(earlier)
+        if left is not None:
+            brain.Claim(left).release()                         # refuses while that request is still running
         brain.drop_workspace(earlier)                           # a new request in the same folder replaces the stopped one
     own_output = _output_inside(Path(resolved), out) if Path(resolved).is_dir() else None       # before anything is written to it
     out.mkdir(parents=True, exist_ok=True)
@@ -726,21 +742,40 @@ def resume_request(out_dir: str, *, permissions=(), token: Optional[str] = None,
     task = brain.stopped_task(out)
     if task is None:
         raise PipelineError(f"There is no stopped request in {out}.")
-    task = brain.reopen(task, permissions)
-    brain.check_permissions(task)
     work = brain.workspace_of(task)
-    if work is None or not (work / "job.json").is_file():
+    claim = brain.Claim(work) if work is not None else None
+    try:
+        task = brain.stopped_task(out)                          # read again: another run may have finished it a moment ago
+        if task is None:
+            raise PipelineError(f"There is no stopped request in {out}.")
+        job = Job.load(work) if work is not None and (work / "job.json").is_file() else None
+        brain.reopen(task, permissions, job.done if job else None)
+        brain.check_permissions(task)
+        # Refused before anything runs, so the request can still be continued from a terminal.
+        if ask is None and any(s.name == "ask_person" and s.status != "done" for s in task.plan):
+            raise PipelineError("This request asks a person about each fix, so continue it in an interactive terminal.")
+    except BaseException:
+        if claim is not None:
+            claim.release()
+        raise
+    if job is None:
         # The temporary folder is gone (a restart cleans it) or nothing was finished: the same request, from the beginning.
-        log("Nothing to continue from, so the request starts again from its first step")
-        if work is not None:
+        # The record alone is no proof that CodeGhost wrote it, so it may not choose files on this machine.
+        named = [o for o in ("baseline", "cache_dir", "model_path") if task.options.get(o)]
+        if claim is not None:
+            claim.release()
             brain.drop_workspace(task)
+        elif named:
+            raise PipelineError(f"The saved data of this request is gone, and its record names files on this machine ({', '.join(named)}). "
+                                "Give the original command again.")
+        log(f"Nothing to continue from, so the request starts again from its first step: {task.action} {task.target}")
         again = start_request(task.action, task.target, str(out), options=task.options, permissions=permissions, token=token, ask=ask,
                               reviewer=_reviewer_for(task.action), name=_name_for(task.action), request=task.request,
                               keep_when_stopped=keep_when_stopped, log=log, after_step=after_step)
         return again
-    job = Job.load(work)
+    task.options = job.options
     log(f"Continuing after: {', '.join(s.name for s in task.plan if s.status == 'done')}")
-    return _carry_out(task, job, token, ask, _reviewer_for(task.action), keep_when_stopped, log, after_step)
+    return _carry_out(task, job, token, ask, _reviewer_for(task.action), keep_when_stopped, log, after_step, claim)
 
 
 def _reviewer_for(action: str) -> Optional[Callable]:
@@ -754,12 +789,15 @@ def _name_for(action: str) -> Optional[str]:
     return "repo" if action == "investigate" else None
 
 
-def _carry_out(task, job: Job, token, ask, reviewer, keep_when_stopped: bool, log, after_step) -> Job:
+def _carry_out(task, job: Job, token, ask, reviewer, keep_when_stopped: bool, log, after_step, claim=None) -> Job:
     from codeghost_core import brain
     job.token = token or os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
     job.ask, job.reviewer, job.log = ask, reviewer, log
+    claim = claim or brain.Claim(job.work)
+    before = {}
     for option, variable in (("allow_major_upgrades", "CODEGHOST_ALLOW_MAJOR_UPGRADES"), ("model_path", "CODEGHOST_MODEL_PATH")):
         if task.options.get(option):
+            before[variable] = os.environ.get(variable)
             os.environ[variable] = "1" if option == "allow_major_upgrades" else str(task.options[option])
     keep = False
     try:
@@ -771,6 +809,9 @@ def _carry_out(task, job: Job, token, ask, reviewer, keep_when_stopped: bool, lo
         keep = keep_when_stopped and all(brain.TOOLS[s.name].repeatable for s in task.plan if s.status in ("running", "failed"))
         raise
     finally:
+        for variable, value in before.items():                  # what one request was given does not count for the next one in this process
+            os.environ.pop(variable) if value is None else os.environ.update({variable: value})
+        claim.release()
         if not keep:
             brain.drop_workspace(task)
             task.save(job.out)
@@ -838,7 +879,10 @@ def _apply_in_place(src: Path, changed: Dict[str, str]) -> None:
         if root not in target.parents:
             continue
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(text.encode("utf-8"))
+        try:
+            replace_file(target, text.encode("utf-8"))
+        except PermissionError:                                 # a folder that takes no new files, or a file another program holds open
+            target.write_bytes(text.encode("utf-8"))
 
 
 def _summary_line(run: FixRun) -> str:

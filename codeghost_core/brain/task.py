@@ -8,12 +8,13 @@ stopped task can continue from its last finished step.
 from __future__ import annotations
 
 import json
-import os
 import time
 import uuid
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional
+
+from codeghost_core.files import replace_file
 
 TASK_FILE = "task.json"
 
@@ -87,15 +88,7 @@ class Task:
 def write_json(path: Path, data) -> None:
     """Replace the file in one move: a stop in the middle of writing never leaves half a record."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-    tmp.write_text(json.dumps(data, indent=1), encoding="utf-8")
-    for wait in (0.02, 0.1, 0.5, None):
-        try:
-            return os.replace(tmp, path)
-        except PermissionError:              # Windows, while somebody reads the old file
-            if wait is None:
-                raise
-            time.sleep(wait)
+    replace_file(path, json.dumps(data, indent=1).encode("utf-8"))
 
 
 def count_states(fixes: List[Dict]) -> Dict[str, int]:

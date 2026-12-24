@@ -50,6 +50,8 @@ TOOLS: Dict[str, Tool] = {
     "monitor": Tool("compare a scan with the last one"),
     "review": Tool("report what a change introduced"),
     "legacy-heal": Tool("repair failing tests (old command)", needs=RUN_CODE),
+    "legacy-explain": Tool("explain one function's risk (old command)"),
     "legacy-fix": Tool("suggest a fix for one function (old command)", needs=RUN_CODE),
+    "legacy-pr": Tool("suggest a fix for one function and prepare a pull request (old command)", needs=RUN_CODE),
     "legacy-scan": Tool("explain one function's risk and suggest a fix (old command)", needs=RUN_CODE),
 }

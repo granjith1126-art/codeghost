@@ -264,7 +264,7 @@ FULL = {"run_tests": True, "verify_tests": True, "in_place": True, "use_model": 
 def _outcome(out: Path, project: Path) -> dict:
     summary = json.loads((out / "summary.json").read_text())
     summary.pop("seconds")
-    summary["tests_gate"].pop("seconds")
+    summary["tests_gate"].pop("seconds", None)
     return {"summary": summary, "folder": _snapshot(project),
             "files": {k: v for k, v in _snapshot(out).items() if k not in ("summary.json", "task.json", "corrected-repo.zip")}}
 

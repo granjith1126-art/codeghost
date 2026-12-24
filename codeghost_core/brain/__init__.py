@@ -59,6 +59,13 @@ def carry_out(task: Task, job, folder: Optional[Path] = None, tools: Optional[Di
     """Run the steps that are not done yet, in order. ``job`` carries the data between steps and is saved after each one;
     ``folder`` is where the record is kept (None: nowhere). ``tools`` brings functions for steps that have no fixed module."""
     check_permissions(task)
+
+    def keep(status: str) -> None:
+        task.status = status
+        task.commit = getattr(job, "commit", "") or task.commit
+        task.fixes = getattr(job, "states", None) or task.fixes
+        task.save(folder)
+
     task.status = "running"
     task.save(folder)
     for step in task.plan:
@@ -76,6 +83,7 @@ def carry_out(task: Task, job, folder: Optional[Path] = None, tools: Optional[Di
         task.save(folder)
         try:
             step.evidence = run(job) or {}
+            job.done[step.name] = step.evidence              # saved together with the step's data: a crash cannot separate the two
             job.save()
         except BaseException as exc:
             stopped = isinstance(exc, (KeyboardInterrupt, SystemExit))
@@ -87,17 +95,15 @@ def carry_out(task: Task, job, folder: Optional[Path] = None, tools: Optional[Di
             raise
         step.status = "done"
         step.seconds = round(step.seconds + time.time() - started, 1)
-        task.commit = getattr(job, "commit", "") or task.commit
-        task.fixes = getattr(job, "states", None) or task.fixes
-        task.save(folder)
+        keep("running")
         try:
             after_step(step.name)
         except BaseException:
             task.status = "stopped"
             task.save(folder)
             raise
-    task.status, task.finished_at = "done", time.time()
-    task.save(folder)
+    task.finished_at = time.time()
+    keep("done")
     return job
 
 
@@ -105,7 +111,7 @@ class Command:
     """The job of a command that is a single step: call the function, keep what it returns."""
 
     def __init__(self, function: Callable):
-        self.function, self.result = function, None
+        self.function, self.result, self.done = function, None, {}
 
     def __call__(self, _job) -> Dict:
         self.result = self.function()
@@ -151,6 +157,29 @@ def workspace_of(task: Task) -> Optional[Path]:
     return path if ok else None
 
 
+class Claim:
+    """Marks a workspace as in use, so that two runs never work on one task at the same time (both would write into the folder, and
+    both would publish). The operating system lets go of it when the process ends, however it ends."""
+
+    def __init__(self, workspace: Path):
+        self._file = open(Path(workspace) / "in-use", "a+b")
+        try:
+            if os.name == "nt":
+                import msvcrt
+                self._file.seek(0)
+                msvcrt.locking(self._file.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(self._file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            self._file.close()
+            raise BrainError("Another CodeGhost run is still working on the request in this output folder. "
+                             "Wait for it, or stop it first. To start something else, choose another folder with --out.")
+
+    def release(self) -> None:
+        self._file.close()
+
+
 def remove_tree(path: Path) -> None:
     """Remove a folder of ours, also when git made files in it read-only (Windows refuses to delete those)."""
     def retry(function, name, _error) -> None:
@@ -181,10 +210,13 @@ def stopped_task(folder: Path) -> Optional[Task]:
     return None if task.status == "done" else task
 
 
-def reopen(task: Task, permissions: Iterable[str]) -> Task:
-    """Prepare a stopped task to continue. The permissions come from the person who resumes it, never from the record."""
+def reopen(task: Task, permissions: Iterable[str], finished: Optional[Dict[str, Dict]] = None) -> Task:
+    """Prepare a stopped task to continue. The permissions come from the person who resumes it, never from the record.
+    ``finished`` (step -> evidence) comes with the saved data: a step in it is complete even if the record missed that."""
     task.permissions = sorted(set(permissions))
     for step in task.plan:
+        if step.name in (finished or {}) and step.status != "done":
+            step.status, step.error, step.evidence = "done", "", finished[step.name]
         step.needs = TOOLS[step.name].needs or step.needs
         if step.status in ("running", "failed"):
             if not TOOLS[step.name].repeatable:

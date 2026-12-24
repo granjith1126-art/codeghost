@@ -1,7 +1,7 @@
 # The central brain
 
-Every request goes through one component, `codeghost_core/brain/`: the command line, the website and the `heal`, `fix` and
-`scan` modes of the old `codeghost_core/main.py`. It plans the steps, checks what they may do, runs them and records what came out.
+Every request goes through one component, `codeghost_core/brain/`: the command line, the website and the `heal`, `explain`, `fix`,
+`pr` and `scan` modes of the old `codeghost_core/main.py`. Its other modes only read, and need no permission. It plans the steps, checks what they may do, runs them and records what came out.
 
 It is a set of fixed rules. It contains no language model, it does not learn, and it does not make CodeGhost repair more
 bugs. The work is still done by the scanner, the fixer and the other modules; `brain/tools.py` lists them.
@@ -33,6 +33,9 @@ get a question and nothing runs. `--plan` shows the steps without running them.
 A permission belongs to one request. A sentence never grants one: `do` tells you which `--allow` it would need. The whole plan
 is checked before the first step. Text inside a repository is data: no file in it can add a step or a permission.
 
+A folder also brings its own git settings and hooks, and git starts programs named there even for `git status`. CodeGhost switches
+them off for every git command it runs (`codeghost_core/gitsafe.py`); your own `~/.gitconfig` still counts.
+
 ## Six result states
 
 | State | Meaning |
@@ -53,7 +56,12 @@ After each step the record (`task.json`) and the working data are saved. The dat
 in a private temporary folder until the task ends. After Ctrl-C or a crash, `python codeghost.py resume <output folder>` goes on
 after the last finished step. If the temporary folder is gone, the request starts again.
 
-- Permissions are given again with `--allow`; those in the record do not count.
+- Permissions are given again with `--allow`; those in the record do not count. A refusal loses nothing: allow it and go on.
+- Two runs never work on one request: the second one is refused while the first is alive.
+- Your files are replaced in one move, so a crash while writing leaves the old file or the fixed one, never half of one.
+- If the temporary folder is gone and the record names files on this machine (`--baseline`, `--cache-dir`, `--model-path`), give the
+  original command again: the record alone does not prove that CodeGhost wrote it.
+- A request keeps the model it was given. If it continues with another one, the result says so.
 - A step is tried three times at most.
 - A pull request is never sent a second time. If the stop came while it was being opened, look on GitHub first.
 - `--in-place` writes nothing if you changed one of the files in the meantime.

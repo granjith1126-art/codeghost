@@ -18,6 +18,8 @@ from typing import Dict, List, Optional
 from codeghost_core import brain
 from codeghost_core.api.export import build_patch, save_fix
 from codeghost_core.brain.task import PROPOSED, RUN_CODE
+from codeghost_core.files import replace_file
+from codeghost_core.gitsafe import git_env
 from codeghost_core.healing.languages import SUPPORTED_FOR_HEALING, UNSUPPORTED_LANGUAGE_MESSAGE, detect_language
 from codeghost_core.pipeline import FixRun, Job
 from codeghost_core.risk.history_miner import identity_path, mine_change_events
@@ -106,6 +108,7 @@ class ScanService:
         (self.data_dir / "clones").mkdir(parents=True, exist_ok=True)
         self.scans: Dict[str, Scan] = {}
         self._lock = threading.Lock()
+        self._saving = threading.Lock()
         self._slots = threading.Semaphore(max_parallel)
         self._heal_slots = threading.Semaphore(int(os.environ.get("CODEGHOST_MAX_HEALS", "1")))   # CPU/RAM heavy
         self._events: Dict[str, list] = {}
@@ -144,7 +147,8 @@ class ScanService:
                 logger.warning("could not load %s: %s", f, exc)
 
     def _save(self, scan: Scan) -> None:
-        (self.data_dir / "scans" / f"{scan.id}.json").write_text(json.dumps(asdict(scan)))
+        with self._saving:
+            replace_file(self.data_dir / "scans" / f"{scan.id}.json", json.dumps(asdict(scan)).encode("utf-8"))
 
     def clone_dir(self, scan: Scan) -> Path:
         if not scan.repo_url.startswith("https://"):
@@ -169,6 +173,7 @@ class ScanService:
 
     def _git(self, *args: str, cwd: Optional[Path] = None, timeout: int = 600) -> str:
         env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}     # private repos fail fast, no prompt
+        env = git_env(cwd, env)
         try:
             return subprocess.run(
                 ["git", "-c", "credential.helper=", *args],
@@ -611,9 +616,10 @@ class ScanService:
         options = {"max_attempts": max_attempts, "run_tests": bool(allowed and scan.language in SUPPORTED_FOR_HEALING)}
         job = self._job(scan, "fix", options)
         task = brain.stopped_task(job.out)
-        if task is not None and task.options == options and task.commit == scan.head_sha and (job.work / "job.json").is_file():
-            brain.reopen(task, allowed)                             # the server stopped during this run: go on from the last finished step
-            job = Job.load(job.work)
+        if task is not None and task.options == options and task.commit == scan.head_sha and (job.work / "job.json").is_file() \
+                and all(s.tries < brain.MAX_TRIES for s in task.plan if s.status != "done"):
+            job = Job.load(job.work)                                # the server stopped during this run: go on from the last finished step
+            brain.reopen(task, allowed, job.done)
         else:
             task = brain.new_task("website-fix", scan.repo_url, options, allowed)
             task.commit = scan.head_sha or ""
