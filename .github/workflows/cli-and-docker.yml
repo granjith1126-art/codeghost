@@ -92,7 +92,7 @@ jobs:
       - name: The real model answers the same with and without the central brain
         if: matrix.model != 'none'
         run: |
-          pip install -q pytest fastapi httpx
+          pip install -q -r requirements.txt        # the website part of this test needs them
           CODEGHOST_TEST_MODEL="$(ls "$RUNNER_TEMP"/codeghost-models/*.gguf | head -1)" python -m pytest -q -s tests/test_brain_model.py -k real_model
   monitor-action:           # monitor mode twice in one job: the history must travel through actions/cache between the two runs
     runs-on: ubuntu-latest
