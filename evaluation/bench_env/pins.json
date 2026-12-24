@@ -1,0 +1,55 @@
+{
+ "note": "Everything `python -m evaluation.bench setup` installs. Changing a pin changes the benchmark: results made with different pins are not comparable.",
+ "platform": "linux-64",
+ "packages_not_newer_than": "2026-12-01T00:00:00Z",
+ "micromamba": {
+  "url": "https://conda.anaconda.org/conda-forge/linux-64/micromamba-2.10.0-1.tar.bz2",
+  "sha256": "ac4e93e4e20c41525042e7c789efc6a3a615a954dfed52afebe83ddafe4199ad"
+ },
+ "datasets": {
+  "bugsinpy": {
+   "url": "https://github.com/soarsmu/BugsInPy",
+   "commit": "11c5f1eea954a42132cfd06bf257766a7963e0fd"
+  },
+  "defects4j": {
+   "url": "https://github.com/rjust/defects4j",
+   "commit": "8c16da8230843cdc918eaf4ddb449637f02b83c6"
+  }
+ },
+ "defects4j_files": {
+  "defects4j-repos-v3.zip": {
+   "url": "https://defects4j.org/downloads/defects4j-repos-v3.zip",
+   "sha256": "d7386b2f0fd0cfbb3e170daa0c73c24f022f8d4991339c55181d91d67d92a6b3"
+  },
+  "defects4j-gradle-dists-v3.zip": {
+   "url": "https://defects4j.org/downloads/defects4j-gradle-dists-v3.zip",
+   "sha256": "2ac17f3a57e47bf05e0f2e01aecb0d1b9147033554eeb7998480eb1b7fa6d4fd"
+  },
+  "defects4j-gradle-deps-v3.zip": {
+   "url": "https://defects4j.org/downloads/defects4j-gradle-deps-v3.zip",
+   "sha256": "d94100d316e56ef510c44050706a2bea7594d12cc4c7357d36b35e6bb1536545"
+  },
+  "build-analyzer-0.0.1.jar": {
+   "url": "https://github.com/jose/build-analyzer/releases/download/v0.0.1/build-analyzer-0.0.1.jar",
+   "sha256": "f6d3c02d0ed526a7184fb1835a2d3e511c56b54f121b4b07744ec873972e0db1"
+  }
+ },
+ "perl_packages_apt": [
+  "libdbd-csv-perl",
+  "libdbi-perl",
+  "libjson-perl",
+  "libjson-parse-perl",
+  "libperl-critic-perl",
+  "libstring-interpolate-perl",
+  "liburi-perl"
+ ],
+ "split": {
+  "rule": "held out when sha256('<dataset>:<bug>') mod 100 < 30",
+  "sha256_of_lists": {
+   "bugsinpy-dev": "880dcecfb34f2ef56dc7b7d5892c11293658ed29f9ab27181212db5ef7e606ac",
+   "bugsinpy-heldout": "163c98f455638581d83c43247b621f7d787624c2d9c72248357742968c1236ce",
+   "defects4j-dev": "c08106e7ae871f813f8a0d20a7aefe0e1dc608f7b091328f5309c3aca79b8680",
+   "defects4j-heldout": "c79d24df88b6318ba4838851db34abf7c45681d0749fed6a3ccdf7ad4447f057"
+  }
+ }
+}
