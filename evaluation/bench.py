@@ -219,7 +219,7 @@ def tools_state(root: Path) -> str:
     names = []
     for top in (root / "tools", root / "defects4j" / "major"):
         for folder, dirs, files in os.walk(top):
-            dirs[:] = [d for d in dirs if d != "__pycache__"]
+            dirs[:] = [d for d in dirs if d not in ("__pycache__", "cache")]     # java/var/cache: the list of installed fonts
             names += [f"{os.path.relpath(p, root)} {os.lstat(p).st_size}" for p in (os.path.join(folder, f) for f in files)]
     return sha256("\n".join(sorted(names)).encode())
 
