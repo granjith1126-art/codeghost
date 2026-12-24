@@ -1327,6 +1327,12 @@ class FindingsFixer:
         self.max_model_tries = max_model_tries
         self.max_findings = max_findings
 
+    def learn_conventions(self, repo: Path) -> None:
+        """How this repository passes SQL parameters and whether it needs the full YAML loader: the edits have to fit."""
+        from codeghost_core.healing.sql_params import detect_repo_paramstyle
+        self._sql_style = detect_repo_paramstyle(repo)
+        self._python_yaml = needs_full_loader(repo)
+
     def fix(self, repo: Path, findings: Optional[List[dict]] = None) -> FindingsFixResult:
         """Fix findings in a throwaway copy of ``repo``. ``findings`` limits which files are visited."""
         repo = Path(repo).resolve()
@@ -1336,9 +1342,7 @@ class FindingsFixer:
             work = Path(tmp) / repo.name
             shutil.copytree(repo, work, symlinks=True, ignore=IGNORE)   # keep links as links: a dangling one must not abort the run
             self._gate = JavaCompileGate(work) if self.compile_check and JavaCompileGate.available() else None
-            from codeghost_core.healing.sql_params import detect_repo_paramstyle
-            self._sql_style = detect_repo_paramstyle(work)
-            self._python_yaml = needs_full_loader(work)
+            self.learn_conventions(work)
             if files is None:
                 files = [p.relative_to(work).as_posix() for p in work.rglob("*") if p.is_file()]
             # The cap protects against a slow model; rules alone are cheap, so they may work through far more findings.

@@ -3,6 +3,7 @@
 | Guide | What it covers |
 |---|---|
 | [cli.md](cli.md) | Every command, flag and exit code |
+| [brain.md](brain.md) | How a request becomes steps, what needs permission, the six result states, stopping and resuming |
 | [configuration.md](configuration.md) | `.codeghost.yml`, inline suppression, baselines, environment variables |
 | [repair.md](repair.md) | How fixes are made and checked, deterministic rules versus the local model, what "verified" means |
 | [web-api.md](web-api.md) | The optional website and its HTTP API, and the safeguards for hosting it |

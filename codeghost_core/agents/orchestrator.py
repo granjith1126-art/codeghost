@@ -5,8 +5,6 @@ from __future__ import annotations
 import json
 import math
 import shutil
-import tempfile
-import time
 from collections import defaultdict
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
@@ -16,7 +14,7 @@ from codeghost_core.agents.reviewer import review
 from codeghost_core.agents.verifier import verify_patch
 from codeghost_core.analysis.codegraph import build_graph, severity_weight
 from codeghost_core.healing.findings_fix import FIX_HINTS, MANUAL_RULES, guidance_for
-from codeghost_core.pipeline import PipelineError, normalize_target, prepare_workdir, run_fix
+from codeghost_core.pipeline import start_request
 
 STATUS_TEXT = {
     "fixed": "fixed, checked and approved by the reviewer",
@@ -45,77 +43,78 @@ def _assign(findings: List[dict], records: Dict[tuple, List[dict]]) -> Dict[int,
 
 
 def run_agents(target: str, out_dir: str, *, max_cases: int = 30, use_model: bool = True, token: Optional[str] = None, ref: Optional[str] = None,
-               candidates: int = 3, log: Callable[[str], None] = lambda m: None) -> Dict:
-    started = time.time()
-    out = Path(out_dir)
-    out.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="codeghost-agents-") as tmp:
-        work = Path(tmp) / "repo"
-        log("Cloning / copying the repository")
-        prepare_workdir(normalize_target(target), work, token=token, ref=ref)
-        run = run_fix(str(work), str(out), use_model=use_model, candidates=candidates, write_tree=False, reviewer=review, log=log)
-        findings = json.loads((out / "findings.json").read_text(encoding="utf-8")) if (out / "findings.json").is_file() else []
-        findings = [f for f in findings if f.get("severity") in ("error", "warning")]
+               candidates: int = 3, log: Callable[[str], None] = lambda m: None, **kw) -> Dict:
+    options = dict(max_cases=max_cases, use_model=use_model, ref=ref, candidates=candidates, write_tree=False)
+    return start_request("investigate", target, out_dir, options=options, token=token, reviewer=review, name="repo", log=log, **kw).result
 
-        log("Predict: building the code graph")
-        graph = build_graph(work)
-        sources: Dict[str, List[str]] = {}
-        for p in graph.files:
-            try:
-                sources[p] = (work / p).read_text(encoding="utf-8", errors="replace").split("\n")
-            except OSError:
-                pass
-        dependents = {p: len(graph.dependents(p)) for p in {f["file_path"] for f in findings} if p in graph.files}
-        for f in findings:
-            n = dependents.get(f["file_path"], 0)
-            f["_priority"] = round(severity_weight(f["severity"]) * (1 + math.log2(1 + n)), 3)
-        findings.sort(key=lambda f: (-f["_priority"], f["file_path"], f["line"]))
 
-        log("Investigate: collecting evidence")
-        inv = Investigator(work, graph, sources)
-        fixed_idx: Dict[tuple, List[dict]] = defaultdict(list)
-        for fx in run.fixes:
-            fixed_idx[(fx["file_path"], fx["rule_id"])].append(fx)
-        review_idx: Dict[tuple, List[dict]] = defaultdict(list)
-        for rv in run.reviews:
-            review_idx[(rv["file_path"], rv["rule_id"])].append(rv)
-        cases: List[Dict] = []
-        counts = {k: 0 for k in STATUS_TEXT}
-        left_idx: Dict[tuple, List[dict]] = defaultdict(list)
-        for row in run.manual_review + run.unfixed:
-            left_idx[(row["file_path"], row["rule_id"])].append(row)
-        fix_of, review_of, left_of = _assign(findings, fixed_idx), _assign(findings, review_idx), _assign(findings, left_idx)
-        for n, f in enumerate(findings):
-            fx, rv, left = fix_of.get(n), review_of.get(n), left_of.get(n)
-            if left is None:
-                status = "fixed"                      # no longer found after the fixes (the fixer's own count; includes side effects)
-            elif left["why"] == "manual_review":
-                status = "manual"
-            elif left["why"] == "rejected" and rv is not None:
-                status = "rejected" if rv["verdict"] == "reject" else "needs_review"
-            else:
-                status = "unfixed"
-            counts[status] += 1
-            if n < max_cases:
-                ev = inv.investigate(f, with_history=n < 10)
-                cases.append({"rank": n + 1, "file": f["file_path"], "line": f["line"], "rule": f["rule_id"], "severity": f["severity"],
-                              "message": f["message"], "priority": f["_priority"], "evidence": ev.to_dict(), "status": status,
-                              "status_text": STATUS_TEXT[status], "advice": FIX_HINTS.get(f["rule_id"]) or guidance_for(f["rule_id"]),
-                              "fix": ({"source": fx["source"], "confidence": fx["confidence"], "explanation": fx["explanation"]} if fx and status == "fixed" else None),
-                              "review": ({"verdict": rv["verdict"], "reasons": rv["reasons"], "diff": rv["diff"]} if rv else None)})
+def step_investigate(job) -> Dict:
+    """The last step of an investigation: rank the findings, collect evidence, check the patch on a fresh copy."""
+    run, out, work, log = job.run, job.out, job.repo, job.log
+    max_cases = job.options.get("max_cases", 30)
+    findings = [dict(f) for f in job.todo]
 
-        log("Verify: applying the patch to a fresh copy and checking it")
-        patch = out / "codeghost-fixes.patch"
-        verification = verify_patch(work, patch)
-        if patch.is_file():
-            shutil.copyfile(patch, out / "agent-approved.patch")
+    log("Predict: building the code graph")
+    graph = build_graph(work)
+    sources: Dict[str, List[str]] = {}
+    for p in graph.files:
+        try:
+            sources[p] = (work / p).read_text(encoding="utf-8", errors="replace").split("\n")
+        except OSError:
+            pass
+    dependents = {p: len(graph.dependents(p)) for p in {f["file_path"] for f in findings} if p in graph.files}
+    for f in findings:
+        n = dependents.get(f["file_path"], 0)
+        f["_priority"] = round(severity_weight(f["severity"]) * (1 + math.log2(1 + n)), 3)
+    findings.sort(key=lambda f: (-f["_priority"], f["file_path"], f["line"]))
 
-    summary = {"target": normalize_target(target), "commit": run.commit, "findings": len(findings), "by_status": counts, "model": run.model,
-               "verification": verification, "seconds": round(time.time() - started, 1), "graph": graph.summary(), "cases": cases,
+    log("Investigate: collecting evidence")
+    inv = Investigator(work, graph, sources)
+    fixed_idx: Dict[tuple, List[dict]] = defaultdict(list)
+    for fx in run.fixes:
+        fixed_idx[(fx["file_path"], fx["rule_id"])].append(fx)
+    review_idx: Dict[tuple, List[dict]] = defaultdict(list)
+    for rv in run.reviews:
+        review_idx[(rv["file_path"], rv["rule_id"])].append(rv)
+    cases: List[Dict] = []
+    counts = {k: 0 for k in STATUS_TEXT}
+    left_idx: Dict[tuple, List[dict]] = defaultdict(list)
+    for row in run.manual_review + run.unfixed:
+        left_idx[(row["file_path"], row["rule_id"])].append(row)
+    fix_of, review_of, left_of = _assign(findings, fixed_idx), _assign(findings, review_idx), _assign(findings, left_idx)
+    for n, f in enumerate(findings):
+        fx, rv, left = fix_of.get(n), review_of.get(n), left_of.get(n)
+        if left is None:
+            status = "fixed"                      # no longer found after the fixes (the fixer's own count; includes side effects)
+        elif left["why"] == "manual_review":
+            status = "manual"
+        elif left["why"] == "rejected" and rv is not None:
+            status = "rejected" if rv["verdict"] == "reject" else "needs_review"
+        else:
+            status = "unfixed"
+        counts[status] += 1
+        if n < max_cases:
+            ev = inv.investigate(f, with_history=n < 10)
+            cases.append({"rank": n + 1, "file": f["file_path"], "line": f["line"], "rule": f["rule_id"], "severity": f["severity"],
+                          "message": f["message"], "priority": f["_priority"], "evidence": ev.to_dict(), "status": status,
+                          "status_text": STATUS_TEXT[status],
+                          "state": fx["state"] if fx and status == "fixed" else "proposed" if status in ("rejected", "needs_review") else None, "advice": FIX_HINTS.get(f["rule_id"]) or guidance_for(f["rule_id"]),
+                          "fix": ({"source": fx["source"], "confidence": fx["confidence"], "explanation": fx["explanation"]} if fx and status == "fixed" else None),
+                          "review": ({"verdict": rv["verdict"], "reasons": rv["reasons"], "diff": rv["diff"]} if rv else None)})
+
+    log("Verify: applying the patch to a fresh copy and checking it")
+    patch = out / "codeghost-fixes.patch"
+    verification = verify_patch(work, patch)
+    if patch.is_file():
+        shutil.copyfile(patch, out / "agent-approved.patch")
+
+    summary = {"target": job.target, "commit": run.commit, "findings": len(findings), "by_status": counts, "model": run.model,
+               "verification": verification, "seconds": job.seconds(), "graph": graph.summary(), "cases": cases,
                "approval": "nothing has been applied, pushed or opened as a pull request; agent-approved.patch is for you to review and apply"}
     (out / "cases.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
     (out / "agent-report.md").write_text(render(summary), encoding="utf-8")
-    return summary
+    job.result = summary
+    return {"cases": len(cases), **counts}
 
 
 def render(s: Dict) -> str:
