@@ -16,6 +16,12 @@ Branch `rc/completion` (draft PR 11), stacked on the C/C++ work in PR 9. No tag 
 - **Documentation** in `docs/` and `CONTRIBUTING.md`; MCC in the benchmark harnesses (`evaluation/metrics.py`).
 - Supported-language matrix with evidence, baseline inventory, risk register, completion tracker.
 
+### Fixed: two defects the repair benchmark found (2026-12-24)
+- **A Java loop with an empty body no longer ends the scan** (`while (it.next() != null);`, four of 100 Defects4J bugs). A Java file
+  that the data-flow index cannot read is now reported as not analysed instead.
+- **`yaml.load` is not rewritten to `yaml.safe_load` in a repository that writes Python-specific YAML** (`yaml.dump`, own constructors,
+  `!!python/` tags). `safe_load` refuses such files: the rewrite broke two passing Keras tests. The finding goes to `manual_review`.
+
 ### Added: reproducible repair benchmark (2026-12-24)
 - **`python -m evaluation.bench setup / run / compare`** installs BugsInPy and Defects4J with every tool pinned, runs CodeGhost's
   rule-based repair on 40 or 200 development bugs, records the conditions of the run, and compares two runs bug by bug.

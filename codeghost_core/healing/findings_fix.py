@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
 from codeghost_core.analysis.universal_scanner import SECRET_PATTERNS, _is_test_path, classify_file_type, detect_file_errors as _detect
+from codeghost_core.healing.yaml_use import is_yaml_load, needs_full_loader
 from codeghost_core.ingestion.ast_parser import ASTParserManager
 
 _MGR: Optional[ASTParserManager] = None
@@ -1337,6 +1338,7 @@ class FindingsFixer:
             self._gate = JavaCompileGate(work) if self.compile_check and JavaCompileGate.available() else None
             from codeghost_core.healing.sql_params import detect_repo_paramstyle
             self._sql_style = detect_repo_paramstyle(work)
+            self._python_yaml = needs_full_loader(work)
             if files is None:
                 files = [p.relative_to(work).as_posix() for p in work.rglob("*") if p.is_file()]
             # The cap protects against a slow model; rules alone are cheap, so they may work through far more findings.
@@ -1470,6 +1472,9 @@ class FindingsFixer:
         if fixture_secret:
             proposals.clear()
         abstain = abstain_reason(rel, lines, i, f) if (self.strict and not allow_manual) else None
+        if not allow_manual and getattr(self, "_python_yaml", None) and 0 <= i < len(lines) and is_yaml_load(f["rule_id"], lines[i]):
+            proposals.clear()                    # safe_load would refuse the YAML this repository writes itself
+            abstain = f"the repository uses Python-specific YAML ({self._python_yaml})"
         manual = {"UNREACHABLE_CODE", "LITERAL_ZERO_DIVISION"} if not self.strict else set()
         if (f["rule_id"] in MANUAL_RULES and f["rule_id"] not in manual and not allow_manual) or f["rule_id"] in RULE_ONLY or fixture_secret or abstain:
             tries = 0          # needs a human decision; never let the model guess (unless the human asked for a proposal)

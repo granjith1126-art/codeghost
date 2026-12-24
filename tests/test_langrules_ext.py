@@ -138,6 +138,27 @@ def test_unsafe_yaml_load_is_found_and_fixed(tmp_path, code, fixed):
     assert fixed in _yaml_fix(tmp_path, code)
 
 
+@pytest.mark.parametrize("other,left_alone", [
+    ("import yaml\ndef save(c):\n    return yaml.dump(c)\n", True),                       # Keras: tuples are written as !!python/tuple
+    ("import yaml\nyaml.add_constructor('!env', lambda l, n: None)\n", True),
+    ("import yaml\nTEXT = '!!python/tuple [1, 2]'\n", True),
+    ("import yaml\ndef save(c):\n    return yaml.dump(c, Dumper=yaml.SafeDumper)\n", False),
+    ("import yaml\ndef save(c):\n    return yaml.safe_dump(c)\n", False),
+    ("import json\ndef save(c):\n    return json.dumps(c)\n", False),
+])
+def test_yaml_load_is_left_to_a_person_when_the_repository_writes_python_yaml(tmp_path, other, left_alone):
+    from codeghost_core.healing.findings_fix import FindingsFixer
+    from codeghost_core.healing.repair_pipeline import AutonomousRepairPipeline
+    (tmp_path / "a.py").write_text("import yaml\ndef f(s):\n    return yaml.load(s)\n")
+    (tmp_path / "b.py").write_text(other)
+    res = FindingsFixer(None).fix(tmp_path)
+    assert ("a.py" not in res.changed_files) is left_alone
+    assert [a.outcome for a in res.attempts if a.file_path == "a.py"] == ["manual_review" if left_alone else "accepted"]
+    rep = AutonomousRepairPipeline(use_local_model=False).repair_finding(
+        tmp_path, {"file_path": "a.py", "line": 3, "rule_id": "UNSAFE_DESERIALIZATION", "severity": "warning", "message": "yaml.load"})
+    assert (rep.proposed_text is None) is left_alone and ("b.py: " in rep.notes) is left_alone, rep.status
+
+
 @pytest.mark.parametrize("code", [
     "import yaml\nx = yaml.safe_load(s)\n",
     "import yaml\nx = yaml.load(s, Loader=yaml.SafeLoader)\n",
