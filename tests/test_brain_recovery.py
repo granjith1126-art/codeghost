@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import threading
 import time
 from functools import partial
 from pathlib import Path
@@ -316,6 +317,10 @@ def test_the_website_continues_after_the_server_died(project, tmp_path, monkeypa
         while not ready():
             assert time.time() < end
             time.sleep(0.02)
+        for thread in threading.enumerate():                      # the page says "done" a moment before the last record is written
+            if thread.name.endswith(("(_run)", "(_heal)")):
+                thread.join(120)
+                assert not thread.is_alive()
     data, album = tmp_path / "web", Camera(tmp_path, tmp_path / "web")
     service = ScanService(data_dir=data)
     scan = service.start(str(project))
