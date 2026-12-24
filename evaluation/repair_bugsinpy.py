@@ -126,11 +126,14 @@ def make_env(setup_: Setup, bug_dir: Path, repo: Path, venv: Path, py: str, env:
     req_f = venv / "reqs.txt"
     req_f.write_text("\n".join(reqs) + "\n")
     _run(["uv", "pip", "install", "-q", "setuptools", "wheel", "pip"], repo, env, timeout=600)   # old setup.py needs pkg_resources
+    # Exact versions are taken whatever their upload date says (some were uploaded again later). The rest, and what the list
+    # forgot, comes from the time of the project.
+    exact, exact_env = [r for r in reqs if "==" in r], {k: v for k, v in env.items() if k != "UV_CONFIG_FILE"}
+    if exact and _run(["uv", "pip", "install", "-q", "--no-deps", *exact], repo, exact_env, timeout=1800)[0] != 0:
+        for r in exact:                                      # one bad line should not sink the rest
+            _run(["uv", "pip", "install", "-q", "--no-deps", r], repo, exact_env, timeout=600)
     if reqs:
-        rc, out = _run(["uv", "pip", "install", "-q", "-r", str(req_f)], repo, env, timeout=1800)
-        if rc != 0:                                          # one bad pin should not sink the rest
-            for r in reqs:
-                _run(["uv", "pip", "install", "-q", "--no-deps", r], repo, env, timeout=600)
+        _run(["uv", "pip", "install", "-q", "-r", str(req_f)], repo, env, timeout=1800)
     if _run(["uv", "pip", "install", "-q", "--no-deps", "-e", "."], repo, env, timeout=900)[0] != 0 and (repo / "setup.py").exists():
         _run([f"{venv}/bin/python", "setup.py", "-q", "develop", "--no-deps"], repo, env, timeout=900)    # Python 3.6
     if _run([f"{venv}/bin/python", "-c", "import pytest"], repo, env)[0] != 0:
@@ -169,7 +172,10 @@ def env_of(setup_: Setup, work: Path, venv: Path) -> dict:
     gcc = setup_.tool("gcc9")               # C extensions of these old releases do not build with a current gcc
     env.pop("UV_EXCLUDE_NEWER", None)       # these projects use the older date in this file instead
     env.update(VIRTUAL_ENV=str(venv), UV_CONFIG_FILE=str(setup_.root / "uv-bugsinpy.toml"), CC=f"{gcc}/bin/gcc", CXX=f"{gcc}/bin/g++", CFLAGS=f"-I{gcc}/include",
-               LDSHARED=f"{gcc}/bin/gcc -pthread -shared")
+               LDSHARED=f"{gcc}/bin/gcc -pthread -shared", LDFLAGS=f"-L{gcc}/lib -Wl,-rpath,{gcc}/lib",
+               PKG_CONFIG_PATH=f"{gcc}/lib/pkgconfig",
+               # Python files are compiled afresh in every run, and a project that turns warnings into errors would then stop here
+               PYTEST_ADDOPTS="-W 'ignore:invalid escape sequence:DeprecationWarning'")
     return env
 
 
@@ -184,7 +190,7 @@ def target_tests(bug_dir: Path) -> List[str]:
 def run_target(repo: Path, env: dict, cmds: List[str], offline: bool = True) -> Tuple[bool, str]:
     log = []
     for c in cmds:
-        rc, out = _run(c, repo, env, shell=True, offline=offline)
+        rc, out = _run(c, repo, env, shell=True, offline=offline, tail=10**6)      # long: the error can be far above the end
         log.append(f"$ {c}\n[{rc}] {out}")
         if rc != 0:
             return False, "\n".join(log)
@@ -194,7 +200,7 @@ def run_target(repo: Path, env: dict, cmds: List[str], offline: bool = True) -> 
 PIP_NAME = {"yaml": "pyyaml", "dateutil": "python-dateutil", "bs4": "beautifulsoup4", "PIL": "pillow",
             "sklearn": "scikit-learn", "cv2": "opencv-python", "attr": "attrs", "google.protobuf": "protobuf",
             "Crypto": "pycryptodome", "OpenSSL": "pyopenssl", "jwt": "pyjwt", "magic": "python-magic", "pytest_cov": "pytest-cov", "pytest_mock": "pytest-mock",
-            "past": "future", "requests_async": "requests-async==0.5.0"}      # the latter is withdrawn: only an exact version installs
+            "past": "future"}
 
 
 def install_missing_imports(repo: Path, env: dict, cmds: List[str], rounds: int = 15) -> List[str]:
