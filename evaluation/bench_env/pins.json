@@ -2,6 +2,12 @@
  "note": "Everything `python -m evaluation.bench setup` installs. Changing a pin changes the benchmark: results made with different pins are not comparable.",
  "platform": "linux-64",
  "packages_not_newer_than": "2026-12-01T00:00:00Z",
+ "bugsinpy_packages": {
+  "note": "BugsInPy projects are from 2020 and older: a package without a version in their requirements comes from that time. Build tools may be newer, because uv needs them to install a project in place, but not newer than setuptools 65, which still accepts the version lists of old packages.",
+  "not_newer_than": "2020-12-01T00:00:00Z",
+  "build_tools": ["setuptools", "wheel", "flit-core", "poetry-core", "hatchling"],
+  "build_tools_not_newer_than": "2022-12-31T00:00:00Z"
+ },
  "micromamba": {
   "url": "https://conda.anaconda.org/conda-forge/linux-64/micromamba-2.10.0-1.tar.bz2",
   "sha256": "ac4e93e4e20c41525042e7c789efc6a3a615a954dfed52afebe83ddafe4199ad"

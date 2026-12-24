@@ -41,7 +41,7 @@ SCORERS: Dict[str, Callable] = {"bugsinpy": repair_bugsinpy.score_bug, "defects4
 SEED = "baseline-v1"
 UNUSED = {"generation": ["evosuite-current.jar", "randoop-current.jar"], "runtime": ["evosuite-rt.jar"]}
 # What has to be equal in two runs. Not compared: seconds, log text and findings that no patch came from.
-COMPARED = ("outcome", "reproduced", "target_tests_pass", "regressions", "env_added_packages", "packages_sha256", "failing_before")
+COMPARED = ("outcome", "reproduced", "target_tests_pass", "regressions", "env_added_packages", "packages", "failing_before")
 
 
 def sha256(data: bytes) -> str:
@@ -198,6 +198,9 @@ def setup(root: Path) -> dict:
             raise SystemExit("[bench] install these first: sudo apt-get install -y " + " ".join(missing))
         _must(["apt-get", "install", "-yq", *missing], root, {**env, "DEBIAN_FRONTEND": "noninteractive"})
     _install_defects4j(root, env)
+    old = PINS["bugsinpy_packages"]
+    (root / "uv-bugsinpy.toml").write_text(f'exclude-newer = "{old["not_newer_than"]}"\nexclude-newer-package = {{ '
+                                           + ", ".join(f'{t} = "{old["build_tools_not_newer_than"]}"' for t in old["build_tools"]) + " }\n")
     return record(root, env)
 
 

@@ -99,6 +99,23 @@ def test_setup_scripts_install_in_place_and_respect_the_package_date():
         "uv pip install numpy\npython setup.py develop --no-deps\nuv pip install -e .[dev]\nuv pip install -ve .\n")
 
 
+def test_a_failed_build_is_only_blamed_on_a_patch_that_causes_it():
+    """The first repeat run called spacy/8 broken by CodeGhost, although it did not build without the patch either."""
+    patch = {"on": True}
+    switch = lambda on: patch.update(on=on)                                                  # noqa: E731
+    assert rb.builds(lambda: (0, ""), switch) == (True, "ok") == rb.builds(lambda: (True, ""), switch)
+    assert rb.builds(lambda: (1 if patch["on"] else 0, "e"), switch) == (False, "failed: e") and patch["on"]
+    assert rb.builds(lambda: (False, "e"), switch)[0] and patch["on"]
+
+
+def test_missing_packages_are_found_by_their_real_name(tmp_path: Path, monkeypatch):
+    logs = iter(["No module named 'past'", "error: unrecognized arguments: --cov=x", "fixture 'mocker' not found", "1 failed"])
+    installed = []
+    monkeypatch.setattr(rb, "run_target", lambda *a, **k: (False, next(logs)))
+    monkeypatch.setattr(rb, "_run", lambda cmd, *a, **k: (installed.append(cmd[-1]), (0, ""))[1])
+    assert rb.install_missing_imports(tmp_path, {}, []) == installed == ["future", "pytest-cov", "pytest-mock"]
+
+
 def test_tox_commands_run_pytest_directly(tmp_path: Path):
     (tmp_path / "run_test.sh").write_text("tox tests/test_a.py::test_x\npython -m unittest -q a.B\n")
     assert rb.target_tests(tmp_path) == ["pytest tests/test_a.py::test_x", "python -m unittest -q a.B"]

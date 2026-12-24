@@ -31,7 +31,7 @@ import threading
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Callable, Dict, List, Optional, Set, Tuple
 
 from evaluation.bench_runtime import clean_env, run as _run
 
@@ -125,13 +125,14 @@ def make_env(setup_: Setup, bug_dir: Path, repo: Path, venv: Path, py: str, env:
     reqs = [r for r in reqs if r and not r.startswith(("-e", "#", "git+")) and "@ file:" not in r]
     req_f = venv / "reqs.txt"
     req_f.write_text("\n".join(reqs) + "\n")
-    _run(["uv", "pip", "install", "-q", "setuptools<70", "wheel", "pip"], repo, env, timeout=600)   # old setup.py needs pkg_resources
+    _run(["uv", "pip", "install", "-q", "setuptools", "wheel", "pip"], repo, env, timeout=600)   # old setup.py needs pkg_resources
     if reqs:
         rc, out = _run(["uv", "pip", "install", "-q", "-r", str(req_f)], repo, env, timeout=1800)
         if rc != 0:                                          # one bad pin should not sink the rest
             for r in reqs:
                 _run(["uv", "pip", "install", "-q", "--no-deps", r], repo, env, timeout=600)
-    _run(["uv", "pip", "install", "-q", "--no-deps", "-e", "."], repo, env, timeout=900)
+    if _run(["uv", "pip", "install", "-q", "--no-deps", "-e", "."], repo, env, timeout=900)[0] != 0 and (repo / "setup.py").exists():
+        _run([f"{venv}/bin/python", "setup.py", "-q", "develop", "--no-deps"], repo, env, timeout=900)    # Python 3.6
     if _run([f"{venv}/bin/python", "-c", "import pytest"], repo, env)[0] != 0:
         _run(["uv", "pip", "install", "-q", "pytest<8"], repo, env, timeout=600)
     setup = bug_dir / "setup.sh"
@@ -166,7 +167,8 @@ def rebuild(bug_dir: Path, repo: Path, venv: Path, env: dict) -> Tuple[bool, str
 def env_of(setup_: Setup, work: Path, venv: Path) -> dict:
     env = setup_.env(work, [f"{venv}/bin"])
     gcc = setup_.tool("gcc9")               # C extensions of these old releases do not build with a current gcc
-    env.update(VIRTUAL_ENV=str(venv), CC=f"{gcc}/bin/gcc", CXX=f"{gcc}/bin/g++", CFLAGS=f"-I{gcc}/include",
+    env.pop("UV_EXCLUDE_NEWER", None)       # these projects use the older date in this file instead
+    env.update(VIRTUAL_ENV=str(venv), UV_CONFIG_FILE=str(setup_.root / "uv-bugsinpy.toml"), CC=f"{gcc}/bin/gcc", CXX=f"{gcc}/bin/g++", CFLAGS=f"-I{gcc}/include",
                LDSHARED=f"{gcc}/bin/gcc -pthread -shared")
     return env
 
@@ -191,10 +193,11 @@ def run_target(repo: Path, env: dict, cmds: List[str], offline: bool = True) -> 
 
 PIP_NAME = {"yaml": "pyyaml", "dateutil": "python-dateutil", "bs4": "beautifulsoup4", "PIL": "pillow",
             "sklearn": "scikit-learn", "cv2": "opencv-python", "attr": "attrs", "google.protobuf": "protobuf",
-            "Crypto": "pycryptodome", "OpenSSL": "pyopenssl", "jwt": "pyjwt", "magic": "python-magic", "pytest_cov": "pytest-cov", "pytest_mock": "pytest-mock"}
+            "Crypto": "pycryptodome", "OpenSSL": "pyopenssl", "jwt": "pyjwt", "magic": "python-magic", "pytest_cov": "pytest-cov", "pytest_mock": "pytest-mock",
+            "past": "future", "requests_async": "requests-async==0.5.0"}      # the latter is withdrawn: only an exact version installs
 
 
-def install_missing_imports(repo: Path, env: dict, cmds: List[str], rounds: int = 4) -> List[str]:
+def install_missing_imports(repo: Path, env: dict, cmds: List[str], rounds: int = 15) -> List[str]:
     """BugsInPy's requirements often miss test-only packages: install what the target tests fail to import.
     Same rule for every bug, recorded in the result; it never touches the repository's code."""
     added: List[str] = []
@@ -282,6 +285,21 @@ def codeghost_patch(setup_: Setup, repo: Path, work: Path) -> Tuple[str, dict]:
                    **{k: summary.get(k) for k in ("status", "findings_before", "findings_fixed", "files_changed")}}
 
 
+def builds(build: Callable[[], Tuple[object, str]], switch: Callable[[bool], None]) -> Tuple[bool, str]:
+    """Does the patched project still build? A build that fails without the patch too is not the patch's fault.
+    ``build()`` returns (exit code 0 or True when it worked, output); ``switch(False)`` takes the patch out, ``switch(True)`` puts it back."""
+    def works(result: object) -> bool:
+        return result is True or (result is not False and result == 0)
+
+    done, out = build()
+    if works(done):
+        return True, "ok"
+    switch(False)
+    without = works(build()[0])
+    switch(True)
+    return (False, "failed: " + out[-400:]) if without else (True, "not judged, fails without the patch too: " + out[-400:])
+
+
 def confirmed(first: Set[str], again) -> Tuple[List[str], List[str]]:
     """(regressions, unstable tests). ``again()`` runs the tests once more and returns what is broken then; a test that breaks
     only once is unstable, not a regression."""
@@ -321,20 +339,23 @@ def score_bug(setup_: Setup, bug: str, work: Path) -> dict:
     (work / "ref.patch").write_bytes(ref.encode("utf-8"))
     ref_native = [f for f in patch_files_lines(ref) if f.endswith(NATIVE)]
     applied = _run(["git", "apply", "--whitespace=nowarn", str(work / "ref.patch")], repo, env)[0] == 0
+    late: List[str] = []
     ref_pass, log_r = False, "reference patch does not apply"
     if applied and ref_native and not rebuild(bug_dir, repo, venv, env)[0]:
         log_r = "reference patch: native rebuild failed"
     elif applied:
-        res["env_added_packages"] += install_missing_imports(repo, env, cmds)
+        late = install_missing_imports(repo, env, cmds)
+        res["env_added_packages"] += late
         ref_pass, log_r = run_target(repo, env, cmds, offline)
     if applied:
         if _run(["git", "apply", "-R", "--whitespace=nowarn", str(work / "ref.patch")], repo, env)[0] != 0:
             _run(["git", "checkout", "-q", "--", "."], repo, env)
         if ref_native:
             rebuild(bug_dir, repo, venv, env)
-    if res["env_added_packages"]:              # a package added for the reference run changes the buggy run too
+    if late:                                   # a package added for the reference run changes the buggy runs too
         passed, log_b = run_target(repo, env, cmds, offline)
-    res["packages_sha256"] = hashlib.sha256(_run(["uv", "pip", "freeze", "--exclude-editable"], repo, env, tail=10**6)[1].encode()).hexdigest()
+        reg_buggy = run_regression(repo, env, test_files, "buggy", offline)
+    res["packages"] = [ln for ln in _run(["uv", "pip", "freeze", "--exclude-editable"], repo, env, tail=10**6)[1].splitlines() if "==" in ln]
     res["reproduced"] = (not passed) and ref_pass
     if passed or not ref_pass:
         res["reproduction_log"] = (log_b if passed else log_r)[-1500:]
@@ -348,13 +369,14 @@ def score_bug(setup_: Setup, bug: str, work: Path) -> dict:
     (work / "cg.patch").write_bytes(patch.encode("utf-8"))      # bytes: keep CRLF exactly
     if _run(["git", "apply", "--whitespace=nowarn", str(work / "cg.patch")], repo, env)[0] != 0:
         return {**res, "outcome": "patch_not_applicable"}
+    def switch(on: bool) -> None:
+        _run(["git", "apply", *([] if on else ["-R"]), "--whitespace=nowarn", str(work / "cg.patch")], repo, env)
+
     py_files = [f for f in res["patch"]["files"] if f.endswith(".py")]
-    compiled = not py_files or _run([f"{venv}/bin/python", "-m", "compileall", "-q", "-f", *py_files], repo, env)[0] == 0
+    compiled, _ = builds(lambda: _run([f"{venv}/bin/python", "-m", "compileall", "-q", "-f", *py_files], repo, env), switch) if py_files else (True, "")
     native = [f for f in res["patch"]["files"] if f.endswith(NATIVE)]
     if native and compiled:                   # a patched C/Cython file only counts once the extension is rebuilt with it
-        ok, out = rebuild(bug_dir, repo, venv, env)
-        res["patch"]["native_rebuild"] = "ok" if ok else "failed: " + out[-400:]
-        compiled = ok
+        compiled, res["patch"]["native_rebuild"] = builds(lambda: rebuild(bug_dir, repo, venv, env), switch)
     res["patch"]["compiles"] = compiled
     res["target_tests_pass"], _ = run_target(repo, env, cmds, offline)
 
