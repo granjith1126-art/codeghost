@@ -767,7 +767,8 @@ def _carry_out(task, job: Job, token, ask, reviewer, keep_when_stopped: bool, lo
     except (PipelineError, brain.BrainError):
         raise                                                   # the person has to change something; continuing would not help
     except BaseException:
-        keep = keep_when_stopped
+        # Something may already be on GitHub: that cannot be continued, so there is nothing to keep.
+        keep = keep_when_stopped and all(brain.TOOLS[s.name].repeatable for s in task.plan if s.status in ("running", "failed"))
         raise
     finally:
         if not keep:

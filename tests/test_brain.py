@@ -309,7 +309,7 @@ def test_when_the_saved_data_is_gone_the_request_starts_again(project, tmp_path,
         resume_request(str(out))
 
 
-def test_a_step_is_not_retried_forever(project, tmp_path, monkeypatch):
+def test_a_step_is_not_retried_forever(project, tmp_path, temp_root, monkeypatch):
     from codeghost_core import pipeline
     calls = []
 
@@ -325,10 +325,10 @@ def test_a_step_is_not_retried_forever(project, tmp_path, monkeypatch):
             resume_request(out)
     with pytest.raises(brain.BrainError, match="was tried 3 times"):
         resume_request(out)
-    assert len(calls) == brain.MAX_TRIES
+    assert len(calls) == brain.MAX_TRIES and not list(temp_root.iterdir())
 
 
-def test_a_pull_request_is_never_sent_twice(project, tmp_path, monkeypatch):
+def test_a_pull_request_is_never_sent_twice(project, tmp_path, temp_root, monkeypatch):
     from codeghost_core import pr_publish
     calls = []
 
@@ -347,7 +347,7 @@ def test_a_pull_request_is_never_sent_twice(project, tmp_path, monkeypatch):
         start_request("fix", str(project), out, options={"use_model": False, "pr": True}, permissions=[PUBLISH], keep_when_stopped=True)
     with pytest.raises(brain.BrainError, match="may have reached GitHub"):
         resume_request(out, permissions=[PUBLISH])
-    assert len(calls) == 1
+    assert len(calls) == 1 and not list(temp_root.iterdir())
 
 
 def test_an_edit_made_meanwhile_is_not_overwritten(project, tmp_path):
@@ -359,7 +359,7 @@ def test_an_edit_made_meanwhile_is_not_overwritten(project, tmp_path):
     assert not job.run.applied_in_place and "NOT written" in job.run.in_place_note
 
 
-def test_ctrl_c_on_the_command_line_says_how_to_continue(project, tmp_path, monkeypatch, capsys):
+def test_ctrl_c_on_the_command_line_says_how_to_continue(project, tmp_path, temp_root, monkeypatch, capsys):
     from codeghost_core import pipeline
     real = pipeline.step_check
 
