@@ -22,7 +22,7 @@ else:
     import tomli as tomllib
 
 # Versions with an official image that has everything needed.
-VERSIONS = {"pytest": ["3.8", "3.9", "3.10", "3.11", "3.12", "3.13"], "npm": ["18", "20", "22", "24"], "maven": ["8", "11", "17", "21"], "go": ["1.23"]}
+VERSIONS = {"pytest": ["3.8", "3.9", "3.10", "3.11", "3.12", "3.13"], "npm": ["18", "20", "22", "24"], "maven": ["8", "11", "17", "21", "25"], "go": ["1.23"]}
 DEFAULT = {"pytest": "3.12", "npm": "22", "maven": "17", "go": "1.23"}
 IMAGES = {"pytest": "python:{}-slim", "npm": "node:{}-slim", "maven": "maven:3.9-eclipse-temurin-{}", "go": "golang:{}"}
 CORE, TEST, MORE = 0, 1, 2                                          # packages of the program, of its tests, of its other development tools

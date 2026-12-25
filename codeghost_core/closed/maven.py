@@ -18,12 +18,13 @@ X
 M="mvn -B -ntp -s /tmp/settings.xml -Dmaven.repo.local=/deps/m2 -Dmaven.artifact.threads=16 -Daether.connector.basic.threads=16"
 M="$M -Daether.dependencyCollector.impl=bf -Daether.dependencyCollector.bf.threads=16 -Daether.metadataResolver.threads=16"
 """
+MARK = "=== plugin"
 READ = _SETUP + """$M org.apache.maven.plugins:maven-help-plugin:3.5.1:effective-pom -Doutput=/tmp/effective.xml >&2 || exit 1
 cat /tmp/effective.xml"""
 # The plugins that Maven adds by itself to a packaging it learns from an extension have no version there: it looks for the newest one.
 FETCH = _SETUP + """if [ "$2" = newest ]; then
   mkdir -p /tmp/newest && cd /tmp/newest
-  for p in resources compiler surefire jar; do (exec 9>&1; $M org.apache.maven.plugins:maven-$p-plugin:help >&2) & done
+  for p in resources compiler surefire jar; do $M org.apache.maven.plugins:maven-$p-plugin:help >&2 & done
   wait
   for p in install deploy; do                                      # these never start, but Maven wants to know their version
     at=org/apache/maven/plugins/maven-$p-plugin; mkdir -p /deps/m2/$at && cd /deps/m2/$at
@@ -41,8 +42,14 @@ cd /deps/m2 && find . -name '*.pom' | sed 's|^\\./||; s|\\.pom$||' | while read 
   kind=$(sed -n 's|.*<packaging> *\\([a-z0-9-]*\\) *</packaging>.*|\\1|p' "$f.pom" | head -1)
   case "$kind" in pom) ;; signature) [ -f "$f.$kind" ] || echo "$f.$kind" ;; *) [ -f "$f.jar" ] || echo "$f.jar" ;; esac
 done | xargs -r -P 12 -I{} curl -fsS --retry 2 -o {} "$1/{}" 2>/dev/null
+# "Any version from 1.81 up to 1.82" is answered from the registry's list of versions, so that list has to be here too.
+find . -name '*.pom' -exec awk '{ v = $0; sub(/^[^>]*>/, "", v); sub(/<.*/, "", v) } /<groupId>/ { g = v } /<artifactId>/ { a = v }
+  /<version> *[[(]/ && (g a) ~ /^[A-Za-z0-9._-]+$/ { p = g; gsub(/[.]/, "/", p); print p "/" a }' {} + | sort -u | while read -r at; do
+  [ -f "$at/maven-metadata-central.xml" ] || { mkdir -p "$at"; echo "$at"; }
+done | xargs -r -P 12 -I{} curl -fsS --retry 2 -o {}/maven-metadata-central.xml "$1/{}/maven-metadata.xml" 2>/dev/null
 find /deps/m2 -name '*.jar' | sed 's|.*/||' | sort -u
-exit $code"""
+grep -rlE '<packaging> *maven-plugin' --include='*.pom' . | xargs -r grep -l '<optional>true' | while read -r f; do echo; echo "%s"; cat "$f"; done
+exit $code""" % MARK
 _PROVIDERS = ("surefire-junit4", "surefire-junit47", "surefire-junit-platform", "surefire-testng", "surefire-junit3")
 # A repository folder that Maven may write to, made of links to the read-only one. Without the notes on where a file came from, Maven
 # takes each package as installed here.
@@ -87,6 +94,24 @@ def projects_in(effective: str) -> List[ET.Element]:
         if isinstance(e.tag, str):
             e.tag = e.tag.rpartition("}")[2]
     return [root] if root.tag == "project" else root.findall("project")
+
+
+def optional_packages(printed: str) -> List[str]:
+    """What the plugins call optional. A project that uses a plugin does not get it, but Maven does when it starts the plugin."""
+    found: List[str] = []
+    for text in printed.split(MARK)[1:]:
+        try:
+            pom = projects_in(text)[0]
+        except (ET.ParseError, IndexError):
+            continue
+        known = {"${project.version}": (pom.findtext("version") or pom.findtext("parent/version") or "").strip()}
+        for d in pom.iterfind("dependencies/dependency"):
+            version = (d.findtext("version") or "").strip()
+            coordinates = (*_key(d), known.get(version, version))
+            needed = (d.findtext("optional") or "").strip() == "true" and (d.findtext("scope") or "compile").strip() in ("compile", "runtime")
+            if needed and all(map(_SAFE.match, coordinates)):
+                found.append(":".join(coordinates))
+    return sorted(set(found))
 
 
 def questions(projects: Sequence[ET.Element], extensions: Sequence[str], newest_surefire: Sequence[str] = ()) -> Dict[str, bytes]:

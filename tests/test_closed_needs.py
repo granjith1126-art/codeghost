@@ -330,3 +330,12 @@ def test_an_effective_pom_with_a_document_type_is_refused():
     from codeghost_core.closed import maven
     with pytest.raises(ET.ParseError):
         maven.projects_in('<?xml version="1.0"?><!DOCTYPE a [<!ENTITY b "c">]><project/>')
+
+
+def test_optional_packages_of_a_plugin_are_read_from_its_own_pom():
+    from codeghost_core.closed import maven
+    d = "<dependency><groupId>g</groupId><artifactId>{}</artifactId><version>{}</version><scope>{}</scope><optional>{}</optional></dependency>"
+    pom = "<project><version>4</version><dependencies>" + "".join(d.format(*x) for x in (
+        ("shade", "3.6.0", "compile", "true"), ("own", "${project.version}", "runtime", "true"), ("no", "1", "compile", "false"), ("test", "1", "test", "true"),
+        ("unknown", "${x}", "compile", "true"))) + "</dependencies></project>"
+    assert maven.optional_packages(f"a.jar\nb.jar\n\n{maven.MARK}\n{pom}\n{maven.MARK}\nbroken") == ["g:own:4", "g:shade:3.6.0"]

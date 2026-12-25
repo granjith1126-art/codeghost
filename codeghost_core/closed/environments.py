@@ -23,7 +23,7 @@ from codeghost_core.closed.needs import CORE, IMAGES, MORE, NAME, TEST, Needs, c
 from codeghost_core.closed.registry import Registry, split_host
 from codeghost_core.files import replace_file
 
-RECIPE = 5                                 # part of every key: raise it when a change here makes old environments wrong
+RECIPE = 7                                 # part of every key: raise it when a change here makes old environments wrong
 SECONDS = 1200
 NODE_SCRATCH = (".cache", ".vite", ".vite-temp", ".vitest")
 PLACE = {"pytest": "/deps", "npm": "/work/node_modules", "maven": "/deps", "go": "/deps"}
@@ -362,10 +362,12 @@ def _make_maven(env: Environment, needs: Needs, way: "_Way") -> None:
         return
     newest = needs.packaging                                       # the version is only known once Maven has chosen it
     code, _ = way.run(maven.FETCH, maven.questions(projects, needs.plugins), ["newest" if newest else ""], _JAVA)
-    if code == 0 and newest:
-        found = re.findall(r"^maven-surefire-plugin-(\d[\w.-]*)\.jar$", way.printed, re.M)
-        code, _ = way.run(maven.FETCH, maven.questions([], [], found), variables=_JAVA)
-    env.packages = way.printed.split()
+    if code == 0:
+        surefire = re.findall(r"^maven-surefire-plugin-(\d[\w.-]*)\.jar$", way.printed, re.M) if newest else []
+        optional = maven.optional_packages(way.printed)
+        if surefire or optional:
+            code, _ = way.run(maven.FETCH, maven.questions([], optional, surefire), variables=_JAVA)
+    env.packages = way.printed.split(maven.MARK)[0].split()
     env.ready = code == 0
 
 
