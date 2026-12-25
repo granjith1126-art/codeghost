@@ -234,7 +234,7 @@ def test_healing_loop_java_end_to_end_with_scripted_model(java_project, monkeypa
 
     calls = {"n": 0}
 
-    def fake_run_java_tests(workdir, test_args=None, timeout=300):
+    def fake_run_java_tests(workdir, test_args=None, timeout=300, use_docker=False):
         calls["n"] += 1
         greeter_path = Path(workdir) / "src/main/java/com/amigoscode/bughunt/easy/bug01/Greeter.java"
         text = greeter_path.read_text()

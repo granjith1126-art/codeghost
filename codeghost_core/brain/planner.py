@@ -20,7 +20,7 @@ PIPELINE = [
 CHANGES_CODE = {"repair_tests", "fix", "test_fixes", "ask_person", "check", "deliver", "write_folder", "publish"}
 WEBSITE = {"website-scan": ["get", "risk", "scan", "show"], "website-fix": ["repair_tests", "fix", "check", "keep"]}
 # These already are one step each: the command does the work, the brain checks what it may do.
-SINGLE = ("graph", "intel", "tests", "monitor", "review", "legacy-heal", "legacy-explain", "legacy-fix", "legacy-pr", "legacy-scan")
+SINGLE = ("graph", "intel", "tests", "prepare", "monitor", "review", "legacy-heal", "legacy-explain", "legacy-fix", "legacy-pr", "legacy-scan")
 
 
 def plan(action: str, options: Optional[Dict] = None) -> List[str]:

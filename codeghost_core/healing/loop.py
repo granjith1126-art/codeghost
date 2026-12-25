@@ -123,7 +123,7 @@ class HealingLoop:
 
     def _run(self, workdir: Path) -> TestRun:
         if self.language == "java":
-            return run_java_tests(workdir, self.test_args, timeout=self.timeout)
+            return run_java_tests(workdir, self.test_args, timeout=self.timeout, use_docker=self.use_docker)
         return run_tests(workdir, self.test_args, timeout=self.timeout, use_docker=self.use_docker)
 
     def heal(self, repo: Path, in_place: bool = False) -> HealingResult:

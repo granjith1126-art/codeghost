@@ -325,7 +325,7 @@ For Python, CodeGhost follows user-controlled input (`request.*`, `input()`, `sy
 
 ## Checking fixes against your own tests
 
-`python codeghost.py fix . --verify-tests` runs the project's tests (pytest, `npm test`, `go test` or Maven) before the fixes and again after. If a test that used to pass now fails, the fixes in the culprit files are searched out by halves and undone, and those findings are listed as unfixed. Without a working baseline (the tests do not run on the original code) the check is skipped and says why. **This executes the repository's code**, so it is opt-in: add `--sandbox docker` to run it in a container with no host access, and `--install-deps` to install the project's dependencies first. Fixes are kept or undone per file.
+`python codeghost.py fix . --verify-tests` runs the project's tests (pytest, `npm test`, `go test` or Maven) before the fixes and again after. If a test that used to pass now fails, the fixes in the culprit files are searched out by halves and undone, and those findings are listed as unfixed. Without a working baseline (the tests do not run on the original code) the check is skipped and says why. **This executes the repository's code**, so it is opt-in: it runs in a closed container without network, your files or your tokens, after its packages were downloaded once (`prepare`). Without Docker the tests are not run; `--sandbox none` runs them as your user. See [docs/docker.md](docs/docker.md#running-a-repositorys-tests-in-a-container). Fixes are kept or undone per file.
 
 ## Configuration, suppression and baseline
 
@@ -450,7 +450,7 @@ python codeghost.py tests <repo> --base origin/main --rerun 10  # RUNS the selec
 * **Flaky patterns** are a static check of test files only: real sleeps, unseeded randomness, wall-clock reads, calls to remote servers, fixed `/tmp` paths,
   process-wide state changes, `retry`/`flaky` markers, `.only`. A hit is a *risk*, not proof that a test is flaky.
 * **`--rerun N`** is the only part that executes anything: it runs the tests N times on a throwaway copy (pytest and Go give per-test results) and lists tests that
-  passed in some runs and failed in others. It runs the repository's code, so it is opt-in; add `--sandbox docker` (and `--install-deps`) to keep it off your machine.
+  passed in some runs and failed in others. It runs the repository's code, so it is opt-in and runs in the closed container.
 
 **Coupled projects: `--focus` and `--top N`.** Listing every test that can reach a change is safe but, in a project where almost everything imports one core module, it is nearly the whole suite. `--focus` keeps, per changed file, only the strongest evidence: tests that mention a function or class the change touched (Python, from `git diff` line ranges), else tests that import the file directly or are named after it, else the nearest ones by import distance. `--top N` is a budget: the N best-ranked tests. The full list stays in `--json`.
 

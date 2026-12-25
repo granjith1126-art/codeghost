@@ -481,7 +481,7 @@ class AutonomousRepairPipeline:
         *,
         run_tests: bool = False,
         retriever: Any = None,
-        sandbox: str = "none",
+        sandbox: Optional[str] = None,
     ) -> RepairReport:
         root = Path(repo).resolve()
         if isinstance(finding, dict):

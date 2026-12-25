@@ -14,6 +14,7 @@ opens a browser unless you run `serve`. Progress goes to stderr; with `--json` o
 | `do "<sentence>" [target]` | A request in a simple sentence: scan, fix, investigate or describe a repository. Fixed rules, no language model. An unclear sentence gets a question. `--plan` only shows the steps | Like the command it becomes | Only with `--allow run-code` |
 | `resume <out>` | Continues a scan, fix or investigation that was stopped, from its last finished step | Like the stopped command | Only with `--allow run-code` |
 | `tests <repo>` | Tests a change can affect, untested files, flaky-test patterns | No | Only with `--rerun N` |
+| `prepare <repo>` | Downloads what the project's tests need, so that they run without the internet. `--run-tests`, `--offline`, `--list`, `--remove` | No (fills a Docker volume) | Only with `--run-tests` |
 | `monitor <repo> --state <file>` | Scans, compares with the last run, writes `monitor.html/md/json` | No (writes the state file) | No |
 | `graph <repo>` | Import and call graph: `--impact FILE`, `--cycles`, `--rank` | No | No |
 | `intel <repo>` | Languages, support tiers, dependencies, frameworks, entry points | No | No |
@@ -53,8 +54,8 @@ is never modified.
 | `--allow-major-upgrades` | Let dependency fixes cross a major version (may break the application) |
 | `--run-tests` | Also repair failing Python/Java tests. **Runs the repository's code** |
 | `--verify-tests` | Run the project's tests before and after; undo fixes that break a passing test. **Runs the repository's code** |
-| `--sandbox {none,docker}` | With `--verify-tests` or `--run-tests` (Python): run the tests in a locked-down container |
-| `--install-deps` | With `--verify-tests`: install the project's dependencies first |
+| `--sandbox {none,docker}` | Where the project's tests run. Default `docker`: a [closed container](docker.md#running-a-repositorys-tests-in-a-container) without network; without Docker they do not run. `none`: as your user, on your computer |
+| `--install-deps` | Only with `--sandbox none`: install the project's dependencies first. The closed container always prepares them |
 | `--ask`, `--ask-all` | Interactive: apply a proposed fix only after a yes (needs a terminal) |
 | `--no-folder` | Write the zip and patch, not `corrected-repo/` |
 | `--pr`, `--pr-branch NAME` | Open a pull request with the fixes (needs a token; forks when you cannot push) |

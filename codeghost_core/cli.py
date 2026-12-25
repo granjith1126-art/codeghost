@@ -72,9 +72,10 @@ def build_parser() -> argparse.ArgumentParser:
                      help="model answers to compare per finding; only answers that pass every check count, the most agreed one wins (default 3, 1 = fastest)")
     fix.add_argument("--verify-tests", action="store_true",
                      help="run the project's own tests before and after, and undo fixes that break a passing test. RUNS the repository's code")
-    fix.add_argument("--sandbox", choices=["none", "docker"], default="none",
-                     help="with --verify-tests or --run-tests: run the tests inside a locked-down Docker container")
-    fix.add_argument("--install-deps", action="store_true", help="with --verify-tests: install the project's dependencies first (pip/npm)")
+    fix.add_argument("--sandbox", choices=["none", "docker"],
+                     help="with --verify-tests or --run-tests: where the tests run. docker (the default): a closed container without network or "
+                          "access to your files. none: on this computer, only for code you trust")
+    fix.add_argument("--install-deps", action="store_true", help="with --sandbox none: install the project's dependencies first (pip/npm). A container always prepares them")
     fix.add_argument("--ask", action="store_true",
                      help="after the automatic pass, show a proposed fix for every finding that needs a decision and apply it only if you say yes")
     fix.add_argument("--ask-all", action="store_true",
@@ -145,14 +146,26 @@ def build_parser() -> argparse.ArgumentParser:
     ts.add_argument("--untested", action="store_true", help="list source files no test reaches, ranked by how many files depend on them")
     ts.add_argument("--flaky", action="store_true", help="static check of test files for patterns that make tests flaky (sleep, clock, randomness, network, ...)")
     ts.add_argument("--rerun", type=int, metavar="N", help="RUNS THE REPOSITORY'S TESTS N times (selected tests, or all if none selected) and reports tests whose result changed")
-    ts.add_argument("--sandbox", choices=["none", "docker"], default="none", help="with --rerun: run the tests inside a locked-down Docker container")
-    ts.add_argument("--install-deps", action="store_true", help="with --rerun: install the project's dependencies first")
+    ts.add_argument("--sandbox", choices=["none", "docker"], help="with --rerun: docker (the default) = a closed container, none = on this computer")
+    ts.add_argument("--install-deps", action="store_true", help="with --rerun --sandbox none: install the project's dependencies first")
     ts.add_argument("--timeout", type=int, default=600, help="with --rerun: seconds allowed per run (default 600)")
     ts.add_argument("--out", help="write the result as JSON to this file")
     ts.add_argument("--token", help="GitHub token for private repositories (or set GITHUB_TOKEN)")
     ts.add_argument("--ref", help="branch, tag or commit to check out")
     ts.add_argument("--json", action="store_true", help="print one JSON object to stdout")
     ts.add_argument("--quiet", action="store_true")
+
+    pp = sub.add_parser("prepare", help="download what a project's tests need, once, so that they can run in a closed container without the internet (Docker)")
+    pp.add_argument("target", nargs="?", help="GitHub link, owner/repo or folder")
+    pp.add_argument("--run-tests", action="store_true", help="then RUN THE REPOSITORY'S TESTS once in the closed container")
+    pp.add_argument("--offline", action="store_true", help="download nothing: use what was prepared earlier, or say that it is missing")
+    pp.add_argument("--timeout", type=int, default=600, help="with --run-tests: seconds allowed (default 600)")
+    pp.add_argument("--list", action="store_true", help="show what has been prepared on this computer")
+    pp.add_argument("--remove", action="store_true", help="delete everything that has been prepared on this computer")
+    pp.add_argument("--token", help="GitHub token for private repositories (or set GITHUB_TOKEN)")
+    pp.add_argument("--ref", help="branch, tag or commit to check out")
+    pp.add_argument("--json", action="store_true", help="print one JSON object to stdout")
+    pp.add_argument("--quiet", action="store_true")
 
     mo = sub.add_parser("monitor", help="scan on a schedule and report what is new, resolved or long-open since the last run (trend dashboard)")
     mo.add_argument("target", help="GitHub link, owner/repo or folder")
@@ -225,7 +238,7 @@ def cmd_fix(args: argparse.Namespace, scan_only: bool = False) -> int:
 
     options = {k: getattr(args, k, None) or None for k in _FIX_OPTIONS}
     options.update(use_model=not getattr(args, "no_model", False), write_tree=not getattr(args, "no_folder", False),
-                   candidates=getattr(args, "candidates", 3), sandbox=getattr(args, "sandbox", "none"), ask=(asker is not None) or None)
+                   candidates=getattr(args, "candidates", 3), sandbox=getattr(args, "sandbox", None), ask=(asker is not None) or None)
     if options["pr"]:
         options["pr_branch"] = args.pr_branch
     try:
@@ -381,6 +394,7 @@ def cmd_tests(args: argparse.Namespace) -> int:
     import tempfile
     from codeghost_core.analysis.codegraph import build_graph
     from codeghost_core.pipeline import PipelineError, normalize_target, prepare_workdir
+    from codeghost_core.closed import default_sandbox
     from codeghost_core.testing import flaky as fl
     from codeghost_core.testing import select as sl
 
@@ -427,7 +441,7 @@ def cmd_tests(args: argparse.Namespace) -> int:
             out["flaky_patterns"] = [f.to_dict() for f in fl.scan_flaky_patterns(work, only=selected or None)]
         if args.rerun:
             tests = selected or sorted(f for f in graph.files if sl.is_test_file(f))
-            log(f"RUNNING the repository's tests {args.rerun} times ({'docker' if args.sandbox == 'docker' else 'on this machine'})")
+            log(f"RUNNING the repository's tests {args.rerun} times ({'in a closed container' if (args.sandbox or default_sandbox()) == 'docker' else 'on this machine'})")
             out["rerun"] = fl.rerun(work, tests, runs=args.rerun, timeout=args.timeout, sandbox=args.sandbox,
                                     install_deps=args.install_deps, log=log).to_dict()
     if args.out:
@@ -499,6 +513,77 @@ def cmd_monitor(args: argparse.Namespace) -> int:
             print(f"  NEW {f['severity']:7} {f['file_path']}:{f['line']} {f['rule_id']}")
         print(f"report: {res['outputs']['html']}")
     return 10 if (args.fail_on_new and bad and not r["first_run"]) else 0
+
+
+def cmd_prepare(args: argparse.Namespace) -> int:
+    import tempfile
+    from codeghost_core import closed
+    from codeghost_core.closed import environments as pr
+    from codeghost_core.healing import test_gate as tg
+    from codeghost_core.pipeline import PipelineError, normalize_target, prepare_workdir
+
+    def log(msg: str) -> None:
+        if not args.quiet:
+            print(msg, file=sys.stderr, flush=True)
+
+    if not (args.target or args.list or args.remove):
+        print("error: name a repository, or use --list or --remove", file=sys.stderr)
+        return 2
+    why = closed.unavailable()
+    if why:
+        print(f"codeghost: {why}", file=sys.stderr)
+        return 1
+    if args.remove:
+        print(f"removed {pr.remove_all()} prepared environment(s)")
+        return 0
+    if args.list:
+        found = pr.prepared()
+        if args.json:
+            print(json.dumps([e.to_dict() for e in found], indent=1))
+        else:
+            for e in found:
+                print(f"{e.created}  {e.image:<34} {len(e.packages):>4} packages  {sum(d['bytes'] for d in e.downloads) / 1e6:6.1f} MB downloaded  {e.key[:12]}")
+            print(f"{len(found)} prepared environment(s); delete them with --remove")
+        return 0
+    out: dict = {"target": args.target, "status": "no_tests", "reason": ""}
+    with tempfile.TemporaryDirectory(prefix="codeghost-prepare-") as tmp:
+        work = Path(tmp) / "repo"
+        try:
+            prepare_workdir(normalize_target(args.target), Path(tmp) / "get", token=args.token or os.environ.get("GITHUB_TOKEN"), ref=args.ref)
+        except PipelineError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        tg.copy_without_escaping_links(Path(tmp) / "get", work, ignore=tg.IGNORE_COPY)
+        suite = tg.detect_suite(work, work / closed.container.REPORT, lambda tool: tool)
+        if suite is None:
+            other = tg.unsupported_runner(work)
+            out["reason"] = f"This looks like a {other} project, which is not supported yet." if other else "No tests were found (pytest, npm test, go test or Maven)."
+        else:
+            env = closed.prepare(suite.kind, work, log=log, offline=args.offline or None)
+            out.update(status="ready" if env.ready else "not_prepared", reason=env.reason, environment=env.to_dict())
+            if env.ready and args.run_tests:
+                log("Running the project's tests in a closed container (this executes the repository's code)")
+                r = tg.run_suite(work, suite, args.timeout, "docker", log=log)
+                passed, failed = (len(r.passed), len(r.failed)) if r.per_test else r.counted
+                works = r.ran and (passed > 0 or r.ok)
+                out["tests"] = {"ran": r.ran, "all_passed": r.ok, "passed": passed, "failed": failed, "per_test": r.per_test, "seconds": r.seconds,
+                                "note": r.note, "missing": [p.to_dict() for p in r.environment], "failed_tests": sorted(r.failed)[:200]}
+                out["status"] = "tested" if works else "tests_did_not_run"
+                out["reason"] = "" if works else " ".join(p.message for p in r.environment[:3]) or r.note or "No test passed."
+    if args.json:
+        print(json.dumps(out, indent=1))
+    else:
+        env_d = out.get("environment") or {}
+        print({"ready": "Ready: the tests can now run without the internet.", "not_prepared": "Not prepared.", "no_tests": "Nothing to prepare.",
+               "tested": "The tests ran in a closed container.", "tests_did_not_run": "Prepared, but no test could pass."}[out["status"]], out["reason"])
+        if env_d.get("ready"):
+            print(f"  {env_d['image']}, {len(env_d['packages'])} packages" + (", prepared earlier" if env_d["reused"] else f", prepared in {env_d['seconds']} s"))
+        for note in env_d.get("notes", []):
+            print(f"  Note: {note}")
+        if out.get("tests"):
+            t = out["tests"]
+            print(f"  {t['passed']} passed, {t['failed']} failed" if t["passed"] or t["failed"] else "  passed" if t["all_passed"] else "  failed", f"({t['seconds']} s)")
+    return 0 if out["status"] in ("ready", "tested") else EXIT_PARTIAL
 
 
 def cmd_graph(args: argparse.Namespace) -> int:
@@ -742,6 +827,9 @@ def cmd_doctor(_: argparse.Namespace) -> int:
     print(f"  [{'ok' if db else '--'}] vulnerability database" + (f" ({have})" if db else f"  -> {_cmd()} update-db (without it a small built-in table is used)"))
     jdk = subprocess.run(["javac", "-version"], capture_output=True).returncode == 0 if _which("javac") else False
     print(f"  [{'ok' if jdk else '--'}] JDK (only needed to verify Java fixes with javac)")
+    from codeghost_core.closed import unavailable
+    why = unavailable()
+    print(f"  [{'--' if why else 'ok'}] closed container for running a project's tests" + (f"  -> {why}" if why else " (Docker)"))
     return 0 if ok else 1
 
 
@@ -766,12 +854,12 @@ def main(argv: Optional[List[str]] = None) -> int:
         return cmd_do(args)
     if args.command == "resume":
         return cmd_resume(args)
-    one_step = {"graph": cmd_graph, "intel": cmd_intel, "tests": cmd_tests, "monitor": cmd_monitor, "review": cmd_review}
+    one_step = {"prepare": cmd_prepare, "graph": cmd_graph, "intel": cmd_intel, "tests": cmd_tests, "monitor": cmd_monitor, "review": cmd_review}
     if args.command in one_step:
         from codeghost_core.brain import run_command
         from codeghost_core.brain.task import PUBLISH, RUN_CODE
-        needs = ([RUN_CODE] if getattr(args, "rerun", None) else []) + ([PUBLISH] if getattr(args, "post", False) else [])
-        return run_command(args.command, args.target, lambda: one_step[args.command](args), permissions=needs, needs=needs)     # the flag is the permission
+        needs = ([RUN_CODE] if getattr(args, "rerun", None) or getattr(args, "run_tests", False) else []) + ([PUBLISH] if getattr(args, "post", False) else [])
+        return run_command(args.command, args.target or ".", lambda: one_step[args.command](args), permissions=needs, needs=needs)     # the flag is the permission
     if args.command == "serve":
         return cmd_serve(args)
     if args.command == "setup":

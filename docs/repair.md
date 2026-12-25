@@ -21,7 +21,7 @@
 - SQL patches use the placeholder style of the detected driver, never put a placeholder inside a quoted literal, and keep
   the placeholder and parameter counts equal.
 - With `--verify-tests`, the project's own tests are run before and after; fixes that break a passing test are undone file
-  by file (this runs the repository's code; use `--sandbox docker`).
+  by file (this runs the repository's code, in a [closed container](docker.md#running-a-repositorys-tests-in-a-container)).
 
 Some findings are never fixed automatically and go to `manual_review`: committed private keys (they must be rotated),
 major-version dependency upgrades, heuristic rule families (Dockerfile, OpenAPI, missing authorization), literal division by

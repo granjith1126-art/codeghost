@@ -113,7 +113,7 @@ NO_REPOSITORY = {"serve", "setup", "update-db", "doctor"}
 
 def test_every_command_is_covered():
     commands = next(a for a in cli.build_parser()._actions if isinstance(a, argparse._SubParsersAction)).choices
-    assert set(commands) == set(READING) | {"resume"} | NO_REPOSITORY
+    assert set(commands) == set(READING) | {"resume", "prepare"} | NO_REPOSITORY
 
 
 @pytest.mark.parametrize("argv", [a for group in READING.values() for a in group], ids=" ".join)
@@ -131,6 +131,19 @@ def test_a_sentence_needs_the_permission_from_the_person(hostile, tmp_path, perm
     others = [a for p in PERMISSIONS if p != permission for a in ("--allow", p)]
     assert cli.main(["do", sentence, "--out", str(tmp_path / "o"), *others]) == 2
     assert f"--allow {permission}" in capsys.readouterr().err and not (tmp_path / "o").exists()
+    hostile.untouched()
+
+
+def test_prepare_runs_the_tests_only_when_asked(hostile, monkeypatch):
+    """What it does with the project's files is tested in test_closed_*.py."""
+    monkeypatch.setattr(cli, "cmd_prepare", lambda args: 0)
+    asked, real = [], brain.run_command
+    monkeypatch.setattr(brain, "run_command", lambda action, target, fn, permissions=(), needs=(): asked.append(list(needs)) or real(action, target, fn, permissions, needs))
+    assert cli.main(["prepare", "."]) == 0 and cli.main(["prepare", ".", "--run-tests"]) == 0
+    assert asked == [[], [RUN_CODE]]
+    monkeypatch.setattr(brain, "run_command", lambda action, target, fn, permissions=(), needs=(): real(action, target, fn, [], needs))
+    with pytest.raises(brain.PermissionNeeded):
+        cli.main(["prepare", ".", "--run-tests"])
     hostile.untouched()
 
 

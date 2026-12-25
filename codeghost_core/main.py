@@ -550,6 +550,7 @@ def _heal_mode(args, repo_url: Optional[str]) -> int:
     """``--mode heal``: repair failing tests. EXECUTES the project's own code."""
     from rich.syntax import Syntax
 
+    from codeghost_core.closed import default_sandbox
     from codeghost_core.healing.languages import UNSUPPORTED_LANGUAGE_MESSAGE, detect_language
     from codeghost_core.healing.local_model import load_default_model
     from codeghost_core.healing.loop import HealingLoop
@@ -575,7 +576,7 @@ def _heal_mode(args, repo_url: Optional[str]) -> int:
             risk_scores = {(r.file_path, r.function): r.score / 10 for r in score_repository(project)}
         except Exception as exc:  # risk prior is optional
             logging.getLogger(__name__).debug("risk prior unavailable: %s", exc)
-    result = HealingLoop(model, max_attempts=args.max_attempts, risk_scores=risk_scores, language=language).heal(
+    result = HealingLoop(model, max_attempts=args.max_attempts, risk_scores=risk_scores, language=language, use_docker=default_sandbox() == "docker").heal(
         project, in_place=args.in_place
     )
     console.print(f"[bold]{result.summary()}[/bold]")

@@ -91,7 +91,8 @@ Without Docker: `pip install -r requirements-web.txt`, `cd frontend && npm ci &&
 ## Pre-launch checklist
 
 1. `docker build` succeeds and `/api/health` answers.
-2. `CODEGHOST_ALLOW_TEST_EXECUTION` is `0` (or the container is a sandbox with no secrets).
+2. `CODEGHOST_ALLOW_TEST_EXECUTION` is `0`. To allow it, the server needs Docker (each test run gets its own closed container). Set
+   `CODEGHOST_SANDBOX=none` only when the server itself is a throwaway machine with no secrets.
 3. `/data` is a persistent volume and `CODEGHOST_RETENTION_HOURS` is set.
 4. HTTPS in front, WebSocket upgrade allowed, `CODEGHOST_TRUST_PROXY=1` only if the proxy is yours.
 5. A single worker/replica.

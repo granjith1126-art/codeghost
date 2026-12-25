@@ -435,24 +435,20 @@ def step_repair_tests(job: Job) -> Dict:
     model = job.model()
     if job.language not in SUPPORTED_FOR_HEALING:
         return {"ran": False, "why": f"no test repair for {job.language or 'this kind of repository'}"}
-    docker = o.get("sandbox") == "docker"
-    if docker and job.language != "python":
-        # Never run the code on this machine when a container was asked for.
-        run.environment = [{"kind": "missing_tool", "name": "docker runner", "declared": None, "tests": [],
-                            "message": f"Repairing failing {job.language} tests inside Docker is not supported yet, so they were not run."}]
-    else:
-        from codeghost_core.healing.loop import HealingLoop
-        job.log("Running the project's tests (this executes the repository's code)")
-        t = HealingLoop(model, max_attempts=o.get("max_attempts", 6), language=job.language, use_docker=docker,
-                        risk_scores=job.risk).heal(job.repo)
-        run.tests_failing_before = len(t.initial_failures)
-        run.tests_fixed = len(t.initial_failures) - len(t.remaining_failures)
-        run.environment = t.environment
-        job.test_changed = dict(t.changed_files)
-        job.changed = dict(job.test_changed)
-        attempts = [asdict(a) for a in t.attempts]
-        job.tests = {"attempts": attempts, "initial": t.initial_failures, "remaining": t.remaining_failures, "build_error": t.build_error}
-        job.test_repairs = [a for a in attempts if a["outcome"] == "accepted"]
+    from codeghost_core.closed import default_sandbox
+    from codeghost_core.healing.loop import HealingLoop
+    docker = (o.get("sandbox") or default_sandbox()) == "docker"
+    job.log("Running the project's tests " + ("in a closed container" if docker else "on this computer") + " (this executes the repository's code)")
+    t = HealingLoop(model, max_attempts=o.get("max_attempts", 6), language=job.language, use_docker=docker,
+                    risk_scores=job.risk).heal(job.repo)
+    run.tests_failing_before = len(t.initial_failures)
+    run.tests_fixed = len(t.initial_failures) - len(t.remaining_failures)
+    run.environment = t.environment
+    job.test_changed = dict(t.changed_files)
+    job.changed = dict(job.test_changed)
+    attempts = [asdict(a) for a in t.attempts]
+    job.tests = {"attempts": attempts, "initial": t.initial_failures, "remaining": t.remaining_failures, "build_error": t.build_error}
+    job.test_repairs = [a for a in attempts if a["outcome"] == "accepted"]
     for p in run.environment:
         job.log(f"Not a software failure: {p['message']}")
     return {"ran": bool(job.tests), "failing_before": run.tests_failing_before, "repaired": run.tests_fixed, "missing_here": len(run.environment)}
@@ -502,7 +498,7 @@ def step_test_fixes(job: Job) -> Dict:
     if not fixed_files:
         return {"status": "skipped", "why": "no fixes to test"}
     from codeghost_core.healing.test_gate import gate_changes
-    kept, gate = gate_changes(job.repo, fixed_files, sandbox=job.options.get("sandbox", "none"),
+    kept, gate = gate_changes(job.repo, fixed_files, sandbox=job.options.get("sandbox"),
                               install_deps=bool(job.options.get("install_deps")), log=log)
     run.tests_gate = gate.to_dict()
     known_missing = {(p["kind"], p["name"]) for p in run.environment}
@@ -838,7 +834,7 @@ def run_fix(
     history: bool = False,
     line_filter: Optional[Dict[str, set]] = None,
     sbom: bool = False,
-    sandbox: str = "none",
+    sandbox: Optional[str] = None,                          # None: a closed container, unless CODEGHOST_SANDBOX=none
     install_deps: bool = False,
     ask: Optional[Callable] = None,
     ask_all: bool = False,

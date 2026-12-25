@@ -51,7 +51,11 @@ Later runs with that baseline report only new findings. The default file is `.co
 | `CODEGHOST_ALLOW_MAJOR_UPGRADES` | `fix` | Same as `--allow-major-upgrades` |
 | `CODEGHOST_OSV_DB` | scanner | Path of the offline OSV database |
 | `CODEGHOST_C_TIME_BUDGET_S` | C/C++ analysis | Whole-repository time budget in seconds (default 120; 0 = none). Functions not reached in time are not analysed as roots, and the scan says so |
-| `CODEGHOST_DOCKER_IMAGE_<KIND>` | `--sandbox docker` | Image for a test suite kind, e.g. `CODEGHOST_DOCKER_IMAGE_PYTEST` |
+| `CODEGHOST_DOCKER_IMAGE_<KIND>` | Closed container | Image for a test suite kind, e.g. `CODEGHOST_DOCKER_IMAGE_PYTEST` |
+| `CODEGHOST_SANDBOX` | Everything that runs tests | `docker` (default) or `none`: run them as your user, without a container |
+| `CODEGHOST_OFFLINE` | Closed container | `1`: never download packages; use only what is prepared |
+| `CODEGHOST_ENVIRONMENTS` | Closed container | Folder with the records of prepared projects (default `~/.codeghost/environments`) |
+| `CODEGHOST_MAVEN_MIRROR`, `CODEGHOST_NPM_MIRROR`, `CODEGHOST_GO_MIRROR` | Closed container | Your own copy of the registry, e.g. when the public one limits your address |
 | `HOST`, `PORT` | `serve` | Bind address (default `127.0.0.1`) and port |
 | `CODEGHOST_ALLOW_TEST_EXECUTION` | `serve` | `1` lets the website run repositories' tests. Default: on only for loopback binds |
 | `CODEGHOST_RATE_LIMIT`, `CODEGHOST_MAX_HEALS`, `CODEGHOST_MAX_REPO_MB`, `CODEGHOST_RETENTION_HOURS`, `CODEGHOST_DATA_DIR`, `CODEGHOST_CORS`, `CODEGHOST_TRUST_PROXY`, `CODEGHOST_SHOW_RECENT`, `CODEGHOST_ALLOW_LOCAL` | `serve` | Hosting limits; see [../DEPLOYMENT.md](../DEPLOYMENT.md) |

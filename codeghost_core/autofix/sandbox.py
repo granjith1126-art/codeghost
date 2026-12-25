@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from pathlib import Path
 from typing import List, Optional
 
 from codeghost_core.autofix.schemas import (
@@ -19,10 +20,11 @@ from codeghost_core.autofix.schemas import (
     SandboxExecutionResult,
     VerifiedFix,
 )
+from codeghost_core.closed import default_sandbox, run_tests_closed
 
 
 class TestSandbox:
-    """Isolated execution sandbox for validating candidate bug fixes against test suites."""
+    """Runs a candidate fix in a closed container (``CODEGHOST_SANDBOX=none``: in a temporary folder on this computer)."""
     __test__ = False
 
     def __init__(self, timeout_seconds: int = 45):
@@ -115,10 +117,10 @@ class TestSandbox:
 
             with open(sandbox_test_file, "w", encoding="utf-8") as f:
                 f.write(f"""import importlib.util
-import pytest
+import os
 
 def test_syntax_and_import():
-    spec = importlib.util.spec_from_file_location("{module_name}", r"{sandbox_file}")
+    spec = importlib.util.spec_from_file_location("{module_name}", os.path.join(os.path.dirname(__file__), {os.path.basename(sandbox_file)!r}))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     assert hasattr(mod, "{candidate.function_name.split('.')[-1]}")
@@ -134,13 +136,21 @@ def test_syntax_and_import():
                 "--tb=short",
             ]
 
-            process = subprocess.run(
-                cmd,
-                cwd=temp_dir,
-                capture_output=True,
-                text=True,
-                timeout=self.timeout_seconds,
-            )
+            if default_sandbox() == "docker":
+                done = run_tests_closed("pytest", Path(temp_dir), [*cmd[:3], os.path.basename(sandbox_test_file), *cmd[4:]], self.timeout_seconds)
+                if done.timed_out:
+                    raise subprocess.TimeoutExpired(cmd, self.timeout_seconds)
+                if not done.ran:
+                    raise RuntimeError(done.note)
+                process = subprocess.CompletedProcess(cmd, done.code, done.output, "")
+            else:
+                process = subprocess.run(
+                    cmd,
+                    cwd=temp_dir,
+                    capture_output=True,
+                    text=True,
+                    timeout=self.timeout_seconds,
+                )
 
             duration = time.time() - start_time
             stdout = process.stdout or ""

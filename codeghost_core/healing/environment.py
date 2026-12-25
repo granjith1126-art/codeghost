@@ -21,7 +21,7 @@ MISSING_PACKAGE, MISSING_TOOL, WRONG_VERSION, UNREACHABLE = "missing_package", "
 
 @dataclass
 class EnvProblem:
-    kind: str                    # missing_package | missing_tool | wrong_version | unreachable
+    kind: str                    # missing_package | missing_tool | wrong_version | unreachable | not_prepared
     name: str                    # the package, program or version concerned
     message: str                 # one sentence for a person, with what to do
     declared: Optional[bool] = None      # missing_package: named in the project's dependency files? False may be a typo in the code
@@ -61,7 +61,7 @@ MAVEN_ARTIFACT_RE = re.compile(r"(?:Could not (?:find|transfer) artifact|The fol
 MAVEN_BLOCK_RE = re.compile(r"Could not (?:resolve dependencies|transfer artifact|find artifact)|PluginResolutionException|Unresolveable build extension|"
                             r"could not be resolved", re.I)
 NETWORK_RE = re.compile(r"Temporary failure in name resolution|Could not resolve host|getaddrinfo (?:ENOTFOUND|EAI_AGAIN)|dial tcp|UnknownHostException|"
-                        r"Network is unreachable|No route to host|NewConnectionError|ENETUNREACH|certificate verify failed|x509: certificate", re.I)
+                        r"Network is unreachable|Name or service not known|No route to host|NewConnectionError|ENETUNREACH|certificate verify failed|x509: certificate", re.I)
 
 
 def _walk(repo: Path) -> Iterable[Path]:
@@ -201,6 +201,13 @@ def diagnose(kind: str, repo: Path, text: str, own: Optional[Set[str]] = None) -
     if kind == "pytest":
         return _python(repo, text, own if own is not None else _python_modules(repo))
     return {"npm": lambda: _node(repo, text), "go": lambda: _go(text), "maven": lambda: _maven(text)}.get(kind, lambda: None)()
+
+
+def needs_internet(text: str) -> Optional[EnvProblem]:
+    """For a run in a closed container: what a test prints when it wanted to reach an address outside."""
+    if NETWORK_RE.search(text):
+        return EnvProblem(UNREACHABLE, "internet", "Some tests need the internet, which the closed container does not have.")
+    return None
 
 
 def merge(problems: Iterable[EnvProblem]) -> List[EnvProblem]:

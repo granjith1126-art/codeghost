@@ -15,9 +15,10 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import List, Optional, Tuple
 
+from codeghost_core.closed import run_tests_closed
 from codeghost_core.healing.environment import MISSING_TOOL, EnvProblem
 from codeghost_core.healing.isolation import TOOL_ENV_KEYS, confined_env, maven_repository
-from codeghost_core.healing.runner import TestFailure, TestRun, run_with_tree_kill, split_environment
+from codeghost_core.healing.runner import TestFailure, TestRun, not_run, run_with_tree_kill, split_environment
 
 SUREFIRE_DIR = Path("target") / "surefire-reports"
 
@@ -50,14 +51,15 @@ def run_java_tests(
     workdir: Path,
     test_args: Optional[List[str]] = None,
     timeout: int = 300,
+    use_docker: bool = False,
 ) -> TestRun:
     """Run ``mvn test`` in ``workdir`` and return passed tests and parsed failures.
 
-    ``test_args`` may include a Maven ``-Dtest=...`` style filter.
+    ``test_args`` may include a Maven ``-Dtest=...`` style filter. With ``use_docker`` it runs in the closed container.
     """
     workdir = Path(workdir).resolve()
     mvn = shutil.which("mvn")
-    if mvn is None:
+    if mvn is None and not use_docker:
         return TestRun([], [], "Maven ('mvn') is not installed or not on PATH.", -1, environment=[EnvProblem(
             MISSING_TOOL, "mvn", "Maven is not installed or not on PATH, so the project's tests were not run.")])
 
@@ -69,8 +71,16 @@ def run_java_tests(
     cmd = [mvn, "-q", "-B", "-DtrimStackTrace=false", f"-Dsurefire.timeout={max(30, timeout // 3)}", *maven_repository(),
            "test", *(test_args or [])]
     try:
-        with tempfile.TemporaryDirectory(prefix="codeghost-home-", ignore_cleanup_errors=True) as home:
-            proc = run_with_tree_kill(cmd, workdir, confined_env(workdir, TOOL_ENV_KEYS, base=Path(home), tools="maven"), timeout)
+        if use_docker:
+            done = run_tests_closed("maven", workdir, [c for c in cmd if not (c or "").startswith("-Dmaven.repo.local=")], timeout)
+            if not done.ran:                                 # asked for isolation: never fall back to running on this machine
+                return not_run(done)
+            if done.timed_out:
+                return TestRun([], [], done.output[-4000:], -1, timed_out=True)
+            proc = subprocess.CompletedProcess(done.command, done.code, done.output, "")
+        else:
+            with tempfile.TemporaryDirectory(prefix="codeghost-home-", ignore_cleanup_errors=True) as home:
+                proc = run_with_tree_kill(cmd, workdir, confined_env(workdir, TOOL_ENV_KEYS, base=Path(home), tools="maven"), timeout)
     except subprocess.TimeoutExpired as exc:
         return TestRun([], [], str(exc.stdout or "")[-4000:], -1, timed_out=True)
 
@@ -90,5 +100,5 @@ def run_java_tests(
         failed = [TestFailure("<build>", "BuildError", output.strip().splitlines()[-1] if output.strip() else "",
                               output, frames=[])]
 
-    failed, blocked, problems = split_environment("maven", workdir, failed, output)
+    failed, blocked, problems = split_environment("maven", workdir, failed, output, closed=use_docker)
     return TestRun(passed, failed, output, proc.returncode, blocked=blocked, environment=problems)
