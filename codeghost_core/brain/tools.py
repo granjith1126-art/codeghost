@@ -47,6 +47,7 @@ TOOLS: Dict[str, Tool] = {
     "graph": Tool("build the import and call graph"),
     "intel": Tool("describe the repository"),
     "tests": Tool("select tests, find untested files and flaky tests"),
+    "prepare": Tool("prepare the project's packages for the closed container"),
     "monitor": Tool("compare a scan with the last one"),
     "review": Tool("report what a change introduced"),
     "legacy-heal": Tool("repair failing tests (old command)", needs=RUN_CODE),

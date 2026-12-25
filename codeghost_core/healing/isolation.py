@@ -6,8 +6,8 @@ Two levels, and what each one does and does not stop:
   keys), HOME and the temp directories point into the throwaway copy, symlinks that lead outside the copy are removed
   before anything runs, and a timeout kills the whole process tree. It does NOT stop code that deliberately opens an
   absolute path or the network: the process still runs as you.
-* ``sandbox="docker"``: the copy is the only host folder the container sees, with all capabilities dropped,
-  no-new-privileges, memory and process limits. The network stays on so pytest and dependencies can be installed.
+* ``sandbox="docker"``: a closed container (``codeghost_core/closed``): no network, no folder of this machine, no environment of
+  this machine, not root, all capabilities dropped, and limits on time, memory, processes and disk.
 """
 from __future__ import annotations
 

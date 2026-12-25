@@ -1,0 +1,155 @@
+{
+ "chosen": "2026-12-25, before the first run. Well-known libraries of each language with a pytest, npm or Maven test suite; projects of BugsInPy and Defects4J are left out.",
+ "repositories": [
+  {
+   "language": "python",
+   "repository": "pallets/click",
+   "commit": "433aba86a63681012bf7173a8881d3aca0ecc9e8"
+  },
+  {
+   "language": "python",
+   "repository": "pallets/itsdangerous",
+   "commit": "672971d66a2ef9f85151e53283113f33d642dabd"
+  },
+  {
+   "language": "python",
+   "repository": "pallets/jinja",
+   "commit": "b09c8735acaa4c2672efd24a254c417c161c0ded"
+  },
+  {
+   "language": "python",
+   "repository": "psf/requests",
+   "commit": "76dfda3dbbe33933fa68700320ad889a3b97aa6a"
+  },
+  {
+   "language": "python",
+   "repository": "python-attrs/attrs",
+   "commit": "bc28ba9b990378ae74de9243aba5adcad562f9f7"
+  },
+  {
+   "language": "python",
+   "repository": "encode/httpx",
+   "commit": "e347fb5e93b91f7cf63a575f595f33db8d90fe20"
+  },
+  {
+   "language": "python",
+   "repository": "marshmallow-code/marshmallow",
+   "commit": "91094c2c2ce05ac4a1a3f8d4748843e6c928d3a4"
+  },
+  {
+   "language": "python",
+   "repository": "dbader/schedule",
+   "commit": "82a43db1b938d8fdf60103bd41f329e06c8d3651"
+  },
+  {
+   "language": "python",
+   "repository": "mahmoud/boltons",
+   "commit": "d31d821d56c8f7756af9c30a864077f2e5855321"
+  },
+  {
+   "language": "python",
+   "repository": "jd/tenacity",
+   "commit": "72a0d432ffbd14ef7f5d8d41798a3c296db53cfd"
+  },
+  {
+   "language": "python",
+   "repository": "Textualize/rich",
+   "commit": "7d1483398facc2a90e7dd247cf5a355980fb2d97"
+  },
+  {
+   "language": "python",
+   "repository": "tkem/cachetools",
+   "commit": "e1d6511a04d61a819c61691965b5bbdc7511418c"
+  },
+  {
+   "language": "node",
+   "repository": "expressjs/express",
+   "commit": "43fca52d28a422c8be48fd489cbd4f2d6152bab6"
+  },
+  {
+   "language": "node",
+   "repository": "chalk/chalk",
+   "commit": "96a79b9fd859b1d0b9e2d2a6ea53803262f22a7f"
+  },
+  {
+   "language": "node",
+   "repository": "koajs/koa",
+   "commit": "87a110705c2e108d30cc87bb8e4468eb34904e45"
+  },
+  {
+   "language": "node",
+   "repository": "tj/commander.js",
+   "commit": "6d7d1143f1a681dae2116f216cf255212a6208f8"
+  },
+  {
+   "language": "node",
+   "repository": "axios/axios",
+   "commit": "c044b62edc4eca49a19928a12cd480d706054e9f"
+  },
+  {
+   "language": "node",
+   "repository": "debug-js/debug",
+   "commit": "666dbc50680933bde9e7fde3a6c3241102e8f60b"
+  },
+  {
+   "language": "node",
+   "repository": "uuidjs/uuid",
+   "commit": "4337511b5539394296d45d1ce3e07daa51ce968a"
+  },
+  {
+   "language": "node",
+   "repository": "yargs/yargs",
+   "commit": "c2304a432bc70fd5391c99e46b352dcd7423d6e4"
+  },
+  {
+   "language": "node",
+   "repository": "minimistjs/minimist",
+   "commit": "ecfdaea23e7931c0d529c52b743c711c3278a8ce"
+  },
+  {
+   "language": "node",
+   "repository": "moment/luxon",
+   "commit": "f427515a38f6a671f8de663e6bcc040ed81f114e"
+  },
+  {
+   "language": "java",
+   "repository": "apache/commons-io",
+   "commit": "ad45beb22d0434a849b9beb71645e62e61c96729"
+  },
+  {
+   "language": "java",
+   "repository": "apache/commons-text",
+   "commit": "a346c30d8881a8cf3895c8bf77e43ac5eea8cc7c"
+  },
+  {
+   "language": "java",
+   "repository": "qos-ch/slf4j",
+   "commit": "69d28be9fba7a9c0072dfbac8cbee8e40bb965d5"
+  },
+  {
+   "language": "java",
+   "repository": "JodaOrg/joda-money",
+   "commit": "04cac00663c20dc85a935452368277f8e281c4f6"
+  },
+  {
+   "language": "java",
+   "repository": "perwendel/spark",
+   "commit": "1973e402f5d4c1442ad34a1d38ed0758079f7773"
+  },
+  {
+   "language": "java",
+   "repository": "javaparser/javaparser",
+   "commit": "6b0a34ce63277212b74e64b11e7fa554ecafa861"
+  },
+  {
+   "language": "java",
+   "repository": "classgraph/classgraph",
+   "commit": "eda8348735c43ef9a288e0ea22d4f3abe668d84c"
+  },
+  {
+   "language": "java",
+   "repository": "spring-projects/spring-petclinic",
+   "commit": "3be767b4d6ebde5e331302c546d31a3e6884737c"
+  }
+ ]
+}

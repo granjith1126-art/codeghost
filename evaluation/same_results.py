@@ -121,7 +121,7 @@ ADDED = {"state", "state_why", "result_states", "task", "in_place_note", "hidden
 
 def _env(**extra: str) -> Dict[str, str]:
     env = {k: v for k, v in os.environ.items() if not k.startswith("CODEGHOST_")}
-    env.update(GIT_AUTHOR_DATE=STAMP, GIT_COMMITTER_DATE=STAMP, CODEGHOST_C_TIME_BUDGET_S="0", PYTHONHASHSEED="0",
+    env.update(GIT_AUTHOR_DATE=STAMP, GIT_COMMITTER_DATE=STAMP, CODEGHOST_C_TIME_BUDGET_S="0", CODEGHOST_SANDBOX=os.environ.get("CODEGHOST_SANDBOX", "none"), PYTHONHASHSEED="0",
                PYTHONDONTWRITEBYTECODE="1", **extra)
     return env
 

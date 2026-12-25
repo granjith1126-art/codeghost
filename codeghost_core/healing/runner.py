@@ -1,15 +1,14 @@
 """Run a project's tests in isolation and parse the failures.
 
 Tests run as a subprocess with a timeout, a scrubbed environment (no API keys
-or tokens leak into code under test) and, when Docker is available and
-requested, inside a container with no network.
+or tokens leak into code under test) or, when a container is asked for, in
+the closed runner (codeghost_core/closed), which has no network.
 """
 
 from __future__ import annotations
 
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -18,7 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List, Optional
 
-from codeghost_core.healing.environment import MISSING_TOOL, EnvProblem, _python_modules, diagnose, merge
+from codeghost_core.healing.environment import MISSING_TOOL, EnvProblem, _python_modules, diagnose, merge, needs_internet
 from codeghost_core.healing.isolation import SAFE_ENV_KEYS, confined_env  # noqa: F401  (SAFE_ENV_KEYS is imported from here elsewhere)
 
 FRAME_RE = re.compile(r'File "(?P<file>[^"]+)", line (?P<line>\d+), in (?P<func>\S+)')
@@ -127,11 +126,10 @@ def run_tests(
     test_args: Optional[List[str]] = None,
     timeout: int = 300,
     use_docker: bool = False,
-    docker_image: Optional[str] = None,
 ) -> TestRun:
     """Run pytest in ``workdir`` and return passed tests, failures of the software, and tests this machine could not run.
 
-    With ``use_docker`` the tests run in the same locked-down container as ``--sandbox docker`` (see test_gate.docker_command)."""
+    With ``use_docker`` the tests run in the same closed container as ``--sandbox docker``."""
     workdir = Path(workdir).resolve()
     with tempfile.TemporaryDirectory() as tmp:
         report = Path(tmp) / "report.xml"
@@ -139,15 +137,14 @@ def run_tests(
         pytest_args = ["-q", "-p", "no:cacheprovider", "--tb=native", "--continue-on-collection-errors", *(test_args or [])]
         try:
             if use_docker:
-                from codeghost_core.healing.test_gate import docker_command, run_in_docker
-                if not shutil.which("docker"):               # asked for isolation: never fall back to running on this machine
-                    return TestRun([], [], "Docker is not installed.", -1, environment=[EnvProblem(
-                        MISSING_TOOL, "docker", "Docker is not installed or not on PATH, so the tests were not run.")])
+                from codeghost_core.closed import run_tests_closed
                 report = workdir / ".codeghost-junit.xml"
-                report.unlink(missing_ok=True)
-                cmd = docker_command("pytest", workdir, [sys.executable, "-m", "pytest", *pytest_args, "--junitxml=/work/.codeghost-junit.xml"],
-                                     [], image=docker_image)
-                proc = run_in_docker(cmd, str(workdir), timeout)
+                done = run_tests_closed("pytest", workdir, [sys.executable, "-m", "pytest", *pytest_args, "--junitxml=/work/.codeghost-junit.xml"], timeout)
+                if not done.ran:                             # asked for isolation: never fall back to running on this machine
+                    return not_run(done)
+                if done.timed_out:
+                    return TestRun([], [], done.output[-4000:], -1, timed_out=True)
+                proc = subprocess.CompletedProcess(done.command, done.code, done.output, "")
             else:
                 cmd = [sys.executable, "-m", "pytest", *pytest_args, f"--junitxml={report}"]  # same interpreter, also on Windows
                 proc = run_with_tree_kill(cmd, workdir, confined_env(workdir, base=Path(tmp)), timeout)
@@ -163,19 +160,26 @@ def run_tests(
             # Collection error (e.g. SyntaxError while importing): surface it as a failure.
             failed = [TestFailure("<collection>", _guess_error_type(output), output.strip().splitlines()[-1] if output.strip() else "",
                                   output, _parse_frames(output, workdir))]
-        failed, blocked, problems = split_environment("pytest", workdir, failed, output)
+        failed, blocked, problems = split_environment("pytest", workdir, failed, output, closed=use_docker)
         return TestRun(passed, failed, output, proc.returncode, blocked=blocked, environment=problems)
 
 
-def split_environment(kind: str, workdir: Path, failed: List[TestFailure], output: str) -> tuple:
-    """(failures of the software, tests blocked by this machine, what is missing)."""
+def not_run(done) -> TestRun:
+    """The closed runner ran nothing. That says nothing about the software."""
+    return TestRun([], [], done.note, -1, environment=[EnvProblem(MISSING_TOOL if done.environment is None else "not_prepared", "closed container", done.note)])
+
+
+def split_environment(kind: str, workdir: Path, failed: List[TestFailure], output: str, closed: bool = False) -> tuple:
+    """(failures of the software, tests blocked by this machine, what is missing). In a closed container a test that needs the
+    internet fails because of the container."""
     if not failed:
         return failed, [], []
     own = _python_modules(workdir) if kind == "pytest" else None
     real, blocked, problems = [], [], []
     for f in failed:
         whole = f.test_id in ("<collection>", "<build>")                # nothing ran: only the tool's own output says why
-        problem = diagnose(kind, workdir, output if whole else f"{f.traceback}\n{f.message}", own)
+        text = output if whole else f"{f.traceback}\n{f.message}"
+        problem = diagnose(kind, workdir, text, own) or (needs_internet(text) if closed else None)
         if problem is None:
             real.append(f)
         else:

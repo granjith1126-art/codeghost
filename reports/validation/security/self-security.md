@@ -35,11 +35,11 @@ These modes **execute untrusted code**. What each level does and does not stop:
 
 | Mode | Stops | Does NOT stop |
 |---|---|---|
-| default (`sandbox none`, a subprocess as you) | environment reduced to an allow-list (no tokens or API keys); HOME and temp point into a throwaway copy; symlinks leaving the copy are removed; timeout kills the whole process tree | code that opens an absolute path, reads your files, or uses the network: it runs with your user's rights |
-| `--sandbox docker` | only the copy is mounted; all capabilities dropped; no-new-privileges; memory and 512-process limits; container removed on timeout | the network is **on** (pytest and dependencies are installed inside); a kernel or Docker escape |
+| `--sandbox none` (the default until 2026-12-25; a subprocess as you) | environment reduced to an allow-list (no tokens or API keys); HOME and temp point into a throwaway copy; symlinks leaving the copy are removed; timeout kills the whole process tree | code that opens an absolute path, reads your files, or uses the network: it runs with your user's rights |
+| closed container (default since 2026-12-25, [report](../closed-runner.md)) | no network; nothing of the computer mounted; no variables; ordinary user without capabilities; read-only system; limits on memory, processes, processor, disk, output and time | a kernel or Docker escape; tests that lie about their own result |
 
 Do not use either mode on code you would not run yourself. Neither is a security boundary against a determined
-attacker. `--install-deps` additionally runs the project's dependency installation (setup scripts can run code).
+attacker. With `--sandbox none`, `--install-deps` additionally runs the project's dependency installation (setup scripts can run code).
 
 ## Not tested yet
 

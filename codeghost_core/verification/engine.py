@@ -116,7 +116,7 @@ class VerificationEngine:
         run_tests: bool = False,
         type_check: bool = False,
         test_timeout_sec: int = 60,
-        sandbox: str = "none",
+        sandbox: Optional[str] = None,
     ) -> VerificationVerdict:
         rel = file_path.replace("\\", "/")
         ftype = classify_file_type(rel)
@@ -318,16 +318,17 @@ class VerificationEngine:
         *,
         timeout_sec: int,
         reasons: List[str],
-        sandbox: str = "none",
+        sandbox: Optional[str] = None,
     ) -> Optional[bool]:
         """Run the project's pytest suite on a throwaway copy with the patch applied (see healing/isolation.py for what
         ``sandbox="none"`` and ``"docker"`` do and do not contain). None means the tests say nothing about the patch: there
         are none, or this machine cannot run them."""
-        from codeghost_core.healing.environment import diagnose
+        from codeghost_core.closed import default_sandbox, run_tests_closed
+        from codeghost_core.healing.environment import diagnose, needs_internet
         from codeghost_core.healing.isolation import confined_env, copy_without_escaping_links
         from codeghost_core.healing.runner import run_with_tree_kill
-        from codeghost_core.healing.test_gate import docker_command, run_in_docker
 
+        sandbox = sandbox or default_sandbox()
         ignore = shutil.ignore_patterns(".git", "node_modules", ".venv", "venv", "__pycache__", "dist", "build")
         with tempfile.TemporaryDirectory(prefix="codeghost-verify-") as tmp:
             sandbox_dir = Path(tmp) / "repo"
@@ -343,11 +344,14 @@ class VerificationEngine:
 
             try:
                 if sandbox == "docker":
-                    if not shutil.which("docker"):
-                        reasons.append("Docker is not installed, so the isolated tests could not run (sandbox=docker).")
+                    done = run_tests_closed("pytest", sandbox_dir, [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"], timeout_sec)
+                    if not done.ran:
+                        reasons.append(done.note)
                         return None
-                    cmd = docker_command("pytest", sandbox_dir, [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"], [])
-                    proc = run_in_docker(cmd, str(sandbox_dir), timeout_sec)
+                    if done.timed_out:
+                        reasons.append(f"Isolated test execution failed to run: {done.note}")
+                        return False
+                    proc = subprocess.CompletedProcess(done.command, done.code, done.output, "")
                 else:
                     proc = run_with_tree_kill([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"],
                                               str(sandbox_dir), confined_env(sandbox_dir), timeout_sec)
@@ -360,7 +364,7 @@ class VerificationEngine:
                 reasons.append("The project has no pytest tests, so the patch was not test-checked.")
                 return None
             output = (proc.stdout or "") + "\n" + (proc.stderr or "")
-            missing = diagnose("pytest", sandbox_dir, output)
+            missing = diagnose("pytest", sandbox_dir, output) or (needs_internet(output) if sandbox == "docker" else None)
             # Only when every problem is of that kind: a failing assertion is still a failure on a half-equipped machine.
             if missing and not re.search(r"\b[1-9]\d* failed\b", output):
                 reasons.append(f"The tests could not run on this machine, so the patch was not test-checked. {missing.message}")

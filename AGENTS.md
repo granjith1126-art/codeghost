@@ -49,7 +49,10 @@ model that runs on this machine.
 - More flags (all optional):
   - `--candidates N` tries N model answers per finding and keeps the best verified one.
   - `--verify-tests` runs the project's own tests before and after, and undoes any fix that breaks them. It RUNS the repository's
-    code, so ask the user first. `--sandbox docker` runs them in a container and `--install-deps` installs the project's dependencies.
+    code, so ask the user first. They run in a closed container without network, and not at all without Docker
+    (say so to the user). `--sandbox none` runs them as the user on their computer: never choose it yourself.
+  - `python codeghost.py prepare <repo> [--run-tests] [--offline] [--list] [--remove]` downloads what the tests need, once, so that they run offline. Projects
+    it cannot prepare are reported with the reason; pass that on.
   - `--baseline FILE` and `--update-baseline` hide known findings, so only new ones show. `.codeghost.yml` in the repository sets
     rules, ignores and severity. `--min-severity {info,warning,error}` filters the report.
   - `--history` also searches the git history for secrets. `--sbom` also writes `sbom.cdx.json` (CycloneDX).

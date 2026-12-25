@@ -4,8 +4,8 @@ The static check only says "this test depends on something that changes between 
 sleeps, the network, a fixed temp path, shared global state, retry/skip markers). It does not know that the test is flaky.
 
 ``rerun`` runs the chosen tests N times on a throwaway copy of the repository and reports the ones that passed in some runs and
-failed in others. It EXECUTES THE REPOSITORY'S CODE, so the command line asks for it explicitly (``--rerun N``); add
-``--sandbox docker`` to keep it off your machine. Per-test results exist for pytest and Go; other runners are not supported here.
+failed in others. It EXECUTES THE REPOSITORY'S CODE, so the command line asks for it explicitly (``--rerun N``). They
+run in a closed container, unless the person chose ``--sandbox none``. Per-test results exist for pytest and Go; other runners are not supported here.
 """
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
 from codeghost_core.analysis.codegraph import _walk
+from codeghost_core.closed import default_sandbox
 from codeghost_core.healing.isolation import copy_without_escaping_links
 from codeghost_core.healing.runner import run_with_tree_kill
 from codeghost_core.healing.test_gate import IGNORE_COPY, Suite, SuiteResult, run_suite
@@ -105,20 +106,21 @@ class RerunResult:
         return dict(self.__dict__)
 
 
-def _suite_for(repo: Path, tests: List[str], xml: Path) -> Optional[Suite]:
+def _suite_for(repo: Path, tests: List[str], xml: Path, in_container: bool = False) -> Optional[Suite]:
     py = sys.executable or shutil.which("python3") or shutil.which("python") or "python"
     py_tests = [t for t in tests if t.endswith(".py")]
     go_dirs = sorted({str(Path(t).parent) for t in tests if t.endswith("_test.go")})
     if py_tests:
         return Suite("pytest", [py, "-m", "pytest", "-q", "-p", "no:cacheprovider", f"--junitxml={xml}", *py_tests])
-    if go_dirs and (repo / "go.mod").is_file() and shutil.which("go"):
+    if go_dirs and (repo / "go.mod").is_file() and (in_container or shutil.which("go")):
         return Suite("go", ["go", "test", *[("./" + d if d != "." else ".") for d in go_dirs], "-json", "-count=1"])
     return None
 
 
-def rerun(repo: Path, tests: List[str], runs: int = 5, timeout: int = 600, sandbox: str = "none", install_deps: bool = False,
+def rerun(repo: Path, tests: List[str], runs: int = 5, timeout: int = 600, sandbox: Optional[str] = None, install_deps: bool = False,
           log: Callable[[str], None] = lambda m: None, runner: Callable = run_with_tree_kill) -> RerunResult:
     """Run ``tests`` ``runs`` times on a throwaway copy and report tests whose outcome changed between runs."""
+    sandbox = sandbox or default_sandbox()
     res = RerunResult(runs=runs)
     if runs < 2:
         res.note = "At least 2 runs are needed to see a difference."
@@ -127,7 +129,7 @@ def rerun(repo: Path, tests: List[str], runs: int = 5, timeout: int = 600, sandb
         work = Path(tmp) / "repo"
         copy_without_escaping_links(repo, work, ignore=IGNORE_COPY)
         xml = work / ".codeghost-junit.xml"
-        suite = _suite_for(work, tests, xml)
+        suite = _suite_for(work, tests, xml, sandbox == "docker")
         if suite is None:
             res.note = "No supported runner for these tests (pytest and Go are supported; select Python or Go tests)."
             return res
@@ -139,7 +141,7 @@ def rerun(repo: Path, tests: List[str], runs: int = 5, timeout: int = 600, sandb
             log(f"run {i + 1}/{runs}")
             if xml.exists():
                 xml.unlink()
-            r: SuiteResult = run_suite(work, suite, timeout, sandbox, install_deps and i == 0, runner, Path(tmp))
+            r: SuiteResult = run_suite(work, suite, timeout, sandbox, install_deps and i == 0, runner, Path(tmp), log)
             if not r.ran or not r.per_test:
                 res.note = " ".join(p.message for p in r.environment) or r.note or "The tests did not produce per-test results."
                 if not r.ran:

@@ -16,6 +16,16 @@ Branch `rc/completion` (draft PR 11), stacked on the C/C++ work in PR 9. No tag 
 - **Documentation** in `docs/` and `CONTRIBUTING.md`; MCC in the benchmark harnesses (`evaluation/metrics.py`).
 - Supported-language matrix with evidence, baseline inventory, risk register, completion tracker.
 
+### Added: a repository's tests run in a closed container (2026-12-25)
+- **Changed default:** `--verify-tests`, `--run-tests`, `tests --rerun` and the website's heal run a repository's code only in a container without
+  network, files or tokens of yours. **Without Docker they no longer run it.** `--sandbox none` or `CODEGHOST_SANDBOX=none` keeps the old way.
+- **`codeghost prepare`** downloads what the tests need, once, without running an install script. After that the tests run offline.
+  Python, Node.js, Java with Maven, and Go.
+- Java repair (`--run-tests`) works in the container too, and test results of `npm test` are counted.
+- **Fixed:** a Maven run that stopped early counted as a success when the tests before the stop had passed, so `--verify-tests` could keep a fix that
+  stops the build. An `npm test` that finds no test is no success either.
+- 30 pinned public repositories and hostile test projects: `reports/validation/closed-runner.md`.
+
 ### Added: one central brain for every request (2026-12-24)
 - **`codeghost_core/brain/`** plans each request with fixed rules, checks permissions before the first step, runs the existing modules
   and records plan, evidence and results in `task.json`. No language model is part of it. The command line, the website and the old

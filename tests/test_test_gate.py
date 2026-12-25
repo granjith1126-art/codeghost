@@ -1,10 +1,8 @@
 import json
-import sys
 from pathlib import Path
 
 from codeghost_core import cli
-from codeghost_core.healing.test_gate import (docker_command, gate_changes, parse_go_json, parse_junit_files,
-                                       detect_suite)
+from codeghost_core.healing.test_gate import (gate_changes, parse_go_json, parse_junit_files)
 
 SAFE = "def total(xs):\n    try:\n        return sum(xs)\n    except:\n        return 0\n"
 SAFE_FIXED = SAFE.replace("except:", "except Exception:")
@@ -70,7 +68,7 @@ def test_cli_verify_tests_reports_and_does_not_apply_the_bad_fix(tmp_path):
     assert "except Exception" in (out / "corrected-repo" / "safe.py").read_text()
 
 
-def test_parsers_and_docker_command():
+def test_parsers():
     xml = Path(__file__).parent / "_gate.xml"
     xml.write_text('<testsuite><testcase classname="a.B" name="ok"/><testcase classname="a.B" name="bad"><failure/></testcase>'
                    '<testcase classname="a.B" name="skip"><skipped/></testcase></testsuite>')
@@ -81,11 +79,6 @@ def test_parsers_and_docker_command():
     assert passed == {"a.B::ok"} and failed == {"a.B::bad"}
     p, f = parse_go_json('{"Action":"pass","Package":"p","Test":"TestA"}\n{"Action":"fail","Package":"p","Test":"TestB"}\nnoise\n')
     assert p == {"p::TestA"} and f == {"p::TestB"}
-    cmd = docker_command("pytest", Path("/tmp/w"), [sys.executable, "-m", "pytest"], [sys.executable, "-m", "pip", "install", "x"])
-    assert cmd[:2] == ["docker", "run"] and "--cap-drop" in cmd and "no-new-privileges" in cmd and "--memory" in cmd
-    assert "--root-user-action=ignore" in cmd[-1] and cmd[-1].endswith("python -m pytest")
-    assert "pytest && python -m pip install" in cmd[-1] and "x && python -m pytest" in cmd[-1]
-    assert "HOME=/work/.codeghost-home" in cmd
 
 
 import pytest
@@ -102,3 +95,44 @@ def test_gate_works_for_go(tmp_path):
     keep, gate = gate_changes(repo, {"a.go": "package g\n\nfunc Add(a, b int) int { return a - b }\n"})
     assert gate.suite == "go" and gate.status == "reverted_all" or gate.status == "reverted"
     assert keep == {} and gate.reverted[0]["file_path"] == "a.go"
+
+
+def test_npm_test_without_a_single_test_is_no_success(tmp_path):
+    """uuid's `npm test` ends well without having built its test files. That must not count as "the tests pass"."""
+    from types import SimpleNamespace
+    from codeghost_core.healing import test_gate as tg
+    (tmp_path / "package.json").write_text("{}")
+    for said, ok in (("# tests 0\n# pass 0\n# fail 0\n", False), ("# tests 3\n# pass 3\n# fail 0\n", True), ("all good", True)):
+        r = tg.run_suite(tmp_path, tg.Suite("npm", ["npm", "test"]), sandbox="none", runner=lambda *a: SimpleNamespace(returncode=0, stdout=said, stderr=""))
+        assert r.ran and r.ok is ok and ("found no test" in r.note) is not ok
+
+
+JUNIT = '<testsuite><testcase classname="A" name="a"/>{}</testsuite>'
+
+
+def test_maven_that_stops_early_is_no_success(tmp_path):
+    """javaparser: the process of its last module was killed. The tests before it had passed, and that looked like a full success."""
+    from types import SimpleNamespace
+    from codeghost_core.healing import test_gate as tg
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "pom.xml").write_text("<project/>")
+    (repo / "App.java").write_text("old")
+
+    def maven(stops_when):
+        def run(cmd, cwd, env, timeout):
+            stops = stops_when((Path(cwd) / "App.java").read_text())
+            reports = Path(cwd) / "target" / "surefire-reports"
+            reports.mkdir(parents=True, exist_ok=True)
+            (reports / "TEST-A.xml").write_text(JUNIT.format("" if stops else '<testcase classname="B" name="b"/>'))
+            return SimpleNamespace(returncode=int(stops), stdout="[ERROR] The forked VM terminated without properly saying goodbye." if stops else "", stderr="")
+        return run
+
+    r = tg.run_suite(repo, tg.Suite("maven", ["mvn", "test"]), sandbox="none", runner=maven(lambda s: True))
+    assert r.passed and not r.ok and r.incomplete and "forked VM terminated" in r.note
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(tg.shutil, "which", lambda t: t)
+        kept, gate = tg.gate_changes(repo, {"App.java": "new"}, sandbox="none", runner=maven(lambda s: s == "new"))
+        assert kept == {} and gate.reverted, gate                           # the fix stopped the build: undone
+        kept, gate = tg.gate_changes(repo, {"App.java": "new"}, sandbox="none", runner=maven(lambda s: True))
+        assert kept and "without the fixes too" in gate.note                # not the fix's fault, and said

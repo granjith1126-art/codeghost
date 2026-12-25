@@ -1,7 +1,7 @@
 """Run the project's own tests before and after the fixes, and undo any fix that breaks a test that used to pass.
 
-``--verify-tests`` turns this on. It EXECUTES THE REPOSITORY'S CODE (its tests), which is why it is opt-in. Use
-``--sandbox docker`` to run the tests inside a locked-down container instead of on your machine.
+``--verify-tests`` turns this on. It EXECUTES THE REPOSITORY'S CODE (its tests), which is why it is opt-in. The tests run in a closed
+container (see ``codeghost_core/closed``); ``--sandbox none`` runs them on this machine instead.
 
 Suites understood: pytest (Python), ``npm test`` (Node), ``go test`` and Maven (Java). Per-test results are used where the
 tool reports them (pytest, Go, Maven); for npm only the overall pass/fail is known.
@@ -13,25 +13,23 @@ searched by halves for the ones that cause it; the survivors are re-run once mor
 from __future__ import annotations
 
 import json
-import os
-import shlex
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
-import uuid
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Set, Tuple
 
-from codeghost_core.healing.environment import EnvProblem, diagnose, merge, missing_runner, npm_test_script, unsupported_runner
+from codeghost_core.closed import default_sandbox, run_tests_closed
+from codeghost_core.healing.environment import MISSING_TOOL, EnvProblem, diagnose, merge, missing_runner, npm_test_script, unsupported_runner
 from codeghost_core.healing.isolation import TOOL_ENV_KEYS, confined_env, copy_without_escaping_links, maven_repository
 from codeghost_core.healing.runner import run_with_tree_kill
 
 IGNORE_COPY = shutil.ignore_patterns(".git", "__pycache__", ".pytest_cache", ".mypy_cache")
-DOCKER_IMAGES = {"pytest": "python:3.12-slim", "npm": "node:22-slim", "go": "golang:1.23", "maven": "maven:3.9-eclipse-temurin-21"}
 
 
 @dataclass
@@ -49,8 +47,12 @@ class SuiteResult:
     passed: Set[str] = field(default_factory=set)
     failed: Set[str] = field(default_factory=set)
     note: str = ""
+    code: int = -1                         # how the command ended
+    incomplete: bool = False               # the tool stopped early (a module did not build, its process was killed): some tests never ran
+    counted: Tuple[int, int] = (0, 0)      # npm: (passed, failed) as the test tool's own summary says; it names no tests
     seconds: float = 0.0
     environment: List[EnvProblem] = field(default_factory=list)     # what this machine lacks to run (some of) the tests
+    notes: List[str] = field(default_factory=list)                  # container: where the prepared packages differ from the project's lists
 
 
 @dataclass
@@ -116,75 +118,53 @@ def parse_go_json(text: str) -> Tuple[Set[str], Set[str]]:
     return passed, failed
 
 
+_NODE_COUNTS = (  # (passed, failed) of the usual tools: node's own runner (two styles), mocha, jest, vitest, ava, tap
+    (r"^(?:#|ℹ) pass +(\d+)", r"^(?:#|ℹ) fail +(\d+)"), (r"^\s*(\d+) passing\b", r"^\s*(\d+) failing\b"),
+    (r"^Tests:\s.*?(\d+) passed", r"^Tests:\s.*?(\d+) failed"), (r"^\s*Tests\s.*?(\d+) passed", r"^\s*Tests\s.*?(\d+) failed"),
+    (r"^\s*(\d+) tests? passed", r"^\s*(\d+) tests? failed"),
+)
+
+
+_NODE_NONE = re.compile(r"^(?:#|ℹ) tests +0\s*$", re.M)
+
+
+def count_node_tests(text: str) -> Tuple[int, int]:
+    text = re.sub(r"\x1b\[[0-9;]*m", "", text)
+    for good, bad in _NODE_COUNTS:                          # a package can start its tool several times
+        found = [sum(map(int, re.findall(p, text, re.M))) for p in (good, bad)]
+        if any(found):
+            return found[0], found[1]
+    return 0, 0
+
+
 # ------------------------------------------------------------------------------------------------ running
-def docker_command(kind: str, workdir: Path, inner: List[str], install: List[str], memory: str = "2g", image: Optional[str] = None) -> List[str]:
-    """The `docker run` that runs the suite with no access to the host except the throwaway copy. The network stays on so
-    dependencies can be installed; drop privileges, memory, process count and the host filesystem are what is limited.
-
-    On Linux/macOS the container runs as the calling user's uid:gid: with every capability dropped, the container's root
-    could not write into a work folder owned by a normal user (no CAP_DAC_OVERRIDE), and running as that user also keeps
-    files it creates owned by them. HOME points into the work folder, so `pip install --user` and tool caches stay there."""
-    user = [f"--user={os.getuid()}:{os.getgid()}"] if hasattr(os, "getuid") else []
-    pip_user = ["--user"] if user else []
-    bootstrap = ""
-    if kind == "pytest":                      # the host's python path means nothing inside the image
-        inner = ["python"] + inner[1:]
-        if install:
-            install = ["python"] + install[1:]
-            if "install" in install:
-                k = install.index("install") + 1
-                install = install[:k] + pip_user + install[k:]
-        # python:*-slim has no pytest: install it first, or every run fails with "No module named pytest"
-        bootstrap = ('python -c "import pytest" 2>/dev/null || '
-                     "python -m pip install -q --disable-pip-version-check --root-user-action=ignore "
-                     + ("--user " if pip_user else "") + "pytest")
-    script = " && ".join(x for x in (bootstrap, shlex.join(install) if install else "", shlex.join(inner)) if x)
-    name = f"codeghost-{uuid.uuid4().hex[:12]}"           # so a timed-out run can be removed (see run_in_docker)
-    return ["docker", "run", "--rm", "--name", name, "--label", "codeghost=test-run", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--memory", memory,
-            "--pids-limit", "512", *user, "-e", "HOME=/work/.codeghost-home", "-v", f"{workdir}:/work", "-w", "/work",
-            image or docker_image(kind), "sh", "-c", script]
-
-
-def run_in_docker(cmd: List[str], cwd: str, timeout: int, runner: Callable = None) -> "subprocess.CompletedProcess":
-    """Run a ``docker_command`` and, if it times out, remove the container. Killing the ``docker run`` client does not
-    stop the container: a test stuck in a loop would keep running (and using CPU) after CodeGhost gave up on it."""
-    runner = runner or run_with_tree_kill
-    try:
-        return runner(cmd, cwd, os.environ.copy(), timeout)
-    except subprocess.TimeoutExpired:
-        if "--name" in cmd:
-            try:
-                subprocess.run(["docker", "rm", "-f", cmd[cmd.index("--name") + 1]], capture_output=True, timeout=60)
-            except (OSError, subprocess.SubprocessError):
-                pass
-        raise
-
-
-def docker_image(kind: str) -> str:
-    """The image for a suite kind; CODEGHOST_DOCKER_IMAGE_<KIND> (e.g. ..._PYTEST) overrides it, for example with an image
-    that already has pytest and the project's dependencies, or one from an internal registry."""
-    return os.environ.get(f"CODEGHOST_DOCKER_IMAGE_{kind.upper()}") or DOCKER_IMAGES[kind]
-
-
 def _full_path(command: List[str]) -> List[str]:
     """Windows starts a bare name only if it is an .exe, but ``npm`` and ``mvn`` are .cmd files there."""
     return [shutil.which(command[0]) or command[0], *command[1:]]
 
 
-def run_suite(workdir: Path, suite: Suite, timeout: int = 600, sandbox: str = "none", install_deps: bool = False,
-              runner: Callable = run_with_tree_kill, env_base: Optional[Path] = None) -> SuiteResult:
-    """``env_base`` is where the run's throwaway HOME goes (default: inside ``workdir``)."""
+def run_suite(workdir: Path, suite: Suite, timeout: int = 600, sandbox: Optional[str] = None, install_deps: bool = False,
+              runner: Callable = run_with_tree_kill, env_base: Optional[Path] = None, log: Callable[[str], None] = lambda m: None) -> SuiteResult:
+    """``env_base`` is where the run's throwaway HOME goes (default: inside ``workdir``). In a container the packages the project lists are
+    always prepared, so ``install_deps`` matters only on this machine."""
+    sandbox = sandbox or default_sandbox()
     res = SuiteResult()
     started = time.time()
     xml = workdir / ".codeghost-junit.xml"
-    command = [c.replace(str(xml), "/work/.codeghost-junit.xml") for c in suite.command] if sandbox == "docker" else suite.command
+    command = suite.command
     try:
         if sandbox == "docker":
-            if not shutil.which("docker"):
-                res.note = "Docker is not installed, so the tests were not run (--sandbox docker)."
+            command = [c.replace(str(xml), "/work/.codeghost-junit.xml") for c in command]
+            done = run_tests_closed(suite.kind, workdir, command, timeout, log)
+            res.notes = list(done.environment.notes) if done.environment else []
+            if not done.ran:
+                res.note = done.note
+                res.environment = [EnvProblem(MISSING_TOOL if done.environment is None else "not_prepared", "closed container", done.note)]
                 return res
-            cmd = docker_command(suite.kind, workdir, command, suite.install if install_deps else [])
-            proc = run_in_docker(cmd, str(workdir), timeout, runner)
+            if done.timed_out:
+                raise subprocess.TimeoutExpired(command, timeout)
+            res.note = done.note
+            proc = subprocess.CompletedProcess(command, done.code, done.output, "")
         else:
             env = confined_env(workdir, TOOL_ENV_KEYS, base=env_base, tools=suite.kind)
             if suite.kind == "maven":
@@ -203,7 +183,7 @@ def run_suite(workdir: Path, suite: Suite, timeout: int = 600, sandbox: str = "n
     except (OSError, subprocess.SubprocessError) as exc:
         res.note = f"Could not start the tests: {exc}"
         return res
-    res.ran = True
+    res.ran, res.code = True, proc.returncode
     res.seconds = round(time.time() - started, 1)
     out = (proc.stdout or "") + "\n" + (proc.stderr or "")
     if suite.kind == "pytest":
@@ -215,14 +195,23 @@ def run_suite(workdir: Path, suite: Suite, timeout: int = 600, sandbox: str = "n
     elif suite.kind == "maven":
         res.passed, res.failed = parse_junit_files(list(workdir.glob("**/target/surefire-reports/*.xml")))
         res.per_test = bool(res.passed or res.failed)
+    elif suite.kind == "npm":
+        res.counted = count_node_tests(out)
     if res.per_test:
-        res.ok = not res.failed and bool(res.passed)
+        # Maven runs with failing tests ignored, so any error is something else. For the others, failing tests explain the error.
+        res.incomplete = proc.returncode != 0 if suite.kind == "maven" else not res.failed and proc.returncode not in ((0, 1) if suite.kind == "pytest" else (0,))
+        res.ok = not res.failed and bool(res.passed) and not res.incomplete
+        if res.incomplete:
+            why = re.search(r"^.*(?:forked VM terminated|COMPILATION ERROR|Failed to execute goal|OutOfMemoryError).*$", out, re.M)
+            res.note = f"Not all tests ran: the test tool stopped early. {why.group(0).strip()[:300] if why else ''}".strip()
     else:
         res.ok = proc.returncode == 0
+        if res.ok and suite.kind == "npm" and not any(res.counted) and _NODE_NONE.search(out):
+            res.ok, res.note = False, "The project's test command ended without an error, but it found no test to run."
     if not res.ok:
         res.environment += _environment_problems(suite.kind, workdir, xml, res, out)
         if not res.failed and not res.per_test:
-            res.note = out.strip()[-300:]
+            res.note = res.note or out.strip()[-300:]
     return res
 
 
@@ -247,10 +236,11 @@ def _materialize(repo: Path, dest: Path, changes: Dict[str, str]) -> None:
         target.write_bytes(text.encode("utf-8"))
 
 
-def gate_changes(repo: Path, changed: Dict[str, str], *, timeout: int = 600, sandbox: str = "none", install_deps: bool = False,
+def gate_changes(repo: Path, changed: Dict[str, str], *, timeout: int = 600, sandbox: Optional[str] = None, install_deps: bool = False,
                  log: Callable[[str], None] = lambda m: None,
                  runner: Callable = run_with_tree_kill) -> Tuple[Dict[str, str], GateResult]:
     """Returns (the fixes to keep, what happened). Never raises: a suite that cannot run just skips the gate."""
+    sandbox = sandbox or default_sandbox()
     gate = GateResult()
     started = time.time()
     if not changed:
@@ -275,20 +265,24 @@ def gate_changes(repo: Path, changed: Dict[str, str], *, timeout: int = 600, san
             return changed, gate
         gate.suite, gate.command = suite.kind, " ".join(suite.command[:4])
         log(f"Running the project's tests before the fixes ({suite.kind})")
-        base = run_suite(work, suite, timeout, sandbox, install_deps, runner, Path(tmp))
+        base = run_suite(work, suite, timeout, sandbox, install_deps, runner, Path(tmp), log)
         gate.environment = [p.to_dict() for p in base.environment]
         if not base.ran or (not base.ok and not base.per_test) or (base.per_test and not base.passed):
             gate.note = ("The tests could not be run on the original code, so the fixes were not test-checked. "
-                         + (" ".join(p.message for p in base.environment[:3]) or base.note or "Install the project's dependencies first, or pass --install-deps."))[:400]
+                         + (" ".join(p.message for p in base.environment[:3]) or base.note or "Install the project's dependencies first, or pass --install-deps."))[:600]
             return changed, gate
         before_ok = base.passed if base.per_test else set()
         gate.baseline_passed = len(before_ok)
         if base.environment:
             gate.note = "Some tests could not run here, so they checked nothing: " + " ".join(p.message for p in base.environment[:3])
+        elif base.incomplete:
+            gate.note = base.note + " This happens without the fixes too, so the missing tests checked nothing."
 
         def newly_broken(res: SuiteResult) -> List[str]:
             if not res.ran:
                 return ["(the test run did not finish)"]
+            if res.incomplete and not base.incomplete:
+                return sorted(before_ok - res.passed) or ["(the test tool stopped early)"]
             if res.per_test:
                 # A fix that stops a test file from loading makes its tests vanish instead of fail.
                 lost = before_ok - res.passed

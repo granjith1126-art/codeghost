@@ -16,7 +16,7 @@ bugs. The work is still done by the scanner, the fixer and the other modules; `b
 | website: scan, then fix | get, risk, scan, show; then fix, check, keep |
 
 Options add steps: `--run-tests` repairs failing tests before `fix`, `--verify-tests` tests the fixes after it, `--ask` asks a
-person, `--in-place` writes into the folder, `--pr` opens the pull request. `graph`, `intel`, `tests`, `monitor`, `review` and
+person, `--in-place` writes into the folder, `--pr` opens the pull request. `graph`, `intel`, `tests`, `prepare`, `monitor`, `review` and
 the old modes are one step each. `setup`, `doctor`, `update-db` and `serve` look after the installation and are not requests.
 
 A sentence works too: `python codeghost.py do "fix the problems in owner/repo"`. Every word has to be understood. If not, you
@@ -26,7 +26,7 @@ get a question and nothing runs. `--plan` shows the steps without running them.
 
 | Permission | Protects | Given by |
 |---|---|---|
-| `run-code` | running the repository's own code | `--run-tests`, `--verify-tests`, `--rerun`, the old modes; on the website, the server's setting |
+| `run-code` | running the repository's own code | `--run-tests` (also of `prepare`), `--verify-tests`, `--rerun`, the old modes; on the website, the server's setting |
 | `write-folder` | changing your own folder | `--in-place`, `--update-baseline` |
 | `publish` | pushing, opening a pull request, posting a review | `--pr`, `--post`, `--live` |
 
