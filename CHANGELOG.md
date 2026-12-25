@@ -22,6 +22,8 @@ Branch `rc/completion` (draft PR 11), stacked on the C/C++ work in PR 9. No tag 
 - **`codeghost prepare`** downloads what the tests need, once, without running an install script. After that the tests run offline.
   Python, Node.js, Java with Maven, and Go.
 - Java repair (`--run-tests`) works in the container too, and test results of `npm test` are counted.
+- **Fixed:** a Maven run that stopped early counted as a success when the tests before the stop had passed, so `--verify-tests` could keep a fix that
+  stops the build. An `npm test` that finds no test is no success either.
 - 30 pinned public repositories and hostile test projects: `reports/validation/closed-runner.md`.
 
 ### Added: one central brain for every request (2026-12-24)
