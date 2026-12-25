@@ -23,9 +23,19 @@ KEEP_OUTPUT, MAX_REPORTS, MAX_REPORT_FILES = 8 * 2 ** 20, 64 * 2 ** 20, 5000
 REPORT = ".codeghost-junit.xml"
 
 
+def _memory() -> str:
+    """4 GB, or half of what the computer (or Docker's own machine) has when that is less. Never under 1 GB."""
+    try:
+        p = subprocess.run(["docker", "info", "--format", "{{.MemTotal}}"], capture_output=True, text=True, timeout=30)
+        half = int(p.stdout.strip()) // 2 ** 21
+    except (OSError, ValueError, subprocess.SubprocessError):
+        half = 2048
+    return f"{max(1024, min(4096, half))}m"
+
+
 @dataclass(frozen=True)
 class Limits:
-    memory: str = "2g"                     # includes everything the tests write, because their disk is in memory
+    memory: str = field(default_factory=lambda: _memory())   # includes everything the tests write, because their disk is in memory
     disk: str = "1g"
     processes: int = 512
     cpus: float = 2.0

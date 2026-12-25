@@ -105,3 +105,34 @@ def test_npm_test_without_a_single_test_is_no_success(tmp_path):
     for said, ok in (("# tests 0\n# pass 0\n# fail 0\n", False), ("# tests 3\n# pass 3\n# fail 0\n", True), ("all good", True)):
         r = tg.run_suite(tmp_path, tg.Suite("npm", ["npm", "test"]), sandbox="none", runner=lambda *a: SimpleNamespace(returncode=0, stdout=said, stderr=""))
         assert r.ran and r.ok is ok and ("found no test" in r.note) is not ok
+
+
+JUNIT = '<testsuite><testcase classname="A" name="a"/>{}</testsuite>'
+
+
+def test_maven_that_stops_early_is_no_success(tmp_path):
+    """javaparser: the process of its last module was killed. The tests before it had passed, and that looked like a full success."""
+    from types import SimpleNamespace
+    from codeghost_core.healing import test_gate as tg
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "pom.xml").write_text("<project/>")
+    (repo / "App.java").write_text("old")
+
+    def maven(stops_when):
+        def run(cmd, cwd, env, timeout):
+            stops = stops_when((Path(cwd) / "App.java").read_text())
+            reports = Path(cwd) / "target" / "surefire-reports"
+            reports.mkdir(parents=True, exist_ok=True)
+            (reports / "TEST-A.xml").write_text(JUNIT.format("" if stops else '<testcase classname="B" name="b"/>'))
+            return SimpleNamespace(returncode=int(stops), stdout="[ERROR] The forked VM terminated without properly saying goodbye." if stops else "", stderr="")
+        return run
+
+    r = tg.run_suite(repo, tg.Suite("maven", ["mvn", "test"]), sandbox="none", runner=maven(lambda s: True))
+    assert r.passed and not r.ok and r.incomplete and "forked VM terminated" in r.note
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(tg.shutil, "which", lambda t: t)
+        kept, gate = tg.gate_changes(repo, {"App.java": "new"}, sandbox="none", runner=maven(lambda s: s == "new"))
+        assert kept == {} and gate.reverted, gate                           # the fix stopped the build: undone
+        kept, gate = tg.gate_changes(repo, {"App.java": "new"}, sandbox="none", runner=maven(lambda s: True))
+        assert kept and "without the fixes too" in gate.note                # not the fix's fault, and said

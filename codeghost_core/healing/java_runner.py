@@ -93,7 +93,7 @@ def run_java_tests(
             failed += f
 
     output = (proc.stdout + proc.stderr)[-8000:]
-    if not passed and not failed and proc.returncode != 0:
+    if not failed and proc.returncode != 0:                  # also when some tests passed before Maven stopped
         # Compile error or Maven couldn't even reach the test phase (e.g. missing
         # dependencies). Surface it as a single failure so the loop has something
         # to report rather than silently looking like "no tests found".

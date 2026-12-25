@@ -150,8 +150,19 @@ found["seen"] = Path("mine.py").read_text()
     assert sorted(p.name for p in repo.iterdir()) == [".codeghost-junit.xml", "mine.py", "test_attack.py"]
 
 
+def _running():
+    return set(subprocess.run(["docker", "ps", "-aq", "--filter", "label=codeghost=run"], capture_output=True, text=True).stdout.split())
+
+
+@pytest.fixture(autouse=True)
+def _others():
+    """Containers of another CodeGhost on this computer are not left over from these tests."""
+    global OTHERS
+    OTHERS = _running()
+
+
 def _left_over():
-    return subprocess.run(["docker", "ps", "-aq", "--filter", "label=codeghost=run"], capture_output=True, text=True).stdout.split()
+    return sorted(_running() - OTHERS)
 
 
 def test_an_endless_test_is_stopped(attack):

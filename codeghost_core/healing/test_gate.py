@@ -48,6 +48,7 @@ class SuiteResult:
     failed: Set[str] = field(default_factory=set)
     note: str = ""
     code: int = -1                         # how the command ended
+    incomplete: bool = False               # the tool stopped early (a module did not build, its process was killed): some tests never ran
     counted: Tuple[int, int] = (0, 0)      # npm: (passed, failed) as the test tool's own summary says; it names no tests
     seconds: float = 0.0
     environment: List[EnvProblem] = field(default_factory=list)     # what this machine lacks to run (some of) the tests
@@ -197,7 +198,12 @@ def run_suite(workdir: Path, suite: Suite, timeout: int = 600, sandbox: Optional
     elif suite.kind == "npm":
         res.counted = count_node_tests(out)
     if res.per_test:
-        res.ok = not res.failed and bool(res.passed)
+        # Maven runs with failing tests ignored, so any error is something else. For the others, failing tests explain the error.
+        res.incomplete = proc.returncode != 0 if suite.kind == "maven" else not res.failed and proc.returncode not in ((0, 1) if suite.kind == "pytest" else (0,))
+        res.ok = not res.failed and bool(res.passed) and not res.incomplete
+        if res.incomplete:
+            why = re.search(r"^.*(?:forked VM terminated|COMPILATION ERROR|Failed to execute goal|OutOfMemoryError).*$", out, re.M)
+            res.note = f"Not all tests ran: the test tool stopped early. {why.group(0).strip()[:300] if why else ''}".strip()
     else:
         res.ok = proc.returncode == 0
         if res.ok and suite.kind == "npm" and not any(res.counted) and _NODE_NONE.search(out):
@@ -269,10 +275,14 @@ def gate_changes(repo: Path, changed: Dict[str, str], *, timeout: int = 600, san
         gate.baseline_passed = len(before_ok)
         if base.environment:
             gate.note = "Some tests could not run here, so they checked nothing: " + " ".join(p.message for p in base.environment[:3])
+        elif base.incomplete:
+            gate.note = base.note + " This happens without the fixes too, so the missing tests checked nothing."
 
         def newly_broken(res: SuiteResult) -> List[str]:
             if not res.ran:
                 return ["(the test run did not finish)"]
+            if res.incomplete and not base.incomplete:
+                return sorted(before_ok - res.passed) or ["(the test tool stopped early)"]
             if res.per_test:
                 # A fix that stops a test file from loading makes its tests vanish instead of fail.
                 lost = before_ok - res.passed

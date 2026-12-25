@@ -32,7 +32,7 @@ the result says so.
    reach only a small server on your computer, which passes requests on to PyPI, npm, Maven Central or the Go proxy and records the
    SHA-256 of each download.
 2. **Run, without the internet.** The tests get a copy of the source and the prepared packages (read-only). They have no network, no
-   token or variable of yours, no folder of yours, an ordinary user without rights, and limits: 2 GB memory, 2 processors, 512 processes,
+   token or variable of yours, no folder of yours, an ordinary user without rights, and limits: 4 GB memory (or half of the computer's, when that is less), 2 processors, 512 processes,
    1 GB disk and the time limit of the command.
 
 ```bash
