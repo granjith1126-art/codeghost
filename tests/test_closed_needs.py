@@ -60,6 +60,19 @@ addopts = "-ra --cov=shop -n 4"
     assert any("local" in n for n in needs.notes)
 
 
+@pytest.mark.parametrize("name", ["shop", ""])
+def test_requirements_that_name_the_project_with_its_extras(repo, name):
+    needs = needs_of("pytest", repo(requirements_DOT_txt="-e .[fast,cli]\n-e .\nattrs\n", pyproject_DOT_toml=f"""
+[project]
+name = "{name}"
+[project.optional-dependencies]
+fast = ["orjson"]
+cli = ["click"]
+other = ["rich"]
+"""))
+    assert set(_packages(needs)) == {"orjson", "click", "attrs", "pytest"} and not needs.notes
+
+
 def test_setup_py_is_read_and_not_run(repo, tmp_path):
     root = repo(setup_DOT_py=f"""
 open({str(tmp_path / 'ran')!r}, "w")

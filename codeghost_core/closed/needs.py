@@ -300,7 +300,9 @@ def _read_requirements(path: Path, repo: Path, notes: List[str], seen: set) -> L
             notes.append(f"{path.name} names another package registry; only the public one is used.")
         elif re.match(r"^(?:-e|--editable)\b", line):
             line = re.sub(r"^\S+[\s=]*", "", line)
-            if line and not re.match(r"^\.(?:/|\[|$)", line):
+            if line.startswith((".[", "./[")):                       # the project itself, with its extra packages
+                out.append(line)
+            elif line and not re.match(r"^\.(?:/|$)", line):
                 notes.append(f"`{line[:80]}` does not come from the package registry, so it was left out.")
         elif line and not line.startswith("-"):
             out.append(re.sub(r"\s+--(?:hash|global-option|install-option|config-settings)\b.*$", "", line).strip())
@@ -381,11 +383,11 @@ def _python(repo: Path) -> Needs:
         found += [(TEST, "pytest-asyncio")] if _uses(repo, r"^\s*@pytest\.mark\.asyncio") else []
 
     out: Dict[str, Tuple[int, str]] = {}
-    me, todo = canonical(p.name), list(found)
+    me, todo = canonical(p.name) or "this-project", list(found)
     expanded = set()
     while todo:
         level, req = todo.pop(0)
-        req = " ".join(req.split())
+        req = re.sub(r"^\./?(?=\[)", me, " ".join(req.split()))        # ".[http]" is "mypackage[http]"
         m = NAME.match(req)
         if not m:
             if req and not req.startswith("."):
