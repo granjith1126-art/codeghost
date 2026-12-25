@@ -105,6 +105,7 @@ class Registry:
             return self._say(handler, 403)
         if self.left <= 0:
             return self._say(handler, 507)
+        started = False
         try:
             with self._open(url, handler.headers.get("Accept", "*/*")) as answer:
                 kind = answer.headers.get("Content-Type", "application/octet-stream")
@@ -119,18 +120,22 @@ class Registry:
                     data = answer.read(200 * 2 ** 20)
                     self._head(handler, kind, len(data))
                     if body:
-                        handler.wfile.write(data)
                         self._note(url, len(data), hashlib.sha256(data).hexdigest())
+                        handler.wfile.write(data)
                     return
                 self._head(handler, kind, int(length))
                 if not body:
                     return
-                size, digest = 0, hashlib.sha256()
-                for chunk in iter(lambda: answer.read(1 << 18), b""):
-                    handler.wfile.write(chunk)
+                started, size, digest = True, 0, hashlib.sha256()
+                chunk = answer.read(1 << 18)
+                while chunk:
                     digest.update(chunk)
                     size += len(chunk)
-                self._note(url, size, digest.hexdigest())
+                    following = answer.read(1 << 18)
+                    if not following:                                # written down before the caller has it all
+                        self._note(url, size, digest.hexdigest())
+                    handler.wfile.write(chunk)
+                    chunk = following
         except urllib.error.HTTPError as exc:
             # Maven Central also answers a caller it holds back with "404, try again later"; that is not a missing package.
             if exc.code == 429 or exc.code >= 500 or exc.headers.get("Retry-After"):
@@ -140,7 +145,10 @@ class Registry:
             handler.close_connection = True
         except (urllib.error.URLError, OSError) as exc:
             self.problems.append(f"{urlsplit(url).hostname}: {getattr(exc, 'reason', exc)}")
-            self._say(handler, 502)
+            if started:                                              # half a file is on its way: only hanging up says that it is broken
+                handler.close_connection = True
+            else:
+                self._say(handler, 502)
 
     def _note(self, url: str, size: int, digest: str) -> None:
         with self._lock:
