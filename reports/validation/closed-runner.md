@@ -34,7 +34,7 @@ left out. Each one is prepared with the internet, then its tests run twice witho
 |---|---|---|---|---|
 | Prepared | 12 of 12 | 10 of 10 | 8 of 8 | **30 of 30** |
 | Prepared **and tested** without the internet | 11 of 12 | 9 of 10 | 7 of 8 | **27 of 30** |
-| Second run with the same numbers | 12 | 9 | 8 | 29 of 30 |
+| Of those tested: second run with the same numbers | 11 of 11 | 8 of 9 | 7 of 7 | 26 of 27 |
 
 | Repository | Language | Prepared | Tests passed / failed | Second run the same? | Why tests fail or do not run |
 |---|---|---|---|---|---|
@@ -45,7 +45,7 @@ left out. Each one is prepared with the internet, then its tests run twice witho
 | python-attrs/attrs | python | 69 s, 61 MB | 1464 / 0 | yes |  |
 | encode/httpx | python | 88 s, 71 MB | 1414 / 3 | yes | 3 tests look up real internet names |
 | marshmallow-code/marshmallow | python | 21 s, 43 MB | 1198 / 0 | yes |  |
-| dbader/schedule | python | 31 s, 40 MB | **did not run** | yes | The project's own list asks for an old `pytest-flake8` that current pytest refuses to load |
+| dbader/schedule | python | 31 s, 40 MB | **did not run** | same outcome | The project's own list asks for an old `pytest-flake8` that current pytest refuses to load |
 | mahmoud/boltons | python | 8 s, 2 MB | 621 / 0 | yes |  |
 | jd/tenacity | python | 24 s, 51 MB | 185 / 0 | yes |  |
 | Textualize/rich | python | 20 s, 27 MB | 956 / 0 | yes |  |
@@ -56,11 +56,11 @@ left out. Each one is prepared with the internet, then its tests run twice witho
 | tj/commander.js | node | 18 s, 19 MB | 1430 / 0 | yes |  |
 | axios/axios | node | 32 s, 49 MB | 2015 / 4 | no | 2 to 4 tests need the internet or IPv6. The browser part did not start: no browser. One test changes between runs |
 | debug-js/debug | node | 133 s, 18 MB | 16 / 0 | yes |  |
-| uuidjs/uuid | node | 47 s, 98 MB | **did not run** | yes | `npm test` builds its tests only inside a git checkout, so it found none |
+| uuidjs/uuid | node | 47 s, 98 MB | **did not run** | same outcome | `npm test` builds its tests only inside a git checkout, so it found none |
 | yargs/yargs | node | 13 s, 16 MB | 848 / 0 | yes |  |
 | minimistjs/minimist | node | 52 s, 8 MB | 171 / 0 | yes |  |
 | moment/luxon | node | 57 s, 22 MB | 1184 / 38 | yes | 38 tests expect a clock set to New York time |
-| apache/commons-io | java | 86 s, 316 MB | **did not run** | yes | Not finished within the limit of 600 s. In an extra run without that limit it took 708 s: 8516 passed, 8 failed, 45 skipped |
+| apache/commons-io | java | 86 s, 316 MB | **did not run** | same outcome | Not finished within the limit of 600 s. In an extra run without that limit it took 708 s: 8516 passed, 8 failed, 45 skipped |
 | apache/commons-text | java | 106 s, 345 MB | 1270 / 1 | yes | 1 test opens a real web address |
 | qos-ch/slf4j | java | 65 s, 107 MB | 220 / 0 | yes |  |
 | JodaOrg/joda-money | java | 83 s, 204 MB | 1495 / 0 | yes |  |
