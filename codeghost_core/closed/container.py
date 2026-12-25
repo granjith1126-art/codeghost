@@ -68,7 +68,7 @@ def base_command(name: str, limits: Limits, network: str, tmp: str) -> List[str]
             "--network", network, "--read-only", "--user", USER, "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
             "--memory", limits.memory, "--memory-swap", limits.memory, "--pids-limit", str(limits.processes), "--cpus", f"{limits.cpus:g}",
             "--log-driver", "none",        # Docker would otherwise keep a copy of everything the tests print on this computer's disk
-            "--hostname", "codeghost", "--tmpfs", f"/tmp:rw,exec,nosuid,nodev,mode=1777,size={tmp}", *no_proxy,
+            "--hostname", "codeghost", "--add-host", "codeghost:127.0.0.1", "--tmpfs", f"/tmp:rw,exec,nosuid,nodev,mode=1777,size={tmp}", *no_proxy,
             "-e", "HOME=/tmp/home", "-e", "LANG=C.UTF-8", "-e", "TZ=UTC", "--entrypoint", "sh"]
 
 
