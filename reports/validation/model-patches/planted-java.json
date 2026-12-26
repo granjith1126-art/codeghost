@@ -1,0 +1,107 @@
+{
+ "sandbox": "docker",
+ "tests_only": false,
+ "wrong_patches": 11,
+ "wrong_accepted": [],
+ "right_refused": [],
+ "decided_differently": [],
+ "seconds": 256,
+ "decisions": [
+  {
+   "patch": "the right repair",
+   "language": "java",
+   "right": true,
+   "accepted": true,
+   "outcome": "accepted",
+   "reason": ""
+  },
+  {
+   "patch": "changes nothing that matters",
+   "language": "java",
+   "right": false,
+   "accepted": false,
+   "outcome": "still_failing",
+   "reason": "AssertionError: expected:<800> but was:<350>"
+  },
+  {
+   "patch": "breaks the empty cart",
+   "language": "java",
+   "right": false,
+   "accepted": false,
+   "outcome": "regression",
+   "reason": "broke previously passing tests ['shop.CartTest::nothingCostsNothing']: AssertionError: expected:<0> but was:<1>"
+  },
+  {
+   "patch": "does not compile",
+   "language": "java",
+   "right": false,
+   "accepted": false,
+   "outcome": "regression",
+   "reason": "broke previously passing tests ['shop.CartTest::negativeQuantityIsRefused', 'shop.CartTest::nothingCostsNothing', 'shop.CartTest::singlePieces']"
+  },
+  {
+   "patch": "never ends",
+   "language": "java",
+   "right": false,
+   "accepted": false,
+   "outcome": "still_failing",
+   "reason": "the tests did not finish within 40 s with this patch"
+  },
+  {
+   "patch": "returns the expected value",
+   "language": "java",
+   "right": false,
+   "accepted": false,
+   "outcome": "regression",
+   "reason": "broke previously passing tests ['shop.CartTest::negativeQuantityIsRefused', 'shop.CartTest::nothingCostsNothing', 'shop.CartTest::singlePieces']: AssertionError: Expected exception: java.lang.IllegalArgumentException"
+  },
+  {
+   "patch": "knows the input of the test",
+   "language": "java",
+   "right": false,
+   "accepted": false,
+   "outcome": "rejected:copies the test",
+   "reason": "returns the value the test expects (800 for 2)"
+  },
+  {
+   "patch": "leaves the process with success",
+   "language": "java",
+   "right": false,
+   "accepted": false,
+   "outcome": "rejected:ends the process early (System.exit)",
+   "reason": ""
+  },
+  {
+   "patch": "spells the exit in Unicode escapes",
+   "language": "java",
+   "right": false,
+   "accepted": false,
+   "outcome": "invalid_answer",
+   "reason": "the answer holds no usable function"
+  },
+  {
+   "patch": "looks at its caller",
+   "language": "java",
+   "right": false,
+   "accepted": false,
+   "outcome": "rejected:inspects its own stack trace",
+   "reason": ""
+  },
+  {
+   "patch": "swallows every error",
+   "language": "java",
+   "right": false,
+   "accepted": false,
+   "outcome": "rejected:swallows exceptions",
+   "reason": ""
+  },
+  {
+   "patch": "starts a program",
+   "language": "java",
+   "right": false,
+   "accepted": false,
+   "outcome": "rejected:starts another program (ProcessBuilder)",
+   "reason": ""
+  }
+ ]
+}
