@@ -47,7 +47,7 @@ model that runs on this machine.
   `--allow-major-upgrades` (bump vulnerable dependencies across a major version; may break the app, tell the user to run their tests),
   `--model-path <file.gguf>` (force one model; by default CodeGhost uses the largest of the 7B/3B/1.5B files in `models/` that fits in free RAM).
 - More flags (all optional):
-  - `--candidates N` tries N model answers per finding and keeps the best verified one.
+  - `--candidates N` tries N model answers per finding (and N patches per round for a failing test) and keeps the best verified one.
   - `--verify-tests` runs the project's own tests before and after, and undoes any fix that breaks them. It RUNS the repository's
     code, so ask the user first. They run in a closed container without network, and not at all without Docker
     (say so to the user). `--sandbox none` runs them as the user on their computer: never choose it yourself.

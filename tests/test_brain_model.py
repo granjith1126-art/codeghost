@@ -37,7 +37,10 @@ def llama(tmp_path, monkeypatch):
                 raise ValueError(f"Failed to load model from file: {model_path}")
             Fake.loaded.append((Path(model_path).name, options["n_ctx"], options["seed"]))
 
-        def create_chat_completion(self, messages, max_tokens, temperature, top_p):
+        def reset(self):
+            pass
+
+        def create_chat_completion(self, messages, max_tokens, temperature, top_p, seed):
             Fake.calls.append({"prompt": messages[1]["content"], "max_tokens": max_tokens, "temperature": temperature})
             answer = Fake.answers.pop(0) if Fake.answers else "I do not know."
             if isinstance(answer, Exception):
@@ -204,7 +207,7 @@ def test_the_fixer_sees_the_same_model_with_and_without_the_brain(shop, tmp_path
         assert fix["source"] == "model:m" and fix["state"] == "partially_verified" and fix["candidates"] >= fix["verified"] >= 1
 
 
-def test_a_model_fix_that_breaks_a_test_is_undone(shop, tmp_path, llama, monkeypatch):
+def test_a_model_fix_that_breaks_a_test_is_never_chosen(shop, tmp_path, llama, monkeypatch):
     """The model's answer passes the second scan, but the project's tests expect the old behaviour."""
     (shop / "tests").mkdir()
     (shop / "tests" / "test_shop.py").write_text(
@@ -215,7 +218,7 @@ def test_a_model_fix_that_breaks_a_test_is_undone(shop, tmp_path, llama, monkeyp
     out = tmp_path / "o"
     job = start_request("fix", str(shop), str(out), options={"verify_tests": True}, permissions=[RUN_CODE])
     fix = next(f for f in Task.load(out).fixes if f["rule_id"] == "UNGUARDED_DIVISION")
-    assert fix["source"] == "model:m" and fix["state"] == "tested" and "undone" in fix["why"]
+    assert fix["source"] == "model:m" and fix["state"] == "tested" and "broke a passing test" in fix["why"]
     assert "if count else" not in "".join(job.changed.values())
 
 
@@ -273,3 +276,17 @@ def test_a_real_model_answers_the_same_with_and_without_the_brain(tmp_path, monk
     while scan.heal["status"] == "running" and time.time() < end:
         time.sleep(0.05)
     assert calls == want and scan.heal["model"] == path.stem and scan.heal["result_states"] == summary["result_states"]
+
+
+@pytest.mark.skipif(not os.environ.get("CODEGHOST_TEST_MODEL"), reason="CODEGHOST_TEST_MODEL names no model file")
+def test_a_real_model_gives_the_same_patches_twice(tmp_path):
+    """The same failing test, twice, in different folders and with a model that has answered something else in between."""
+    from codeghost_core.healing.loop import HealingLoop
+    from evaluation.planted_patches import write_project
+    model, seen = lm.LlamaCppModel(Path(os.environ["CODEGHOST_TEST_MODEL"])), []
+    for place in ("a", "b/c"):
+        res = HealingLoop(model, max_attempts=3, candidates=3).heal(write_project(tmp_path / place / "cart", "python"))
+        seen.append((res.attempts, res.diff))
+        model.generate("Say hello.", max_tokens=8)
+    print(f"\n{model.name}: {[(a.outcome, a.reason) for a in seen[0][0]]}\n{seen[0][1]}")
+    assert seen[0] == seen[1] and len(seen[0][0]) == 3

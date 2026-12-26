@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from codeghost_core.healing.localize import Suspect
+from codeghost_core.healing.material import Piece, Prompt, Related, assemble, offer_text, size
 from codeghost_core.healing.runner import TestFailure
 
 CODE_BLOCK_RE = re.compile(r"```(?:python|py)?\s*\n(.*?)```", re.DOTALL)
@@ -20,34 +21,40 @@ def numbered(code: str, start: int) -> str:
     return "\n".join(f"{start + i:>5} | {line}" for i, line in enumerate(code.splitlines()))
 
 
-def build_prompt(
-    suspect: Suspect,
-    failure: TestFailure,
-    test_source: Optional[str] = None,
-    previous_attempts: Optional[List[str]] = None,
-    similar_fixes: Optional[List[str]] = None,
-) -> str:
-    parts = [
-        f"A test fails with {failure.error_type}: {failure.message.strip()[:300]}",
-        "",
-        f"Failing test: {failure.test_id}",
-    ]
-    if test_source:
-        parts += ["```python", test_source.strip(), "```"]
-    parts += ["", "Traceback (last part):", "```", failure.traceback.strip()[-MAX_TRACEBACK_CHARS:], "```", "",
-              f"The most likely faulty function is `{suspect.span.qualname}` in `{suspect.file_path}` ({suspect.reason}):",
-              "```python", numbered(suspect.span.code, suspect.span.start), "```"]
-    if similar_fixes:
-        parts += ["", "Past bug fixes in this repository that look similar:"]
-        for fix in similar_fixes[:2]:
-            parts += ["```diff", fix.strip()[:1200], "```"]
-    if previous_attempts:
-        parts += ["", "These earlier attempts did NOT work; do something different:"]
-        for attempt in previous_attempts[-2:]:
-            parts += ["```", attempt.strip()[:1500], "```"]
-    parts += ["", f"Return the complete corrected `{suspect.span.qualname.split('.')[-1]}` function (same name and "
-              "signature, without line numbers) in a single ```python block."]
-    return "\n".join(parts)
+def repair_prompt(suspect, failure: TestFailure, test_source: Optional[str] = None, previous_attempts: Optional[List[str]] = None,
+                  similar_fixes: Optional[List[str]] = None, related: Optional[Related] = None, language: str = "python",
+                  offer: bool = True) -> Prompt:
+    """The question to the model for one failing test and one suspect function, within ``material.PROMPT_BUDGET``.
+    Raises ``TooLarge`` when the function alone does not fit."""
+    related = related or Related()
+    java = language == "java"
+    short = suspect.span.qualname.split(".")[-1]
+    head = f"A {'JUnit ' if java else ''}test fails with {failure.error_type}.\nFailing test: {failure.test_id[:300]}"
+    pieces = [Piece("the failing test", test_source or "", 3_000, "ends"),
+              Piece("what the test run printed (last part)", f"{failure.error_type}: {failure.message.strip()[:600]}\n{failure.traceback.strip()}"
+                    if failure.message.strip()[:80] not in failure.traceback else failure.traceback, MAX_TRACEBACK_CHARS, "tail"),
+              *related.pieces]
+    pieces += [Piece("a past fix in this repository that looks similar", fix, 1_200) for fix in (similar_fixes or [])[:2]]
+    pieces += [Piece("an earlier attempt that did NOT work, and its test result; do something different", a, 1_800, "ends") for a in (previous_attempts or [])[-2:]]
+    pieces.append(Piece(f"the most likely faulty {'method' if java else 'function'}, {suspect.span.qualname} in {suspect.file_path} ({suspect.reason})",
+                        numbered(suspect.span.code, suspect.span.start), 0, required=True))
+    tail = (f"Return the complete corrected `{short}` {'method (same name, signature and visibility' if java else 'function (same name and signature'}, "
+            f"without line numbers) in a single ```{language} block.")
+    if java:
+        tail = "Read the test's expected values carefully: the fix must make the test's assertions pass, not merely avoid an exception.\n" + tail
+    if offer and related.offers:
+        tail = offer_text(related.offers) + "\nOtherwise: " + tail            # the patch is asked for last: a small model does what it reads last
+    return assemble(head, pieces, tail)
+
+
+def answer_tokens(code: str) -> int:
+    """Room for an answer as long as the function and a bit more, within what the model's window leaves next to a full prompt."""
+    return max(768, min(2_000, int(size(code) / 2.5) + 200))
+
+
+def build_prompt(suspect: Suspect, failure: TestFailure, test_source: Optional[str] = None, previous_attempts: Optional[List[str]] = None,
+                 similar_fixes: Optional[List[str]] = None) -> str:
+    return repair_prompt(suspect, failure, test_source, previous_attempts, similar_fixes).text
 
 
 def extract_function(answer: str, func_name: str) -> Optional[str]:

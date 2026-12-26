@@ -590,13 +590,13 @@ def build_graph(root: Path, include_tests: bool = True) -> CodeGraph:
                 if not hit:
                     hit = by_file_name.get((info.path, name), [])
                 if not hit:
-                    for tf in info.modules.get("", ()):
+                    for tf in sorted(info.modules.get("", ())):
                         hit += by_file_name.get((tf, name), [])
                 if hit:
                     link(caller, hit[:3], "high")
                     continue
             elif qual in info.modules:
-                for tf in info.modules[qual]:
+                for tf in sorted(info.modules[qual]):
                     hit += by_file_name.get((tf, name), [])
                 if hit:
                     link(caller, hit[:3], "high")
