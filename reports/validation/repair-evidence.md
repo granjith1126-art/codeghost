@@ -6,7 +6,7 @@ Step 5, part 3. No model was trained or changed. How it works: [`docs/repair.md`
 |---|---|
 | Can another computer repeat an accepted repair without the internet? | **Yes**, for a Python and a Java sample project (section 1) |
 | Do test results help the shipped model? | **No, they make it worse:** 84 right repairs of 145 with them, 98 without (section 2) |
-| How many of the 40 development bugs does the shipped model repair? | **Running.** Rules: [`MODEL_RULES.md`](../../evaluation/bench_env/MODEL_RULES.md) |
+| How many of the 40 development bugs does the shipped model repair? | **One.** For 20 of the 36 that ran, CodeGhost never gave the model a function of the right file (section 3) |
 
 ## 1. Replay on a second machine
 
@@ -59,3 +59,49 @@ showing the results. Three times as many patches bring the model back to where i
 (since PR 18). Proposal: do not show them to models of this size, and decide for larger models after the same measurement. Not changed yet.
 
 All 435 rows with every answer's outcome and patch: [`model-study/`](model-study/).
+
+## 3. The shipped model on the 40 development bugs
+
+Rules, written before the run: [`MODEL_RULES.md`](../../evaluation/bench_env/MODEL_RULES.md). 20 Python bugs (BugsInPy) and 20 Java bugs (Defects4J) of real projects,
+on GitHub's machines without network, commit `aab90b3`. 36 ran; 4 could not be reproduced (PySnooper/1, PySnooper/2, scrapy/33, spacy/8), as in step 3.
+
+| | `rules` | `without` test results | `with` test results | `with-3` |
+|---|---|---|---|---|
+| Plausible: pass all tests | 0 | 1 | 1 | 2 |
+| **Repaired**, after comparing by hand | **0** | **1** | **1** | **1** |
+| Answers of the model | – | 76 | 76 | 225 |
+| Patches refused because they broke a passing test or the build | – | 26 | 21 | 60 |
+| Seconds per bug, middle value (longest) | 11 (119) | 126 (434) | 133 (3,852) | 339 (4,373) |
+
+40 bugs are too few for a rate, and one repair says nothing about which way is better.
+
+**The plausible patches, compared by hand with the developers' fix**
+
+- **Lang-29, repaired** (`without` and `with`, the same patch). A method returned `float` instead of `int`. The patch corrects the type like the developers did. It
+  also copies the called method into this one and makes it public, which was not needed. Same behaviour, worse code.
+- **Lang-29 in `with-3`, repaired with a reservation.** Corrects the type, but no longer passes the limit of three numbers. The result is the same, except that a
+  version text with a fourth or later number above 2,147,483,647 now ends in an error.
+- **tqdm/6 in `with-3`, not repaired.** All tests pass, but the patch is wrong: `len()` returns 0 where the developers return the known total. The project's tests do not
+  look at that. A person who trusted the green tests would have got a new bug.
+
+**Where it fails**
+
+| Of the 36 bugs | |
+|---|---|
+| CodeGhost found no function, so the model was never asked | 10 |
+| The model only got functions of files that the developers' fix does not touch | 10 |
+| The model got a function of the right file and did not repair it | 15 |
+| Repaired | 1 |
+
+So for 20 of 36 a better model alone would hardly have helped. For six of the first ten (black/8, cookiecutter/2, httpie/2, pandas/55, scrapy/24,
+youtube-dl/6) the test is a Python method inside a class. CodeGhost's search cannot read such a method, because it is cut out with its indentation, and
+finds nothing. This was repeated outside the benchmark for two of them, and both functions are found when the indentation is removed. The four Java cases (Codec-2, JacksonCore-2,
+JacksonXml-4, JxPath-16) are not explained yet. **Nothing of this is changed yet.** These bugs are development bugs, so they may be looked at.
+
+**Limits**
+
+- These runs used the benchmark's own tool chains on throwaway machines, not CodeGhost's closed container, so there is no evidence folder that `replay` could repeat.
+- When a Java patch did not compile, the model was told so in `with`, but without the compiler's message. "Broke a passing test" includes these patches.
+- `with` and `with-3` have no meaning as a comparison here. The answer to that question is section 2.
+
+All rows with every patch: [`model-bench/`](model-bench/).

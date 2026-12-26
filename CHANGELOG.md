@@ -23,7 +23,7 @@ Branch `rc/completion` (draft PR 11), stacked on the C/C++ work in PR 9. No tag 
 - **Fixed:** several runs that prepared the same project at the same moment could end with "No such file" while they stored its record.
 - `python -m evaluation.model_study` compares the shipped model with and without test results on public bugs. **Result: it repairs fewer with
   them, 84 against 98 of 145** (`reports/validation/repair-evidence.md`). `python -m evaluation.bench run --ways`
-  runs the model on the development bugs of the repair benchmark.
+  runs the model on the development bugs of the repair benchmark. **Result: 1 of 36 repaired**, and a second patch passed all tests but is wrong.
 
 ### Added: the model reads source and test results, and every patch is tried on its own (2026-12-26)
 - **Failing tests** (`--run-tests`): the local model gets the failing test, the run's output, callers, called functions and other tests under one
