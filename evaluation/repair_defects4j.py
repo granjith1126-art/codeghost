@@ -75,6 +75,12 @@ def score_bug(setup_: Setup, bug: str, scratch: Path) -> dict:
     ref = (home / "framework" / "projects" / proj / "patches" / f"{num}.src.patch").read_bytes().decode("utf-8", errors="replace")
     rf = patch_files_lines(ref, side="new")                  # Defects4J patches go fixed -> buggy
     res["reference_files"] = sorted(rf)
+    if setup_.ways:
+        from evaluation.bench_model import java_tests, repair_in_every_way
+        if not res["reproduced"]:
+            return {**res, "outcome": "not_reproduced"}
+        return {**res, "outcome": "model_run", "ways": repair_in_every_way(
+            work, scratch, java_tests(work, trig, lambda: relevant_outcomes(env, work, offline), alone, lambda t: failing(work) if d4j(env, "test", "-t", t, cwd=work, offline=offline)[0] == 0 else None), "java", setup_.ways, setup_.model)}
     patch, meta = codeghost_patch(setup_, work, scratch)
     res["codeghost"] = meta
     if not patch.strip():

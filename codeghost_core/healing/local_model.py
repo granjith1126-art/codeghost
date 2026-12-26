@@ -129,6 +129,7 @@ class LlamaCppModel:
         if not path.exists():
             raise FileNotFoundError(f"model weights not found at {path}; run scripts/download_model.py")
         self.name = path.stem
+        self.path, self.settings = path, {"n_ctx": n_ctx, "seed": seed, "n_gpu_layers": n_gpu_layers, "top_p": 0.95}         # for the evidence
         self._seed = seed
         try:
             self._llm = Llama(model_path=str(path), n_ctx=n_ctx, n_threads=n_threads or os.cpu_count(),
@@ -176,6 +177,7 @@ class _LockedModel:
         self._inner = inner
         self._call_lock = __import__("threading").Lock()
         self.name = inner.name
+        self.path, self.settings = getattr(inner, "path", None), getattr(inner, "settings", {})
 
     def generate(self, prompt: str, max_tokens: int = 768, temperature: float = 0.2) -> str:
         with self._call_lock:

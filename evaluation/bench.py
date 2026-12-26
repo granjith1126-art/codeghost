@@ -5,7 +5,7 @@
     python -m evaluation.bench run     --root /data/bench --bugs baseline # 100 + 100 development bugs, includes the 40
     python -m evaluation.bench compare RUN_A RUN_B                        # every difference, exit 1 if there is one
 
-Only development bugs can run here. The held-out lists are computed only to keep them out. No AI model is used.
+Only development bugs can run here. The held-out lists are computed only to keep them out. A model is used only with `run --ways`.
 WARNING: `run` executes other projects' build scripts and tests. Use a throwaway machine. They get no tokens or keys from your
 environment and the tests get no network, but they can read what your user account can read.
 """
@@ -255,7 +255,8 @@ def _memory_gb() -> Optional[int]:
     return round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30)
 
 
-def run_bugs(root: Path, which: str, out: Path, jobs: int, name: str = "", only: Optional[List[str]] = None, keep: bool = False) -> dict:
+def run_bugs(root: Path, which: str, out: Path, jobs: int, name: str = "", only: Optional[List[str]] = None, keep: bool = False,
+             ways: Optional[List[str]] = None, model_file: Optional[Path] = None, shard: str = "1/1") -> dict:
     if not (root / "setup.json").exists():
         raise SystemExit("[bench] run `python -m evaluation.bench setup` first")
     installed = json.loads((root / "setup.json").read_text())
@@ -265,12 +266,21 @@ def run_bugs(root: Path, which: str, out: Path, jobs: int, name: str = "", only:
         raise SystemExit("[bench] the shared tools changed since setup: use a new --root")
     bugs = chosen(which)
     wanted = [(ds, b) for ds in DATASETS for b in bugs[ds] if not only or b in only]
+    part, parts = map(int, shard.split("/"))
+    wanted = wanted[part - 1::parts]
     offline = can_run_offline(root)
     if not offline:
         say("WARNING: this machine does not allow running tests without network (needs root or CAP_SYS_ADMIN); recorded in the run")
-    s = Setup(root, PINS["packages_not_newer_than"], offline)
+    model, about = None, "none (built-in rules only, --no-model)"
+    if ways:
+        from codeghost_core.evidence import about_model
+        from codeghost_core.healing.local_model import LlamaCppModel, _LockedModel
+        if model_file:
+            model = _LockedModel(LlamaCppModel(model_file))
+            about = about_model(model)
+    s = Setup(root, PINS["packages_not_newer_than"], offline, ways or [], model)
     meta = {"run": name or out.name, "bugs": which, "codeghost_commit": _git("rev-parse", "HEAD"),
-            "worktree_dirty": bool(_git("status", "--porcelain", "--untracked-files=no")), "model": "none (built-in rules only, --no-model)",
+            "worktree_dirty": bool(_git("status", "--porcelain", "--untracked-files=no")), "model": about, "ways": ways or [], "shard": shard,
             "harness_version": repair_bugsinpy.HARNESS_VERSION, "split": "dev", "bug_list_sha256": {ds: list_hash(bugs[ds]) for ds in DATASETS},
             "setup": installed, "tests_have_network": not offline, "parallel_jobs": jobs,
             "machine": {"cpus": os.cpu_count(), "memory_gb": _memory_gb(),
@@ -364,6 +374,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.add_argument("--keep", action="store_true", help="keep each bug's scratch folder (debugging)")
     p.add_argument("--out", type=Path, help="default: reports/validation/repair_benchmark/<list>")
     p.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) - 1))
+    p.add_argument("--ways", help="ask the local model instead of `fix --no-model`: a comma-separated list of rules, without, with, with-3 (see bench_model.py)")
+    p.add_argument("--model", type=Path, help="with --ways: the model file")
+    p.add_argument("--shard", default="1/1", help="only this part of the bugs, for example 2/20")
     p = sub.add_parser("compare")
     p.add_argument("a", type=Path)
     p.add_argument("b", type=Path)
@@ -373,7 +386,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     elif args.cmd == "run":
         for sig in (signal.SIGTERM, signal.SIGINT):
             signal.signal(sig, stop_all)
-        print(json.dumps(run_bugs(args.root.resolve(), args.bugs, (args.out or OUT / args.bugs).resolve(), args.jobs, only=args.only, keep=args.keep), indent=1))
+        print(json.dumps(run_bugs(args.root.resolve(), args.bugs, (args.out or OUT / args.bugs).resolve(), args.jobs, only=args.only, keep=args.keep,
+                                  ways=args.ways.split(",") if args.ways else None, model_file=args.model, shard=args.shard), indent=1))
     else:
         res = compare(args.a, args.b)
         print(json.dumps(res, indent=1))

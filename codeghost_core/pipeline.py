@@ -429,6 +429,13 @@ def step_record_baseline(job: Job) -> Dict:
     return {"known": n, "file": str(dest)}
 
 
+def _evidence(job: Job):
+    """Where the evidence of this request goes. The source is named without a token, and a folder of this computer without its path."""
+    from codeghost_core.evidence import Evidence
+    target = re.sub(r"(?<=://)[^/@]*@", "", job.target) if not job.is_local else ""
+    return Evidence(job.out / "evidence", {"name": job.name, "target": target, "commit": job.commit})
+
+
 def step_repair_tests(job: Job) -> Dict:
     """Repair failing Python/Java tests. EXECUTES the repository's code."""
     o, run = job.options, job.run
@@ -439,8 +446,12 @@ def step_repair_tests(job: Job) -> Dict:
     from codeghost_core.healing.loop import HealingLoop
     docker = (o.get("sandbox") or default_sandbox()) == "docker"
     job.log("Running the project's tests " + ("in a closed container" if docker else "on this computer") + " (this executes the repository's code)")
+    evidence = _evidence(job)
+    shutil.rmtree(evidence.folder, ignore_errors=True)
     t = HealingLoop(model, max_attempts=o.get("max_attempts", 6), language=job.language, use_docker=docker,
-                    risk_scores=job.risk, candidates=o.get("candidates", 3), log=job.log).heal(job.repo)
+                    risk_scores=job.risk, candidates=o.get("candidates", 3), log=job.log, evidence=evidence).heal(job.repo)
+    if evidence.written:
+        run.outputs["evidence"] = str(evidence.folder)
     run.tests_failing_before = len(t.initial_failures)
     run.tests_fixed = len(t.initial_failures) - len(t.remaining_failures)
     run.environment = t.environment
@@ -508,6 +519,16 @@ def step_test_fixes(job: Job) -> Dict:
     kept, gate = gate_changes(job.repo, fixed_files, sandbox=job.options.get("sandbox"),
                               install_deps=bool(job.options.get("install_deps")), log=log)
     run.tests_gate = gate.to_dict()
+    folder = job.out / "evidence" / "fixes"
+    shutil.rmtree(folder, ignore_errors=True)
+    if kept and gate.runs and gate.status in ("passed", "reverted"):
+        from codeghost_core.evidence import Run, attempts_of
+        from codeghost_core.healing.patcher import unified_diff
+        originals = {rel: (job.repo / rel).read_bytes().decode("utf-8", errors="replace") for rel in kept if (job.repo / rel).is_file()}
+        _evidence(job).keep("fixes", job.repo, originals, kept, "".join(unified_diff(rel, originals.get(rel, ""), text) for rel, text in sorted(kept.items())),
+                            [Run.of(r) for r in gate.runs], job.model() if any(a.source.startswith("model:") for a in job.attempts) else None, kind="fixed findings",
+                            attempts=attempts_of(job.attempts), undone=gate.reverted)
+        run.outputs["evidence"] = str(job.out / "evidence")
     known_missing = {(p["kind"], p["name"]) for p in run.environment}
     run.environment = run.environment + [p for p in gate.environment if (p["kind"], p["name"]) not in known_missing]
     if gate.reverted:
@@ -915,7 +936,7 @@ def human_summary(run: FixRun) -> str:
     if run.model:
         lines.append(f"  Local model: {run.model}")
     for key, label in (("sbom", "SBOM (CycloneDX)"), ("folder", "Corrected repository"), ("zip", "Corrected zip"), ("patch", "Patch (git apply)"),
-                       ("report", "Report"), ("summary", "Summary JSON")):
+                       ("evidence", "Evidence for repairs"), ("report", "Report"), ("summary", "Summary JSON")):
         if key in run.outputs:
             lines.append(f"  {label}: {run.outputs[key]}")
     if run.delivery:

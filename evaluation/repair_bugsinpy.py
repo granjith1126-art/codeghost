@@ -46,6 +46,8 @@ class Setup:
     root: Path
     cutoff: str = ""                       # packages newer than this are ignored
     offline: bool = True                   # tests run without network
+    ways: List[str] = field(default_factory=list)          # see bench_model.WAYS; empty: `codeghost fix --no-model`
+    model: Optional[object] = None
     locks: Dict[str, threading.Lock] = field(default_factory=lambda: defaultdict(threading.Lock))
 
     def tool(self, name: str) -> Path:
@@ -366,6 +368,11 @@ def score_bug(setup_: Setup, bug: str, work: Path) -> dict:
     if passed or not ref_pass:
         res["reproduction_log"] = (log_b if passed else log_r)[-1500:]
         res["reproduction_failure"] = "buggy_passes" if passed else "reference_fails"
+    if setup_.ways:
+        from evaluation.bench_model import python_tests, repair_in_every_way
+        if not res["reproduced"]:
+            return {**res, "outcome": "not_reproduced"}
+        return {**res, "outcome": "model_run", "ways": repair_in_every_way(repo, work, python_tests(repo, env, cmds, test_files, _run, offline), "python", setup_.ways, setup_.model)}
     # CodeGhost (deterministic only)
     patch, meta = codeghost_patch(setup_, repo, work)
     res["codeghost"] = meta

@@ -26,13 +26,13 @@ def default_sandbox() -> str:
 
 
 def run_tests_closed(kind: str, workdir: Path, command: List[str], timeout: int, log: Callable[[str], None] = lambda m: None,
-                     offline: Optional[bool] = None, limits: Optional[Limits] = None) -> Finished:
+                     offline: Optional[bool] = None, limits: Optional[Limits] = None, environment: Optional[Environment] = None) -> Finished:
     """Prepare the project's environment if that has not been done yet, then run ``command`` on a copy of ``workdir`` in a closed container.
     The test reports are written back into ``workdir``; nothing else is."""
     why = unavailable()
     if why:
         return Finished(ran=False, note=why)
-    env = prepare(kind, Path(workdir), log=log, offline=offline)
+    env = environment or prepare(kind, Path(workdir), log=log, offline=offline)
     if not env.ready:
         return Finished(ran=False, note=env.reason, environment=env)
     done = run_closed(env, Path(workdir), command, timeout, limits)

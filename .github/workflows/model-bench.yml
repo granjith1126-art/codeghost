@@ -1,0 +1,61 @@
+name: model-bench            # the local model on development bugs of the repair benchmark; starts only when MODEL_RUN changes, or by hand
+on:
+  workflow_dispatch:
+  push:
+    paths: [evaluation/bench_env/MODEL_RUN]
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.read.outputs.shards }}
+      total: ${{ steps.read.outputs.total }}
+      arguments: ${{ steps.read.outputs.arguments }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: read                # first line: number of parts; second line: arguments of `bench run`
+        run: |
+          n=$(sed -n 1p evaluation/bench_env/MODEL_RUN)
+          echo "total=$n" >> "$GITHUB_OUTPUT"
+          echo "shards=$(seq -s, 1 "$n" | sed 's/^/[/; s/,*$/]/')" >> "$GITHUB_OUTPUT"
+          echo "arguments=$(sed -n 2p evaluation/bench_env/MODEL_RUN)" >> "$GITHUB_OUTPUT"
+  bugs:
+    needs: plan
+    runs-on: ubuntu-latest      # a throwaway machine: these projects' own build scripts and tests run here, without network and without a token
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      max-parallel: 14
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    env:
+      CODEGHOST_MODEL_DIR: ${{ github.workspace }}/../codeghost-models
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/../codeghost-models
+          key: codeghost-model-1.5b-study-v1
+      - name: Install CodeGhost and the shipped model
+        run: |
+          pip install -q -r requirements-cli.txt "llama-cpp-python>=0.3.0" "huggingface_hub>=0.24" --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+          python scripts/download_model.py --size 1.5b
+          df -h / /mnt | cat
+      - name: Install the pinned benchmark
+        run: |
+          sudo mkdir -p /bench && sudo env "PATH=$PATH" python -m evaluation.bench setup --root /bench > setup.json
+      - name: Run
+        run: |
+          sudo env "PATH=$PATH" python -m evaluation.bench run --root /bench --jobs 1 --out "$PWD/bench-out" --model "$(ls "$CODEGHOST_MODEL_DIR"/*.gguf | head -1)" \
+            --shard "${{ matrix.shard }}/${{ needs.plan.outputs.total }}" ${{ needs.plan.outputs.arguments }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-${{ matrix.shard }}
+          path: bench-out

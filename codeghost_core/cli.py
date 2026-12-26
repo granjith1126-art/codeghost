@@ -167,6 +167,14 @@ def build_parser() -> argparse.ArgumentParser:
     pp.add_argument("--json", action="store_true", help="print one JSON object to stdout")
     pp.add_argument("--quiet", action="store_true")
 
+    rp = sub.add_parser("replay", help="run the tests of a stored repair again, before and after it, and compare with the evidence. RUNS THE REPOSITORY'S TESTS in a closed container")
+    rp.add_argument("target", help="an evidence folder (codeghost-out/evidence, or one repair in it)")
+    rp.add_argument("--repo", help="the repository: link or folder (default: where the evidence says it came from)")
+    rp.add_argument("--offline", action="store_true", help="download nothing: the packages were prepared earlier")
+    rp.add_argument("--token", help="GitHub token for private repositories (or set GITHUB_TOKEN)")
+    rp.add_argument("--json", action="store_true", help="print one JSON object to stdout")
+    rp.add_argument("--quiet", action="store_true")
+
     mo = sub.add_parser("monitor", help="scan on a schedule and report what is new, resolved or long-open since the last run (trend dashboard)")
     mo.add_argument("target", help="GitHub link, owner/repo or folder")
     mo.add_argument("--state", default="codeghost-monitor.json", help="history file kept between runs (default codeghost-monitor.json)")
@@ -586,6 +594,52 @@ def cmd_prepare(args: argparse.Namespace) -> int:
     return 0 if out["status"] in ("ready", "tested") else EXIT_PARTIAL
 
 
+def cmd_replay(args: argparse.Namespace) -> int:
+    import tempfile
+    from codeghost_core import evidence
+    from codeghost_core.pipeline import PipelineError, normalize_target, prepare_workdir
+
+    def log(msg: str) -> None:
+        if not args.quiet:
+            print(msg, file=sys.stderr, flush=True)
+
+    root = Path(args.target)
+    folders = [root] if (root / "repair.json").is_file() else sorted(p.parent for p in root.glob("*/repair.json"))
+    if not folders:
+        print(f"error: no repair.json in {root}", file=sys.stderr)
+        return 2
+    results = []
+    with tempfile.TemporaryDirectory(prefix="codeghost-replay-", ignore_cleanup_errors=True) as tmp:
+        copies: dict = {}
+        for folder in folders:
+            target, commit = (args.repo, None) if args.repo else evidence.source_of(folder)
+            if not target or (not args.repo and not target.startswith("https://")):
+                print(f"error: {folder.name} was made from a folder; name it with --repo", file=sys.stderr)
+                return 2
+            if (target, commit) not in copies:
+                copies[(target, commit)] = Path(tmp) / f"repo{len(copies)}"
+                try:
+                    prepare_workdir(normalize_target(target), copies[(target, commit)], token=args.token or os.environ.get("GITHUB_TOKEN"), ref=commit)
+                except PipelineError as exc:
+                    print(f"error: {exc}", file=sys.stderr)
+                    return 1
+            results.append(evidence.replay(folder, copies[(target, commit)], offline=args.offline, log=log))
+    if args.json:
+        print(json.dumps(results, indent=1))
+    else:
+        says = {"same": "SAME: every recorded test has the same result again", "different": "DIFFERENT", "not_replayed": "NOT REPLAYED"}
+        for r in results:
+            print(f"{Path(r['evidence']).name}: {says[r['status']]}{': ' + r['reason'] if r['reason'] else ''}")
+            for part in ("before", "after"):
+                if f"{part}_counts" in r:
+                    print(f"  {part} the repair: {r[f'{part}_counts'][0]} passed, {r[f'{part}_counts'][1]} failed")
+                for line in r[part][:10]:
+                    print(f"    {line}")
+            for line in r["conditions"]:
+                print(f"  Note: {line}")
+    return 0 if all(r["status"] == "same" for r in results) else 1 if any(r["status"] == "not_replayed" for r in results) else EXIT_PARTIAL
+
+
 def cmd_graph(args: argparse.Namespace) -> int:
     import json as _json
     import tempfile
@@ -854,11 +908,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         return cmd_do(args)
     if args.command == "resume":
         return cmd_resume(args)
-    one_step = {"prepare": cmd_prepare, "graph": cmd_graph, "intel": cmd_intel, "tests": cmd_tests, "monitor": cmd_monitor, "review": cmd_review}
+    one_step = {"prepare": cmd_prepare, "replay": cmd_replay, "graph": cmd_graph, "intel": cmd_intel, "tests": cmd_tests, "monitor": cmd_monitor, "review": cmd_review}
     if args.command in one_step:
         from codeghost_core.brain import run_command
         from codeghost_core.brain.task import PUBLISH, RUN_CODE
-        needs = ([RUN_CODE] if getattr(args, "rerun", None) or getattr(args, "run_tests", False) else []) + ([PUBLISH] if getattr(args, "post", False) else [])
+        needs = ([RUN_CODE] if getattr(args, "rerun", None) or getattr(args, "run_tests", False) or args.command == "replay" else []) + ([PUBLISH] if getattr(args, "post", False) else [])
         return run_command(args.command, args.target or ".", lambda: one_step[args.command](args), permissions=needs, needs=needs)     # the flag is the permission
     if args.command == "serve":
         return cmd_serve(args)
