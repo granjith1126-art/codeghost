@@ -33,7 +33,7 @@ jobs:
           python -c "from pathlib import Path; from evaluation.planted_patches import write_project as w; [w(Path('handover/' + l), l) for l in ('python', 'java')]"
           for l in python java; do python codeghost.py fix "handover/$l" --run-tests --out "out/$l"; done
           for l in python java; do if [ -d "out/$l/evidence" ]; then cp -r "out/$l/evidence" "handover/evidence-$l"; fi; done
-          uname -a > handover/machine.txt; cat /etc/machine-id >> handover/machine.txt; ls handover
+          echo "$RUNNER_NAME $(cat /proc/sys/kernel/random/boot_id)" > handover/machine.txt; ls handover
           test -d handover/evidence-python
       - uses: actions/upload-artifact@v4
         with:
@@ -55,7 +55,8 @@ jobs:
       - name: Prepare (downloads the packages and replays once)
         run: |
           pip install -q -r requirements-cli.txt
-          mkdir results; { uname -a; cat /etc/machine-id; } > results/machine.txt; cat handover/machine.txt results/machine.txt
+          mkdir results; echo "$RUNNER_NAME $(cat /proc/sys/kernel/random/boot_id)" > results/machine.txt; cat handover/machine.txt results/machine.txt
+          if cmp handover/machine.txt results/machine.txt; then echo "this is the same machine"; exit 1; fi
           set -e; for l in python java; do if [ -d "handover/evidence-$l" ]; then python codeghost.py replay "handover/evidence-$l" --repo "handover/$l"; fi; done
       - name: Replay without internet
         run: |
@@ -65,7 +66,8 @@ jobs:
       - name: A changed patch is noticed
         run: |
           cp -r handover/evidence-python changed && f=$(ls -d changed/*/ | head -1) && find "$f/after" -type f -exec sh -c 'echo "# changed" >> "$1"' _ {} \;
-          if python codeghost.py replay changed --repo handover/python --offline; then echo "the change was not noticed"; exit 1; fi
+          python codeghost.py replay changed --repo handover/python --offline > said.txt || true
+          cat said.txt; grep -q "changed since the repair: after/" said.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:

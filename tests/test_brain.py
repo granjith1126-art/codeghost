@@ -268,7 +268,9 @@ def _outcome(out: Path, project: Path) -> dict:
     summary.pop("seconds")
     summary["tests_gate"].pop("seconds", None)
     # The raw test output that is kept as evidence names a random temporary folder and the seconds the run took.
-    same = lambda name, data: re.sub(rb"codeghost_try_\w+|in \d+\.\d+s", b"_", data) if "/output-" in name else data  # noqa: E731
+    # Its checksum in repair.json follows it.
+    varies = {"output": rb"codeghost_try_\w+|in \d+\.\d+s", "repair": rb'(?<="output-)(before|after)\.txt": "\w+'}
+    same = lambda name, data: re.sub(varies.get(name.rsplit("/", 1)[-1][:6], rb"(?!)") if name.startswith("evidence/") else rb"(?!)", b"_", data)  # noqa: E731
     return {"summary": summary, "folder": _snapshot(project),
             "files": {k: same(k, v) for k, v in _snapshot(out).items() if k not in ("summary.json", "task.json", "corrected-repo.zip")}}
 

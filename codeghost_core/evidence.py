@@ -147,12 +147,19 @@ class Evidence:
             self._sums[repo] = checksums(repo)
         record = {"format": FORMAT, "codeghost": about_codeghost(), "source": {**self.source, "files": self._sums[repo]},
                   "files": {"before": sorted(before), "after": sorted(after)}, "model": about_model(model), "container": about_container(last.done),
-                  "tests": {"before": first.to_dict(), "after": last.to_dict(), "not_the_same_twice": changing}, **more}
+                  "tests": {"before": first.to_dict(), "after": last.to_dict(), "not_the_same_twice": changing}, **more,
+                  "sha256": _own_files(folder)}
         (folder / "repair.json").write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
         self.count += 1
         self.written.append(name)
         self.said = []
         return folder
+
+
+def _own_files(folder: Path) -> Dict[str, str]:
+    """Checksums of what lies next to repair.json. They show a file that was changed or lost, not a forger who also changes the record."""
+    return {p.relative_to(folder).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in sorted(folder.rglob("*")) if p.is_file() and not p.is_symlink() and p.relative_to(folder).as_posix() != "repair.json"}
 
 
 # ------------------------------------------------------------------------------------------------ replay
@@ -173,6 +180,10 @@ def _record(folder: Path) -> Dict:
         raise ValueError("the record names an unknown test command")
     if not 0 < int(box["timeout"]) <= MAX_SECONDS:
         raise ValueError("the record asks for an unreasonable time limit")
+    then, now = record["sha256"], _own_files(folder)
+    changed = [rel for rel in sorted({*then, *now}) if then.get(rel) != now.get(rel)]
+    if changed:
+        raise ValueError(f"changed since the repair: {', '.join(changed[:3])}")
     return record
 
 

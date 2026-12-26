@@ -72,10 +72,31 @@ def test_replay_gives_the_same_results_and_notices_when_not(repaired, tmp_path, 
     assert "SAME" in capsys.readouterr().out
     after = folder / "after/shop/cart.py"
     after.write_text(after.read_text().replace("price * quantity", "price"))
+    assert "changed since the repair: after/shop/cart.py" in evidence.replay(folder, repo, offline=True)["reason"]
+    record = json.loads((folder / "repair.json").read_text())                                                    # also by someone who corrects the checksum
+    (folder / "repair.json").write_text(json.dumps({**record, "sha256": evidence._own_files(folder)}))
     other = evidence.replay(folder, repo, offline=True)
     assert other["status"] == "different" and not other["before"] and "passed then, fails now" in other["after"][0]
     (repo / "conftest.py").write_text("# changed since\n")
     assert "1 source file(s) are not the recorded ones: conftest.py" in evidence.replay(folder, repo, offline=True)["conditions"][0]
+
+
+@pytest.mark.parametrize("change", [
+    lambda f: (f / "after/shop/cart.py").open("a").write("# only a comment\n"),
+    lambda f: (f / "output-after.txt").write_text("all green"),
+    lambda f: (f / "patch.diff").unlink(),
+    lambda f: (f / "questions/99-answer.txt").write_text("new"),
+])
+def test_a_changed_evidence_folder_is_refused_before_anything_runs(tmp_path, monkeypatch, change):
+    repo, _ = _repair(tmp_path, monkeypatch, sandbox="none")
+    folder = tmp_path / "out/evidence/repair-001"
+    record = json.loads((folder / "repair.json").read_text())
+    record["container"] = {"kind": "pytest", "command": ["python", "-m", "pytest"], "timeout": 60, "packages": [], "downloads": []}
+    (folder / "repair.json").write_text(json.dumps(record))
+    assert evidence._record(folder)
+    change(folder)
+    monkeypatch.setattr(closed, "prepare", lambda *a, **k: pytest.fail("it went on"))
+    assert "changed since the repair" in evidence.replay(folder, repo)["reason"]
 
 
 def test_a_run_without_a_container_leaves_evidence_that_says_so(tmp_path, monkeypatch):

@@ -77,7 +77,7 @@ python codeghost.py replay codeghost-out/evidence --repo <folder> --offline    #
 ```
 
 `replay` runs the recorded tests before and after the repair in the closed container and compares test by test. It asks no model. Another image,
-other package versions or changed source files are named in the answer. "Same" means that the tests gave the same results again. It
+other package versions or changed source files are named in the answer. An evidence folder that was changed after the repair is refused. "Same" means that the tests gave the same results again. It
 does not mean that the repair is right.
 
 Some findings are never fixed automatically and go to `manual_review`: committed private keys (they must be rotated),
