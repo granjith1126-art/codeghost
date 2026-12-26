@@ -381,3 +381,19 @@ def test_runs_at_the_same_moment_can_write_the_same_shared_file(tmp_path):
     with ThreadPoolExecutor(8) as pool:
         list(pool.map(lambda n: replace_file(target, texts[n % 8], shared=True), range(200)))
     assert target.read_bytes() in texts and [p.name for p in tmp_path.iterdir()] == ["record.json"]
+
+
+def test_a_shared_file_waits_until_the_others_are_done(tmp_path, monkeypatch):
+    """Windows refuses to replace a file while another run does so. Six refusals in a row are normal when several runs meet."""
+    from codeghost_core import files
+    real, refused = os.replace, []
+
+    def busy(src, dst):
+        if len(refused) < 6:
+            refused.append(1)
+            raise PermissionError(5, "Access is denied")
+        real(src, dst)
+    monkeypatch.setattr(files.os, "replace", busy)
+    monkeypatch.setattr(files.time, "sleep", lambda s: None)
+    files.replace_file(tmp_path / "record.json", b"new", shared=True)
+    assert (tmp_path / "record.json").read_bytes() == b"new" and [p.name for p in tmp_path.iterdir()] == ["record.json"]

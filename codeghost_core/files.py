@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import random
 import shutil
 import threading
 import time
@@ -30,11 +31,12 @@ def replace_file(path: Path, data: bytes, shared: bool = False) -> None:
                     os.chown(tmp, old.st_uid, old.st_gid)
                 except OSError:
                     pass
-        for wait in (0.02, 0.1, 0.5, None):
+        waits = [random.uniform(0.01, 0.3) for _ in range(30)] if shared else [0.02, 0.1, 0.5]      # random: or the same runs meet again
+        for wait in (*waits, None):
             try:
                 os.replace(tmp, path)
                 return
-            except PermissionError:                                  # Windows, while somebody reads the old file
+            except PermissionError:                                  # Windows, while somebody reads or replaces the old file
                 if wait is None:
                     raise
                 time.sleep(wait)
