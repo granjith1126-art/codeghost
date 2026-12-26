@@ -204,6 +204,14 @@ def test_a_repeated_answer_costs_no_test_run(cart, monkeypatch):
     assert [a.outcome for a in res.attempts] == ["regression", "invalid_answer", "invalid_answer"] and len(runs) == 3     # the unchanged code twice, the patch once
 
 
+def test_an_unchanged_function_is_no_patch_and_the_model_is_told(cart):
+    same = answer(PYTHON["changes nothing that matters"]).replace(" + 0", "").replace("lines):\n", 'lines):\n    """Sum of price times quantity."""\n')
+    model = ScriptedModel([same, same, same, SMALL])
+    res = HealingLoop(model).heal(cart)
+    assert [(a.outcome, a.reason) for a in res.attempts] == [("invalid_answer", "the answer is the function as it was, without a change"), ("accepted", "")]
+    assert "without a change" in model.prompts[3] and "without a change" not in model.prompts[2]
+
+
 def test_no_patch_leaves_anything_for_the_next_run(tmp_path):
     """The tests themselves write a file that makes the next run pass; every run starts without it."""
     repo = _write(tmp_path / "r", {"calc.py": "def f():\n    return 1\n", "test_calc.py":

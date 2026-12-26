@@ -129,6 +129,7 @@ class Proposal:
     changes: Dict[str, str] = field(default_factory=dict)
     suspect: Optional[Suspect] = None
     refused: Optional[str] = None
+    why: str = ""                           # more about ``refused``, for the record and for the next question
     asked: List[str] = field(default_factory=list)
     shown: List[str] = field(default_factory=list)
     new_function: str = ""
@@ -269,9 +270,11 @@ class HealingLoop:
             for p, t in zip(proposals, trials):
                 notes = feedback.setdefault(failure.test_id, [])
                 if t is None:
-                    record(p, failure.test_id, p.refused)
+                    record(p, failure.test_id, p.refused, reason=p.why)
                     if p.refused.startswith("rejected:"):
                         notes.append(f"{p.new_function}\nRefused without a test run: it {p.refused[9:]}")
+                    elif p.why:
+                        notes.append(f"No patch: {p.why}.")
                     continue
                 record(p, failure.test_id, t.outcome, t.diff, t.run.failed_ids, t.reason)
                 if t.outcome not in ("accepted", "not_chosen"):
@@ -368,7 +371,9 @@ class HealingLoop:
         func = material.function_at(suspect.file_path, suspect.span.start, suspect.span.end, name)
         test_name = re.split(r"\W", failure.test_id.rpartition("::")[2])[0]
         seen = self._tried.setdefault((failure.test_id, suspect.file_path, suspect.span.qualname), set())
+        unchanged = re.sub(r"\s+", " ", suspect.span.code.strip())
         new_function = None
+        p.why = "the answer holds no usable function"
         for temperature in TEMPERATURES[first % len(TEMPERATURES):] or TEMPERATURES[-1:]:
             candidate = None
             while True:
@@ -392,15 +397,16 @@ class HealingLoop:
                 p.asked.append(wanted)
             if candidate is None:
                 break
-            key = re.sub(r"\s+", " ", candidate)
-            if key not in seen:
+            key = re.sub(r"\s+", " ", candidate.strip())
+            p.why = "the answer is the function as it was, without a change" if key == unchanged else "the answer repeats an earlier patch"
+            if key != unchanged and key not in seen:
                 seen.add(key)
                 new_function = candidate
                 break
         if new_function is None:
             p.refused = "invalid_answer"
             return p
-        p.new_function = new_function
+        p.new_function, p.why = new_function, ""
         cheat = lang.cheats(new_function, suspect.span.code)
         if cheat:
             p.refused = f"rejected:{cheat}"
