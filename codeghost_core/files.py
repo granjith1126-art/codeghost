@@ -4,17 +4,20 @@ from __future__ import annotations
 
 import os
 import shutil
+import threading
 import time
 from pathlib import Path
 
 
-def replace_file(path: Path, data: bytes) -> None:
-    """Write ``data`` to ``path``, keeping the mode and owner of a file that is already there."""
+def replace_file(path: Path, data: bytes, shared: bool = False) -> None:
+    """Write ``data`` to ``path``, keeping the mode and owner of a file that is already there. ``shared``: other runs may write the same file
+    at the same moment, so each uses a temporary file of its own and the last one wins."""
     path = Path(path)
     old = path.stat() if path.exists() else None
     if old is not None and not os.access(path, os.W_OK):
         raise PermissionError(13, "the file is write-protected", str(path))
-    tmp = path.with_name(f".{path.name}.codeghost-new")              # always the same name: a crash leaves one, and the next try replaces it
+    own = f".{os.getpid()}-{threading.get_ident()}" if shared else ""
+    tmp = path.with_name(f".{path.name}{own}.codeghost-new")         # otherwise always the same name: a crash leaves one, and the next try replaces it
     try:
         with open(tmp, "wb") as fh:
             fh.write(data)

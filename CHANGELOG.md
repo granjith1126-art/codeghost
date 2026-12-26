@@ -20,6 +20,7 @@ Branch `rc/completion` (draft PR 11), stacked on the C/C++ work in PR 9. No tag 
 - **`evidence/`** in the output folder: for each repair that tests confirmed, the source checksums, model file, container image, packages, every patch
   tried, the result of each test, and the questions and answers of the model.
 - **`codeghost replay <evidence>`** runs those tests again, also on another computer and without the internet, and compares test by test.
+- **Fixed:** several runs that prepared the same project at the same moment could end with "No such file" while they stored its record.
 - `python -m evaluation.model_study` compares the shipped model with and without test results on public bugs. **Result: it repairs fewer with
   them, 84 against 98 of 145** (`reports/validation/repair-evidence.md`). `python -m evaluation.bench run --ways`
   runs the model on the development bugs of the repair benchmark.

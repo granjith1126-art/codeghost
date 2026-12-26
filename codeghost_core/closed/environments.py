@@ -188,7 +188,7 @@ def prepare(kind: str, workdir: Path, log: Callable[[str], None] = lambda m: Non
     if env.ready:
         env.created = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         records_dir().mkdir(parents=True, exist_ok=True)
-        replace_file(records_dir() / f"{env.key}.json", json.dumps(env.to_dict(), indent=1).encode("utf-8"))
+        replace_file(records_dir() / f"{env.key}.json", json.dumps(env.to_dict(), indent=1).encode("utf-8"), shared=True)
     return env
 
 
