@@ -8,7 +8,8 @@ closed container. No model was trained or changed.
 - All 38 planted wrong patches are refused, both right ones are kept, and a second pass decides the same every time.
 - The tests alone would have accepted 9 of the 38. The extra rules in `patch_guard.py` are needed.
 - A small general model repaired 8 of 18 small public bugs, against 5 of 18 before. That is too few bugs to call it an improvement.
-- **Showing the model what the test run printed made no difference: 8 of 18 with it, 8 of 18 without it.**
+- Whether test results help the model is **still open**. The count was the same with and without them (8 of 18), but the run "without" was not
+  clean, see the correction below.
 
 How it works: [`docs/repair.md`](../../docs/repair.md).
 
@@ -39,6 +40,10 @@ downloaded on this machine. One patch per round, three rounds.
 | 6 bugs that were not | 2 | 3 | 3 |
 | **Together** | **5 of 18** | **8 of 18** | **8 of 18** |
 
+- **Correction (2026-12-26):** in the "without test results" runs the message and the stack trace were removed, but the first line of the question could
+  still name the result. When a test message holds a colon, as with most comparisons of lists, CodeGhost took everything before the colon for the
+  kind of error: "A test fails with assert [2, 2, 5] == [2, 2, 5, 5]" (seen for `get_factors`). So these runs do not show what the
+  model does without results, and the equal count proves nothing. Part 3 repeats the comparison on other bugs, with the leak closed.
 - Every accepted patch was read next to the correct program: all of them are right repairs.
 - One bug that was repaired before (`detect_cycle`) is not repaired in the new way.
 - The new way is slower: the 12 took 33 minutes with test results, 26 without, and 15 before. Other work ran on the machine, so the times are rough.
@@ -78,8 +83,8 @@ and one the changes were made for.
 
 ## 6. What follows for the plan
 
-The approved plan says to stop and propose a change when test results do not help the model. On this evidence they do not. The model tested was not
-the shipped one, so the proposal is to put that measurement first in part 3: the shipped coder model, with and without test results, on
-bugs nobody has looked at, before anything else is built on top.
+The approved plan asks whether test results help the model. This part does not answer that (see the correction in section 2), and the model tested was
+not the shipped one. So that measurement comes first in part 3: the shipped coder model, with and without test results, on bugs nobody
+has looked at, before anything else is built on top.
 
 Rows: [`model-patches/`](model-patches/).
