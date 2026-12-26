@@ -26,6 +26,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 from codeghost_core import closed
 from codeghost_core.closed.container import SKIP
 from codeghost_core.closed.environments import image_digest
+from codeghost_core.gitsafe import git_env
 
 FORMAT = 1
 TOOL = {"pytest": "python", "npm": "npm", "maven": "mvn", "go": "go"}
@@ -79,7 +80,7 @@ def about_codeghost() -> Dict:
         number = found.group(1) if found else "unknown"
     commit = ""
     if (here / ".git").exists():
-        p = subprocess.run(["git", "-C", str(here), "rev-parse", "HEAD"], capture_output=True, text=True)
+        p = subprocess.run(["git", "-C", str(here), "rev-parse", "HEAD"], capture_output=True, text=True, env=git_env(here))
         commit = p.stdout.strip() if p.returncode == 0 else ""
     return {"version": number, "commit": commit}
 

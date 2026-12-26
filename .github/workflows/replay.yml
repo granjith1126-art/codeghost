@@ -1,0 +1,73 @@
+name: replay                 # one machine repairs with the shipped model and keeps the evidence, another machine replays it without internet
+on:
+  workflow_dispatch:
+  push:
+    paths: [codeghost_core/evidence.py, "codeghost_core/closed/**", "codeghost_core/healing/**", .github/workflows/replay.yml]
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash              # with pipefail: a failed replay in front of tee fails the step
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CODEGHOST_MODEL_DIR: ${{ github.workspace }}/../codeghost-models
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/../codeghost-models
+          key: codeghost-model-1.5b-study-v1
+      - name: Install CodeGhost and the shipped model
+        run: |
+          pip install -q -r requirements-cli.txt "llama-cpp-python>=0.3.0" "huggingface_hub>=0.24" --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+          python scripts/download_model.py --size 1.5b
+      - name: Repair two small shops, one in Python and one in Java
+        run: |
+          mkdir -p handover
+          python -c "from pathlib import Path; from evaluation.planted_patches import write_project as w; [w(Path('handover/' + l), l) for l in ('python', 'java')]"
+          for l in python java; do python codeghost.py fix "handover/$l" --run-tests --out "out/$l"; done
+          for l in python java; do if [ -d "out/$l/evidence" ]; then cp -r "out/$l/evidence" "handover/evidence-$l"; fi; done
+          uname -a > handover/machine.txt; cat /etc/machine-id >> handover/machine.txt; ls handover
+          test -d handover/evidence-python
+      - uses: actions/upload-artifact@v4
+        with:
+          name: handover
+          path: handover
+  replay:
+    needs: repair
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: handover
+          path: handover
+      - name: Prepare (downloads the packages and replays once)
+        run: |
+          pip install -q -r requirements-cli.txt
+          mkdir results; { uname -a; cat /etc/machine-id; } > results/machine.txt; cat handover/machine.txt results/machine.txt
+          set -e; for l in python java; do if [ -d "handover/evidence-$l" ]; then python codeghost.py replay "handover/evidence-$l" --repo "handover/$l"; fi; done
+      - name: Replay without internet
+        run: |
+          alone() { sudo unshare -n env "PATH=$PATH" "HOME=$HOME" "$@"; }      # a network of its own with nothing in it
+          if alone curl -sS -m 5 https://pypi.org -o /dev/null; then echo "this step still has internet"; exit 1; fi
+          for l in python java; do if [ -d "handover/evidence-$l" ]; then alone python codeghost.py replay "handover/evidence-$l" --repo "handover/$l" --offline --json | tee "results/$l.json"; fi; done
+      - name: A changed patch is noticed
+        run: |
+          cp -r handover/evidence-python changed && f=$(ls -d changed/*/ | head -1) && find "$f/after" -type f -exec sh -c 'echo "# changed" >> "$1"' _ {} \;
+          if python codeghost.py replay changed --repo handover/python --offline; then echo "the change was not noticed"; exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: replay-results
+          path: results

@@ -113,7 +113,7 @@ NO_REPOSITORY = {"serve", "setup", "update-db", "doctor"}
 
 def test_every_command_is_covered():
     commands = next(a for a in cli.build_parser()._actions if isinstance(a, argparse._SubParsersAction)).choices
-    assert set(commands) == set(READING) | {"resume", "prepare"} | NO_REPOSITORY
+    assert set(commands) == set(READING) | {"resume", "prepare", "replay"} | NO_REPOSITORY
 
 
 @pytest.mark.parametrize("argv", [a for group in READING.values() for a in group], ids=" ".join)
@@ -144,6 +144,19 @@ def test_prepare_runs_the_tests_only_when_asked(hostile, monkeypatch):
     monkeypatch.setattr(brain, "run_command", lambda action, target, fn, permissions=(), needs=(): real(action, target, fn, [], needs))
     with pytest.raises(brain.PermissionNeeded):
         cli.main(["prepare", ".", "--run-tests"])
+    hostile.untouched()
+
+
+def test_replay_needs_the_permission_to_run_code(hostile, monkeypatch):
+    """Typing the command is the permission. Without it the command does not start. What it does is tested in test_evidence.py."""
+    started = []
+    monkeypatch.setattr(cli, "cmd_replay", lambda args: started.append(1) or 0)
+    real = brain.run_command
+    assert cli.main(["replay", "."]) == 0 and started == [1]
+    monkeypatch.setattr(brain, "run_command", lambda action, target, fn, permissions=(), needs=(): real(action, target, fn, [], needs))
+    with pytest.raises(brain.PermissionNeeded):
+        cli.main(["replay", "."])
+    assert started == [1]
     hostile.untouched()
 
 
@@ -333,7 +346,7 @@ def test_a_question_to_a_person_waits_for_a_terminal(hostile, tmp_path, temp_roo
 # ------------------------------------------------------------------------------------------------ rules for new code
 def test_every_protected_tool_is_known():
     assert {n: t.needs for n, t in TOOLS.items() if t.needs} == {
-        "record_baseline": WRITE_FOLDER, "repair_tests": RUN_CODE, "test_fixes": RUN_CODE, "write_folder": WRITE_FOLDER, "publish": PUBLISH,
+        "record_baseline": WRITE_FOLDER, "repair_tests": RUN_CODE, "test_fixes": RUN_CODE, "write_folder": WRITE_FOLDER, "publish": PUBLISH, "replay": RUN_CODE,
         "legacy-heal": RUN_CODE, "legacy-fix": RUN_CODE, "legacy-pr": RUN_CODE, "legacy-scan": RUN_CODE}
 
 

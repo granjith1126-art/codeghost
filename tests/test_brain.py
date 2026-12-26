@@ -1,5 +1,6 @@
 """The central brain: plans by fixed rules, asks before protected steps, records evidence, continues after a stop."""
 import json
+import re
 import subprocess
 import tempfile
 import textwrap
@@ -151,7 +152,8 @@ PROTECTED = [("repair_tests", {"run_tests": True}, RUN_CODE), ("test_fixes", {"v
 
 
 def test_every_protected_step_is_covered_below():
-    assert {n for n, t in TOOLS.items() if t.needs and not n.startswith("legacy-")} == {name for name, _, _ in PROTECTED}
+    alone = {"replay"}                                                       # a command of one step: test_brain_permissions.py
+    assert {n for n, t in TOOLS.items() if t.needs and not n.startswith("legacy-")} == {name for name, _, _ in PROTECTED} | alone
 
 
 @pytest.mark.parametrize("step, options, permission", PROTECTED)
@@ -265,8 +267,10 @@ def _outcome(out: Path, project: Path) -> dict:
     summary = json.loads((out / "summary.json").read_text())
     summary.pop("seconds")
     summary["tests_gate"].pop("seconds", None)
+    # The raw test output that is kept as evidence names a random temporary folder and the seconds the run took.
+    same = lambda name, data: re.sub(rb"codeghost_try_\w+|in \d+\.\d+s", b"_", data) if "/output-" in name else data  # noqa: E731
     return {"summary": summary, "folder": _snapshot(project),
-            "files": {k: v for k, v in _snapshot(out).items() if k not in ("summary.json", "task.json", "corrected-repo.zip")}}
+            "files": {k: same(k, v) for k, v in _snapshot(out).items() if k not in ("summary.json", "task.json", "corrected-repo.zip")}}
 
 
 def test_stopped_after_any_step_the_result_is_the_same(project, tmp_path, temp_root):
