@@ -71,6 +71,27 @@ def same_every_time(text: str, workdir: Optional[Path] = None) -> str:
     return text
 
 
+_LIBRARY_FRAME = re.compile(r"""^\s*File "(?:[^"]*[/\\](?:site-packages|dist-packages|lib[/\\]python\d[\d.]*)[/\\][^"]*|<frozen [^"]*>)", line \d+"""
+                            r"""|^\s*at (?:[\w.@-]+/)?(?:java|javax|jdk|sun|junit|org\.junit|org\.hamcrest|org\.apache\.(?:maven|tools\.ant))\.[\w.$<>/]+\(""")
+_ANY_FRAME = re.compile(r"""^(\s*)File "[^"]+", line \d+""")
+
+
+def own_frames(text: str) -> str:
+    """A stack trace without the steps inside the test runner and other libraries, which say nothing about the fault and push out what does.
+    Unchanged when every step is in a library."""
+    kept, inside, indent = [], False, 0
+    for line in text.splitlines():
+        frame = _ANY_FRAME.match(line)
+        if frame or _LIBRARY_FRAME.match(line):
+            inside, indent = bool(_LIBRARY_FRAME.match(line)), len(frame.group(1)) if frame else 10_000
+        elif inside and len(line) - len(line.lstrip()) <= indent:                   # the source line under a frame is indented deeper
+            inside = False
+        if not inside:
+            kept.append(line)
+    left = "\n".join(kept)
+    return left if any(_ANY_FRAME.match(line) or re.match(r"\s*at [\w.$<>/@-]+\(", line) for line in kept) else text
+
+
 _MARKER = re.compile(r"(?m)^(\s*)=== (?=(?:END OF )?DATA\b)")
 
 

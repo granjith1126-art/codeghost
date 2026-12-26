@@ -301,3 +301,15 @@ def test_fixing_with_tests_needs_the_permission_from_the_start():
     assert [s.needs for s in new_task("fix", "x", {"verify_tests": True}).plan if s.name in ("fix", "test_fixes")] == [RUN_CODE, RUN_CODE]
     assert [s.needs for s in new_task("fix", "x").plan if s.name == "fix"] == [None]
     json.dumps(new_task("fix", "x", {"verify_tests": True}).options)
+
+
+def test_the_steps_inside_the_test_runner_are_left_out():
+    runner = '  File "/deps/venv/lib/python3.12/site-packages/pluggy/_execution.py", line 195, in _multicall\n    raise exception\n'
+    own = '  File "tests/test_shop.py", line 5, in test_total\n    assert total([1]) == 1\n    ^^^^^^\nAssertionError: assert 2 == 1'
+    assert m.own_frames("Traceback (most recent call last):\n" + runner * 40 + own) == "Traceback (most recent call last):\n" + own
+    assert m.own_frames(runner + "ValueError: x") == runner + "ValueError: x"                 # nothing but library steps: keep them
+    java = "java.lang.AssertionError: expected:<1> but was:<2>"
+    lib, mine = "\tat org.junit.Assert.fail(Assert.java:89)", "\tat shop.CartTest.total(CartTest.java:9)"
+    base = "\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)"
+    assert m.own_frames("\n".join([java, lib, mine, base, "Caused by: java.lang.NullPointerException", mine])) == "\n".join(
+        [java, mine, "Caused by: java.lang.NullPointerException", mine])
