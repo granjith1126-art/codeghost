@@ -13,6 +13,7 @@ network and in an environment without your tokens and keys.
 """
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 from typing import Optional, Sequence, Set
 
@@ -40,6 +41,15 @@ def relevant_outcomes(env: dict, work: Path, offline: bool, alone: Sequence[str]
         if d4j(env, "test", "-t", test, cwd=work, offline=offline)[0] == 0:
             found |= failing(work) or set()
     return found
+
+
+def compiled_folder(env: dict, work: Path, name: str, scratch: Path, offline: bool) -> Optional[Path]:
+    """Where the project's class files go. None for a folder that is not below the project."""
+    out = scratch / name
+    d4j(env, "export", "-p", name, "-o", str(out), cwd=work, offline=offline)
+    rel = out.read_text().strip() if out.exists() else ""
+    folder = (work / rel).resolve()
+    return folder if rel and work.resolve() in folder.parents else None
 
 
 def score_bug(setup_: Setup, bug: str, scratch: Path) -> dict:
@@ -77,10 +87,17 @@ def score_bug(setup_: Setup, bug: str, scratch: Path) -> dict:
     res["reference_files"] = sorted(rf)
     if setup_.ways:
         from evaluation.bench_model import java_tests, repair_in_every_way
+        compiled = [d for d in (compiled_folder(env, work, name, scratch, offline) for name in ("dir.bin.classes", "dir.bin.tests")) if d]
+
+        def from_scratch() -> Optional[Set[str]]:
+            """Ant compiles only changed files. A test that uses a method whose signature the patch changes would keep its old class file."""
+            for folder in compiled:
+                shutil.rmtree(folder, ignore_errors=True)
+            return relevant_outcomes(env, work, offline) if d4j(env, "compile", cwd=work, offline=offline)[0] == 0 else None
         if not res["reproduced"]:
             return {**res, "outcome": "not_reproduced"}
         return {**res, "outcome": "model_run", "ways": repair_in_every_way(
-            work, scratch, java_tests(work, trig, lambda: relevant_outcomes(env, work, offline), alone, lambda t: failing(work) if d4j(env, "test", "-t", t, cwd=work, offline=offline)[0] == 0 else None), "java", setup_.ways, setup_.model)}
+            work, scratch, java_tests(work, trig, from_scratch, alone, lambda t: failing(work) if d4j(env, "test", "-t", t, cwd=work, offline=offline)[0] == 0 else None), "java", setup_.ways, setup_.model)}
     patch, meta = codeghost_patch(setup_, work, scratch)
     res["codeghost"] = meta
     if not patch.strip():
