@@ -15,7 +15,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          while read -r run pattern; do gh run download "$run" --pattern "$pattern" --dir "collected/$run"; done < evaluation/COLLECT
+          while read -r run pattern; do [ -z "$run" ] || gh run download "$run" --pattern "$pattern" --dir "collected/$run"; done < evaluation/COLLECT
           echo "::stop-commands::$(cat /proc/sys/kernel/random/uuid)"        # nothing in a file is a command for the runner
           python3 - <<'PY'
           from pathlib import Path
