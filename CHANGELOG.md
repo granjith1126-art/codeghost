@@ -20,7 +20,8 @@ Branch `rc/completion` (draft PR 11), stacked on the C/C++ work in PR 9. No tag 
 - **`evidence/`** in the output folder: for each repair that tests confirmed, the source checksums, model file, container image, packages, every patch
   tried, the result of each test, and the questions and answers of the model.
 - **`codeghost replay <evidence>`** runs those tests again, also on another computer and without the internet, and compares test by test.
-- `python -m evaluation.model_study` compares the shipped model with and without test results on public bugs. `python -m evaluation.bench run --ways`
+- `python -m evaluation.model_study` compares the shipped model with and without test results on public bugs. **Result: it repairs fewer with
+  them, 84 against 98 of 145** (`reports/validation/repair-evidence.md`). `python -m evaluation.bench run --ways`
   runs the model on the development bugs of the repair benchmark.
 
 ### Added: the model reads source and test results, and every patch is tried on its own (2026-12-26)
@@ -33,7 +34,7 @@ Branch `rc/completion` (draft PR 11), stacked on the C/C++ work in PR 9. No tag 
 - **Same input, same decision:** each question to the local model has a fixed seed and starts from an empty model state; temporary paths and
   durations are removed from what it reads.
 - **Security:** words such as `<|im_start|>` in a repository's files no longer reach the model as control words.
-- `python -m evaluation.planted_patches`: 38 planted wrong patches, all refused. Whether test results help a small model is still open: `reports/validation/model-patches.md`.
+- `python -m evaluation.planted_patches`: 38 planted wrong patches, all refused. Test results do not help the small shipped model: `reports/validation/repair-evidence.md`.
 
 ### Added: a repository's tests run in a closed container (2026-12-25)
 - **Changed default:** `--verify-tests`, `--run-tests`, `tests --rerun` and the website's heal run a repository's code only in a container without
