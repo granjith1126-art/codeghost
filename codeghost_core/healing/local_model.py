@@ -14,6 +14,7 @@ CodeGhost works offline.
 from __future__ import annotations
 
 import os
+import zlib
 from pathlib import Path
 from typing import List, Optional, Protocol, Sequence
 
@@ -100,6 +101,15 @@ SYSTEM_PROMPT = (
 )
 
 
+_SPLIT_MARK = "<\u200b|"
+
+
+def plain_text(prompt: str) -> str:
+    """Chat models mark who is speaking with words such as ``<|im_start|>``. The same words in a repository's source must stay text,
+    or a file could speak with the voice of the system."""
+    return prompt.replace("<|", _SPLIT_MARK)
+
+
 class CodeModel(Protocol):
     name: str
 
@@ -119,6 +129,7 @@ class LlamaCppModel:
         if not path.exists():
             raise FileNotFoundError(f"model weights not found at {path}; run scripts/download_model.py")
         self.name = path.stem
+        self._seed = seed
         try:
             self._llm = Llama(model_path=str(path), n_ctx=n_ctx, n_threads=n_threads or os.cpu_count(),
                               n_gpu_layers=n_gpu_layers, seed=seed, verbose=False)
@@ -126,11 +137,13 @@ class LlamaCppModel:
             raise RuntimeError(f"the model file {path.name} could not be loaded; it may be damaged, download it again ({exc})") from exc
 
     def generate(self, prompt: str, max_tokens: int = 768, temperature: float = 0.2) -> str:  # pragma: no cover
+        """The same prompt and temperature give the same answer, whatever was asked before."""
+        self._llm.reset()                                        # no text of an earlier question is reused: that changes the rounding
         out = self._llm.create_chat_completion(
-            messages=[{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": prompt}],
-            max_tokens=max_tokens, temperature=temperature, top_p=0.95,
+            messages=[{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": plain_text(prompt)}],
+            max_tokens=max_tokens, temperature=temperature, top_p=0.95, seed=zlib.crc32(f"{self._seed}|{temperature}|{prompt}".encode()),
         )
-        return out["choices"][0]["message"]["content"]
+        return out["choices"][0]["message"]["content"].replace(_SPLIT_MARK, "<|")
 
 
 class ScriptedModel:

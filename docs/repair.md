@@ -23,6 +23,40 @@
 - With `--verify-tests`, the project's own tests are run before and after; fixes that break a passing test are undone file
   by file (this runs the repository's code, in a [closed container](docker.md#running-a-repositorys-tests-in-a-container)).
 
+With `--verify-tests`, a patch of the local model also has to pass the tests **alone**, on a fresh copy, before one of the patches is
+chosen (at most 40 such runs per request; the check of all fixes together still follows).
+
+## Repairing a failing test (`--run-tests`)
+
+1. The unchanged code runs twice, each time from a fresh copy. A test that passes only sometimes is reported and not used as proof.
+2. A built-in rule is tried first. Otherwise the local model proposes up to `--candidates` patches for one suspect function.
+3. Every patch is checked against the rules below, then run in its own fresh copy and container.
+4. Of the patches that make the failing test pass and break no passing one, the best is kept: fewest failures left, then smallest change.
+   It has to pass a second fresh run.
+5. The others are recorded with the reason, and the next round tells the model why they failed.
+
+### What the model reads
+
+One fixed limit (14,000 characters) holds everything. The first question has the failing test, what the run printed, the function and the
+functions it calls. When that was not enough, and for every further patch of a round, callers, other tests that use it and earlier attempts
+with their results are added; small models did worse when they got all of it at once. What does not fit is cut or left out; the function itself
+never is. `attempts` in the evidence lists what was shown. For a finding the model gets the same kind of source, and with `--verify-tests` the
+test results.
+
+The model has no shell and no tool. Its answer is either a patch for that one function, or `SHOW: <name>` for a function or test from a
+short list that CodeGhost puts into the question (at most two questions). Any other answer has no effect. Text from the repository is
+marked as data and cannot imitate that mark or the model's own control words.
+
+### What a patch may not do
+
+A patch of a failing test may change product source only: no tests, build files, package lists, CI or container files, and nothing through
+a link. A patch of the model is refused, even with green tests, when it newly ends the process, looks for the test run or its caller,
+starts a program, uses the network, writes a file, builds code at run time, hides every error, or returns the value the test expects for the
+input the test uses. This also refuses some honest patches (a repair that really has to write a file, for example).
+
+**A patch that passes all this is plausible, not proven.** A patch can fit the tests and still be wrong, for instance by copying the
+expected value in a way these rules do not know. Read the diff.
+
 Some findings are never fixed automatically and go to `manual_review`: committed private keys (they must be rotated),
 major-version dependency upgrades, heuristic rule families (Dockerfile, OpenAPI, missing authorization), literal division by
 zero, unreachable code.

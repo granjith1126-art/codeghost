@@ -15,7 +15,7 @@ bugs. The work is still done by the scanner, the fixer and the other modules; `b
 | `investigate` | the steps of `fix`, then investigate |
 | website: scan, then fix | get, risk, scan, show; then fix, check, keep |
 
-Options add steps: `--run-tests` repairs failing tests before `fix`, `--verify-tests` tests the fixes after it, `--ask` asks a
+Options add steps: `--run-tests` repairs failing tests before `fix`, `--verify-tests` tests the fixes after it (and the model's patches one by one during `fix`, which then needs `run-code` too), `--ask` asks a
 person, `--in-place` writes into the folder, `--pr` opens the pull request. `graph`, `intel`, `tests`, `prepare`, `monitor`, `review` and
 the old modes are one step each. `setup`, `doctor`, `update-db` and `serve` look after the installation and are not requests.
 

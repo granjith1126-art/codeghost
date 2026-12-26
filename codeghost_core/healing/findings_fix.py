@@ -27,6 +27,7 @@ import tempfile
 from collections import Counter
 from contextvars import ContextVar
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
@@ -71,7 +72,7 @@ class FindingAttempt:
     line: int
     rule_id: str
     source: str            # "rule:<name>" | "model:<name>" | "none"
-    outcome: str           # accepted | still_failing | regression | compile_error | invalid_answer | no_fix
+    outcome: str           # accepted | still_failing | regression | compile_error | invalid_answer | rejected | breaks_tests | no_fix
     diff: str = ""
     confidence: float = 0.0     # a heuristic from 0 to 1, not a probability: see _confidence()
     explanation: str = ""       # one line: what was changed and what was checked
@@ -1036,7 +1037,31 @@ def _enclosing_lines(source: str, line: int, cap: int = 60) -> Optional[Tuple[in
     return best.lineno, best.end_lineno
 
 
-def _model_edit_statement(model, lines: List[str], i: int, f: dict, feedback: List[str], attempt: int) -> Tuple[Edit, Optional[str]]:
+def _ask_with_source(model, question: str, around: Optional[Callable], **settings) -> str:
+    """Ask the model, with the source and test results around the finding in front of the question when there are any. It may ask to
+    see functions or tests from the list it is given; everything else in its answer is the answer."""
+    from codeghost_core.healing.material import MAX_QUESTIONS, asked_for, assemble, offer_text
+    asked: List[str] = []
+    may_ask = True
+    while around is not None:
+        related = around(asked)
+        offers = related.offers if may_ask and len(asked) < MAX_QUESTIONS else {}
+        if not related.pieces and not offers:
+            break
+        prompt = assemble("A scanner found a flaw in this repository.", related.pieces, (offer_text(offers) + "\n\n" if offers else "") + question)
+        answer = model.generate(prompt.text, **settings)
+        if "```" in answer or not offers or "SHOW:" not in answer:
+            return answer
+        wanted = asked_for(answer, offers)
+        if wanted:
+            asked.append(wanted)
+        else:
+            may_ask = False                                           # not on the list: once more, without the list
+    return model.generate(question, **settings)
+
+
+def _model_edit_statement(model, lines: List[str], i: int, f: dict, feedback: List[str], attempt: int,
+                          around: Optional[Callable] = None) -> Tuple[Edit, Optional[str]]:
     """Python: show the model the whole function and ask it to replace ONLY the flagged statement. The splice is limited to that
     statement's own lines, so a patch cannot reach a neighbouring assignment by construction."""
     span = _edit_span("\n".join(lines), f["line"], f["rule_id"])
@@ -1059,7 +1084,7 @@ def _model_edit_statement(model, lines: List[str], i: int, f: dict, feedback: Li
     if feedback:
         prompt += "\n\nEarlier attempts did not work:\n" + "\n".join(feedback[-2:])
     try:
-        answer = model.generate(prompt, max_tokens=300, temperature=RETRY_TEMPERATURES[min(attempt, len(RETRY_TEMPERATURES) - 1)])
+        answer = _ask_with_source(model, prompt, around, max_tokens=300, temperature=RETRY_TEMPERATURES[min(attempt, len(RETRY_TEMPERATURES) - 1)])
     except Exception:
         return None, "model_error"
     m = re.search(r"```[a-zA-Z]*\n(.*?)```", answer, re.S)
@@ -1115,10 +1140,11 @@ def _insert_python_import(lines: List[str], statement: str) -> List[str]:
     return lines[:at] + [statement] + lines[at:]
 
 
-def _model_edit(model, lines: List[str], i: int, f: dict, file_type: str, feedback: List[str], attempt: int = 0, strict: bool = True) -> Tuple[Edit, Optional[str]]:
+def _model_edit(model, lines: List[str], i: int, f: dict, file_type: str, feedback: List[str], attempt: int = 0, strict: bool = True,
+                around: Optional[Callable] = None) -> Tuple[Edit, Optional[str]]:
     """Ask the local model to rewrite a few lines around the finding. Returns (new_lines, invalid_reason)."""
     if strict and file_type == "python":
-        return _model_edit_statement(model, lines, i, f, feedback, attempt)
+        return _model_edit_statement(model, lines, i, f, feedback, attempt, around)
     lo, hi = max(0, i - 2), min(len(lines), i + 3)
     window = "\n".join(lines[lo:hi])
     if len(window) > MAX_MODEL_WINDOW_CHARS:      # minified bundles / generated one-line files do not fit the model's context
@@ -1133,7 +1159,7 @@ def _model_edit(model, lines: List[str], i: int, f: dict, file_type: str, feedba
     if feedback:
         prompt += "\n\nEarlier attempts did not work:\n" + "\n".join(feedback[-2:])
     try:
-        answer = model.generate(prompt, max_tokens=400, temperature=RETRY_TEMPERATURES[min(attempt, len(RETRY_TEMPERATURES) - 1)])
+        answer = _ask_with_source(model, prompt, around, max_tokens=400, temperature=RETRY_TEMPERATURES[min(attempt, len(RETRY_TEMPERATURES) - 1)])
     except Exception:                               # one unusable prompt must never abort the whole heal run
         return None, "model_error"
     m = re.search(r"```[a-zA-Z]*\n(.*?)```", answer, re.S)
@@ -1314,7 +1340,12 @@ class FindingsFixer:
     def __init__(self, model=None, max_model_tries: int = 2, max_findings: int = 200, compile_check: bool = True,
                  candidates: int = 3,
                  on_progress: Optional[Callable[[int, int], None]] = None,
-                 reviewer: Optional[Callable] = None, strict: bool = True):
+                 reviewer: Optional[Callable] = None, strict: bool = True, show_source: bool = False, trials=None):
+        """``show_source``: the model also reads callers, called functions and related tests. ``trials`` (``test_gate.PatchTrials``): every
+        patch of the model that passes the other checks also has to pass the project's tests before one is chosen; it runs them."""
+        self.show_source = show_source
+        self.trials = trials
+        self._material = None
         self.strict = strict                     # False reproduces the behaviour measured in reports/validation/model-comparison.md ("legacy")
         self.reviewer = reviewer                 # (rel, file_type, before, after, finding) -> object with .verdict, .reasons; may veto a verified fix
         self.review_log: List[dict] = []
@@ -1343,6 +1374,9 @@ class FindingsFixer:
             shutil.copytree(repo, work, symlinks=True, ignore=IGNORE)   # keep links as links: a dangling one must not abort the run
             self._gate = JavaCompileGate(work) if self.compile_check and JavaCompileGate.available() else None
             self.learn_conventions(work)
+            if self.show_source and self.model is not None:
+                from codeghost_core.healing.material import Material
+                self._material = Material(work)
             if files is None:
                 files = [p.relative_to(work).as_posix() for p in work.rglob("*") if p.is_file()]
             # The cap protects against a slow model; rules alone are cheap, so they may work through far more findings.
@@ -1351,6 +1385,7 @@ class FindingsFixer:
                 if len(result.attempts) >= limit:
                     break
                 self._fix_file(work, repo, rel, result)
+            self._material = None                                # its files are about to be deleted
             result.compile_checked = bool(self._gate and self._gate.ran)
         result.diff = "".join(_unified(rel, (repo / rel).read_bytes().decode("utf-8", errors="replace"), new)
                               for rel, new in sorted(result.changed_files.items()))
@@ -1460,6 +1495,37 @@ class FindingsFixer:
         return attempts
 
 
+    def _around(self, rel: str, lines: List[str], i: int) -> Optional[Callable]:
+        """A function that returns the source and test results the model may read for this finding, or None when there are none."""
+        if self._material is None and self.trials is None:
+            return None
+        from codeghost_core.healing.material import Piece, Related
+        results = self.trials.results() if self.trials is not None else ""
+        # accepted fixes below this line do not move it, and the graph describes the file as it was
+        func = self._material.function_at(rel, i + 1) if self._material is not None else None
+
+        def around(asked: List[str], wide: bool) -> Related:
+            related = self._material.related(func, asked=asked, wide=wide) if func is not None else Related()
+            if results:
+                related.pieces.append(Piece("the project's tests, before any change", results, 1_200))
+            return related
+        return around if func is not None or results else None
+
+    def _tests_reject(self, rel: str, before: str, after: str) -> Tuple[str, Optional[str]]:
+        """(outcome, why) when the project's tests, or the rules about getting around them, turn down a patch of the model."""
+        from codeghost_core.healing.patch_guard import protected, refuse_code
+        why = protected(rel)
+        if why:
+            return "rejected", f"a patch of the model may not change {rel}: {why}"
+        if classify_file_type(rel) in ("python", "java"):
+            hidden = refuse_code(before, after, classify_file_type(rel))
+            if hidden and hidden.startswith(("ends the process", "looks at who", "recognises the test", "swallows")):
+                return "rejected", hidden
+        broken = self.trials.broken_by(rel, before, after)
+        if broken and broken[0]:
+            return "breaks_tests", f"it breaks {', '.join(broken[0][:3])}. {broken[1]}".strip()
+        return "accepted", None
+
     def _try(self, rel: str, text: str, f: dict, file_type: str, before: List[dict], number: int, allow_manual: bool = False):
         lines = text.split("\n")
         i = f["line"] - 1
@@ -1529,8 +1595,10 @@ class FindingsFixer:
         budget = max(self.candidates, tries) if tries else 0
         verified: List[Tuple[str, str, str]] = []             # (patched text, diff, source)
         generated = 0
+        around = self._around(rel, lines, i) if budget else None
         for attempt in range(budget):
-            new_lines, invalid = _model_edit(self.model, lines, i, f, file_type, feedback, attempt, self.strict)
+            new_lines, invalid = _model_edit(self.model, lines, i, f, file_type, feedback, attempt, self.strict,
+                                             partial(around, wide=attempt > 0) if around else None)        # the first question stays short: see healing/loop.py
             source = f"model:{getattr(self.model, 'name', 'local')}"
             if invalid:
                 if last_outcome in ("no_fix", "invalid_answer") or invalid in ("too_large", "model_error"):
@@ -1541,6 +1609,13 @@ class FindingsFixer:
                 continue
             generated += 1
             outcome, new_text, diff = evaluate(source, _match_eol(lines, new_lines))
+            if outcome == "accepted" and self.trials is not None:
+                outcome, why = self._tests_reject(rel, text, new_text)
+                if why:
+                    self.rejections.append({"file_path": rel, "line": f["line"], "rule_id": f["rule_id"], "reasons": [why], "diff": diff})
+                    feedback.append(f"Patch:\n{diff}\nResult: {why}")
+                    last_outcome, last_source = outcome, source
+                    continue
             if outcome == "accepted":
                 verified.append((new_text, diff, source))
                 if self.candidates == 1 or [v[0] for v in verified].count(new_text) >= 2:

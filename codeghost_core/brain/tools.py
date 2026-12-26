@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from importlib import import_module
-from typing import Callable, Dict, Optional
+from typing import Callable, Dict, Optional, Tuple
 
 from codeghost_core.brain.task import PUBLISH, RUN_CODE, WRITE_FOLDER
 
@@ -17,7 +17,11 @@ class Tool:
     does: str
     where: str = ""                      # "module:function"; empty when the caller brings the function
     needs: Optional[str] = None
+    needs_with: Optional[Tuple[str, str]] = None        # (option, permission): protected only when the request has this option
     repeatable: bool = True              # False: never started twice by a resume, because the outside world saw the first try
+
+    def needed(self, options: Dict) -> Optional[str]:
+        return self.needs or (self.needs_with[1] if self.needs_with and options.get(self.needs_with[0]) else None)
 
     def load(self) -> Callable:
         module, name = self.where.split(":")
@@ -30,7 +34,7 @@ TOOLS: Dict[str, Tool] = {
     "scan": Tool("read every file and list the findings", _P + "step_scan"),
     "record_baseline": Tool("record the findings as known", _P + "step_record_baseline", needs=WRITE_FOLDER),
     "repair_tests": Tool("run the project's tests and repair the failing ones", _P + "step_repair_tests", needs=RUN_CODE),
-    "fix": Tool("fix the findings in the copy", _P + "step_fix"),
+    "fix": Tool("fix the findings in the copy", _P + "step_fix", needs_with=("verify_tests", RUN_CODE)),       # tries the model's patches with the tests
     "test_fixes": Tool("run the project's tests before and after, undo fixes that break one", _P + "step_test_fixes", needs=RUN_CODE),
     "ask_person": Tool("ask the person about each open finding", _P + "step_ask_person"),
     "check": Tool("read every changed file again and give each fix its result state", _P + "step_check"),

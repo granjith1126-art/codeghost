@@ -440,28 +440,30 @@ def step_repair_tests(job: Job) -> Dict:
     docker = (o.get("sandbox") or default_sandbox()) == "docker"
     job.log("Running the project's tests " + ("in a closed container" if docker else "on this computer") + " (this executes the repository's code)")
     t = HealingLoop(model, max_attempts=o.get("max_attempts", 6), language=job.language, use_docker=docker,
-                    risk_scores=job.risk).heal(job.repo)
+                    risk_scores=job.risk, candidates=o.get("candidates", 3), log=job.log).heal(job.repo)
     run.tests_failing_before = len(t.initial_failures)
     run.tests_fixed = len(t.initial_failures) - len(t.remaining_failures)
     run.environment = t.environment
     job.test_changed = dict(t.changed_files)
     job.changed = dict(job.test_changed)
     attempts = [asdict(a) for a in t.attempts]
-    job.tests = {"attempts": attempts, "initial": t.initial_failures, "remaining": t.remaining_failures, "build_error": t.build_error}
+    job.tests = {"attempts": attempts, "initial": t.initial_failures, "remaining": t.remaining_failures, "build_error": t.build_error,
+                 "flaky": t.flaky}
     job.test_repairs = [a for a in attempts if a["outcome"] == "accepted"]
     for p in run.environment:
         job.log(f"Not a software failure: {p['message']}")
     return {"ran": bool(job.tests), "failing_before": run.tests_failing_before, "repaired": run.tests_fixed, "missing_here": len(run.environment)}
 
 
-def _fixer(job: Job):
+def _fixer(job: Job, trials=None):
     from codeghost_core.healing.findings_fix import FindingsFixer
 
     def progress(checked: int, accepted: int) -> None:
         if checked % 10 == 0:
             job.log(f"Fixing: {checked} attempted, {accepted} fixed")
 
-    return FindingsFixer(job.model(), on_progress=job.progress or progress, candidates=job.options.get("candidates", 3), reviewer=job.reviewer)
+    return FindingsFixer(job.model(), on_progress=job.progress or progress, candidates=job.options.get("candidates", 3), reviewer=job.reviewer,
+                         show_source=True, trials=trials)
 
 
 def _fix_base(job: Job, changed: Dict[str, str]) -> Path:
@@ -479,8 +481,12 @@ def _fix_base(job: Job, changed: Dict[str, str]) -> Path:
 def step_fix(job: Job) -> Dict:
     if not job.todo and not job.options.get("run_tests"):
         return {"fixed": 0}
-    fixer = _fixer(job)
     base = _fix_base(job, job.test_changed)
+    trials = None
+    if job.options.get("verify_tests") and job.options.get("use_model", True) and job.todo:            # this step then needs RUN_CODE: see brain/tools.py
+        from codeghost_core.healing.test_gate import PatchTrials
+        trials = PatchTrials(base, sandbox=job.options.get("sandbox"), install_deps=bool(job.options.get("install_deps")), log=job.log)
+    fixer = _fixer(job, trials)
     job.log("Fixing findings")
     fx = fixer.fix(base, [] if job.options.get("ask_all") else job.todo)          # --ask-all: nothing is applied before a person says yes
     shutil.rmtree(base.parent, ignore_errors=True)
@@ -488,7 +494,8 @@ def step_fix(job: Job) -> Dict:
     job.attempts = fx.attempts
     job.changed = {**job.test_changed, **fx.changed_files}
     job.fix_totals = {"total": fx.total, "fixed": fx.fixed, "compile_checked": fx.compile_checked}
-    return {"attempted": len(fx.attempts), "accepted": sum(a.outcome == "accepted" for a in fx.attempts), "files": sorted(fx.changed_files)}
+    return {"attempted": len(fx.attempts), "accepted": sum(a.outcome == "accepted" for a in fx.attempts), "files": sorted(fx.changed_files),
+            **({"test_runs": trials.runs, "refused_patches": len(fixer.rejections)} if trials else {})}
 
 
 def step_test_fixes(job: Job) -> Dict:
@@ -543,6 +550,8 @@ def _fix_state(job: Job, attempt, unreadable: set) -> Optional[Dict]:
     row = {"file_path": attempt.file_path, "line": attempt.line, "rule_id": attempt.rule_id, "source": attempt.source, "checks": [], "missing": []}
     if attempt.outcome == "reverted_by_tests":
         return {**row, "state": t.TESTED, "why": "it broke a passing test, so it was undone", "checks": [f"{gate['suite']}: failed"]}
+    if attempt.outcome == "breaks_tests":
+        return {**row, "state": t.TESTED, "why": "it broke a passing test, so it was not used", "checks": ["project tests with this change alone: failed"]}
     if attempt.outcome in ("declined", "rejected"):
         return {**row, "state": t.PROPOSED, "why": "turned down by the person" if attempt.outcome == "declined" else "turned down in review"}
     if attempt.outcome != "accepted":

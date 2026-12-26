@@ -116,7 +116,7 @@ TEST_OPTIONS = {"fixture-tests": {"fix-verify-tests": ["--verify-tests"], "fix-r
 STAMP = "2026-01-01T00:00:00 +0000"
 VOLATILE = {"seconds", "created_at", "finished_at", "started_at", "id"}
 # Added next to the existing fields; anything else that appears or disappears is a difference.
-ADDED = {"state", "state_why", "result_states", "task", "in_place_note", "hidden", "settings_note"}
+ADDED = {"asked", "shown", "reason", "flaky", "state", "state_why", "result_states", "task", "in_place_note", "hidden", "settings_note"}
 
 
 def _env(**extra: str) -> Dict[str, str]:

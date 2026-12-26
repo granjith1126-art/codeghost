@@ -16,6 +16,18 @@ Branch `rc/completion` (draft PR 11), stacked on the C/C++ work in PR 9. No tag 
 - **Documentation** in `docs/` and `CONTRIBUTING.md`; MCC in the benchmark harnesses (`evaluation/metrics.py`).
 - Supported-language matrix with evidence, baseline inventory, risk register, completion tracker.
 
+### Added: the model reads source and test results, and every patch is tried on its own (2026-12-26)
+- **Failing tests** (`--run-tests`): the local model gets the failing test, the run's output, callers, called functions and other tests under one
+  fixed limit, and may ask for a function or test from a fixed list. Up to `--candidates` patches per round run in their own fresh copy
+  and container; the best one that breaks nothing is kept after a second run. Tests that pass only sometimes are not used as proof.
+- **Findings**: the model reads the source around the finding; with `--verify-tests` each of its patches is tested alone before one is chosen.
+- **Refused even with green tests:** patches that leave the process, recognise the test run, write files, hide errors, copy the expected value, or
+  touch tests, build or container files (`codeghost_core/healing/patch_guard.py`).
+- **Same input, same decision:** each question to the local model has a fixed seed and starts from an empty model state; temporary paths and
+  durations are removed from what it reads.
+- **Security:** words such as `<|im_start|>` in a repository's files no longer reach the model as control words.
+- `python -m evaluation.planted_patches`: 38 planted wrong patches, all refused. A small model repaired as many bugs without the test results as with them: `reports/validation/model-patches.md`.
+
 ### Added: a repository's tests run in a closed container (2026-12-25)
 - **Changed default:** `--verify-tests`, `--run-tests`, `tests --rerun` and the website's heal run a repository's code only in a container without
   network, files or tokens of yours. **Without Docker they no longer run it.** `--sandbox none` or `CODEGHOST_SANDBOX=none` keeps the old way.

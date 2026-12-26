@@ -186,36 +186,10 @@ def localize_java(
 JAVA_CODE_BLOCK_RE = re.compile(r"```(?:java)?\s*\n(.*?)```", re.DOTALL)
 
 
-def numbered(code: str, start: int) -> str:
-    return "\n".join(f"{start + i:>5} | {line}" for i, line in enumerate(code.splitlines()))
-
-
-def build_prompt_java(
-    suspect: PolyglotSuspect,
-    failure: TestFailure,
-    test_source: Optional[str] = None,
-    previous_attempts: Optional[List[str]] = None,
-) -> str:
-    parts = [
-        f"A JUnit test fails with {failure.error_type}: {failure.message.strip()[:300]}",
-        "",
-        f"Failing test: {failure.test_id}",
-    ]
-    if test_source:
-        parts += ["```java", test_source.strip(), "```"]
-    parts += ["", "Stack trace (last part):", "```", failure.traceback.strip()[-2500:], "```", "",
-              f"The most likely faulty method is `{suspect.span.qualname}` in `{suspect.file_path}` ({suspect.reason}):",
-              "```java", numbered(suspect.span.code, suspect.span.start), "```"]
-    if previous_attempts:
-        parts += ["", "These earlier attempts did NOT work; do something different:"]
-        for attempt in previous_attempts[-2:]:
-            parts += ["```", attempt.strip()[:1500], "```"]
-    method_name = suspect.span.qualname.split(".")[-1]
-    parts += ["", "Read the test's expected values carefully: the fix must make the test's assertions pass, "
-              "not merely avoid an exception.",
-              f"Return the complete corrected `{method_name}` method (same name, signature and visibility, "
-              "without line numbers) in a single ```java block. Do not change the method's signature or delete tests."]
-    return "\n".join(parts)
+def build_prompt_java(suspect: PolyglotSuspect, failure: TestFailure, test_source: Optional[str] = None,
+                      previous_attempts: Optional[List[str]] = None) -> str:
+    from codeghost_core.healing.patcher import repair_prompt
+    return repair_prompt(suspect, failure, test_source, previous_attempts, language="java").text
 
 
 def extract_method_java(answer: str, method_name: str) -> Optional[str]:
