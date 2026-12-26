@@ -16,6 +16,13 @@ Branch `rc/completion` (draft PR 11), stacked on the C/C++ work in PR 9. No tag 
 - **Documentation** in `docs/` and `CONTRIBUTING.md`; MCC in the benchmark harnesses (`evaluation/metrics.py`).
 - Supported-language matrix with evidence, baseline inventory, risk register, completion tracker.
 
+### Added: evidence for every repair, and running it again (2026-12-26)
+- **`evidence/`** in the output folder: for each repair that tests confirmed, the source checksums, model file, container image, packages, every patch
+  tried, the result of each test, and the questions and answers of the model.
+- **`codeghost replay <evidence>`** runs those tests again, also on another computer and without the internet, and compares test by test.
+- `python -m evaluation.model_study` compares the shipped model with and without test results on public bugs. `python -m evaluation.bench run --ways`
+  runs the model on the development bugs of the repair benchmark.
+
 ### Added: the model reads source and test results, and every patch is tried on its own (2026-12-26)
 - **Failing tests** (`--run-tests`): the local model gets the failing test, the run's output, callers, called functions and other tests under one
   fixed limit, and may ask for a function or test from a fixed list. Up to `--candidates` patches per round run in their own fresh copy

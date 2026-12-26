@@ -15,6 +15,7 @@ opens a browser unless you run `serve`. Progress goes to stderr; with `--json` o
 | `resume <out>` | Continues a scan, fix or investigation that was stopped, from its last finished step | Like the stopped command | Only with `--allow run-code` |
 | `tests <repo>` | Tests a change can affect, untested files, flaky-test patterns | No | Only with `--rerun N` |
 | `prepare <repo>` | Downloads what the project's tests need, so that they run without the internet. `--run-tests`, `--offline`, `--list`, `--remove` | No (fills a Docker volume) | Only with `--run-tests` |
+| `replay <evidence>` | Runs the tests of a stored repair again, before and after it, and compares with the evidence. `--repo`, `--offline`, `--json`. Exit code 0 same, 10 different, 1 not replayed, 2 bad arguments | No | Yes, in the closed container only |
 | `monitor <repo> --state <file>` | Scans, compares with the last run, writes `monitor.html/md/json` | No (writes the state file) | No |
 | `graph <repo>` | Import and call graph: `--impact FILE`, `--cycles`, `--rank` | No | No |
 | `intel <repo>` | Languages, support tiers, dependencies, frameworks, entry points | No | No |

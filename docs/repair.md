@@ -57,6 +57,29 @@ input the test uses. This also refuses some honest patches (a repair that really
 **A patch that passes all this is plausible, not proven.** A patch can fit the tests and still be wrong, for instance by copying the
 expected value in a way these rules do not know. Read the diff.
 
+### The evidence of a repair, and running it again
+
+Each repair that tests confirmed leaves a folder in `codeghost-out/evidence/`: `repair-001` and so on for failing tests, `fixes` for findings
+fixed with `--verify-tests`.
+
+| File | Holds |
+|---|---|
+| `repair.json` | where the source came from, a SHA-256 of each file, CodeGhost's version, the model file and its settings, the container image, packages and limits, every patch tried with the reason it was refused, the result of each test before and after |
+| `patch.diff`, `before/`, `after/` | the change, and the changed files in full |
+| `output-before.txt`, `output-after.txt` | what the test runs printed |
+| `questions/` | what the model was asked and what it answered |
+
+The folder contains parts of your source code. It stays on your computer; look at it before you pass it on.
+
+```bash
+python codeghost.py replay codeghost-out/evidence                              # a repository from GitHub
+python codeghost.py replay codeghost-out/evidence --repo <folder> --offline    # a folder, and nothing is downloaded
+```
+
+`replay` runs the recorded tests before and after the repair in the closed container and compares test by test. It asks no model. Another image,
+other package versions or changed source files are named in the answer. "Same" means that the tests gave the same results again. It
+does not mean that the repair is right.
+
 Some findings are never fixed automatically and go to `manual_review`: committed private keys (they must be rotated),
 major-version dependency upgrades, heuristic rule families (Dockerfile, OpenAPI, missing authorization), literal division by
 zero, unreachable code.

@@ -30,7 +30,7 @@ jobs:
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     env:
-      CODEGHOST_MODEL_DIR: ${{ github.workspace }}/../codeghost-models
+      CODEGHOST_MODEL_DIR: /home/runner/codeghost-models
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,7 +40,7 @@ jobs:
           python-version: "3.12"
       - uses: actions/cache@v4
         with:
-          path: ${{ github.workspace }}/../codeghost-models
+          path: /home/runner/codeghost-models
           key: codeghost-model-1.5b-study-v1
       - name: Install CodeGhost and the shipped model
         run: |

@@ -53,6 +53,8 @@ model that runs on this machine.
     (say so to the user). `--sandbox none` runs them as the user on their computer: never choose it yourself.
   - `python codeghost.py prepare <repo> [--run-tests] [--offline] [--list] [--remove]` downloads what the tests need, once, so that they run offline. Projects
     it cannot prepare are reported with the reason; pass that on.
+  - `python codeghost.py replay <out>/evidence [--repo <folder>] [--offline]` runs the tests of stored repairs again and compares. It RUNS the repository's
+    code in the closed container, so ask the user first. The evidence holds parts of their source: do not upload it anywhere.
   - `--baseline FILE` and `--update-baseline` hide known findings, so only new ones show. `.codeghost.yml` in the repository sets
     rules, ignores and severity. `--min-severity {info,warning,error}` filters the report.
   - `--history` also searches the git history for secrets. `--sbom` also writes `sbom.cdx.json` (CycloneDX).
