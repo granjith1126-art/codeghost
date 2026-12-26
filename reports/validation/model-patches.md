@@ -8,7 +8,7 @@ closed container. No model was trained or changed.
 - All 38 planted wrong patches are refused, both right ones are kept, and a second pass decides the same every time.
 - The tests alone would have accepted 9 of the 38. The extra rules in `patch_guard.py` are needed.
 - A small general model repaired 8 of 18 small public bugs, against 5 of 18 before. That is too few bugs to call it an improvement.
-- Whether test results help the model is **still open**. The count was the same with and without them (8 of 18), but the run "without" was not
+- Whether test results help the model was **open** here. Part 3 answered it for the shipped model: they do not ([`repair-evidence.md`](repair-evidence.md)). The count was the same with and without them (8 of 18), but the run "without" was not
   clean, see the correction below.
 
 How it works: [`docs/repair.md`](../../docs/repair.md).

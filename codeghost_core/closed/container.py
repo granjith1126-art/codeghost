@@ -13,7 +13,7 @@ import tarfile
 import threading
 import time
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Dict, List, Optional, Tuple
 
@@ -52,6 +52,9 @@ class Finished:
     image: str = ""
     command: List[str] = field(default_factory=list)
     environment: Optional[object] = None   # environments.Environment
+    docker: List[str] = field(default_factory=list)          # the whole command line, for the evidence
+    timeout: int = 0
+    limits: Dict = field(default_factory=dict)
 
 
 def unavailable() -> str:
@@ -267,7 +270,7 @@ def run_closed(env, workdir: Path, command: List[str], timeout: int, limits: Opt
     started = time.monotonic()
     code, reports, output, timed_out = stream(cmd, source, timeout + 60)
     seconds = round(time.monotonic() - started, 1)
-    res = Finished(code=code, output=output, seconds=seconds, image=env.image, command=command)
+    res = Finished(code=code, output=output, seconds=seconds, image=env.image, command=command, docker=cmd, timeout=int(timeout), limits=asdict(limits))
     if code == 125 and not reports:                          # Docker itself refused; the repository's code did not start
         return Finished(ran=False, note=f"Docker could not start the container: {output.strip()[-300:]}")
     inner = _unpack_reports(reports, workdir)

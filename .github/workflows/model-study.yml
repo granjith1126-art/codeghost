@@ -1,0 +1,41 @@
+name: model-study            # evaluation/model_study.py with the shipped model; starts only when START changes, or by hand
+on:
+  workflow_dispatch:
+  push:
+    paths: [evaluation/model_study/START]
+permissions:
+  contents: read
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    env:
+      CODEGHOST_MODEL_DIR: /home/runner/codeghost-models
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: /home/runner/codeghost-models
+          key: codeghost-model-1.5b-study-v1
+      - name: Install CodeGhost and the shipped model
+        run: |
+          pip install -q -r requirements-cli.txt "llama-cpp-python>=0.3.0" "huggingface_hub>=0.24" --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+          pip list 2>/dev/null | grep -i llama
+          python scripts/download_model.py --size 1.5b
+      - name: Get the bugs
+        run: curl -fsSL -o "$RUNNER_TEMP/bugs.jsonl" https://raw.githubusercontent.com/bigcode-project/octopack/e17a8f6470264286bc6a52eb8263582083bf3bf6/evaluation/create/humaneval-x/data/python/data/humanevalpack.jsonl
+      - name: Run
+        run: python -m evaluation.model_study run --data "$RUNNER_TEMP/bugs.jsonl" --model "$(ls "$CODEGHOST_MODEL_DIR"/*.gguf | head -1)" --out "rows-${{ matrix.shard }}.json" --shard "${{ matrix.shard }}/12" --ways "$(cat evaluation/model_study/START)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rows-${{ matrix.shard }}
+          path: rows-*.json

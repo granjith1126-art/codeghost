@@ -8,10 +8,11 @@ import re
 import shutil
 import tempfile
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Set
 
+from codeghost_core.evidence import Evidence, Run, attempts_of
 from codeghost_core.files import replace_file
 from codeghost_core.healing.isolation import copy_without_escaping_links
 from codeghost_core.healing.java_runner import run_java_tests
@@ -152,7 +153,9 @@ def _changed_lines(diff: str) -> int:
 class HealingLoop:
     """Repairs failing tests one after the other. Every run, of the original as well as of a patch, starts from its own fresh copy, so a
     patch cannot leave anything behind for the next run. ``candidates`` patches are tried per round and the best one is kept:
-    fewest failures left, then smallest change, then the order in which they were proposed."""
+    fewest failures left, then smallest change, then the order in which they were proposed.
+
+    ``show_results=False`` is for measurements: the model learns which test fails, and nothing of what any run printed."""
 
     def __init__(
         self,
@@ -165,6 +168,8 @@ class HealingLoop:
         language: str = "python",
         candidates: int = 1,
         log: Callable[[str], None] = lambda message: None,
+        show_results: bool = True,
+        evidence: Optional[Evidence] = None,
     ):
         self.model = model
         self._tried: Dict[tuple, set] = {}
@@ -176,6 +181,8 @@ class HealingLoop:
         self.risk_scores = risk_scores or {}
         self.candidates = max(1, candidates)
         self.log = log
+        self.show_results = show_results
+        self.evidence = evidence
         if language not in LANGUAGE_FILE_EXT:
             raise ValueError(f"self-healing has no test runner for language {language!r} yet "
                               f"(supported: {sorted(LANGUAGE_FILE_EXT)})")
@@ -210,6 +217,7 @@ class HealingLoop:
 
     def _heal_copy(self, repo: Path, work: Path) -> HealingResult:
         self._tried = {}
+        self._repaired: Set[str] = set()
         self._material = Material(work)
         started = time.monotonic()
         baseline = self._run_fresh(work)
@@ -278,8 +286,10 @@ class HealingLoop:
                     continue
                 record(p, failure.test_id, t.outcome, t.diff, t.run.failed_ids, t.reason)
                 if t.outcome not in ("accepted", "not_chosen"):
-                    notes.append(f"Patch:\n{t.diff}\nResult: {t.reason}")
+                    notes.append(f"Patch:\n{t.diff}\nResult: {t.reason if self.show_results else 'it did not solve the problem'}")
             if chosen is not None:
+                if self.evidence:
+                    self._keep_evidence(repo, work, chosen, second, current, attempts, failure.test_id, flaky)
                 for rel, new in chosen.proposal.changes.items():
                     (work / rel).write_text(new, encoding="utf-8")
                 current = chosen.run
@@ -301,6 +311,15 @@ class HealingLoop:
         if "<build>" in initial:
             build_error = "\n".join(baseline.errors_output.strip().splitlines()[-40:])[-4000:]
         return HealingResult(status, initial, remaining, attempts, diff, changed, environment, build_error, sorted(flaky))
+
+    def _keep_evidence(self, repo: Path, work: Path, chosen: _Trial, second: _Trial, current: TestRun, attempts: List[Attempt], test_id: str, flaky: Set[str]) -> None:
+        before = {rel: (work / rel).read_text(encoding="utf-8") for rel in {*self._repaired, *chosen.proposal.changes}}
+        self._repaired |= set(chosen.proposal.changes)
+        number = next(a.number for a in reversed(attempts) if a.outcome == "accepted")
+        self.evidence.keep(f"repair-{self.evidence.count + 1:03}", repo, before, {**before, **chosen.proposal.changes}, chosen.diff,
+                           [Run.of(current), Run.of(chosen.run), Run.of(second.run)], self.model if chosen.proposal.source.startswith("model:") else None,
+                           kind="failing test", target=test_id, source_of_patch=chosen.proposal.source, attempt=number, flaky=sorted(flaky),
+                           attempts=attempts_of(a for a in attempts if a.target_test == test_id))
 
     def _try(self, work: Path, proposal: Proposal, failure: TestFailure, current: TestRun, originally_passing: Set[str], flaky: Set[str],
              limit: int) -> _Trial:
@@ -370,6 +389,8 @@ class HealingLoop:
         name = suspect.span.qualname.split(".")[-1]
         p = Proposal(f"model:{self.model.name}", suspect=suspect)
         material = self._material or Material(work)
+        if not self.show_results:
+            failure = replace(failure, error_type="", message="", traceback="")
         func = material.function_at(suspect.file_path, suspect.span.start, suspect.span.end, name)
         test_name = re.split(r"\W", failure.test_id.rpartition("::")[2])[0]
         seen = self._tried.setdefault((failure.test_id, suspect.file_path, suspect.span.qualname), set())
@@ -393,6 +414,8 @@ class HealingLoop:
                     logger.warning("the model could not answer: %s", exc)
                     p.refused = "model_error"
                     return p
+                if self.evidence:
+                    self.evidence.asked(prompt.text, answer, temperature)
                 candidate = lang.extract(answer, name)
                 if candidate is not None or not offers or "SHOW:" not in answer:
                     break

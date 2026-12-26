@@ -53,6 +53,7 @@ class SuiteResult:
     seconds: float = 0.0
     environment: List[EnvProblem] = field(default_factory=list)     # what this machine lacks to run (some of) the tests
     why: Dict[str, str] = field(default_factory=dict)               # failed test -> its message, where the tool gives one
+    done: Optional[object] = None                                   # closed.Finished: how the container ran, for the evidence
     notes: List[str] = field(default_factory=list)                  # container: where the prepared packages differ from the project's lists
 
 
@@ -66,6 +67,7 @@ class GateResult:
     reverted: List[Dict] = field(default_factory=list)     # [{"file_path": ..., "tests": [...]}]
     environment: List[Dict] = field(default_factory=list)  # EnvProblem.to_dict: why tests could not run; not failures of the software
     seconds: float = 0.0
+    runs: Optional[Tuple[SuiteResult, SuiteResult]] = None  # without the fixes, and with those that were kept; for the evidence
 
     def to_dict(self) -> Dict:
         return {k: getattr(self, k) for k in ("suite", "command", "status", "note", "baseline_passed", "reverted", "environment", "seconds")}
@@ -145,9 +147,10 @@ def _full_path(command: List[str]) -> List[str]:
 
 
 def run_suite(workdir: Path, suite: Suite, timeout: int = 600, sandbox: Optional[str] = None, install_deps: bool = False,
-              runner: Callable = run_with_tree_kill, env_base: Optional[Path] = None, log: Callable[[str], None] = lambda m: None) -> SuiteResult:
+              runner: Callable = run_with_tree_kill, env_base: Optional[Path] = None, log: Callable[[str], None] = lambda m: None,
+              environment=None) -> SuiteResult:
     """``env_base`` is where the run's throwaway HOME goes (default: inside ``workdir``). In a container the packages the project lists are
-    always prepared, so ``install_deps`` matters only on this machine."""
+    always prepared, so ``install_deps`` matters only on this machine. ``environment``: a prepared one to use as it is."""
     sandbox = sandbox or default_sandbox()
     res = SuiteResult()
     started = time.time()
@@ -156,7 +159,8 @@ def run_suite(workdir: Path, suite: Suite, timeout: int = 600, sandbox: Optional
     try:
         if sandbox == "docker":
             command = [c.replace(str(xml), "/work/.codeghost-junit.xml") for c in command]
-            done = run_tests_closed(suite.kind, workdir, command, timeout, log)
+            done = run_tests_closed(suite.kind, workdir, command, timeout, log, environment=environment)
+            res.done = done
             res.notes = list(done.environment.notes) if done.environment else []
             if not done.ran:
                 res.note = done.note
@@ -379,7 +383,9 @@ def gate_changes(repo: Path, changed: Dict[str, str], *, timeout: int = 600, san
 
         def check(files: List[str]) -> List[str]:
             _materialize(repo, work, {f: changed[f] for f in files})
-            return newly_broken(base, run_suite(work, suite, timeout, sandbox, install_deps, runner, Path(tmp)))
+            result = run_suite(work, suite, timeout, sandbox, install_deps, runner, Path(tmp))
+            gate.runs = (base, result)
+            return newly_broken(base, result)
 
         files = sorted(changed)
         log(f"Running the tests with {len(files)} changed file(s)")

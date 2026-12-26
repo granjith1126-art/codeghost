@@ -76,6 +76,7 @@ class TestRun:
     # Tests that could not run because this machine lacks something. They are not in ``failed``: they show no bug.
     blocked: List[TestFailure] = field(default_factory=list)
     environment: List[EnvProblem] = field(default_factory=list)
+    done: Optional[object] = None                            # closed.Finished: how the container ran, for the evidence
 
     @property
     def ok(self) -> bool:
@@ -116,7 +117,9 @@ def parse_junit(xml_path: Path, workdir: Path) -> tuple[List[str], List[TestFail
             continue
         text = problem.text or ""
         message = problem.get("message", "") or ""
-        etype = message.split(":", 1)[0].strip() if ":" in message else (problem.get("type") or "Error")
+        etype = message.split(":", 1)[0].strip()
+        if not re.fullmatch(r"[A-Za-z_][\w.]*", etype) or ":" not in message:            # "assert [1] == [2]\n  At index 0 diff: ..." names no error
+            etype = problem.get("type") or ("AssertionError" if message.startswith("assert ") else "Error")
         failed.append(TestFailure(test_id, etype.split(".")[-1], message, text, _parse_frames(text, workdir)))
     return passed, failed
 
@@ -130,7 +133,7 @@ def run_tests(
     """Run pytest in ``workdir`` and return passed tests, failures of the software, and tests this machine could not run.
 
     With ``use_docker`` the tests run in the same closed container as ``--sandbox docker``."""
-    workdir = Path(workdir).resolve()
+    workdir, done = Path(workdir).resolve(), None
     with tempfile.TemporaryDirectory() as tmp:
         report = Path(tmp) / "report.xml"
         # One module that cannot be imported must not hide the results of all the others.
@@ -143,7 +146,7 @@ def run_tests(
                 if not done.ran:                             # asked for isolation: never fall back to running on this machine
                     return not_run(done)
                 if done.timed_out:
-                    return TestRun([], [], done.output[-4000:], -1, timed_out=True)
+                    return TestRun([], [], done.output[-4000:], -1, timed_out=True, done=done)
                 proc = subprocess.CompletedProcess(done.command, done.code, done.output, "")
             else:
                 cmd = [sys.executable, "-m", "pytest", *pytest_args, f"--junitxml={report}"]  # same interpreter, also on Windows
@@ -161,7 +164,7 @@ def run_tests(
             failed = [TestFailure("<collection>", _guess_error_type(output), output.strip().splitlines()[-1] if output.strip() else "",
                                   output, _parse_frames(output, workdir))]
         failed, blocked, problems = split_environment("pytest", workdir, failed, output, closed=use_docker)
-        return TestRun(passed, failed, output, proc.returncode, blocked=blocked, environment=problems)
+        return TestRun(passed, failed, output, proc.returncode, blocked=blocked, environment=problems, done=done)
 
 
 def not_run(done) -> TestRun:

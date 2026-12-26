@@ -9,6 +9,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:                                                    # the Linux machine has Docker: the closed-container tests must run there
       CODEGHOST_REQUIRE_DOCKER: ${{ matrix.os == 'ubuntu-latest' && '1' || '' }}
+      CODEGHOST_MAVEN_MIRROR: https://maven-central.storage-download.googleapis.com/maven2      # Maven Central limits GitHub's shared addresses
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

@@ -371,3 +371,29 @@ def test_the_temporary_folder_of_another_task_survives(project, tmp_path, temp_r
     resume_request(str(outs[0]))
     assert [str(p) for p in Path(tempfile.gettempdir()).iterdir()] == [Task.load(outs[1]).workspace]
     assert resume_request(str(outs[1])).run.findings_fixed == 2
+
+
+def test_runs_at_the_same_moment_can_write_the_same_shared_file(tmp_path):
+    """Several runs that prepare the same project store the same record. They once took each other's temporary file away."""
+    from concurrent.futures import ThreadPoolExecutor
+    from codeghost_core.files import replace_file
+    target, texts = tmp_path / "record.json", [bytes([65 + n]) * 5000 for n in range(8)]
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(lambda n: replace_file(target, texts[n % 8], shared=True), range(200)))
+    assert target.read_bytes() in texts and [p.name for p in tmp_path.iterdir()] == ["record.json"]
+
+
+def test_a_shared_file_waits_until_the_others_are_done(tmp_path, monkeypatch):
+    """Windows refuses to replace a file while another run does so. Six refusals in a row are normal when several runs meet."""
+    from codeghost_core import files
+    real, refused = os.replace, []
+
+    def busy(src, dst):
+        if len(refused) < 6:
+            refused.append(1)
+            raise PermissionError(5, "Access is denied")
+        real(src, dst)
+    monkeypatch.setattr(files.os, "replace", busy)
+    monkeypatch.setattr(files.time, "sleep", lambda s: None)
+    files.replace_file(tmp_path / "record.json", b"new", shared=True)
+    assert (tmp_path / "record.json").read_bytes() == b"new" and [p.name for p in tmp_path.iterdir()] == ["record.json"]

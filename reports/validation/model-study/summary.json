@@ -1,0 +1,49 @@
+{
+ "bugs": 145,
+ "ways": {
+  "with": {
+   "right": 84,
+   "plausible": 86,
+   "seconds": 11068
+  },
+  "with-3": {
+   "right": 98,
+   "plausible": 101,
+   "seconds": 23045
+  },
+  "without": {
+   "right": 98,
+   "plausible": 99,
+   "seconds": 9308
+  }
+ },
+ "pairs": [
+  {
+   "ways": [
+    "with",
+    "with-3"
+   ],
+   "only with": 4,
+   "only with-3": 18,
+   "chance": 0.0043
+  },
+  {
+   "ways": [
+    "with",
+    "without"
+   ],
+   "only with": 2,
+   "only without": 16,
+   "chance": 0.0013
+  },
+  {
+   "ways": [
+    "with-3",
+    "without"
+   ],
+   "only with-3": 11,
+   "only without": 11,
+   "chance": 1.0
+  }
+ ]
+}

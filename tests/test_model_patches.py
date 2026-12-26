@@ -313,3 +313,25 @@ def test_the_steps_inside_the_test_runner_are_left_out():
     base = "\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)"
     assert m.own_frames("\n".join([java, lib, mine, base, "Caused by: java.lang.NullPointerException", mine])) == "\n".join(
         [java, mine, "Caused by: java.lang.NullPointerException", mine])
+
+
+def test_an_assertion_with_a_colon_in_its_text_is_still_an_assertion_error(tmp_path):
+    from codeghost_core.healing.runner import parse_junit
+    report = tmp_path / "r.xml"
+    report.write_text('<testsuite><testcase classname="t" name="a"><failure message="assert [2, 5] == [2, 5, 5]&#10;  Right contains one more item: 5">x</failure></testcase>'
+                      '<testcase classname="t" name="b"><failure message="ValueError: bad: worse">x</failure></testcase>'
+                      '<testcase classname="t" name="c"><failure message="shop.errors.Broken: no">x</failure></testcase></testsuite>')
+    assert [f.error_type for f in parse_junit(report, tmp_path)[1]] == ["AssertionError", "ValueError", "Broken"]
+
+
+def test_a_measurement_can_hide_everything_the_runs_printed(tmp_path):
+    repo = _write(tmp_path / "r", {"calc.py": "def double(xs):\n    return [x + 7001 for x in xs]\n",
+                                   "test_calc.py": "from calc import double\n\n\ndef test_double():\n    assert double([1, 2]) == [2, 4]\n"})
+    wrong = "```python\ndef double(xs):\n    return [x * 9001 for x in xs]\n```"
+    for show in (True, False):
+        model = ScriptedModel([wrong, wrong.replace("9001", "9001 + 0"), "```python\ndef double(xs):\n    return [x * 2 for x in xs]\n```"])
+        res = HealingLoop(model, show_results=show).heal(repo)
+        said = "\n".join(model.prompts)
+        assert res.status == "healed" and len(model.prompts) == 3
+        for printed in ("7002", "18002", "AssertionError", "Traceback", "what the test run printed"):     # results of the original and of a patch
+            assert (printed in said) == show, printed

@@ -22,7 +22,7 @@ The image binds `0.0.0.0`, so the public-bind safeguards apply (no test executio
 
 ## Running a repository's tests in a container
 
-Every option that runs a repository's own code (`--verify-tests`, `--run-tests`, `tests --rerun`, `prepare --run-tests`, the website's
+Every option that runs a repository's own code (`--verify-tests`, `--run-tests`, `tests --rerun`, `prepare --run-tests`, `replay`, the website's
 heal) does so in a **closed container**. This is the default. Without Docker the tests are **not run**, and
 the result says so.
 

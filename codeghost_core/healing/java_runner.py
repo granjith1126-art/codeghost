@@ -57,7 +57,7 @@ def run_java_tests(
 
     ``test_args`` may include a Maven ``-Dtest=...`` style filter. With ``use_docker`` it runs in the closed container.
     """
-    workdir = Path(workdir).resolve()
+    workdir, done = Path(workdir).resolve(), None
     mvn = shutil.which("mvn")
     if mvn is None and not use_docker:
         return TestRun([], [], "Maven ('mvn') is not installed or not on PATH.", -1, environment=[EnvProblem(
@@ -76,7 +76,7 @@ def run_java_tests(
             if not done.ran:                                 # asked for isolation: never fall back to running on this machine
                 return not_run(done)
             if done.timed_out:
-                return TestRun([], [], done.output[-4000:], -1, timed_out=True)
+                return TestRun([], [], done.output[-4000:], -1, timed_out=True, done=done)
             proc = subprocess.CompletedProcess(done.command, done.code, done.output, "")
         else:
             with tempfile.TemporaryDirectory(prefix="codeghost-home-", ignore_cleanup_errors=True) as home:
@@ -101,4 +101,4 @@ def run_java_tests(
                               output, frames=[])]
 
     failed, blocked, problems = split_environment("maven", workdir, failed, output, closed=use_docker)
-    return TestRun(passed, failed, output, proc.returncode, blocked=blocked, environment=problems)
+    return TestRun(passed, failed, output, proc.returncode, blocked=blocked, environment=problems, done=done)

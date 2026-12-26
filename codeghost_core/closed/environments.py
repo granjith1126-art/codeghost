@@ -23,6 +23,7 @@ from codeghost_core.closed.needs import CORE, IMAGES, MORE, NAME, TEST, Needs, c
 from codeghost_core.closed.registry import Registry, split_host
 from codeghost_core.files import replace_file
 
+_PINNED = re.compile(r"[A-Za-z0-9][\w.-]*==[\w.!+-]+$")
 RECIPE = 7                                 # part of every key: raise it when a change here makes old environments wrong
 SECONDS = 1200
 NODE_SCRATCH = (".cache", ".vite", ".vite-temp", ".vitest")
@@ -104,6 +105,12 @@ def _image_id(image: str) -> str:
     return p.stdout.strip() if p.returncode == 0 else ""
 
 
+def image_digest(image: str) -> str:
+    """``name@sha256:...``: the same image on every computer. '' when it was built here and never came from a registry."""
+    p = _docker("image", "inspect", "--format", "{{range .RepoDigests}}{{.}} {{end}}", image)
+    return (p.stdout.split() or [""])[0] if p.returncode == 0 else ""
+
+
 def _get_image(env: Environment, offline: bool, log: Callable[[str], None]) -> bool:
     env.image_id = _image_id(env.image)
     if env.image_id:
@@ -134,8 +141,10 @@ def _recorded(key: str) -> Optional[Environment]:
     return env if env.ready and _docker("volume", "inspect", env.volume).returncode == 0 else None
 
 
-def prepare(kind: str, workdir: Path, log: Callable[[str], None] = lambda m: None, offline: Optional[bool] = None) -> Environment:
-    """The environment for ``workdir``: the one prepared earlier for the same packages, or a new one."""
+def prepare(kind: str, workdir: Path, log: Callable[[str], None] = lambda m: None, offline: Optional[bool] = None,
+            same_as: Optional[Dict] = None) -> Environment:
+    """The environment for ``workdir``: the one prepared earlier for the same packages, or a new one. ``same_as`` is the container of an
+    evidence record: then the same image and, for Python, exactly the same package versions."""
     if offline is None:
         offline = os.environ.get("CODEGHOST_OFFLINE", "") == "1"
     needs = needs_of(kind, workdir)
@@ -144,6 +153,16 @@ def prepare(kind: str, workdir: Path, log: Callable[[str], None] = lambda m: Non
     if needs.refuse:
         env.reason = needs.refuse
         return env
+    if same_as:
+        old = _recorded(str(same_as.get("environment", "")))
+        if old and old.kind == kind and old.packages == same_as.get("packages") and image_digest(old.image_id) == same_as.get("image_digest"):
+            old.reused = True
+            return old
+        # Only another version of the image CodeGhost would take anyway: a record may come from somebody else.
+        if str(same_as.get("image_digest", "")).startswith(env.image.partition(":")[0] + "@sha256:"):
+            env.image = same_as["image_digest"]
+        if kind == "pytest":
+            needs.packages = [(CORE, p) for p in same_as.get("packages", []) if _PINNED.match(p)]
     if not _get_image(env, offline, log):
         return env
     env.key = _key(needs, env.image_id)
@@ -169,7 +188,7 @@ def prepare(kind: str, workdir: Path, log: Callable[[str], None] = lambda m: Non
     if env.ready:
         env.created = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         records_dir().mkdir(parents=True, exist_ok=True)
-        replace_file(records_dir() / f"{env.key}.json", json.dumps(env.to_dict(), indent=1).encode("utf-8"))
+        replace_file(records_dir() / f"{env.key}.json", json.dumps(env.to_dict(), indent=1).encode("utf-8"), shared=True)
     return env
 
 
