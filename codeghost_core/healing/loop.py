@@ -363,7 +363,9 @@ class HealingLoop:
 
     def _ask_model(self, work: Path, failure: TestFailure, suspect: Suspect, test_src: Optional[str], previous: Optional[List[str]],
                    first: int = 0) -> Proposal:
-        """One new patch for ``suspect``. The model may first ask to see functions or tests from a fixed list."""
+        """One new patch for ``suspect``. The first question holds the test, its output, the function and the functions it calls. Only when
+        that did not settle it, and for every further patch of a round, come callers, other tests and the list of what the model may
+        ask to see: a small model given everything at once tends to copy the function or to ask for what it already has."""
         lang = _LANGUAGES[self.language]
         name = suspect.span.qualname.split(".")[-1]
         p = Proposal(f"model:{self.model.name}", suspect=suspect)
@@ -372,14 +374,15 @@ class HealingLoop:
         test_name = re.split(r"\W", failure.test_id.rpartition("::")[2])[0]
         seen = self._tried.setdefault((failure.test_id, suspect.file_path, suspect.span.qualname), set())
         unchanged = re.sub(r"\s+", " ", suspect.span.code.strip())
-        new_function = None
+        new_function, may_ask = None, True
         p.why = "the answer holds no usable function"
         for temperature in TEMPERATURES[first % len(TEMPERATURES):] or TEMPERATURES[-1:]:
             candidate = None
             while True:
-                related = material.related(func, skip={test_name}, asked=p.asked)
+                related = material.related(func, skip={test_name}, asked=p.asked, wide=bool(previous) or first > 0)
+                offers = related.offers if may_ask and len(p.asked) < MAX_QUESTIONS else {}
                 try:
-                    prompt = repair_prompt(suspect, failure, test_src, previous, related=related, language=self.language, offer=len(p.asked) < MAX_QUESTIONS)
+                    prompt = repair_prompt(suspect, failure, test_src, previous, related=related, language=self.language, offer=bool(offers))
                 except TooLarge:
                     p.refused = "too_large"
                     return p
@@ -391,10 +394,13 @@ class HealingLoop:
                     p.refused = "model_error"
                     return p
                 candidate = lang.extract(answer, name)
-                wanted = asked_for(answer, related.offers) if candidate is None and len(p.asked) < MAX_QUESTIONS else None
-                if wanted is None:
+                if candidate is not None or not offers or "SHOW:" not in answer:
                     break
-                p.asked.append(wanted)
+                wanted = asked_for(answer, offers)
+                if wanted:
+                    p.asked.append(wanted)
+                else:
+                    may_ask = False                                       # it asks for something that is not on the list: once more, without the list
             if candidate is None:
                 break
             key = re.sub(r"\s+", " ", candidate.strip())

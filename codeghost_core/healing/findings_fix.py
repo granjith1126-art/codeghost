@@ -27,6 +27,7 @@ import tempfile
 from collections import Counter
 from contextvars import ContextVar
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
@@ -1041,17 +1042,21 @@ def _ask_with_source(model, question: str, around: Optional[Callable], **setting
     see functions or tests from the list it is given; everything else in its answer is the answer."""
     from codeghost_core.healing.material import MAX_QUESTIONS, asked_for, assemble, offer_text
     asked: List[str] = []
+    may_ask = True
     while around is not None:
         related = around(asked)
-        offers = related.offers if len(asked) < MAX_QUESTIONS else {}
+        offers = related.offers if may_ask and len(asked) < MAX_QUESTIONS else {}
         if not related.pieces and not offers:
             break
         prompt = assemble("A scanner found a flaw in this repository.", related.pieces, (offer_text(offers) + "\n\n" if offers else "") + question)
         answer = model.generate(prompt.text, **settings)
-        wanted = asked_for(answer, offers) if "```" not in answer else None
-        if wanted is None:
+        if "```" in answer or not offers or "SHOW:" not in answer:
             return answer
-        asked.append(wanted)
+        wanted = asked_for(answer, offers)
+        if wanted:
+            asked.append(wanted)
+        else:
+            may_ask = False                                           # not on the list: once more, without the list
     return model.generate(question, **settings)
 
 
@@ -1499,8 +1504,8 @@ class FindingsFixer:
         # accepted fixes below this line do not move it, and the graph describes the file as it was
         func = self._material.function_at(rel, i + 1) if self._material is not None else None
 
-        def around(asked: List[str]) -> Related:
-            related = self._material.related(func, asked=asked) if func is not None else Related()
+        def around(asked: List[str], wide: bool) -> Related:
+            related = self._material.related(func, asked=asked, wide=wide) if func is not None else Related()
             if results:
                 related.pieces.append(Piece("the project's tests, before any change", results, 1_200))
             return related
@@ -1592,7 +1597,8 @@ class FindingsFixer:
         generated = 0
         around = self._around(rel, lines, i) if budget else None
         for attempt in range(budget):
-            new_lines, invalid = _model_edit(self.model, lines, i, f, file_type, feedback, attempt, self.strict, around)
+            new_lines, invalid = _model_edit(self.model, lines, i, f, file_type, feedback, attempt, self.strict,
+                                             partial(around, wide=attempt > 0) if around else None)        # the first question stays short: see healing/loop.py
             source = f"model:{getattr(self.model, 'name', 'local')}"
             if invalid:
                 if last_outcome in ("no_fix", "invalid_answer") or invalid in ("too_large", "model_error"):

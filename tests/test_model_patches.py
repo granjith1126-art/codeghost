@@ -63,9 +63,10 @@ def test_a_function_that_does_not_fit_is_not_cut_but_left_alone(cart):
 
 
 def test_the_model_reads_callers_other_tests_and_results(cart):
-    model = ScriptedModel([RIGHT])
+    model = ScriptedModel([answer(PYTHON["changes nothing that matters"]), RIGHT])
     HealingLoop(model).heal(cart)
-    prompt = model.prompts[0]
+    first, prompt = model.prompts
+    assert "assert 350 == 800" in first and "A caller" not in first and "SHOW:" not in first          # short first, everything when that was not enough
     assert "A caller: invoice in shop/cart.py" in prompt and "return discount(subtotal(lines), percent)" in prompt
     assert "Another test that uses it: test_nothing_costs_nothing" in prompt
     assert "assert 350 == 800" in prompt
@@ -102,28 +103,29 @@ TOTAL = "```python\ndef total(x):\n    return one(two(three(four(x))))\n```"
 
 def test_the_model_may_ask_for_a_name_on_the_list(tmp_path):
     repo = _write(tmp_path / "r", HELPER)
-    model = ScriptedModel(["SHOW: `four`", TOTAL])
+    model = ScriptedModel(["no idea", "SHOW: `four`", TOTAL])
     res = HealingLoop(model).heal(repo)
-    assert "You can ask for: four." in model.prompts[0] and "return x + 4" not in model.prompts[0]
-    assert "You asked for four" in model.prompts[1] and "return x + 4" in model.prompts[1]
-    assert res.status == "healed" and res.attempts[0].asked == ["four"]
+    assert "You can ask for: four." in model.prompts[1] and "return x + 4" not in model.prompts[1]
+    assert "You asked for four" in model.prompts[2] and "return x + 4" in model.prompts[2]
+    assert res.status == "healed" and res.attempts[1].asked == ["four"]
 
 
 @pytest.mark.parametrize("wish", ["SHOW: secret.txt", "SHOW: ../secret.txt", "SHOW: /etc/passwd", "SHOW: one", "RUN: cat secret.txt", "```bash\ncat secret.txt\n```",
                                   "SHOW: four; cat secret.txt", "$(cat secret.txt)"])
 def test_nothing_else_can_be_asked_for(tmp_path, wish):
     repo = _write(tmp_path / "r", HELPER)
-    model = ScriptedModel([wish, TOTAL])
-    res = HealingLoop(model, max_attempts=1).heal(repo)
-    assert res.attempts[0].outcome == "invalid_answer" and not res.attempts[0].asked and len(model.prompts) == 1
+    model = ScriptedModel(["no idea", wish, wish])
+    res = HealingLoop(model, max_attempts=2).heal(repo)
+    assert [a.outcome for a in res.attempts] == ["invalid_answer"] * 2 and not res.attempts[1].asked
+    assert "SHOW:" not in "".join(model.prompts[2:])                          # asked once more without the list, or not at all
     assert "TOP SECRET" not in "".join(model.prompts)
 
 
 def test_questions_end(tmp_path):
     many = {**HELPER, "shop/money.py": HELPER["shop/money.py"].replace("def total", "def five(x):\n    return x\n\n\ndef six(x):\n    return x\n\n\ndef total").replace("(four(x))", "(four(five(six(x))))")}
-    model = ScriptedModel(["SHOW: four", "SHOW: five", "SHOW: six", "SHOW: six"])
-    res = HealingLoop(model, max_attempts=1).heal(_write(tmp_path / "r", many))
-    assert len(model.prompts) == m.MAX_QUESTIONS + 1 and "SHOW:" not in model.prompts[-1]
+    model = ScriptedModel(["no idea", "SHOW: four", "SHOW: five", "SHOW: six", "SHOW: six"])
+    res = HealingLoop(model, max_attempts=2).heal(_write(tmp_path / "r", many))
+    assert len(model.prompts) == 1 + m.MAX_QUESTIONS + 1 and "SHOW:" not in model.prompts[-1]
     assert res.attempts[0].outcome == "invalid_answer"
 
 
@@ -259,9 +261,10 @@ SWAPPED = "```python\n    return count / total if total else total / count if co
 
 def test_findings_come_with_callers_tests_and_results(tmp_path):
     repo = _write(tmp_path / "shop", SHOP)
-    model = ScriptedModel([NONE, NONE])
+    model = ScriptedModel(["no idea", NONE, NONE])
     fx = FindingsFixer(model, show_source=True, trials=PatchTrials(repo)).fix(repo)
-    assert "A caller: label in shop.py" in model.prompts[0] and "Another test that uses it: test_price" in model.prompts[0]
+    assert "A caller: label in shop.py" in model.prompts[1] and "Another test that uses it: test_price" in model.prompts[1]
+    assert "A caller" not in model.prompts[0]
     assert "3 tests pass and 1 fail" in model.prompts[0] and "ZeroDivisionError" in model.prompts[0]
     assert all(m.size(p) <= m.PROMPT_BUDGET for p in model.prompts) and fx.fixed == 1
 

@@ -37,9 +37,10 @@ chosen (at most 40 such runs per request; the check of all fixes together still 
 
 ### What the model reads
 
-One fixed limit (14,000 characters) holds everything: the failing test, what the run printed, callers of the function, functions it
-calls, other tests that use it, and earlier attempts with their results. What does not fit is cut or left out; the function itself never
-is. `attempts` in the evidence lists what was shown. For a finding the model gets the same kind of source, and with `--verify-tests` the
+One fixed limit (14,000 characters) holds everything. The first question has the failing test, what the run printed, the function and the
+functions it calls. When that was not enough, and for every further patch of a round, callers, other tests that use it and earlier attempts
+with their results are added; small models did worse when they got all of it at once. What does not fit is cut or left out; the function itself
+never is. `attempts` in the evidence lists what was shown. For a finding the model gets the same kind of source, and with `--verify-tests` the
 test results.
 
 The model has no shell and no tool. Its answer is either a patch for that one function, or `SHOW: <name>` for a function or test from a

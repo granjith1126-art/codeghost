@@ -38,7 +38,7 @@ def repair_prompt(suspect, failure: TestFailure, test_source: Optional[str] = No
     pieces += [Piece("an earlier attempt that did NOT work, and its test result; do something different", a, 1_800, "ends") for a in (previous_attempts or [])[-2:]]
     pieces.append(Piece(f"the most likely faulty {'method' if java else 'function'}, {suspect.span.qualname} in {suspect.file_path} ({suspect.reason})",
                         numbered(suspect.span.code, suspect.span.start), 0, required=True))
-    tail = (f"Return the complete corrected `{short}` {'method (same name, signature and visibility' if java else 'function (same name and signature'}, "
+    tail = (f"`{short}` is wrong as it stands, so an unchanged copy is not an answer. Return the complete corrected `{short}` {'method (same name, signature and visibility' if java else 'function (same name and signature'}, "
             f"without line numbers) in a single ```{language} block.")
     if java:
         tail = "Read the test's expected values carefully: the fix must make the test's assertions pass, not merely avoid an exception.\n" + tail

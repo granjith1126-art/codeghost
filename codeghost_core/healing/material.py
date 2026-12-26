@@ -176,9 +176,9 @@ class Material:
         inside = [f for f in here if f.line <= first <= max(f.line, f.end)]
         return min(named, key=lambda f: (f.line, f.id), default=None) or min(inside, key=lambda f: (f.end - f.line, f.id), default=None)
 
-    def related(self, func: Optional[Func], skip: Iterable[str] = (), asked: Iterable[str] = ()) -> Related:
+    def related(self, func: Optional[Func], skip: Iterable[str] = (), asked: Iterable[str] = (), wide: bool = True) -> Related:
         """Callers of ``func``, the functions it calls and the tests that use it. The closest ones are shown, the others can be asked
-        for. ``skip``: short names of functions the prompt already holds."""
+        for. ``skip``: short names of functions the prompt already holds. Not ``wide``: only the functions it calls, and no offers."""
         if func is None:
             return Related()
         graph = self.graph
@@ -219,7 +219,10 @@ class Material:
         for kind, funcs, count, around in groups:
             for n, f in enumerate(funcs):
                 add(kind, f, n < count, around)
-        for f in further:
+            if not wide:
+                out.offers.clear()
+                break
+        for f in further if wide else ():
             add("Used by its tests", f, False, None)
         out.pieces.sort(key=lambda p: not p.label.startswith("You asked"))          # what was asked for gets its room first
         room = RELATED_BUDGET
