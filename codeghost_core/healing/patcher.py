@@ -30,10 +30,10 @@ def repair_prompt(suspect, failure: TestFailure, test_source: Optional[str] = No
     java = language == "java"
     short = suspect.span.qualname.split(".")[-1]
     trace = own_frames(failure.traceback)
-    head = f"A {'JUnit ' if java else ''}test fails with {failure.error_type}.\nFailing test: {failure.test_id[:300]}"
+    printed = f"{failure.error_type}: {failure.message.strip()[:600]}\n{trace.strip()}" if failure.message.strip()[:80] not in trace else trace
+    head = f"A {'JUnit ' if java else ''}test fails{f' with {failure.error_type}' if failure.error_type else ''}.\nFailing test: {failure.test_id[:300]}"
     pieces = [Piece("the failing test", test_source or "", 3_000, "ends"),
-              Piece("what the test run printed (last part)", f"{failure.error_type}: {failure.message.strip()[:600]}\n{trace.strip()}"
-                    if failure.message.strip()[:80] not in trace else trace, MAX_TRACEBACK_CHARS, "tail"),
+              Piece("what the test run printed (last part)", printed, MAX_TRACEBACK_CHARS, "tail"),
               *related.pieces]
     pieces += [Piece("a past fix in this repository that looks similar", fix, 1_200) for fix in (similar_fixes or [])[:2]]
     pieces += [Piece("an earlier attempt that did NOT work, and its test result; do something different", a, 1_800, "ends") for a in (previous_attempts or [])[-2:]]

@@ -116,7 +116,9 @@ def parse_junit(xml_path: Path, workdir: Path) -> tuple[List[str], List[TestFail
             continue
         text = problem.text or ""
         message = problem.get("message", "") or ""
-        etype = message.split(":", 1)[0].strip() if ":" in message else (problem.get("type") or "Error")
+        etype = message.split(":", 1)[0].strip()
+        if not re.fullmatch(r"[A-Za-z_][\w.]*", etype) or ":" not in message:            # "assert [1] == [2]\n  At index 0 diff: ..." names no error
+            etype = problem.get("type") or ("AssertionError" if message.startswith("assert ") else "Error")
         failed.append(TestFailure(test_id, etype.split(".")[-1], message, text, _parse_frames(text, workdir)))
     return passed, failed
 

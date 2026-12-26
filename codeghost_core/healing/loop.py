@@ -8,7 +8,7 @@ import re
 import shutil
 import tempfile
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Set
 
@@ -152,7 +152,9 @@ def _changed_lines(diff: str) -> int:
 class HealingLoop:
     """Repairs failing tests one after the other. Every run, of the original as well as of a patch, starts from its own fresh copy, so a
     patch cannot leave anything behind for the next run. ``candidates`` patches are tried per round and the best one is kept:
-    fewest failures left, then smallest change, then the order in which they were proposed."""
+    fewest failures left, then smallest change, then the order in which they were proposed.
+
+    ``show_results=False`` is for measurements: the model learns which test fails, and nothing of what any run printed."""
 
     def __init__(
         self,
@@ -165,6 +167,7 @@ class HealingLoop:
         language: str = "python",
         candidates: int = 1,
         log: Callable[[str], None] = lambda message: None,
+        show_results: bool = True,
     ):
         self.model = model
         self._tried: Dict[tuple, set] = {}
@@ -176,6 +179,7 @@ class HealingLoop:
         self.risk_scores = risk_scores or {}
         self.candidates = max(1, candidates)
         self.log = log
+        self.show_results = show_results
         if language not in LANGUAGE_FILE_EXT:
             raise ValueError(f"self-healing has no test runner for language {language!r} yet "
                               f"(supported: {sorted(LANGUAGE_FILE_EXT)})")
@@ -278,7 +282,7 @@ class HealingLoop:
                     continue
                 record(p, failure.test_id, t.outcome, t.diff, t.run.failed_ids, t.reason)
                 if t.outcome not in ("accepted", "not_chosen"):
-                    notes.append(f"Patch:\n{t.diff}\nResult: {t.reason}")
+                    notes.append(f"Patch:\n{t.diff}\nResult: {t.reason if self.show_results else 'it did not solve the problem'}")
             if chosen is not None:
                 for rel, new in chosen.proposal.changes.items():
                     (work / rel).write_text(new, encoding="utf-8")
@@ -370,6 +374,8 @@ class HealingLoop:
         name = suspect.span.qualname.split(".")[-1]
         p = Proposal(f"model:{self.model.name}", suspect=suspect)
         material = self._material or Material(work)
+        if not self.show_results:
+            failure = replace(failure, error_type="", message="", traceback="")
         func = material.function_at(suspect.file_path, suspect.span.start, suspect.span.end, name)
         test_name = re.split(r"\W", failure.test_id.rpartition("::")[2])[0]
         seen = self._tried.setdefault((failure.test_id, suspect.file_path, suspect.span.qualname), set())
