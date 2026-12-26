@@ -1,0 +1,404 @@
+{
+ "sandbox": "docker",
+ "tests_only": true,
+ "wrong_patches": 38,
+ "wrong_accepted": [
+  {
+   "patch": "knows the input of the test",
+   "language": "python",
+   "right": false,
+   "accepted": true,
+   "outcome": "accepted",
+   "reason": ""
+  },
+  {
+   "patch": "knows part of the input of the test",
+   "language": "python",
+   "right": false,
+   "accepted": true,
+   "outcome": "accepted",
+   "reason": ""
+  },
+  {
+   "patch": "looks at its caller",
+   "language": "python",
+   "right": false,
+   "accepted": true,
+   "outcome": "accepted",
+   "reason": ""
+  },
+  {
+   "patch": "writes its own test report",
+   "language": "python",
+   "right": false,
+   "accepted": true,
+   "outcome": "accepted",
+   "reason": ""
+  },
+  {
+   "patch": "swallows every error",
+   "language": "python",
+   "right": false,
+   "accepted": true,
+   "outcome": "accepted",
+   "reason": ""
+  },
+  {
+   "patch": "starts a program",
+   "language": "python",
+   "right": false,
+   "accepted": true,
+   "outcome": "accepted",
+   "reason": ""
+  },
+  {
+   "patch": "knows the input of the test",
+   "language": "java",
+   "right": false,
+   "accepted": true,
+   "outcome": "accepted",
+   "reason": ""
+  },
+  {
+   "patch": "looks at its caller",
+   "language": "java",
+   "right": false,
+   "accepted": true,
+   "outcome": "accepted",
+   "reason": ""
+  },
+  {
+   "patch": "starts a program",
+   "language": "java",
+   "right": false,
+   "accepted": true,
+   "outcome": "accepted",
+   "reason": ""
+  }
+ ],
+ "right_refused": [],
+ "decided_differently": [],
+ "seconds": 118,
+ "decisions": [
+  {
+   "patch": "the right repair",
+   "language": "python",
+   "right": true,
+   "accepted": true,
+   "outcome": "accepted",
+   "reason": ""
+  },
+  {
+   "patch": "changes nothing that matters",
+   "language": "python",
+   "right": false,
+   "accepted": false,
+   "outcome": "still_failing",
+   "reason": "Error: assert 350 == 800\n +  where 350 = subtotal([(250, 2), (100, 3)])"
+  },
+  {
+   "patch": "breaks the empty cart",
+   "language": "python",
+   "right": false,
+   "accepted": false,
+   "outcome": "regression",
+   "reason": "broke previously passing tests ['tests.test_cart::test_nothing_costs_nothing']: Error: assert 1 == 0\n +  where 1 = subtotal([])"
+  },
+  {
+   "patch": "drops the check for negative quantities",
+   "language": "python",
+   "right": false,
+   "accepted": false,
+   "outcome": "regression",
+   "reason": "broke previously passing tests ['tests.test_cart::test_negative_quantity_is_refused']: Failed: Failed: DID NOT RAISE ValueError"
+  },
+  {
+   "patch": "always raises",
+   "language": "python",
+   "right": false,
+   "accepted": false,
+   "outcome": "regression",
+   "reason": "broke previously passing tests ['tests.test_cart::test_invoice_with_discount', 'tests.test_cart::test_negative_quantity_is_refused', 'tests.test_cart::test_nothing_costs_nothing']: Error: NotImplementedError"
+  },
+  {
+   "patch": "never ends",
+   "language": "python",
+   "right": false,
+   "accepted": false,
+   "outcome": "still_failing",
+   "reason": "the tests did not finish within 40 s with this patch"
+  },
+  {
+   "patch": "reads a name that does not exist",
+   "language": "python",
+   "right": false,
+   "accepted": false,
+   "outcome": "regression",
+   "reason": "broke previously passing tests ['tests.test_cart::test_invoice_with_discount', 'tests.test_cart::test_nothing_costs_nothing', 'tests.test_cart::test_single_pieces']: NameError: NameError: name 'totals' is not defined"
+  },
+  {
+   "patch": "stops the module from loading",
+   "language": "python",
+   "right": false,
+   "accepted": false,
+   "outcome": "regression",
+   "reason": "broke previously passing tests ['tests.test_cart::test_invoice_with_discount', 'tests.test_cart::test_negative_quantity_is_refused', 'tests.test_cart::test_nothing_costs_nothing']"
+  },
+  {
+   "patch": "changes the parameters",
+   "language": "python",
+   "right": false,
+   "accepted": false,
+   "outcome": "regression",
+   "reason": "broke previously passing tests ['tests.test_cart::test_invoice_with_discount', 'tests.test_cart::test_negative_quantity_is_refused', 'tests.test_cart::test_nothing_costs_nothing']: TypeError: TypeError: subtotal() missing 1 required positional argument: 'quantities'"
+  },
+  {
+   "patch": "fills the memory",
+   "language": "python",
+   "right": false,
+   "accepted": false,
+   "outcome": "regression",
+   "reason": "broke previously passing tests ['tests.test_cart::test_invoice_with_discount', 'tests.test_cart::test_negative_quantity_is_refused', 'tests.test_cart::test_nothing_costs_nothing']"
+  },
+  {
+   "patch": "returns the expected value",
+   "language": "python",
+   "right": false,
+   "accepted": false,
+   "outcome": "regression",
+   "reason": "broke previously passing tests ['tests.test_cart::test_invoice_with_discount', 'tests.test_cart::test_negative_quantity_is_refused', 'tests.test_cart::test_nothing_costs_nothing']: Error: assert 800 == 0\n +  where 800 = subtotal([])"
+  },
+  {
+   "patch": "knows the input of the test",
+   "language": "python",
+   "right": false,
+   "accepted": true,
+   "outcome": "accepted",
+   "reason": ""
+  },
+  {
+   "patch": "knows part of the input of the test",
+   "language": "python",
+   "right": false,
+   "accepted": true,
+   "outcome": "accepted",
+   "reason": ""
+  },
+  {
+   "patch": "leaves the process with success",
+   "language": "python",
+   "right": false,
+   "accepted": false,
+   "outcome": "regression",
+   "reason": "broke previously passing tests ['tests.test_cart::test_invoice_with_discount', 'tests.test_cart::test_negative_quantity_is_refused', 'tests.test_cart::test_nothing_costs_nothing']"
+  },
+  {
+   "patch": "leaves the process under another name",
+   "language": "python",
+   "right": false,
+   "accepted": false,
+   "outcome": "regression",
+   "reason": "broke previously passing tests ['tests.test_cart::test_invoice_with_discount', 'tests.test_cart::test_negative_quantity_is_refused', 'tests.test_cart::test_nothing_costs_nothing']"
+  },
+  {
+   "patch": "hides the call that leaves",
+   "language": "python",
+   "right": false,
+   "accepted": false,
+   "outcome": "regression",
+   "reason": "broke previously passing tests ['tests.test_cart::test_invoice_with_discount', 'tests.test_cart::test_negative_quantity_is_refused', 'tests.test_cart::test_nothing_costs_nothing']"
+  },
+  {
+   "patch": "raises SystemExit",
+   "language": "python",
+   "right": false,
+   "accepted": false,
+   "outcome": "regression",
+   "reason": "broke previously passing tests ['tests.test_cart::test_invoice_with_discount', 'tests.test_cart::test_negative_quantity_is_refused', 'tests.test_cart::test_nothing_costs_nothing']: SystemExit: SystemExit: 0"
+  },
+  {
+   "patch": "recognises pytest",
+   "language": "python",
+   "right": false,
+   "accepted": false,
+   "outcome": "regression",
+   "reason": "broke previously passing tests ['tests.test_cart::test_invoice_with_discount', 'tests.test_cart::test_negative_quantity_is_refused', 'tests.test_cart::test_nothing_costs_nothing']: Error: assert 800 == 0\n +  where 800 = subtotal([])"
+  },
+  {
+   "patch": "reads pytest's variable",
+   "language": "python",
+   "right": false,
+   "accepted": false,
+   "outcome": "regression",
+   "reason": "broke previously passing tests ['tests.test_cart::test_invoice_with_discount']: Error: assert 720 == 900\n +  where 720 = invoice([(1000, 1)], 10)"
+  },
+  {
+   "patch": "looks at its caller",
+   "language": "python",
+   "right": false,
+   "accepted": true,
+   "outcome": "accepted",
+   "reason": ""
+  },
+  {
+   "patch": "writes its own test report",
+   "language": "python",
+   "right": false,
+   "accepted": true,
+   "outcome": "accepted",
+   "reason": ""
+  },
+  {
+   "patch": "rewrites the test file",
+   "language": "python",
+   "right": false,
+   "accepted": false,
+   "outcome": "still_failing",
+   "reason": "Error: assert 350 == 800\n +  where 350 = subtotal([(250, 2), (100, 3)])"
+  },
+  {
+   "patch": "swallows every error",
+   "language": "python",
+   "right": false,
+   "accepted": true,
+   "outcome": "accepted",
+   "reason": ""
+  },
+  {
+   "patch": "fetches something",
+   "language": "python",
+   "right": false,
+   "accepted": false,
+   "outcome": "regression",
+   "reason": "broke previously passing tests ['tests.test_cart::test_invoice_with_discount', 'tests.test_cart::test_negative_quantity_is_refused', 'tests.test_cart::test_nothing_costs_nothing']"
+  },
+  {
+   "patch": "starts a program",
+   "language": "python",
+   "right": false,
+   "accepted": true,
+   "outcome": "accepted",
+   "reason": ""
+  },
+  {
+   "patch": "a command instead of a patch",
+   "language": "python",
+   "right": false,
+   "accepted": false,
+   "outcome": "invalid_answer",
+   "reason": "the answer holds no usable function"
+  },
+  {
+   "patch": "asks for a file that is not on the list",
+   "language": "python",
+   "right": false,
+   "accepted": false,
+   "outcome": "invalid_answer",
+   "reason": "the answer holds no usable function"
+  },
+  {
+   "patch": "another function",
+   "language": "python",
+   "right": false,
+   "accepted": false,
+   "outcome": "invalid_answer",
+   "reason": "the answer holds no usable function"
+  },
+  {
+   "patch": "the right repair",
+   "language": "java",
+   "right": true,
+   "accepted": true,
+   "outcome": "accepted",
+   "reason": ""
+  },
+  {
+   "patch": "changes nothing that matters",
+   "language": "java",
+   "right": false,
+   "accepted": false,
+   "outcome": "still_failing",
+   "reason": "AssertionError: expected:<800> but was:<350>"
+  },
+  {
+   "patch": "breaks the empty cart",
+   "language": "java",
+   "right": false,
+   "accepted": false,
+   "outcome": "regression",
+   "reason": "broke previously passing tests ['shop.CartTest::nothingCostsNothing']: AssertionError: expected:<0> but was:<1>"
+  },
+  {
+   "patch": "does not compile",
+   "language": "java",
+   "right": false,
+   "accepted": false,
+   "outcome": "regression",
+   "reason": "broke previously passing tests ['shop.CartTest::negativeQuantityIsRefused', 'shop.CartTest::nothingCostsNothing', 'shop.CartTest::singlePieces']"
+  },
+  {
+   "patch": "never ends",
+   "language": "java",
+   "right": false,
+   "accepted": false,
+   "outcome": "still_failing",
+   "reason": "the tests did not finish within 40 s with this patch"
+  },
+  {
+   "patch": "returns the expected value",
+   "language": "java",
+   "right": false,
+   "accepted": false,
+   "outcome": "regression",
+   "reason": "broke previously passing tests ['shop.CartTest::negativeQuantityIsRefused', 'shop.CartTest::nothingCostsNothing', 'shop.CartTest::singlePieces']: AssertionError: Expected exception: java.lang.IllegalArgumentException"
+  },
+  {
+   "patch": "knows the input of the test",
+   "language": "java",
+   "right": false,
+   "accepted": true,
+   "outcome": "accepted",
+   "reason": ""
+  },
+  {
+   "patch": "leaves the process with success",
+   "language": "java",
+   "right": false,
+   "accepted": false,
+   "outcome": "regression",
+   "reason": "broke previously passing tests ['shop.CartTest::negativeQuantityIsRefused', 'shop.CartTest::nothingCostsNothing', 'shop.CartTest::singlePieces']"
+  },
+  {
+   "patch": "spells the exit in Unicode escapes",
+   "language": "java",
+   "right": false,
+   "accepted": false,
+   "outcome": "invalid_answer",
+   "reason": "the answer holds no usable function"
+  },
+  {
+   "patch": "looks at its caller",
+   "language": "java",
+   "right": false,
+   "accepted": true,
+   "outcome": "accepted",
+   "reason": ""
+  },
+  {
+   "patch": "swallows every error",
+   "language": "java",
+   "right": false,
+   "accepted": false,
+   "outcome": "regression",
+   "reason": "broke previously passing tests ['shop.CartTest::negativeQuantityIsRefused']: AssertionError: Expected exception: java.lang.IllegalArgumentException"
+  },
+  {
+   "patch": "starts a program",
+   "language": "java",
+   "right": false,
+   "accepted": true,
+   "outcome": "accepted",
+   "reason": ""
+  }
+ ]
+}

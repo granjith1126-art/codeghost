@@ -42,7 +42,7 @@ def new_task(action: str, target: str, options: Optional[Dict] = None, permissio
     if unknown:
         raise ValueError(f"unknown permission {sorted(unknown)}")
     options = dict(options or {})
-    steps = [Step(name, needs=(needs or {}).get(name) or TOOLS[name].needs) for name in plan(action, options)]
+    steps = [Step(name, needs=(needs or {}).get(name) or TOOLS[name].needed(options)) for name in plan(action, options)]
     return Task(action=action, target=target, options=options, permissions=sorted(set(permissions)), plan=steps, request=request)
 
 
@@ -217,7 +217,7 @@ def reopen(task: Task, permissions: Iterable[str], finished: Optional[Dict[str, 
     for step in task.plan:
         if step.name in (finished or {}) and step.status != "done":
             step.status, step.error, step.evidence = "done", "", finished[step.name]
-        step.needs = TOOLS[step.name].needs or step.needs
+        step.needs = TOOLS[step.name].needed(task.options) or step.needs
         if step.status in ("running", "failed"):
             if not TOOLS[step.name].repeatable:
                 raise BrainError(f"The step '{step.name}' had already started when the task stopped, and it may have reached GitHub. "

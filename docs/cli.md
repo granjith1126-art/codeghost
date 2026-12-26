@@ -50,10 +50,10 @@ is never modified.
 | `--in-place` | Folders only: also write the fixes into the folder |
 | `--no-model` | Built-in rules only |
 | `--model-path FILE` | Use this `.gguf` model; by default the largest of 7B/3B/1.5B in `models/` that fits in free RAM |
-| `--candidates N` | Model answers compared per finding (default 3) |
+| `--candidates N` | Model answers compared per finding, and patches tried per round for a failing test (default 3) |
 | `--allow-major-upgrades` | Let dependency fixes cross a major version (may break the application) |
 | `--run-tests` | Also repair failing Python/Java tests. **Runs the repository's code** |
-| `--verify-tests` | Run the project's tests before and after; undo fixes that break a passing test. **Runs the repository's code** |
+| `--verify-tests` | Run the project's tests before and after; undo fixes that break a passing test. A patch of the local model is also tested alone before it is chosen. **Runs the repository's code** |
 | `--sandbox {none,docker}` | Where the project's tests run. Default `docker`: a [closed container](docker.md#running-a-repositorys-tests-in-a-container) without network; without Docker they do not run. `none`: as your user, on your computer |
 | `--install-deps` | Only with `--sandbox none`: install the project's dependencies first. The closed container always prepares them |
 | `--ask`, `--ask-all` | Interactive: apply a proposed fix only after a yes (needs a terminal) |

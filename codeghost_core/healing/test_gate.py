@@ -52,6 +52,7 @@ class SuiteResult:
     counted: Tuple[int, int] = (0, 0)      # npm: (passed, failed) as the test tool's own summary says; it names no tests
     seconds: float = 0.0
     environment: List[EnvProblem] = field(default_factory=list)     # what this machine lacks to run (some of) the tests
+    why: Dict[str, str] = field(default_factory=dict)               # failed test -> its message, where the tool gives one
     notes: List[str] = field(default_factory=list)                  # container: where the prepared packages differ from the project's lists
 
 
@@ -188,12 +189,15 @@ def run_suite(workdir: Path, suite: Suite, timeout: int = 600, sandbox: Optional
     out = (proc.stdout or "") + "\n" + (proc.stderr or "")
     if suite.kind == "pytest":
         res.passed, res.failed = parse_junit_files([xml])
+        res.why = failure_messages([xml])
         res.per_test = xml.exists()
     elif suite.kind == "go":
         res.passed, res.failed = parse_go_json(proc.stdout or "")
         res.per_test = bool(res.passed or res.failed)
     elif suite.kind == "maven":
-        res.passed, res.failed = parse_junit_files(list(workdir.glob("**/target/surefire-reports/*.xml")))
+        reports = list(workdir.glob("**/target/surefire-reports/*.xml"))
+        res.passed, res.failed = parse_junit_files(reports)
+        res.why = failure_messages(reports)
         res.per_test = bool(res.passed or res.failed)
     elif suite.kind == "npm":
         res.counted = count_node_tests(out)
@@ -225,6 +229,21 @@ def _environment_problems(kind: str, workdir: Path, xml: Path, res: SuiteResult,
     return merge(p for p in [diagnose(kind, workdir, output)] if p)
 
 
+def failure_messages(files: List[Path]) -> Dict[str, str]:
+    """Why each failed test failed, in a few words (JUnit result files)."""
+    out: Dict[str, str] = {}
+    for path in files:
+        try:
+            root = ET.parse(path).getroot()
+        except (ET.ParseError, OSError):
+            continue
+        for case in root.iter("testcase"):
+            bad = case.find("failure") if case.find("failure") is not None else case.find("error")
+            if bad is not None:
+                out[f"{case.get('classname', '')}::{case.get('name', '')}"] = (bad.get("message") or (bad.text or "").strip()[-300:])[:300]
+    return out
+
+
 # ------------------------------------------------------------------------------------------------ the gate
 def _materialize(repo: Path, dest: Path, changes: Dict[str, str]) -> None:
     if dest.exists():
@@ -234,6 +253,86 @@ def _materialize(repo: Path, dest: Path, changes: Dict[str, str]) -> None:
         target = dest / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(text.encode("utf-8"))
+
+
+def newly_broken(before: SuiteResult, after: SuiteResult) -> List[str]:
+    """Tests that passed before a change and do not pass after it."""
+    before_ok = before.passed if before.per_test else set()
+    if not after.ran:
+        return ["(the test run did not finish)"]
+    if after.incomplete and not before.incomplete:
+        return sorted(before_ok - after.passed) or ["(the test tool stopped early)"]
+    if after.per_test:
+        # A fix that stops a test file from loading makes its tests vanish instead of fail.
+        lost = before_ok - after.passed
+        return sorted(lost if after.failed - before.failed or not after.passed else lost & after.failed)
+    return [] if after.ok else ["(the suite now fails)"]
+
+
+class PatchTrials:
+    """Runs the project's tests with one proposed patch at a time, so that a fix is chosen among patches that break nothing.
+
+    ``gate_changes`` still judges all fixes together at the end. At most ``MAX_RUNS`` runs are spent here; a patch after that is not
+    tried on its own. The limit is a number, not a time, so the same input gives the same decisions on a slower computer."""
+    MAX_RUNS = 40
+
+    def __init__(self, repo: Path, *, timeout: int = 600, sandbox: Optional[str] = None, install_deps: bool = False,
+                 log: Callable[[str], None] = lambda m: None, runner: Callable = run_with_tree_kill):
+        self.repo, self.timeout, self.sandbox = Path(repo), timeout, sandbox or default_sandbox()
+        self.install_deps, self.log, self.runner = install_deps, log, runner
+        self.runs = 0
+        self.rejected: List[Dict] = []
+        self._results: Dict[Tuple[str, str], SuiteResult] = {}
+        self._base: Optional[SuiteResult] = None
+        self._usable: Optional[bool] = None
+
+    def _run(self, changes: Dict[str, str]) -> Optional[SuiteResult]:
+        with tempfile.TemporaryDirectory(prefix="codeghost_try_", ignore_cleanup_errors=True) as tmp:
+            work = Path(tmp) / "w"
+            _materialize(self.repo, work, changes)
+            suite = detect_suite(work, work / ".codeghost-junit.xml", (lambda tool: tool) if self.sandbox == "docker" else shutil.which)
+            if suite is None:
+                return None
+            self.runs += 1
+            return run_suite(work, suite, self.timeout, self.sandbox, self.install_deps, self.runner, Path(tmp), self.log)
+
+    @property
+    def usable(self) -> bool:
+        """The unchanged code's tests run here and at least one passes."""
+        if self._usable is None:
+            self.log("Running the project's tests before any fix is chosen")
+            self._base = self._run({})
+            b = self._base
+            self._usable = bool(b and b.ran and (b.passed if b.per_test else b.ok))
+            if self._usable:
+                self.timeout = min(self.timeout, max(60, int(b.seconds * 10)))         # an endless loop needs no more
+        return self._usable
+
+    def results(self) -> str:
+        """What the unchanged code's tests say, for the model."""
+        if not self.usable:
+            return ""
+        b = self._base
+        if not b.per_test:
+            return "The project's tests pass."
+        text = f"{len(b.passed)} tests pass and {len(b.failed)} fail. A change must not break a passing one."
+        return text + "".join(f"\nfails: {t}: {b.why.get(t, '')[:200]}" for t in sorted(b.failed)[:3])
+
+    def broken_by(self, rel: str, before: str, after: str) -> Optional[Tuple[List[str], str]]:
+        """(passing tests that ``after`` breaks, why). An empty list: it breaks none. None: it was not tried."""
+        if not self.usable:
+            return None
+        original = (self.repo / rel).read_bytes().decode("utf-8", errors="replace") if (self.repo / rel).is_file() else None
+        for text in ([before] if before != original else []) + [after]:
+            if (rel, text) not in self._results:
+                if self.runs >= self.MAX_RUNS:
+                    return None
+                self._results[(rel, text)] = self._run({rel: text}) or SuiteResult()
+        now = self._results[(rel, after)]
+        already = set(newly_broken(self._base, self._results[(rel, before)])) if before != original else set()      # by an earlier fix in this file
+        broken = [t for t in newly_broken(self._base, now) if t not in already]
+        why = next((f"{t}: {now.why[t]}" for t in broken if now.why.get(t)), now.note)
+        return broken, why
 
 
 def gate_changes(repo: Path, changed: Dict[str, str], *, timeout: int = 600, sandbox: Optional[str] = None, install_deps: bool = False,
@@ -278,20 +377,9 @@ def gate_changes(repo: Path, changed: Dict[str, str], *, timeout: int = 600, san
         elif base.incomplete:
             gate.note = base.note + " This happens without the fixes too, so the missing tests checked nothing."
 
-        def newly_broken(res: SuiteResult) -> List[str]:
-            if not res.ran:
-                return ["(the test run did not finish)"]
-            if res.incomplete and not base.incomplete:
-                return sorted(before_ok - res.passed) or ["(the test tool stopped early)"]
-            if res.per_test:
-                # A fix that stops a test file from loading makes its tests vanish instead of fail.
-                lost = before_ok - res.passed
-                return sorted(lost if res.failed - base.failed or not res.passed else lost & res.failed)
-            return [] if res.ok else ["(the suite now fails)"]
-
         def check(files: List[str]) -> List[str]:
             _materialize(repo, work, {f: changed[f] for f in files})
-            return newly_broken(run_suite(work, suite, timeout, sandbox, install_deps, runner, Path(tmp)))
+            return newly_broken(base, run_suite(work, suite, timeout, sandbox, install_deps, runner, Path(tmp)))
 
         files = sorted(changed)
         log(f"Running the tests with {len(files)} changed file(s)")

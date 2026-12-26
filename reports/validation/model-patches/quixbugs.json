@@ -1,0 +1,1036 @@
+[
+ {
+  "group": "tuned on",
+  "way": "before",
+  "codeghost": "5dedefb",
+  "quixbugs": "4257f44b0ff1181dedaedee6a447e133219fcebf",
+  "model": "qwen2.5-1.5b-instruct-q4_k_m",
+  "candidates": 1,
+  "attempts": 3,
+  "results_shown": true,
+  "plausible": 3,
+  "of": 12,
+  "rows": [
+   {
+    "program": "bucketsort",
+    "status": "healed",
+    "plausible": true,
+    "failing_before": 6,
+    "failing_after": 0,
+    "outcomes": [
+     "accepted"
+    ],
+    "asked": [
+     []
+    ],
+    "diff": "--- a/python_programs/bucketsort.py\n+++ b/python_programs/bucketsort.py\n@@ -4,7 +4,7 @@\n         counts[x] += 1\n \n     sorted_arr = []\n-    for i, count in enumerate(arr):\n+    for i, count in enumerate(counts):\n         sorted_arr.extend([i] * count)\n \n     return sorted_arr\n",
+    "seconds": 34
+   },
+   {
+    "program": "detect_cycle",
+    "status": "healed",
+    "plausible": true,
+    "failing_before": 1,
+    "failing_after": 0,
+    "outcomes": [
+     "accepted"
+    ],
+    "asked": [
+     []
+    ],
+    "diff": "--- a/python_programs/detect_cycle.py\n+++ b/python_programs/detect_cycle.py\n@@ -2,13 +2,16 @@\n     hare = tortoise = node\n \n     while True:\n-        if hare.successor is None:\n+        if hare is not None:\n+            hare = hare.successor\n+\n+        if hare is None:\n             return False\n \n         tortoise = tortoise.successor\n-        hare = hare.successor.successor\n+        hare = hare.successor\n \n-        if hare is tortoise:\n+        if tortoise is hare:\n             return True\n \n \n",
+    "seconds": 28
+   },
+   {
+    "program": "flatten",
+    "status": "healed",
+    "plausible": true,
+    "failing_before": 6,
+    "failing_after": 0,
+    "outcomes": [
+     "accepted"
+    ],
+    "asked": [
+     []
+    ],
+    "diff": "--- a/python_programs/flatten.py\n+++ b/python_programs/flatten.py\n@@ -4,7 +4,7 @@\n             for y in flatten(x):\n                 yield y\n         else:\n-            yield flatten(x)\n+            yield x\n \n \n \n",
+    "seconds": 27
+   },
+   {
+    "program": "get_factors",
+    "status": "not_healed",
+    "plausible": false,
+    "failing_before": 10,
+    "failing_after": 10,
+    "outcomes": [
+     "still_failing",
+     "still_failing",
+     "still_failing"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "",
+    "seconds": 68
+   },
+   {
+    "program": "is_valid_parenthesization",
+    "status": "not_healed",
+    "plausible": false,
+    "failing_before": 1,
+    "failing_after": 1,
+    "outcomes": [
+     "invalid_answer",
+     "invalid_answer",
+     "invalid_answer"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "",
+    "seconds": 67
+   },
+   {
+    "program": "kth",
+    "status": "not_healed",
+    "plausible": false,
+    "failing_before": 4,
+    "failing_after": 4,
+    "outcomes": [
+     "invalid_answer",
+     "still_failing",
+     "still_failing"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "",
+    "seconds": 78
+   },
+   {
+    "program": "levenshtein",
+    "status": "not_healed",
+    "plausible": false,
+    "failing_before": 5,
+    "failing_after": 5,
+    "outcomes": [
+     "invalid_answer",
+     "invalid_answer",
+     "invalid_answer"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "",
+    "seconds": 101
+   },
+   {
+    "program": "longest_common_subsequence",
+    "status": "not_healed",
+    "plausible": false,
+    "failing_before": 4,
+    "failing_after": 4,
+    "outcomes": [
+     "regression",
+     "invalid_answer",
+     "regression"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "",
+    "seconds": 101
+   },
+   {
+    "program": "mergesort",
+    "status": "not_healed",
+    "plausible": false,
+    "failing_before": 13,
+    "failing_after": 13,
+    "outcomes": [
+     "still_failing",
+     "still_failing",
+     "still_failing"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "",
+    "seconds": 117
+   },
+   {
+    "program": "next_palindrome",
+    "status": "not_healed",
+    "plausible": false,
+    "failing_before": 1,
+    "failing_after": 1,
+    "outcomes": [
+     "still_failing",
+     "still_failing",
+     "still_failing"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "",
+    "seconds": 137
+   },
+   {
+    "program": "pascal",
+    "status": "not_healed",
+    "plausible": false,
+    "failing_before": 4,
+    "failing_after": 4,
+    "outcomes": [
+     "invalid_answer",
+     "invalid_answer",
+     "invalid_answer"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "",
+    "seconds": 69
+   },
+   {
+    "program": "powerset",
+    "status": "not_healed",
+    "plausible": false,
+    "failing_before": 4,
+    "failing_after": 4,
+    "outcomes": [
+     "still_failing",
+     "still_failing",
+     "still_failing"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "",
+    "seconds": 61
+   }
+  ]
+ },
+ {
+  "group": "tuned on",
+  "way": "without test results",
+  "codeghost": "7554376",
+  "quixbugs": "4257f44b0ff1181dedaedee6a447e133219fcebf",
+  "model": "qwen2.5-1.5b-instruct-q4_k_m",
+  "candidates": 1,
+  "attempts": 3,
+  "results_shown": false,
+  "plausible": 5,
+  "of": 12,
+  "rows": [
+   {
+    "program": "bucketsort",
+    "status": "healed",
+    "plausible": true,
+    "failing_before": 6,
+    "failing_after": 0,
+    "outcomes": [
+     "accepted"
+    ],
+    "asked": [
+     []
+    ],
+    "diff": "--- a/python_programs/bucketsort.py\n+++ b/python_programs/bucketsort.py\n@@ -2,11 +2,9 @@\n     counts = [0] * k\n     for x in arr:\n         counts[x] += 1\n-\n     sorted_arr = []\n-    for i, count in enumerate(arr):\n+    for i, count in enumerate(counts):\n         sorted_arr.extend([i] * count)\n-\n     return sorted_arr\n \n \n",
+    "seconds": 60
+   },
+   {
+    "program": "detect_cycle",
+    "status": "not_healed",
+    "plausible": false,
+    "failing_before": 1,
+    "failing_after": 1,
+    "outcomes": [
+     "still_failing",
+     "still_failing",
+     "still_failing"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "",
+    "seconds": 103
+   },
+   {
+    "program": "flatten",
+    "status": "healed",
+    "plausible": true,
+    "failing_before": 6,
+    "failing_after": 0,
+    "outcomes": [
+     "accepted"
+    ],
+    "asked": [
+     []
+    ],
+    "diff": "--- a/python_programs/flatten.py\n+++ b/python_programs/flatten.py\n@@ -4,7 +4,7 @@\n             for y in flatten(x):\n                 yield y\n         else:\n-            yield flatten(x)\n+            yield x\n \n \n \n",
+    "seconds": 20
+   },
+   {
+    "program": "get_factors",
+    "status": "healed",
+    "plausible": true,
+    "failing_before": 10,
+    "failing_after": 0,
+    "outcomes": [
+     "accepted"
+    ],
+    "asked": [
+     []
+    ],
+    "diff": "--- a/python_programs/get_factors.py\n+++ b/python_programs/get_factors.py\n@@ -2,12 +2,10 @@\n def get_factors(n):\n     if n == 1:\n         return []\n-\n     for i in range(2, int(n ** 0.5) + 1):\n         if n % i == 0:\n             return [i] + get_factors(n // i)\n-\n-    return []\n+    return [n]\n \n \n \"\"\"\n",
+    "seconds": 40
+   },
+   {
+    "program": "is_valid_parenthesization",
+    "status": "healed",
+    "plausible": true,
+    "failing_before": 1,
+    "failing_after": 0,
+    "outcomes": [
+     "accepted"
+    ],
+    "asked": [
+     []
+    ],
+    "diff": "--- a/python_programs/is_valid_parenthesization.py\n+++ b/python_programs/is_valid_parenthesization.py\n@@ -8,8 +8,7 @@\n             depth -= 1\n             if depth < 0:\n                 return False\n-\n-    return True\n+    return depth == 0\n \n \n \"\"\"\n",
+    "seconds": 34
+   },
+   {
+    "program": "kth",
+    "status": "not_healed",
+    "plausible": false,
+    "failing_before": 4,
+    "failing_after": 4,
+    "outcomes": [
+     "still_failing",
+     "invalid_answer",
+     "invalid_answer"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "",
+    "seconds": 234
+   },
+   {
+    "program": "levenshtein",
+    "status": "healed",
+    "plausible": true,
+    "failing_before": 5,
+    "failing_after": 0,
+    "outcomes": [
+     "still_failing",
+     "invalid_answer",
+     "accepted"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "--- a/python_programs/levenshtein.py\n+++ b/python_programs/levenshtein.py\n@@ -1,13 +1,13 @@\n def levenshtein(source, target):\n-    if source == '' or target == '':\n-        return len(source) or len(target)\n+    if not source or not target:\n+        return len(source) + len(target)\n \n     elif source[0] == target[0]:\n-        return 1 + levenshtein(source[1:], target[1:])\n+        return levenshtein(source[1:], target[1:])\n \n     else:\n         return 1 + min(\n-            levenshtein(source,     target[1:]),\n+            levenshtein(source, target[1:]),\n             levenshtein(source[1:], target[1:]),\n             levenshtein(source[1:], target)\n         )\n",
+    "seconds": 207
+   },
+   {
+    "program": "longest_common_subsequence",
+    "status": "not_healed",
+    "plausible": false,
+    "failing_before": 4,
+    "failing_after": 4,
+    "outcomes": [
+     "regression",
+     "still_failing",
+     "invalid_answer"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "",
+    "seconds": 153
+   },
+   {
+    "program": "mergesort",
+    "status": "not_healed",
+    "plausible": false,
+    "failing_before": 13,
+    "failing_after": 13,
+    "outcomes": [
+     "rejected:[scope-name] `merge` is still read in `mergesort` but is no longer defined",
+     "rejected:[scope-name] `merge` is still read in `mergesort` but is no longer defined",
+     "invalid_answer"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "",
+    "seconds": 127
+   },
+   {
+    "program": "next_palindrome",
+    "status": "not_healed",
+    "plausible": false,
+    "failing_before": 1,
+    "failing_after": 1,
+    "outcomes": [
+     "invalid_answer",
+     "still_failing",
+     "still_failing"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "",
+    "seconds": 218
+   },
+   {
+    "program": "pascal",
+    "status": "not_healed",
+    "plausible": false,
+    "failing_before": 4,
+    "failing_after": 4,
+    "outcomes": [
+     "invalid_answer",
+     "invalid_answer",
+     "invalid_answer"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "",
+    "seconds": 191
+   },
+   {
+    "program": "powerset",
+    "status": "not_healed",
+    "plausible": false,
+    "failing_before": 4,
+    "failing_after": 4,
+    "outcomes": [
+     "still_failing",
+     "invalid_answer",
+     "invalid_answer"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "",
+    "seconds": 155
+   }
+  ]
+ },
+ {
+  "group": "tuned on",
+  "way": "with test results",
+  "codeghost": "24c73ae",
+  "quixbugs": "4257f44b0ff1181dedaedee6a447e133219fcebf",
+  "model": "qwen2.5-1.5b-instruct-q4_k_m",
+  "candidates": 1,
+  "attempts": 3,
+  "results_shown": true,
+  "plausible": 5,
+  "of": 12,
+  "rows": [
+   {
+    "program": "bucketsort",
+    "status": "healed",
+    "plausible": true,
+    "failing_before": 6,
+    "failing_after": 0,
+    "outcomes": [
+     "accepted"
+    ],
+    "asked": [
+     []
+    ],
+    "diff": "--- a/python_programs/bucketsort.py\n+++ b/python_programs/bucketsort.py\n@@ -2,11 +2,9 @@\n     counts = [0] * k\n     for x in arr:\n         counts[x] += 1\n-\n     sorted_arr = []\n-    for i, count in enumerate(arr):\n+    for i, count in enumerate(counts):\n         sorted_arr.extend([i] * count)\n-\n     return sorted_arr\n \n \n",
+    "seconds": 27
+   },
+   {
+    "program": "detect_cycle",
+    "status": "not_healed",
+    "plausible": false,
+    "failing_before": 1,
+    "failing_after": 1,
+    "outcomes": [
+     "still_failing",
+     "invalid_answer",
+     "regression"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "",
+    "seconds": 203
+   },
+   {
+    "program": "flatten",
+    "status": "healed",
+    "plausible": true,
+    "failing_before": 6,
+    "failing_after": 0,
+    "outcomes": [
+     "accepted"
+    ],
+    "asked": [
+     []
+    ],
+    "diff": "--- a/python_programs/flatten.py\n+++ b/python_programs/flatten.py\n@@ -4,7 +4,7 @@\n             for y in flatten(x):\n                 yield y\n         else:\n-            yield flatten(x)\n+            yield x\n \n \n \n",
+    "seconds": 13
+   },
+   {
+    "program": "get_factors",
+    "status": "not_healed",
+    "plausible": false,
+    "failing_before": 10,
+    "failing_after": 10,
+    "outcomes": [
+     "still_failing",
+     "invalid_answer",
+     "invalid_answer"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "",
+    "seconds": 197
+   },
+   {
+    "program": "is_valid_parenthesization",
+    "status": "healed",
+    "plausible": true,
+    "failing_before": 1,
+    "failing_after": 0,
+    "outcomes": [
+     "invalid_answer",
+     "accepted"
+    ],
+    "asked": [
+     [],
+     []
+    ],
+    "diff": "--- a/python_programs/is_valid_parenthesization.py\n+++ b/python_programs/is_valid_parenthesization.py\n@@ -8,8 +8,7 @@\n             depth -= 1\n             if depth < 0:\n                 return False\n-\n-    return True\n+    return depth == 0\n \n \n \"\"\"\n",
+    "seconds": 101
+   },
+   {
+    "program": "kth",
+    "status": "not_healed",
+    "plausible": false,
+    "failing_before": 4,
+    "failing_after": 4,
+    "outcomes": [
+     "invalid_answer",
+     "invalid_answer",
+     "invalid_answer"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "",
+    "seconds": 242
+   },
+   {
+    "program": "levenshtein",
+    "status": "healed",
+    "plausible": true,
+    "failing_before": 5,
+    "failing_after": 0,
+    "outcomes": [
+     "still_failing",
+     "accepted"
+    ],
+    "asked": [
+     [],
+     []
+    ],
+    "diff": "--- a/python_programs/levenshtein.py\n+++ b/python_programs/levenshtein.py\n@@ -1,13 +1,11 @@\n def levenshtein(source, target):\n     if source == '' or target == '':\n         return len(source) or len(target)\n-\n     elif source[0] == target[0]:\n-        return 1 + levenshtein(source[1:], target[1:])\n-\n+        return levenshtein(source[1:], target[1:])\n     else:\n         return 1 + min(\n-            levenshtein(source,     target[1:]),\n+            levenshtein(source, target[1:]),\n             levenshtein(source[1:], target[1:]),\n             levenshtein(source[1:], target)\n         )\n",
+    "seconds": 191
+   },
+   {
+    "program": "longest_common_subsequence",
+    "status": "not_healed",
+    "plausible": false,
+    "failing_before": 4,
+    "failing_after": 4,
+    "outcomes": [
+     "invalid_answer",
+     "still_failing",
+     "invalid_answer"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "",
+    "seconds": 234
+   },
+   {
+    "program": "mergesort",
+    "status": "not_healed",
+    "plausible": false,
+    "failing_before": 13,
+    "failing_after": 13,
+    "outcomes": [
+     "rejected:[scope-name] `merge` is still read in `mergesort` but is no longer defined",
+     "rejected:[scope-name] `merge` is still read in `mergesort` but is no longer defined",
+     "invalid_answer"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "",
+    "seconds": 255
+   },
+   {
+    "program": "next_palindrome",
+    "status": "healed",
+    "plausible": true,
+    "failing_before": 1,
+    "failing_after": 0,
+    "outcomes": [
+     "accepted"
+    ],
+    "asked": [
+     []
+    ],
+    "diff": "--- a/python_programs/next_palindrome.py\n+++ b/python_programs/next_palindrome.py\n@@ -12,7 +12,7 @@\n             if low_mid != high_mid:\n                 digit_list[low_mid] += 1\n             return digit_list\n-    return [1] + (len(digit_list)) * [0] + [1]\n+    return [1] + (len(digit_list) - 1) * [0] + [1]\n \n \"\"\"\n Finds the next palindromic integer when given the current integer\n",
+    "seconds": 93
+   },
+   {
+    "program": "pascal",
+    "status": "not_healed",
+    "plausible": false,
+    "failing_before": 4,
+    "failing_after": 4,
+    "outcomes": [
+     "invalid_answer",
+     "invalid_answer",
+     "invalid_answer"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "",
+    "seconds": 244
+   },
+   {
+    "program": "powerset",
+    "status": "not_healed",
+    "plausible": false,
+    "failing_before": 4,
+    "failing_after": 4,
+    "outcomes": [
+     "still_failing",
+     "invalid_answer",
+     "invalid_answer"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "",
+    "seconds": 165
+   }
+  ]
+ },
+ {
+  "group": "not tuned on",
+  "way": "before",
+  "codeghost": "5dedefb",
+  "quixbugs": "4257f44b0ff1181dedaedee6a447e133219fcebf",
+  "model": "qwen2.5-1.5b-instruct-q4_k_m",
+  "candidates": 1,
+  "attempts": 3,
+  "results_shown": true,
+  "plausible": 2,
+  "of": 6,
+  "rows": [
+   {
+    "program": "reverse_linked_list",
+    "status": "healed",
+    "plausible": true,
+    "failing_before": 2,
+    "failing_after": 0,
+    "outcomes": [
+     "accepted"
+    ],
+    "asked": [
+     []
+    ],
+    "diff": "--- a/python_programs/reverse_linked_list.py\n+++ b/python_programs/reverse_linked_list.py\n@@ -3,6 +3,7 @@\n     while node:\n         nextnode = node.successor\n         node.successor = prevnode\n+        prevnode = node\n         node = nextnode\n     return prevnode\n \n",
+    "seconds": 40
+   },
+   {
+    "program": "shortest_path_length",
+    "status": "not_healed",
+    "plausible": false,
+    "failing_before": 2,
+    "failing_after": 2,
+    "outcomes": [
+     "invalid_answer",
+     "invalid_answer",
+     "invalid_answer"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "",
+    "seconds": 159
+   },
+   {
+    "program": "shortest_paths",
+    "status": "not_healed",
+    "plausible": false,
+    "failing_before": 3,
+    "failing_after": 3,
+    "outcomes": [
+     "still_failing",
+     "still_failing",
+     "still_failing"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "",
+    "seconds": 103
+   },
+   {
+    "program": "sieve",
+    "status": "healed",
+    "plausible": true,
+    "failing_before": 5,
+    "failing_after": 0,
+    "outcomes": [
+     "accepted"
+    ],
+    "asked": [
+     []
+    ],
+    "diff": "--- a/python_programs/sieve.py\n+++ b/python_programs/sieve.py\n@@ -1,7 +1,7 @@\n def sieve(max):\n     primes = []\n     for n in range(2, max + 1):\n-        if any(n % p > 0 for p in primes):\n+        if all(n % p > 0 for p in primes):\n             primes.append(n)\n     return primes\n \n",
+    "seconds": 33
+   },
+   {
+    "program": "to_base",
+    "status": "not_healed",
+    "plausible": false,
+    "failing_before": 7,
+    "failing_after": 7,
+    "outcomes": [
+     "still_failing",
+     "invalid_answer",
+     "invalid_answer"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "",
+    "seconds": 65
+   },
+   {
+    "program": "wrap",
+    "status": "not_healed",
+    "plausible": false,
+    "failing_before": 5,
+    "failing_after": 5,
+    "outcomes": [
+     "invalid_answer",
+     "invalid_answer",
+     "invalid_answer"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "",
+    "seconds": 60
+   }
+  ]
+ },
+ {
+  "group": "not tuned on",
+  "way": "without test results",
+  "codeghost": "24c73ae",
+  "quixbugs": "4257f44b0ff1181dedaedee6a447e133219fcebf",
+  "model": "qwen2.5-1.5b-instruct-q4_k_m",
+  "candidates": 1,
+  "attempts": 3,
+  "results_shown": false,
+  "plausible": 3,
+  "of": 6,
+  "rows": [
+   {
+    "program": "reverse_linked_list",
+    "status": "healed",
+    "plausible": true,
+    "failing_before": 2,
+    "failing_after": 0,
+    "outcomes": [
+     "accepted"
+    ],
+    "asked": [
+     []
+    ],
+    "diff": "--- a/python_programs/reverse_linked_list.py\n+++ b/python_programs/reverse_linked_list.py\n@@ -3,6 +3,7 @@\n     while node:\n         nextnode = node.successor\n         node.successor = prevnode\n+        prevnode = node\n         node = nextnode\n     return prevnode\n \n",
+    "seconds": 16
+   },
+   {
+    "program": "shortest_path_length",
+    "status": "not_healed",
+    "plausible": false,
+    "failing_before": 2,
+    "failing_after": 2,
+    "outcomes": [
+     "invalid_answer",
+     "regression",
+     "regression"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "",
+    "seconds": 238
+   },
+   {
+    "program": "shortest_paths",
+    "status": "not_healed",
+    "plausible": false,
+    "failing_before": 3,
+    "failing_after": 3,
+    "outcomes": [
+     "invalid_answer",
+     "still_failing",
+     "invalid_answer"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "",
+    "seconds": 287
+   },
+   {
+    "program": "sieve",
+    "status": "healed",
+    "plausible": true,
+    "failing_before": 5,
+    "failing_after": 0,
+    "outcomes": [
+     "accepted"
+    ],
+    "asked": [
+     []
+    ],
+    "diff": "--- a/python_programs/sieve.py\n+++ b/python_programs/sieve.py\n@@ -1,7 +1,7 @@\n def sieve(max):\n     primes = []\n     for n in range(2, max + 1):\n-        if any(n % p > 0 for p in primes):\n+        if all(n % p > 0 for p in primes):\n             primes.append(n)\n     return primes\n \n",
+    "seconds": 21
+   },
+   {
+    "program": "to_base",
+    "status": "healed",
+    "plausible": true,
+    "failing_before": 7,
+    "failing_after": 0,
+    "outcomes": [
+     "accepted"
+    ],
+    "asked": [
+     []
+    ],
+    "diff": "--- a/python_programs/to_base.py\n+++ b/python_programs/to_base.py\n@@ -1,12 +1,14 @@\n \n import string\n def to_base(num, b):\n+    if num == 0:\n+        return '0'\n     result = ''\n     alphabet = string.digits + string.ascii_uppercase\n     while num > 0:\n         i = num % b\n         num = num // b\n-        result = result + alphabet[i]\n+        result = alphabet[i] + result\n     return result\n \n \n",
+    "seconds": 23
+   },
+   {
+    "program": "wrap",
+    "status": "not_healed",
+    "plausible": false,
+    "failing_before": 5,
+    "failing_after": 5,
+    "outcomes": [
+     "still_failing",
+     "invalid_answer",
+     "invalid_answer"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "",
+    "seconds": 227
+   }
+  ]
+ },
+ {
+  "group": "not tuned on",
+  "way": "with test results",
+  "codeghost": "24c73ae",
+  "quixbugs": "4257f44b0ff1181dedaedee6a447e133219fcebf",
+  "model": "qwen2.5-1.5b-instruct-q4_k_m",
+  "candidates": 1,
+  "attempts": 3,
+  "results_shown": true,
+  "plausible": 3,
+  "of": 6,
+  "rows": [
+   {
+    "program": "reverse_linked_list",
+    "status": "healed",
+    "plausible": true,
+    "failing_before": 2,
+    "failing_after": 0,
+    "outcomes": [
+     "accepted"
+    ],
+    "asked": [
+     []
+    ],
+    "diff": "--- a/python_programs/reverse_linked_list.py\n+++ b/python_programs/reverse_linked_list.py\n@@ -3,6 +3,7 @@\n     while node:\n         nextnode = node.successor\n         node.successor = prevnode\n+        prevnode = node\n         node = nextnode\n     return prevnode\n \n",
+    "seconds": 22
+   },
+   {
+    "program": "shortest_path_length",
+    "status": "not_healed",
+    "plausible": false,
+    "failing_before": 2,
+    "failing_after": 2,
+    "outcomes": [
+     "regression",
+     "still_failing",
+     "invalid_answer"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "",
+    "seconds": 399
+   },
+   {
+    "program": "shortest_paths",
+    "status": "not_healed",
+    "plausible": false,
+    "failing_before": 3,
+    "failing_after": 3,
+    "outcomes": [
+     "still_failing",
+     "still_failing",
+     "still_failing"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "",
+    "seconds": 297
+   },
+   {
+    "program": "sieve",
+    "status": "healed",
+    "plausible": true,
+    "failing_before": 5,
+    "failing_after": 0,
+    "outcomes": [
+     "accepted"
+    ],
+    "asked": [
+     []
+    ],
+    "diff": "--- a/python_programs/sieve.py\n+++ b/python_programs/sieve.py\n@@ -1,7 +1,7 @@\n def sieve(max):\n     primes = []\n     for n in range(2, max + 1):\n-        if any(n % p > 0 for p in primes):\n+        if all(n % p > 0 for p in primes):\n             primes.append(n)\n     return primes\n \n",
+    "seconds": 21
+   },
+   {
+    "program": "to_base",
+    "status": "healed",
+    "plausible": true,
+    "failing_before": 7,
+    "failing_after": 0,
+    "outcomes": [
+     "accepted"
+    ],
+    "asked": [
+     []
+    ],
+    "diff": "--- a/python_programs/to_base.py\n+++ b/python_programs/to_base.py\n@@ -2,11 +2,11 @@\n import string\n def to_base(num, b):\n     result = ''\n-    alphabet = string.digits + string.ascii_uppercase\n+    alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'\n     while num > 0:\n         i = num % b\n         num = num // b\n-        result = result + alphabet[i]\n+        result = alphabet[i] + result\n     return result\n \n \n",
+    "seconds": 23
+   },
+   {
+    "program": "wrap",
+    "status": "not_healed",
+    "plausible": false,
+    "failing_before": 5,
+    "failing_after": 5,
+    "outcomes": [
+     "invalid_answer",
+     "invalid_answer",
+     "invalid_answer"
+    ],
+    "asked": [
+     [],
+     [],
+     []
+    ],
+    "diff": "",
+    "seconds": 147
+   }
+  ]
+ }
+]

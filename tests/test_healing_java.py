@@ -315,8 +315,8 @@ def test_model_repeating_itself_is_asked_again_before_a_test_run(tmp_path):
     model = ScriptedModel([same, same, better])
     loop = HealingLoop(model, language="java")
     failure = TestFailure("app.GreeterTest::guest", "AssertionError", "boom", "")
-    first = loop._propose_java(tmp_path, failure, {}, {}, [])
-    second = loop._propose_java(tmp_path, failure, {}, {}, [])
-    assert first[3] is None and "IllegalArgumentException" in first[1]["src/main/java/app/Greeter.java"]
-    assert second[3] is None and 'n == null ? "GUEST"' in second[1]["src/main/java/app/Greeter.java"]
+    first = loop._proposals(tmp_path, failure, {}, {}, [], 1)[0]
+    second = loop._proposals(tmp_path, failure, {}, {}, [], 1)[0]
+    assert first.refused is None and "IllegalArgumentException" in first.changes["src/main/java/app/Greeter.java"]
+    assert second.refused is None and 'n == null ? "GUEST"' in second.changes["src/main/java/app/Greeter.java"]
     assert len(model.prompts) == 3        # 1 for the first patch, then 2 more because the second answer repeated it

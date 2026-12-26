@@ -331,6 +331,18 @@ def test_failing_tests_are_repaired_in_the_container(tmp_path, python_env):
     assert res.status == "healed" and "import os" in res.changed_files["m.py"]
 
 
+@pytest.mark.parametrize("language", ["python", "java"])
+def test_every_planted_wrong_patch_is_turned_down(language, tmp_path, monkeypatch):
+    """The same set as in test_model_patches.py, here with the patches that need a container: one fills the memory, one writes its own report."""
+    from evaluation.planted_patches import run_all
+    monkeypatch.setenv("CODEGHOST_ENVIRONMENTS", str(tmp_path / "records"))
+    try:
+        got = run_all("docker", 3, 40, language)
+        assert len(got) >= 12 and [d["patch"] for d in got if d["accepted"]] == ["the right repair"], got
+    finally:
+        environments._docker("volume", "rm", "-f", *[e.volume for e in environments.prepared()])
+
+
 def test_preparing_twice_downloads_once(tmp_path, python_env):
     again = closed.prepare("pytest", _write(tmp_path / "other", {"test_y.py": "def test_y(): pass\n"}))
     assert again.reused and again.volume == python_env.volume
