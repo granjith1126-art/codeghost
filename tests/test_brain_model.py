@@ -284,9 +284,13 @@ def test_a_real_model_gives_the_same_patches_twice(tmp_path):
     from codeghost_core.healing.loop import HealingLoop
     from evaluation.planted_patches import write_project
     model, seen = lm.LlamaCppModel(Path(os.environ["CODEGHOST_TEST_MODEL"])), []
+    said, generate = [], model.generate
+    model.generate = lambda *args, **settings: said.append(generate(*args, **settings)) or said[-1]
     for place in ("a", "b/c"):
         res = HealingLoop(model, max_attempts=3, candidates=3).heal(write_project(tmp_path / place / "cart", "python"))
         seen.append((res.attempts, res.diff))
         model.generate("Say hello.", max_tokens=8)
+        said.append("--- second time")
     print(f"\n{model.name}: {[(a.outcome, a.reason) for a in seen[0][0]]}\n{seen[0][1]}")
+    print("\n~~~\n".join(said[:said.index("--- second time")]))
     assert seen[0] == seen[1] and len(seen[0][0]) == 3
